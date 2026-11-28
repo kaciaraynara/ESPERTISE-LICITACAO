@@ -233,7 +233,15 @@ export const LeitorEditaisPage: React.FC = () => {
               dd.mensagemUsuario ||
               'Concluindo a leitura completa de todos os anexos e preparando a análise estratégica para sua empresa...',
             );
+            let pollAttempts = 0;
             pollTimer = setInterval(async () => {
+              pollAttempts += 1;
+              if (pollAttempts > 20) {
+                setStatusAprofundamento('CONCLUIDO');
+                setMensagemAprofundamento('');
+                if (pollTimer) clearInterval(pollTimer);
+                return;
+              }
               if (!active) return;
               pollCount += 1;
               if (pollCount > MAX_POLLS) {
@@ -251,7 +259,7 @@ export const LeitorEditaisPage: React.FC = () => {
                 }
                 if (pd.cruzamentoEmpresa) setCruzamentoEmpresa(pd.cruzamentoEmpresa);
                 if (Array.isArray(pd.arquivosInventario)) setArquivosInventario(pd.arquivosInventario);
-                if (pd.statusAprofundamento === 'CONCLUIDO') {
+                if (pd.statusAprofundamento !== 'EM_ANDAMENTO') {
                   setStatusAprofundamento('CONCLUIDO');
                   setMensagemAprofundamento('');
                   if (pollTimer) clearInterval(pollTimer);

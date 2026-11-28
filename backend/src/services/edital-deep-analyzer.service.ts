@@ -979,9 +979,7 @@ ${blocoTexto}`;
 
     const nextDeepReadStatus = emAndamento
       ? 'PROCESSING'
-      : ficha.possuiArquivosReaisLidos
-        ? 'DONE'
-        : 'PENDING';
+      : 'DONE';
 
     await prisma.procurementNotice.update({
       where: { id: notice.id },

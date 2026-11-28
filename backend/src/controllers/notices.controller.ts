@@ -529,7 +529,9 @@ export class NoticesController {
         });
       }
 
-      if (!force && meta.deepReadStatus === 'PROCESSING' && meta.extractedSpecsJson) {
+      const procStartedAt = meta.deepReadStartedAt ? new Date(meta.deepReadStartedAt).getTime() : 0;
+      const procStillFresh = procStartedAt > 0 && (Date.now() - procStartedAt) < 90000;
+      if (!force && meta.deepReadStatus === 'PROCESSING' && procStillFresh && meta.extractedSpecsJson) {
         const cruzamentoEmpresa = await cruzarEditalComEmpresa(
           notice,
           meta.extractedSpecsJson,
@@ -576,6 +578,12 @@ export class NoticesController {
         userIdParam,
         fichaRapida?.possuiArquivosReaisLidos ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP',
       ).catch(() => null);
+
+      // Registra horario de inicio para evitar PROCESSING preso
+      await prisma.procurementNotice.update({
+        where: { id: notice.id },
+        data: { metadata: { ...metaAtualizada, deepReadStartedAt: new Date().toISOString(), deepReadStatus: 'PROCESSING' } as any },
+      }).catch(() => null);
 
       // 2. Etapa Profunda (assíncrona em segundo plano): leitura integral de 100% dos anexos + leitura visual + auditoria definitiva
       void (async () => {
