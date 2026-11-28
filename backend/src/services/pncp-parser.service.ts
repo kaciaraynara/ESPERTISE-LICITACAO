@@ -221,7 +221,7 @@ async function parseVisualPdfEscaneadoComIa(buf: Buffer, fileName: string): Prom
   try {
     const { GoogleGenerativeAI } = require('@google/generative-ai');
     const genAI = new GoogleGenerativeAI(apiKey);
-    const modelosOcr = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+    const modelosOcr = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
 
     // Envia o PDF como inlineData
     // Limita tamanho para no máximo 15MB de buffer para segurança
@@ -231,13 +231,21 @@ async function parseVisualPdfEscaneadoComIa(buf: Buffer, fileName: string): Prom
     }
 
     const base64Data = buf.toString('base64');
-    const prompt = `Você é um leitor óptico especialista em documentos de licitações públicas brasileiras.
-Extraia fielmente TODO o texto visível das páginas deste documento PDF escaneado (${fileName}).
-Para cada página do documento, inicie com a linha exata:
+    const prompt = `Você é um analista jurídico especialista em licitações públicas brasileiras (Lei 14.133/2021).
+Leia todas as páginas deste documento PDF digitalizado (${fileName}) e produza um levantamento técnico completo e organizado de seu conteúdo, página por página.
+Para cada página, inicie exatamente com:
 [Página X de ${fileName}]
-seguida do texto integral transcrito.
-NÃO resuma, NÃO omita valores, prazos, itens, exigências habilitatórias ou cláusulas.
-Se uma página for ilegível, informe "[Página X de ${fileName} - Trecho ilegível no original]".`;
+E liste em tópicos objetivos e detalhados TODOS os dados encontrados naquela página (sem omitir nenhum número, data, item, percentual, prazo ou regra):
+- Número do processo/edital, órgão, datas de publicação, sessão e impugnação;
+- Objeto, lote, quantitativos, especificações técnicas e valores;
+- Regras de participação (consórcios, cooperativas, ME/EPP, empresas estrangeiras);
+- Garantias (garantia de proposta, garantia contratual, percentuais e prazos);
+- Prova de Conceito (POC), amostra, catálogo ou vistoria (se presencial/remota, prazos, itens eliminatórios);
+- Critérios de aceitabilidade, inexequibilidade, envio de planilhas/notas fiscais e prazos em horas/dias;
+- Documentos de habilitação (jurídica, fiscal, trabalhista, econômico-financeira, técnica, atestados, índices, conselhos);
+- Prazos de entrega/implantação, vigência, pagamento, reajuste, IMR e penalidades/multas;
+- Eventuais contradições, omissões ou cláusulas restritivas identificadas na página, citando o número do item/cláusula.
+Se uma página estiver ilegível, escreva "[Página X de ${fileName} - Trecho ilegível no original]".`;
 
     for (const modelName of modelosOcr) {
       try {
@@ -288,22 +296,28 @@ async function extrairBufferRecursivo(
   const isPdf = buf.slice(0, 4).toString() === '%PDF' || lower.endsWith('.pdf');
   if (isPdf) {
     const parsedPdf = await parsePdfBufferComPaginas(buf, nome);
-    if (parsedPdf.text.length >= 150 && !parsedPdf.isScanned) {
+    const cleanUsefulText = (t: string) =>
+      t.replace(/\[P[áa]gina\s+\d+\s+de\s+[^\]]+\]/gi, '').replace(/\s+/g, ' ').trim();
+
+    const usefulLen = cleanUsefulText(parsedPdf.text).length;
+    if (usefulLen >= 150 && !parsedPdf.isScanned) {
       return parsedPdf.text;
     }
 
-    // Se tiver páginas mas o leitor normal extraiu menos de 150 caracteres, aciona leitura visual apenas fora do modo rápido
-    if (!skipVisualOcr && (parsedPdf.isScanned || (parsedPdf.text.length < 150 && parsedPdf.numPages > 0))) {
-      console.log(`[PNCP Parser] PDF digitalizado detectado em ${nome} (${parsedPdf.numPages} páginas). Acionando leitura visual...`);
+    // Se for digitalizado ou tiver menos de 150 chars uteis (sem contar marcadores), aciona leitura visual
+    if (!skipVisualOcr && (parsedPdf.isScanned || (usefulLen < 150 && parsedPdf.numPages > 0))) {
+      console.log(`[PNCP Parser] PDF digitalizado detectado em ${nome} (${parsedPdf.numPages} páginas, ${usefulLen} chars úteis). Acionando leitura visual...`);
       const textoVisual = await parseVisualPdfEscaneadoComIa(buf, nome);
-      if (textoVisual && textoVisual.length >= 150) {
+      if (textoVisual && cleanUsefulText(textoVisual).length >= 150) {
         return textoVisual;
       }
     }
 
-    if (parsedPdf.text.length >= 30) {
+    // Nunca retornar apenas marcadores [Pagina X de Y] vazios como texto valido
+    if (usefulLen >= 120) {
       return parsedPdf.text;
     }
+    return '';
   }
 
   // 2. ZIP ou DOCX
@@ -568,7 +582,7 @@ export async function preencherTextoEditalAutomaticamente(
 
     const hasRealPdfChunk = existingChunks.some((c: any) => !c?.metadata?.structuredFallback);
     const existingMeta = (typeof notice?.metadata === 'object' && notice?.metadata ? notice.metadata : {}) as Record<string, any>;
-    const needsParserUpgrade = Number(existingMeta.parserVersion || 0) < 4;
+    const needsParserUpgrade = Number(existingMeta.parserVersion || 0) < 6;
     if (!fastOnly && existingChunks.length > 0 && hasRealPdfChunk && !needsParserUpgrade && existingMeta.deepReadStatus === 'DONE') {
       return existingChunks.map((c) => c.content).join('\n\n');
     }
@@ -754,7 +768,7 @@ export async function preencherTextoEditalAutomaticamente(
         data: {
           metadata: {
             ...currentMeta,
-            parserVersion: fastOnly ? 0 : 4,
+            parserVersion: fastOnly ? 0 : 6,
             arquivosInventario,
             totalAnexosDisponiveis: arquivos.length,
             totalAnexosLidos: arquivosInventario.filter((a) => a.status === 'EXTRAIDO').length,
