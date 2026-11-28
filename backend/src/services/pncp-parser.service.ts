@@ -192,7 +192,10 @@ async function parsePdfBufferComPaginas(buf: Buffer, fileName: string): Promise<
     const pdfData = await pdfFn(buf, { pagerender });
     const fullText = String(pdfData?.text || '').trim();
     const numPages = Number(pdfData?.numpages || 1);
-    const isScanned = numPages > 0 && fullText.replace(/\[Página \d+ de [^\]]+\]/g, '').trim().length < 150;
+    const pageBlocks = fullText.split(/\[Página \d+ de [^\]]+\]/g).slice(1);
+    const emptyPages = pageBlocks.filter((p) => p.trim().length < 60).length;
+    const cleanLen = fullText.replace(/\[Página \d+ de [^\]]+\]/g, '').trim().length;
+    const isScanned = numPages > 0 && (cleanLen < 150 || (pageBlocks.length > 0 && emptyPages / pageBlocks.length >= 0.4));
 
     return {
       text: fullText,
@@ -218,7 +221,7 @@ async function parseVisualPdfEscaneadoComIa(buf: Buffer, fileName: string): Prom
   try {
     const { GoogleGenerativeAI } = require('@google/generative-ai');
     const genAI = new GoogleGenerativeAI(apiKey);
-    const modelosOcr = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-pro-latest'];
+    const modelosOcr = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
 
     // Envia o PDF como inlineData
     // Limita tamanho para no máximo 15MB de buffer para segurança
@@ -565,8 +568,8 @@ export async function preencherTextoEditalAutomaticamente(
 
     const hasRealPdfChunk = existingChunks.some((c: any) => !c?.metadata?.structuredFallback);
     const existingMeta = (typeof notice?.metadata === 'object' && notice?.metadata ? notice.metadata : {}) as Record<string, any>;
-    const needsParserUpgrade = Number(existingMeta.parserVersion || 0) < 3;
-    if (existingChunks.length > 0 && hasRealPdfChunk && !needsParserUpgrade) {
+    const needsParserUpgrade = Number(existingMeta.parserVersion || 0) < 4;
+    if (!fastOnly && existingChunks.length > 0 && hasRealPdfChunk && !needsParserUpgrade && existingMeta.deepReadStatus === 'DONE') {
       return existingChunks.map((c) => c.content).join('\n\n');
     }
 
@@ -656,6 +659,7 @@ export async function preencherTextoEditalAutomaticamente(
       observacao?: string;
     }> = [];
 
+    const hashesProcessados = new Map<string, string>();
     for (const arq of candidatos) {
       const seq = Number(arq.sequencialDocumento || arq.sequencialArquivo || arq.sequencial || 1);
       const urlArq = `${PNCP_BASE}/orgaos/${cnpj}/compras/${ano}/${sequencial}/arquivos/${seq}`;
@@ -679,8 +683,25 @@ export async function preencherTextoEditalAutomaticamente(
         const docRes = await axios.get(urlArq, { responseType: 'arraybuffer', timeout: reqTimeout });
         let buf: Buffer | null = Buffer.from(docRes.data);
         const tamanhoBytes = buf.length;
+        const fileHash = createHash('sha256').update(buf).digest('hex');
+        if (hashesProcessados.has(fileHash)) {
+          const originalNome = hashesProcessados.get(fileHash);
+          buf = null;
+          arquivosInventario.push({
+            nome: nomeArq,
+            tipo: tipoArq,
+            sequencial: seq,
+            status: 'EXTRAIDO',
+            caracteres: 0,
+            observacao: `Conteúdo idêntico ao arquivo ${originalNome} publicado pelo órgão.`,
+          });
+          continue;
+        }
         const txt = await extrairBufferRecursivo(buf, nomeArq, 0, skipVisualOcr);
         buf = null; // libera referencia do buffer da memoria apos extrair
+        if (txt && txt.length >= 50) {
+          hashesProcessados.set(fileHash, nomeArq);
+        }
 
         if (txt && txt.length >= 50) {
           textosAnexos.push(`=== ANEXO: ${nomeArq} ===\n${txt}`);
@@ -733,7 +754,7 @@ export async function preencherTextoEditalAutomaticamente(
         data: {
           metadata: {
             ...currentMeta,
-            parserVersion: 3,
+            parserVersion: fastOnly ? 0 : 4,
             arquivosInventario,
             totalAnexosDisponiveis: arquivos.length,
             totalAnexosLidos: arquivosInventario.filter((a) => a.status === 'EXTRAIDO').length,

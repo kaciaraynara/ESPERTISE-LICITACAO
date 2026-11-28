@@ -506,7 +506,7 @@ export class NoticesController {
       const companyIdParam = String(req.query.companyId || req.body?.companyId || '').trim() || req.user?.companyId || null;
       const userIdParam = req.user?.id || null;
       const meta = (notice.metadata as Record<string, any>) || {};
-      if (!force && meta.extractedSpecsJson?.explicacaoProfessor && Number(meta.fichaVersion || 0) >= 6 && (meta.deepReadStatus === 'DONE' || meta.deepReadStatus === 'COMPLETO')) {
+      if (!force && meta.extractedSpecsJson?.explicacaoProfessor && Number(meta.fichaVersion || 0) >= 7 && Number(meta.parserVersion || 0) >= 4 && (meta.deepReadStatus === 'DONE' || meta.deepReadStatus === 'COMPLETO')) {
         const cruzamentoEmpresa = await cruzarEditalComEmpresa(
           notice,
           meta.extractedSpecsJson,
@@ -590,6 +590,10 @@ export class NoticesController {
           });
         } catch (bgErr: any) {
           console.error('[NoticesController] Erro na leitura profunda em segundo plano:', bgErr?.message || bgErr);
+          await prisma.procurementNotice.update({
+            where: { id: notice.id },
+            data: { metadata: { ...(meta || {}), deepReadStatus: 'ERROR' } as any },
+          }).catch(() => null);
         }
       })();
 

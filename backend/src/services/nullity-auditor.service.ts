@@ -131,6 +131,105 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
         });
       }
 
+      // 1b. Prova de Conceito (POC) presencial obrigatoria em sistema web/SaaS ou prazo exiguo
+      if (
+        /(?:prova\s+de\s+conceito|poc\b)/i.test(para) &&
+        /(?:presencial|depend[eê]ncias\s+da\s+prefeitura|sede\s+do\s+[oó]rg[aã]o|2[º°]\s*\(segundo\)\s*e\s*o?\s*3[º°]|prazo\s+de\s+at[eé]\s+0?2\s*\(duas\)\s*horas)/i.test(para)
+      ) {
+        registerOnce({
+          id: 'vicio-poc-presencial-exigua',
+          titulo: 'Prova de Conceito (POC) Presencial e com Prazo Exíguo para Sistema Web/SaaS',
+          gravidade: 'ALTO',
+          arquivoOrigem: seg.arquivo,
+          pagina: seg.pagina,
+          clausula,
+          trechoLiteral: quote,
+          fundamentoLegal: 'Art. 5º, Art. 9º, I, "a", e Art. 17, § 3º da Lei nº 14.133/2021',
+          explicacaoSimples:
+            'O edital impõe Prova de Conceito presencial nas dependências do órgão em prazo reduzido (2 a 3 dias úteis / 2 horas para agendamento). Em plataformas web/SaaS, a exigência presencial cria barreira geográfica desproporcional quando a demonstração pode ocorrer por videoconferência gravada em sessão pública.',
+          acaoRecomendada: 'Protocolar Impugnação requerendo a realização da POC por videoconferência gravada ou dilação razoável de prazo.',
+        });
+      }
+
+      // 1c. Vedacao imotivada a participacao de consorcios (Art. 15 da Lei 14.133/2021)
+      if (
+        /(?:pessoas\s+jur[ií]dicas\s+reunidas\s+em\s+cons[oó]rcio|n[aã]o\s+ser[aá]\s+permitida\s+a\s+participa[cç][aã]o\s+de\s+cons[oó]rcio|vedad[oa]\s+a\s+participa[cç][aã]o\s+de\s+cons[oó]rcio)/i.test(para) &&
+        !/(?:justificativa\s+do\s+estudo\s+t[eé]cnico|justifica-se\s+pela|devidamente\s+justificada\s+n[ao])/i.test(para)
+      ) {
+        registerOnce({
+          id: 'vicio-vedacao-consorcio-imotivada',
+          titulo: 'Vedação Genérica e Imotivada à Participação de Consórcios',
+          gravidade: 'ALTO',
+          arquivoOrigem: seg.arquivo,
+          pagina: seg.pagina,
+          clausula,
+          trechoLiteral: quote,
+          fundamentoLegal: 'Art. 15 da Lei nº 14.133/2021',
+          explicacaoSimples:
+            'A Lei nº 14.133/2021 estabelece a admissão de consórcios como regra geral, exigindo justificativa técnica ou econômica expressa no processo para sua vedação. Proibir consórcios sem fundamentação restringe a competitividade em objetos complexos ou multidisciplinares.',
+          acaoRecomendada: 'Solicitar a justificativa técnica nos autos ou impugnar a vedação para permitir formação de consórcio.',
+        });
+      }
+
+      // 1d. Gatilho de inexequibilidade de 25% fora de obras/engenharia ou exigencia de NFs em 2 horas
+      if (
+        /(?:descontos?\s+superiores?\s+a\s+25%|25,01%|inexequibilidade)/i.test(para) &&
+        /(?:notas?\s+fiscais|prazo\s+de\s+at[eé]\s+0?2\s*\(duas\)\s*horas|12\s*\(doze\)\s*meses)/i.test(para)
+      ) {
+        registerOnce({
+          id: 'vicio-inexequibilidade-25-onus',
+          titulo: 'Gatilho de Inexequibilidade de 25% e Exigência de Notas Fiscais em 2 Horas',
+          gravidade: 'ALTO',
+          arquivoOrigem: seg.arquivo,
+          pagina: seg.pagina,
+          clausula,
+          trechoLiteral: quote,
+          fundamentoLegal: 'Art. 59, § 2º e § 4º da Lei nº 14.133/2021 e Súmula nº 262 do TCU',
+          explicacaoSimples:
+            'O patamar de 75% (25% de desconto) da Lei 14.133/2021 é presunção relativa restrita a obras e serviços de engenharia. Aplicá-lo a serviços comuns/TI exigindo notas fiscais dos últimos 12 meses em apenas 2 horas impõe ônus desproporcional ao licitante.',
+          acaoRecomendada: 'Impugnar o prazo exíguo de 2 horas e a aplicação automática do gatilho de 25% para serviços comuns.',
+        });
+      }
+
+      // 1e. Garantia de proposta (1%) exigida junto a proposta inicial antes dos lances
+      if (
+        /(?:garantia\s+(?:de|da)\s+proposta|art\.?\s*58\s+da\s+lei)/i.test(para) &&
+        /(?:proposta\s+inicial|juntamente\s+com\s+o\s+arquivo\s+da\s+proposta)/i.test(para)
+      ) {
+        registerOnce({
+          id: 'vicio-garantia-proposta-inicial',
+          titulo: 'Exigência de Garantia de Proposta (1%) Junto à Proposta Inicial',
+          gravidade: 'MEDIO',
+          arquivoOrigem: seg.arquivo,
+          pagina: seg.pagina,
+          clausula,
+          trechoLiteral: quote,
+          fundamentoLegal: 'Art. 58 da Lei nº 14.133/2021 e sigilo da disputa eletrônica',
+          explicacaoSimples:
+            'A exigência de garantia de proposta antes da fase de lances exige custo financeiro prévio e pode expor dados identificadores (razão social/CNPJ em apólice ou comprovante) na proposta inicial se o portal não segregar o anexo.',
+          acaoRecomendada: 'Confirmar no portal que o anexo de garantia permanece sigiloso até o fim dos lances e avaliar o custo prévio da apólice.',
+        });
+      }
+
+      // 1f. Contradicoes de modelo copiado ("maior lance" em menor preco ou "desclassificacao na habilitacao")
+      if (
+        /(?:crit[eé]rio\s+de\s+julgamento\s+de\s+maior\s+lance|desclassifica[cç][aã]o\s+no\s+momento\s+da\s+habilita[cç][aã]o)/i.test(para)
+      ) {
+        registerOnce({
+          id: 'vicio-contradicao-modelo-edital',
+          titulo: 'Contradição Textual / Cláusula Copiada de Outro Modelo no Edital',
+          gravidade: 'MEDIO',
+          arquivoOrigem: seg.arquivo,
+          pagina: seg.pagina,
+          clausula,
+          trechoLiteral: quote,
+          fundamentoLegal: 'Art. 5º (segurança jurídica e vinculação ao edital) e Art. 64 da Lei nº 14.133/2021',
+          explicacaoSimples:
+            'O edital contém cláusula incompatível com o rito do certame (como menção a critério de "maior lance" ou "desclassificação na habilitação" por dado cadastral). Falhas cadastrais formais devem ser sanadas em diligência, sem afastamento sumário.',
+          acaoRecomendada: 'Registrar pedido de esclarecimento para afastar interpretação restritiva na sessão.',
+        });
+      }
+
       // 2. Restrição geográfica / sede local prévia
       if (
         /(?:possuir\s+sede\s+n[ao]|obrigatoriamente\s+sediad[ao]|escrit[óo]rio\s+local\s+pr[ée]vio|filial\s+no\s+munic[íi]pio\s+para\s+habilita[çc][ãa]o|atestado\s+emitido\s+no\s+estado|registro\s+no\s+conselho\s+regional\s+local\s+antes\s+da\s+contrata[çc][ãa]o)/i.test(para)

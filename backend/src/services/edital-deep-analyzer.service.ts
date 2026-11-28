@@ -238,6 +238,17 @@ export class EditalDeepAnalyzerService {
       modoDisputa: notice?.modoDisputa,
       object: notice?.object,
     });
+    const NAO_EXIGIDO_REAL = emAndamento
+      ? 'Em análise nos documentos oficiais...'
+      : !possuiArquivosReaisLidos
+        ? 'Não verificado (anexos digitalizados sem leitura concluída)'
+        : NAO_EXIGIDO;
+    const NAO_ESPECIFICADO_REAL = emAndamento
+      ? 'Em análise nos documentos oficiais...'
+      : !possuiArquivosReaisLidos
+        ? 'Não verificado (anexos digitalizados sem leitura concluída)'
+        : NAO_ESPECIFICADO;
+
     const disputaRemota = execClass.isRemoteDispute;
     const formatoDisputa: 'ELETRONICA' | 'PRESENCIAL' | 'NAO_ESPECIFICADO' =
       disputaRemota === true ? 'ELETRONICA' : disputaRemota === false ? 'PRESENCIAL' : 'NAO_ESPECIFICADO';
@@ -262,28 +273,28 @@ export class EditalDeepAnalyzerService {
       textoCompleto,
       /(?:prazo\s+(?:máximo\s+)?de\s+entrega|prazo\s+para\s+(?:entrega|fornecimento|início\s+da\s+execução)|entrega\s+deverá\s+ser\s+efetuada\s+em)[^.\n]{0,160}/i,
       140,
-    ) || NAO_ESPECIFICADO;
+    ) || NAO_ESPECIFICADO_REAL;
 
     const localEntregaExtraido = extrairSentencaPorRegex(
       textoCompleto,
       /(?:local\s+de\s+entrega|endereço\s+de\s+entrega|local\s+da\s+execução|deverão\s+ser\s+entregues\s+n[ao])[^.\n]{0,180}/i,
       150,
-    ) || (notice?.municipality && notice?.uf ? `${notice.municipality} - ${notice.uf} (endereço exato não detalhado nos trechos lidos)` : NAO_ESPECIFICADO);
+    ) || (notice?.municipality && notice?.uf ? `${notice.municipality} - ${notice.uf} (endereço exato não detalhado nos trechos lidos)` : NAO_ESPECIFICADO_REAL);
 
     const exigeAmostra = /(?:apresentação\s+de\s+amostra|envio\s+de\s+amostra|prova\s+de\s+conceito|exigência\s+de\s+amostra)/i.test(textoCompleto);
     const detalhesAmostra = exigeAmostra
       ? (extrairSentencaPorRegex(textoCompleto, /(?:amostra|prova\s+de\s+conceito)[^.\n]{0,180}/i, 160) || 'Exigência de amostra citada no edital.')
-      : NAO_EXIGIDO;
+      : NAO_EXIGIDO_REAL;
 
     const exigeCatalogo = /(?:catálogo|prospecto|folder|ficha\s+técnica\s+do\s+fabricante)/i.test(textoCompleto);
     const detalhesCatalogo = exigeCatalogo
       ? (extrairSentencaPorRegex(textoCompleto, /(?:catálogo|prospecto|folder|ficha\s+técnica)[^.\n]{0,160}/i, 140) || 'Exigência de catálogo/ficha técnica citada no edital.')
-      : NAO_EXIGIDO;
+      : NAO_EXIGIDO_REAL;
 
     const exigeVistoria = /(?:vistoria|visita\s+técnica)/i.test(textoCompleto);
     const detalhesVistoria = exigeVistoria
       ? (extrairSentencaPorRegex(textoCompleto, /(?:vistoria|visita\s+técnica)[^.\n]{0,180}/i, 160) || 'Vistoria técnica citada no edital.')
-      : NAO_EXIGIDO;
+      : NAO_EXIGIDO_REAL;
 
     // 4. Extrações Reais de Habilitação por Capítulos e Cláusulas (ZERO lista genérica fixa)
     const capHabJuridica = this.extrairCapituloComReferencia(textoCompleto, [
@@ -327,7 +338,7 @@ export class EditalDeepAnalyzerService {
     if (/(?:registro\s+comercial|requerimento\s+de\s+empresário|mei|ccmei)/i.test(textoCompleto)) docJuridica.push('Registro comercial / Certificado de MEI (se aplicável)');
     if (/(?:cédula\s+de\s+identidade|documento\s+de\s+identidade|procuração)/i.test(textoCompleto)) docJuridica.push('Documento de identificação do representante / procuração');
     if (docJuridica.length === 0 && capHabJuridica) docJuridica.push(capHabJuridica.formatado);
-    if (docJuridica.length === 0) docJuridica.push(possuiArquivosReaisLidos ? 'Remetido ao Termo de Referência / verificar anexos do órgão' : NAO_ESPECIFICADO);
+    if (docJuridica.length === 0) docJuridica.push(possuiArquivosReaisLidos ? 'Remetido ao Termo de Referência / verificar anexos do órgão' : NAO_ESPECIFICADO_REAL);
 
     const docFiscal: string[] = [];
     if (/(?:receita\s+federal|pgfn|tributos\s+federais|conjunta\s+federal)/i.test(textoCompleto)) docFiscal.push('Certidão Conjunta Federal / Dívida Ativa (RFB/PGFN)');
@@ -337,10 +348,10 @@ export class EditalDeepAnalyzerService {
     if (/(?:fazenda\s+municipal|tributos\s+municipais)/i.test(textoCompleto)) docFiscal.push('Regularidade Fiscal Municipal');
     if (/(?:cumprimento\s+do\s+disposto\s+no\s+inciso\s+xxxiii|art\.?\s*7[º°],?\s*xxxiii|menor\s+de\s+18)/i.test(textoCompleto)) docFiscal.push('Declaração de cumprimento ao Art. 7º, XXXIII da CF (não emprego de menor)');
     if (docFiscal.length === 0 && capFiscal) docFiscal.push(capFiscal.formatado);
-    if (docFiscal.length === 0) docFiscal.push(possuiArquivosReaisLidos ? 'Remetido ao Termo de Referência / verificar anexos do órgão' : NAO_ESPECIFICADO);
+    if (docFiscal.length === 0) docFiscal.push(possuiArquivosReaisLidos ? 'Remetido ao Termo de Referência / verificar anexos do órgão' : NAO_ESPECIFICADO_REAL);
 
     // Balanço Patrimonial, Capital/PL e Índices
-    let balancoPatrimonial = NAO_ESPECIFICADO;
+    let balancoPatrimonial = NAO_ESPECIFICADO_REAL;
     if (/(?:dispensad[oa]\s+(?:o|a|de)\s+balanço|art\.?\s*70,?\s*(?:inciso\s*)?iii|entrega\s+imediata[^.\n]{0,60}balanço)/i.test(textoCompleto)) {
       balancoPatrimonial = extrairSentencaPorRegex(textoCompleto, /(?:dispensad[oa][^.\n]{0,80}balanço|balanço[^.\n]{0,80}dispensad[oa])/i, 160) || 'Dispensado conforme regras do edital';
     } else if (/balanço\s+patrimonial/i.test(textoCompleto)) {
@@ -348,7 +359,7 @@ export class EditalDeepAnalyzerService {
     } else if (capEconomica) {
       balancoPatrimonial = capEconomica.formatado;
     } else {
-      balancoPatrimonial = NAO_ESPECIFICADO;
+      balancoPatrimonial = NAO_ESPECIFICADO_REAL;
     }
 
     const capitalOuPl = extrairSentencaPorRegex(
@@ -363,7 +374,7 @@ export class EditalDeepAnalyzerService {
         160,
       ),
       capitalOuPl,
-    ].filter(Boolean).join(' | ') || (capEconomica ? capEconomica.formatado : NAO_ESPECIFICADO);
+    ].filter(Boolean).join(' | ') || (capEconomica ? capEconomica.formatado : NAO_ESPECIFICADO_REAL);
 
     // Atestado Técnico, Percentual e Tempo Mínimo de Experiência
     const atestadoTecnico = extrairSentencaPorRegex(
@@ -372,7 +383,7 @@ export class EditalDeepAnalyzerService {
       220,
     ) || (capTecnica ? capTecnica.formatado : (possuiArquivosReaisLidos
       ? (/habilita[cç][aã]o/i.test(textoCompleto) ? 'Verificar cláusula de qualificação técnica no Termo de Referência (não localizada automaticamente no corpo principal)' : NAO_ESPECIFICADO)
-      : NAO_ESPECIFICADO));
+      : NAO_ESPECIFICADO_REAL));
 
     const matchPercentAtestado = textoCompleto.match(/(?:atestado|capacidade\s+técnica|quantitativo\s+mínimo)[^.\n]{0,100}(\d{1,3}\s*%)/i);
     const limiteAtestadoPercentual = matchPercentAtestado
@@ -389,26 +400,26 @@ export class EditalDeepAnalyzerService {
       textoCompleto,
       /(?:registro\s+(?:ou\s+inscrição\s+)?no\s+(?:crea|cau|cra|crq|crm|coren|crf|cro|conselho\s+regional)|licença\s+sanitária|anvisa|alvará\s+de\s+funcionamento)[^.\n]{0,160}/i,
       140,
-    ) || NAO_ESPECIFICADO;
+    ) || NAO_ESPECIFICADO_REAL;
 
     // 5. Condições Financeiras e Contratuais Reais
     const condicoesPagamento = extrairSentencaPorRegex(
       textoCompleto,
       /(?:prazo\s+de\s+pagamento|pagamento\s+ser[aá]\s+efetuado|liquida[cç][aã]o\s+e\s+pagamento|pagamento\s+ocorrer[aá]\s+em|at[eé]\s+\d+\s*(?:\([^)]+\)\s*)?dias\s*(?:úteis|corridos)?[^.\n]{0,80}(?:nota\s+fiscal|fatura|atesto))[^.\n]{0,180}/i,
       160,
-    ) || (capPagamento ? capPagamento.formatado : NAO_ESPECIFICADO);
+    ) || (capPagamento ? capPagamento.formatado : NAO_ESPECIFICADO_REAL);
 
     const vigenciaContrato = extrairSentencaPorRegex(
       textoCompleto,
       /(?:prazo\s+de\s+vig[eê]ncia|vig[eê]ncia\s+do\s+contrato|vig[eê]ncia\s+da\s+ata|ata\s+de\s+registro\s+de\s+pre[cç]os\s+ter[aá]\s+validade)[^.\n]{0,160}/i,
       140,
-    ) || (capVigencia ? capVigencia.formatado : NAO_ESPECIFICADO);
+    ) || (capVigencia ? capVigencia.formatado : NAO_ESPECIFICADO_REAL);
 
     const criterioReajuste = extrairSentencaPorRegex(
       textoCompleto,
       /(?:reajuste|reajustamento\s+de\s+pre[cç]os)[^.\n]{0,180}(?:ipca|igp-m|inpc|igpm|incc|ipca-e|índice|12\s*\(doze\)\s*meses)[^.\n]{0,80}/i,
       150,
-    ) || (capReajuste ? capReajuste.formatado : NAO_ESPECIFICADO);
+    ) || (capReajuste ? capReajuste.formatado : NAO_ESPECIFICADO_REAL);
 
     const garantiaProposta = extrairSentencaPorRegex(
       textoCompleto,
@@ -423,13 +434,13 @@ export class EditalDeepAnalyzerService {
     const garantiaContratual = [
       garantiaProposta ? `Garantia de Proposta (Caução Art. 58): ${garantiaProposta}` : '',
       garantiaExec ? `Garantia Contratual (Art. 96): ${garantiaExec}` : '',
-    ].filter(Boolean).join(' | ') || NAO_ESPECIFICADO;
+    ].filter(Boolean).join(' | ') || NAO_ESPECIFICADO_REAL;
 
     const multasEPenalidades = extrairSentencaPorRegex(
       textoCompleto,
       /(?:multa\s+(?:morat[oó]ria|compensat[oó]ria)|san[cç][oõ]es\s+administrativas|penalidades)[^.\n]{0,180}/i,
       160,
-    ) || (capSancoes ? capSancoes.formatado : NAO_ESPECIFICADO);
+    ) || (capSancoes ? capSancoes.formatado : NAO_ESPECIFICADO_REAL);
 
     // 6. Benefício ME / EPP
     const exclusivoOuCotaMeEpp = /(?:exclusiv[oa]\s+para\s+(?:me|epp|microempresa)|cota\s+reservada|lei\s+complementar\s+n[º°]?\s*123)/i.test(textoCompleto);
@@ -480,7 +491,7 @@ export class EditalDeepAnalyzerService {
     const objetoPrincipal = notice?.object || notice?.objeto || NAO_ESPECIFICADO;
     const orgao = notice?.buyerName || notice?.orgao || 'Órgão Licitante';
     const valorGlobal = Number(notice?.estimatedValue || 0) || null;
-    const dataAberturaStr = notice?.openingAt ? new Date(notice.openingAt).toLocaleString('pt-BR') : null;
+    const dataSessaoFonte = notice?.closingAt || notice?.openingAt; const dataAberturaStr = dataSessaoFonte ? new Date(dataSessaoFonte).toLocaleString('pt-BR') : null;
 
     const secoes: SecaoResumoExplicado = {
       objetoContratacao: {
@@ -625,8 +636,8 @@ export class EditalDeepAnalyzerService {
       habilitacaoCompleta: {
         juridica: docJuridica,
         fiscalTrabalhista: docFiscal,
-        economicoFinanceira: [balancoPatrimonial, exigenciaIndicesContabeis].filter((x) => x !== NAO_EXIGIDO && x !== NAO_ESPECIFICADO),
-        qualificacaoTecnica: [atestadoTecnico, tempoMinimoExperiencia, registroConselhoOuAlvara].filter((x) => x !== NAO_EXIGIDO && x !== NAO_ESPECIFICADO),
+        economicoFinanceira: [balancoPatrimonial, exigenciaIndicesContabeis].filter((x) => x !== NAO_EXIGIDO && x !== NAO_ESPECIFICADO && x !== NAO_EXIGIDO_REAL && x !== NAO_ESPECIFICADO_REAL),
+        qualificacaoTecnica: [atestadoTecnico, tempoMinimoExperiencia, registroConselhoOuAlvara].filter((x) => x !== NAO_EXIGIDO && x !== NAO_ESPECIFICADO && x !== NAO_EXIGIDO_REAL && x !== NAO_ESPECIFICADO_REAL),
         limiteAtestadoPercentual,
       },
       prazosECondicoes: {
