@@ -453,7 +453,10 @@ export const EditalSelector: React.FC<EditalSelectorProps> = ({
             </p>
             {selectedItem.dataCertame && (
               <p>
-                <strong className="text-slate-800">Data da Sessão:</strong> {selectedItem.dataCertame}
+                <strong className="text-slate-800">Data da Sessão:</strong>{' '}
+                {/^\d{4}-\d{2}-\d{2}/.test(selectedItem.dataCertame)
+                  ? selectedItem.dataCertame.slice(0, 10).split('-').reverse().join('/')
+                  : selectedItem.dataCertame}
               </p>
             )}
             {selectedItem.objeto && (

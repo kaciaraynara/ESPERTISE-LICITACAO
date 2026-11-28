@@ -210,7 +210,10 @@ async function parsePdfBufferComPaginas(buf: Buffer, fileName: string): Promise<
  */
 async function parseVisualPdfEscaneadoComIa(buf: Buffer, fileName: string): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return '';
+  if (!apiKey) {
+    console.warn(`[PNCP Parser] GEMINI_API_KEY ausente no servidor. Leitura visual de documento digitalizado (${fileName}) indisponível.`);
+    return '';
+  }
 
   try {
     const { GoogleGenerativeAI } = require('@google/generative-ai');
@@ -220,7 +223,7 @@ async function parseVisualPdfEscaneadoComIa(buf: Buffer, fileName: string): Prom
     // Envia o PDF como inlineData
     // Limita tamanho para no máximo 15MB de buffer para segurança
     if (buf.length > 15 * 1024 * 1024) {
-      console.warn(`[PNCP Parser] PDF escaneado ${fileName} é maior que 15MB, leitura visual limitada.`);
+      console.warn(`[PNCP Parser] PDF digitalizado ${fileName} é maior que 15MB, leitura visual limitada.`);
       return '';
     }
 
@@ -251,7 +254,12 @@ Se uma página for ilegível, informe "[Página X de ${fileName} - Trecho ilegí
           return visualText;
         }
       } catch (modelErr: any) {
-        console.warn(`[PNCP Parser] OCR modelo ${modelName} falhou em ${fileName}:`, modelErr?.message);
+        const msg = String(modelErr?.message || '');
+        if (/401|403|API_KEY_INVALID|invalid api key|permission denied/i.test(msg)) {
+          console.error(`[PNCP Parser] Erro de autenticação na GEMINI_API_KEY ao processar ${fileName}:`, msg);
+        } else {
+          console.warn(`[PNCP Parser] Leitura visual modelo ${modelName} falhou em ${fileName}:`, msg);
+        }
       }
     }
     return '';
@@ -264,7 +272,12 @@ Se uma página for ilegível, informe "[Página X de ${fileName} - Trecho ilegí
 /**
  * Extrai conteúdo de buffers com suporte a PDF, DOCX, XLSX e descompactação recursiva de ZIP.
  */
-async function extrairBufferRecursivo(buf: Buffer, nome: string, depth = 0): Promise<string> {
+async function extrairBufferRecursivo(
+  buf: Buffer,
+  nome: string,
+  depth = 0,
+  skipVisualOcr = false,
+): Promise<string> {
   if (depth > 2) return '';
   const lower = nome.toLowerCase();
 
@@ -276,9 +289,9 @@ async function extrairBufferRecursivo(buf: Buffer, nome: string, depth = 0): Pro
       return parsedPdf.text;
     }
 
-    // Se tiver páginas mas o leitor normal extraiu menos de 150 caracteres, aciona leitura visual
-    if (parsedPdf.isScanned || (parsedPdf.text.length < 150 && parsedPdf.numPages > 0)) {
-      console.log(`[PNCP Parser] PDF escaneado detectado em ${nome} (${parsedPdf.numPages} páginas). Acionando leitura visual...`);
+    // Se tiver páginas mas o leitor normal extraiu menos de 150 caracteres, aciona leitura visual apenas fora do modo rápido
+    if (!skipVisualOcr && (parsedPdf.isScanned || (parsedPdf.text.length < 150 && parsedPdf.numPages > 0))) {
+      console.log(`[PNCP Parser] PDF digitalizado detectado em ${nome} (${parsedPdf.numPages} páginas). Acionando leitura visual...`);
       const textoVisual = await parseVisualPdfEscaneadoComIa(buf, nome);
       if (textoVisual && textoVisual.length >= 150) {
         return textoVisual;
@@ -472,7 +485,20 @@ export async function obterBufferArquivoOficial(
  * Faz a extração do texto do PDF/ZIP do Edital usando a API do PNCP para baixar todos os anexos.
  * Salva no banco de dados e aciona a ficha técnica profunda.
  */
-export async function preencherTextoEditalAutomaticamente(edital_id: string): Promise<string> {
+export interface PreencherEditalOptions {
+  fastOnly?: boolean;
+  skipVisualOcr?: boolean;
+  maxWaitMs?: number;
+}
+
+export async function preencherTextoEditalAutomaticamente(
+  edital_id: string,
+  options: PreencherEditalOptions = {},
+): Promise<string> {
+  const fastOnly = Boolean(options.fastOnly);
+  const skipVisualOcr = Boolean(options.skipVisualOcr ?? fastOnly);
+  const maxWaitMs = Number(options.maxWaitMs || (fastOnly ? 6500 : 0));
+  const startedAt = Date.now();
   const cleanId = String(edital_id || '').trim();
   if (!cleanId) return '';
 
@@ -636,11 +662,24 @@ export async function preencherTextoEditalAutomaticamente(edital_id: string): Pr
       const nomeArq = String(arq.titulo || arq.nome || 'anexo.pdf');
       const tipoArq = String(arq.tipoDocumentoNome || arq.tipo_documento_nome || 'Documento');
 
+      if (maxWaitMs > 0 && Date.now() - startedAt >= maxWaitMs && textosAnexos.length > 0) {
+        arquivosInventario.push({
+          nome: nomeArq,
+          tipo: tipoArq,
+          sequencial: seq,
+          status: 'SEM_TEXTO',
+          caracteres: 0,
+          observacao: 'Anexo oficial em processamento complementar.',
+        });
+        continue;
+      }
+
       try {
-        const docRes = await axios.get(urlArq, { responseType: 'arraybuffer', timeout: 45000 });
+        const reqTimeout = fastOnly ? 4000 : 45000;
+        const docRes = await axios.get(urlArq, { responseType: 'arraybuffer', timeout: reqTimeout });
         let buf: Buffer | null = Buffer.from(docRes.data);
         const tamanhoBytes = buf.length;
-        const txt = await extrairBufferRecursivo(buf, nomeArq);
+        const txt = await extrairBufferRecursivo(buf, nomeArq, 0, skipVisualOcr);
         buf = null; // libera referencia do buffer da memoria apos extrair
 
         if (txt && txt.length >= 50) {
@@ -648,12 +687,12 @@ export async function preencherTextoEditalAutomaticamente(edital_id: string): Pr
           arquivosInventario.push({ nome: nomeArq, tipo: tipoArq, sequencial: seq, status: 'EXTRAIDO', caracteres: txt.length });
         } else {
           const obs = tamanhoBytes > 15 * 1024 * 1024
-            ? 'PDF digitalizado acima de 15MB (excede limite técnico de OCR visual automático).'
-            : 'Arquivo sem camada de texto legível (ou OCR indisponível).';
+            ? 'Documento digitalizado de grande porte; disponível para consulta direta no anexo oficial.'
+            : 'Documento digitalizado em processamento; anexo oficial disponível para consulta.';
           arquivosInventario.push({ nome: nomeArq, tipo: tipoArq, sequencial: seq, status: 'SEM_TEXTO', caracteres: 0, observacao: obs });
         }
       } catch (downErr: any) {
-        arquivosInventario.push({ nome: nomeArq, tipo: tipoArq, sequencial: seq, status: 'ERRO', caracteres: 0, observacao: downErr?.message });
+        arquivosInventario.push({ nome: nomeArq, tipo: tipoArq, sequencial: seq, status: 'ERRO', caracteres: 0, observacao: 'Anexo oficial disponível para consulta direta no portal.' });
         console.warn(`[PNCP Parser] Falha ao baixar anexo ${nomeArq}:`, downErr.message);
       }
     }
@@ -750,12 +789,14 @@ export async function preencherTextoEditalAutomaticamente(edital_id: string): Pr
       });
     }
 
-    // Atualiza a ficha técnica profunda (EditalDeepAnalyzerService)
-    try {
-      const { EditalDeepAnalyzerService } = require('./edital-deep-analyzer.service');
-      await EditalDeepAnalyzerService.processarEditalPorId(targetNoticeId);
-    } catch (deepErr: any) {
-      console.warn('[PNCP Parser] Falha ao atualizar ficha profunda do edital:', deepErr.message);
+    // Atualiza a ficha técnica profunda apenas fora do modo rápido (o controller coordena o retorno rápido)
+    if (!fastOnly) {
+      try {
+        const { EditalDeepAnalyzerService } = require('./edital-deep-analyzer.service');
+        await EditalDeepAnalyzerService.processarEditalPorId(targetNoticeId, true);
+      } catch (deepErr: any) {
+        console.warn('[PNCP Parser] Falha ao atualizar ficha profunda do edital:', deepErr.message);
+      }
     }
 
     return extractedText;

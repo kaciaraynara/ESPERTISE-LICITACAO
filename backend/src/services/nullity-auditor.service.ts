@@ -504,6 +504,49 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
             'Protocolar Impugnacao ao Edital exigindo a aceitacao de contrato de prestacao de servicos ou declaracao formal de disponibilidade futura do profissional.',
         });
       }
+
+      // 22. Direcionamento de marca/modelo especifico sem clausula "ou equivalente" (Art. 41, I e Sumula 270 TCU)
+      if (
+        !found.has('vicio-direcionamento-marca') &&
+        /(?:\bmodelo\s+[A-Z0-9][A-Za-z0-9-]{2,}|controlador\s+digital\s+[A-Z]{1,4}-?\d{2,4}|refer[eê]ncia\s+[A-Z]{2,}-?\d{2,})/i.test(para) &&
+        !/(?:ou\s+equivalente|ou\s+similar|equivalente\s+ou\s+superior|de\s+qualidade\s+equivalente|apenas\s+como\s+refer[eê]ncia)/i.test(para)
+      ) {
+        registerOnce({
+          id: 'vicio-marca-sem-equivalencia',
+          titulo: 'Indicação de Marca ou Modelo Específico sem Cláusula "ou Equivalente"',
+          gravidade: 'ALTO',
+          arquivoOrigem: seg.arquivo,
+          pagina: seg.pagina,
+          clausula,
+          trechoLiteral: quote,
+          fundamentoLegal: 'Art. 41, inciso I da Lei nº 14.133/2021 e Súmula nº 270 do TCU',
+          explicacaoSimples:
+            'A especificação técnica menciona marca ou modelo determinado sem ressalvar expressamente a expressão "ou equivalente" / "de qualidade igual ou superior". Pela Lei nº 14.133/2021 e Súmula nº 270 do TCU, a indicação de marca só é admitida como referência de qualidade, devendo aceitar produtos equivalentes de outros fabricantes.',
+          acaoRecomendada:
+            'Protocolar Esclarecimento ou Impugnação exigindo a inclusão expressa da expressão "ou equivalente" e a aceitação de modelos compatíveis.',
+        });
+      }
+
+      // 23. Exigencia desproporcional de Balanco Patrimonial em Dispensa ou entrega imediata (Art. 70, III)
+      if (
+        /\bdispensa\b/i.test(textoCompleto) &&
+        /(?:balan[cç]o\s+patrimonial|demonstra[cç][oõ]es\s+cont[aá]beis)[^.]{0,180}(?:2\s*\(?dois\)?\s*(?:[uú]ltimos\s*)?exerc[ií]cios|[ií]ndices?\s+(?:de\s+)?(?:LG|LC|SG|liquidez)|capital\s+(?:social\s+)?m[ií]nimo)/i.test(para)
+      ) {
+        registerOnce({
+          id: 'vicio-balanco-dispensa-desproporcional',
+          titulo: 'Exigência Desproporcional de Balanço Patrimonial em Dispensa de Licitação',
+          gravidade: 'MEDIO',
+          arquivoOrigem: seg.arquivo,
+          pagina: seg.pagina,
+          clausula,
+          trechoLiteral: quote,
+          fundamentoLegal: 'Art. 70, inciso III e Art. 37, XXI da CF/88 (Lei nº 14.133/2021)',
+          explicacaoSimples:
+            'Em contratação por Dispensa de Licitação ou entrega imediata, exige-se Balanço Patrimonial de dois exercícios e índices contábeis rígidos. O Art. 70, inciso III da Lei nº 14.133/2021 autoriza expressamente a dispensa total ou parcial dessa exigência em contratações para entrega imediata ou de menor valor, evitando restrição desnecessária a ME/EPPs.',
+          acaoRecomendada:
+            'Solicitar esclarecimento ou impugnar a exigência requerendo a dispensa do balanço patrimonial nos termos do Art. 70, III da Lei nº 14.133/2021.',
+        });
+      }
     }
   }
 

@@ -499,39 +499,119 @@ export class NoticesController {
       });
 
       if (!notice) {
-        return res.status(404).json({ success: false, message: 'Edital não encontrado para leitura profunda' });
+        return res.status(404).json({ success: false, message: 'Edital não encontrado para leitura dos documentos oficiais.' });
       }
 
       const force = req.query.force === 'true' || req.body?.force === true;
+      const companyIdParam = String(req.query.companyId || req.body?.companyId || '').trim() || req.user?.companyId || null;
+      const userIdParam = req.user?.id || null;
       const meta = (notice.metadata as Record<string, any>) || {};
       if (!force && meta.extractedSpecsJson?.explicacaoProfessor && Number(meta.fichaVersion || 0) >= 6 && (meta.deepReadStatus === 'DONE' || meta.deepReadStatus === 'COMPLETO')) {
+        const cruzamentoEmpresa = await cruzarEditalComEmpresa(
+          notice,
+          meta.extractedSpecsJson,
+          companyIdParam,
+          userIdParam,
+          meta.extractedSpecsJson?.possuiArquivosReaisLidos ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP',
+        ).catch(() => null);
+
         return res.json({
           success: true,
           data: {
             noticeId: notice.id,
             status: 'COMPLETO',
+            statusAprofundamento: 'CONCLUIDO',
+            mensagemUsuario: 'Leitura integral de todos os documentos oficiais concluída.',
+            arquivosInventario: meta.arquivosInventario || [],
+            cruzamentoEmpresa,
             specs: meta.extractedSpecsJson,
           },
         });
       }
 
-      // 1. Extração dos arquivos reais (PDF / DOCX / ZIP) caso ainda não estejam em document_chunks
-      await preencherTextoEditalAutomaticamente(notice.id);
+      if (!force && meta.deepReadStatus === 'PROCESSING' && meta.extractedSpecsJson) {
+        const cruzamentoEmpresa = await cruzarEditalComEmpresa(
+          notice,
+          meta.extractedSpecsJson,
+          companyIdParam,
+          userIdParam,
+          meta.extractedSpecsJson?.possuiArquivosReaisLidos ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP',
+        ).catch(() => null);
 
-      // 2. Análise profunda e estruturada (especificações, riscos, regras de disputa e execução)
-      const ficha = await EditalDeepAnalyzerService.processarEditalPorId(notice.id);
+        return res.json({
+          success: true,
+          data: {
+            noticeId: notice.id,
+            status: 'EM_ANDAMENTO',
+            statusAprofundamento: 'EM_ANDAMENTO',
+            mensagemUsuario: 'Concluindo a leitura completa de todos os anexos e preparando a análise estratégica para sua empresa...',
+            arquivosInventario: meta.arquivosInventario || [],
+            cruzamentoEmpresa,
+            specs: meta.extractedSpecsJson,
+          },
+        });
+      }
+
+      // 1. Etapa Rápida (síncrona, até ~6,5s): baixa e extrai documentos digitais + auditoria investigativa preliminar
+      await preencherTextoEditalAutomaticamente(notice.id, {
+        fastOnly: true,
+        skipVisualOcr: true,
+        maxWaitMs: 6500,
+      });
+
+      const fichaRapida = await EditalDeepAnalyzerService.processarEditalPorId(notice.id, true, {
+        skipAi: true,
+        emAndamento: true,
+      });
+
+      const noticeAtualizado = await prisma.procurementNotice.findUnique({
+        where: { id: notice.id },
+        include: { items: true },
+      }).catch(() => notice);
+      const metaAtualizada = (noticeAtualizado?.metadata as Record<string, any>) || meta;
+      const cruzamentoEmpresa = await cruzarEditalComEmpresa(
+        noticeAtualizado || notice,
+        fichaRapida,
+        companyIdParam,
+        userIdParam,
+        fichaRapida?.possuiArquivosReaisLidos ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP',
+      ).catch(() => null);
+
+      // 2. Etapa Profunda (assíncrona em segundo plano): leitura integral de 100% dos anexos + leitura visual + auditoria definitiva
+      void (async () => {
+        try {
+          await preencherTextoEditalAutomaticamente(notice.id, {
+            fastOnly: false,
+            skipVisualOcr: false,
+          });
+          await EditalDeepAnalyzerService.processarEditalPorId(notice.id, true, {
+            skipAi: false,
+            emAndamento: false,
+          });
+        } catch (bgErr: any) {
+          console.error('[NoticesController] Erro na leitura profunda em segundo plano:', bgErr?.message || bgErr);
+        }
+      })();
 
       return res.json({
         success: true,
         data: {
           noticeId: notice.id,
-          status: ficha ? 'COMPLETO' : 'SEM_ARQUIVOS',
-          specs: ficha,
+          status: 'EM_ANDAMENTO',
+          statusAprofundamento: 'EM_ANDAMENTO',
+          mensagemUsuario:
+            'Concluindo a leitura completa de todos os anexos e preparando a análise estratégica para sua empresa...',
+          arquivosInventario: metaAtualizada.arquivosInventario || [],
+          cruzamentoEmpresa,
+          specs: fichaRapida,
         },
       });
     } catch (error: any) {
       console.error('[NoticesController] Erro na leitura profunda do edital:', error);
-      return res.status(500).json({ success: false, message: error?.message || 'Erro ao processar leitura profunda do edital' });
+      return res.status(500).json({
+        success: false,
+        message: 'Não foi possível concluir a leitura dos documentos oficiais neste momento. Tente novamente em instantes.',
+      });
     }
   }
 }

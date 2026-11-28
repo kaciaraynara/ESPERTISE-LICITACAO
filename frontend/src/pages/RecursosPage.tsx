@@ -426,7 +426,7 @@ export default function RecursosPage() {
             </div>
             <pre className="mt-4 whitespace-pre-wrap rounded-2xl bg-slate-50 p-4 font-sans text-xs leading-relaxed text-slate-700">
               {minutaGerada ||
-                'Preencha os dados do processo ao lado e clique em "Organizar minuta jurídica" para gerar o texto pronto para revisão.'}
+                'Preencha os dados do processo ao lado e clique em "Elaborar Peça Jurídica" para gerar o texto pronto para revisão.'}
             </pre>
           </div>
 

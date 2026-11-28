@@ -338,7 +338,7 @@ export const NulidadesPage: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
-                disabled={!selectedEditalId || uploadingPdf}
+                disabled={uploadingPdf}
                 onClick={() => fileInputRef.current?.click()}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-[#0B192C] hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
               >
@@ -433,7 +433,7 @@ export const NulidadesPage: React.FC = () => {
                     return (
                       <div
                         key={vicio.id || idx}
-                        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3"
+                        className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3"
                       >
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 pb-3">
                           <div className="space-y-1">
@@ -454,7 +454,7 @@ export const NulidadesPage: React.FC = () => {
                           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
                             Trecho literal extraído do documento oficial
                           </span>
-                          <blockquote className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 font-mono text-xs text-slate-800 leading-relaxed">
+                          <blockquote className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 font-mono text-xs text-slate-800 leading-relaxed break-words">
                             &quot;{vicio.trechoLiteral}&quot;
                           </blockquote>
                         </div>
@@ -469,13 +469,13 @@ export const NulidadesPage: React.FC = () => {
                           </p>
                         </div>
 
-                        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                        <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <span className="text-xs text-slate-500">
                             {vicio.acaoRecomendada || 'Avaliar protocolo de impugnação antes do prazo limite.'}
                           </span>
                           <Link
                             to={`/fornecedor/impugnacao?${queryImpug}`}
-                            className="inline-flex items-center gap-2 rounded-xl bg-[#EA580C] hover:bg-orange-600 px-4 py-2 text-xs font-bold text-white transition shadow-xs"
+                            className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#EA580C] hover:bg-orange-600 px-4 py-2 text-xs font-bold text-white transition shadow-xs"
                           >
                             <Gavel className="h-4 w-4" />
                             Gerar Impugnação desta Cláusula

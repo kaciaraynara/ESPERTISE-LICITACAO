@@ -130,14 +130,20 @@ export class DashboardController {
           const in5Days = new Date(now.getTime() + 5 * 24 * 60 * 60 * 1000);
           const in15Days = new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000);
 
-          // 1. Termos de aderência estrita por CNAE e palavras-chave da empresa
+          // 1. Termos de aderência estrita por CNAE e palavras-chave da empresa (sem stopwords genéricas e com variantes acentuadas)
+          const stopDashboard = new Set([
+            'para', 'como', 'mais', 'pelo', 'pela', 'comercio', 'servicos', 'servico',
+            'varejista', 'atacadista', 'fabricacao', 'manutencao', 'geral', 'outros',
+            'outras', 'atividade', 'atividades', 'especificadas', 'especificado',
+            'anteriormente', 'multiplos', 'carteira', 'comercial', 'gerais', 'nacional',
+          ]);
           const cnaeAlvo = company.cnaePrincipal;
           const palavrasEmpresa = Array.isArray(company.palavrasChave) ? company.palavrasChave : [];
           const termosCnae = cnaeAlvo ? expandirTermosCnae(cnaeAlvo) : [];
           const termosKws = cnaeAlvo ? keywordsForCnae(cnaeAlvo) : [];
           const termosBusca = Array.from(new Set([...palavrasEmpresa, ...termosCnae, ...termosKws]))
             .map((t) => String(t).trim())
-            .filter((t) => t.length >= 4);
+            .filter((t) => t.length >= 4 && !stopDashboard.has(t.toLowerCase()));
 
           // Condição rigorosa de data futura (ZERO EDITAL VENCIDO)
           const whereAbertosSegmento: any = {
@@ -292,8 +298,20 @@ export class DashboardController {
             }),
           ]);
 
-          // Formatação dos editais em destaque com detecção do portal real e data futura estrita
-          const oportunidadesDestaque = editaisDestaqueRaw.map((ed: any) => {
+          // Formatação e deduplicação multi-portal dos editais em destaque
+          const seenDestaque = new Set<string>();
+          const oportunidadesDestaque = editaisDestaqueRaw
+            .filter((ed: any) => {
+              const pncpKey = ed.numeroControlePncp ? `pncp:${ed.numeroControlePncp}` : '';
+              const compositeKey = `${String(ed.buyerDocument || ed.buyerName || '').trim().toLowerCase()}::${String(ed.object || '').trim().slice(0, 60).toLowerCase()}::${ed.estimatedValue ?? ''}`;
+              const key = pncpKey || compositeKey;
+              if (seenDestaque.has(key) || seenDestaque.has(compositeKey)) return false;
+              if (pncpKey) seenDestaque.add(pncpKey);
+              seenDestaque.add(compositeKey);
+              return true;
+            })
+            .slice(0, 8)
+            .map((ed: any) => {
             const closeDate = ed.closingAt ? new Date(ed.closingAt) : null;
             const openDate = ed.openingAt ? new Date(ed.openingAt) : null;
             const dataSessao = closeDate && closeDate >= now

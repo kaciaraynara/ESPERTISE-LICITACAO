@@ -1,4 +1,4 @@
-import { evaluateNoticeViability, filtrarAvaliacoesAderentes } from './cnae-compatibility.service';
+import { evaluateNoticeViability, expandSearchTermsWithAccents, filtrarAvaliacoesAderentes } from './cnae-compatibility.service';
 
 describe('cnae-compatibility.service', () => {
   const docsOk = {
@@ -116,5 +116,25 @@ describe('cnae-compatibility.service', () => {
     expect(aderentes[0].bloqueadoPorTermoNegativo).toBe(false);
     expect(foraDoPerfil).toHaveLength(2);
     expect(aderentes.some((a) => a.cnaeCompativel === false || a.bloqueadoPorTermoNegativo === true)).toBe(false);
+  });
+
+  test('expandSearchTermsWithAccents inclui variantes acentuadas e banco nao casa conteiner/geladeira', () => {
+    const expanded = expandSearchTermsWithAccents(['informatica', 'construcao']);
+    expect(expanded).toEqual(expect.arrayContaining(['informatica', 'informática', 'construcao', 'construção']));
+
+    const futuro = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+    const bancoCompany = {
+      cnaePrincipal: '6422-1/00 - Bancos múltiplos, com carteira comercial',
+      cnaesSecundarios: ['6499-9/99 - Outras atividades de serviços financeiros não especificadas anteriormente'],
+      uf: 'DF',
+      porte: 'Demais',
+    };
+    const conteiner = evaluateNoticeViability(
+      { object: 'Aquisição de 1 Contêiner plástico para resíduos sólidos', uf: 'DF', estimatedValue: 5000, closingAt: futuro },
+      bancoCompany,
+      docsOk,
+    );
+    expect(conteiner.cnaeCompativel).toBe(false);
+    expect(conteiner.nivel).toBe('FORA');
   });
 });

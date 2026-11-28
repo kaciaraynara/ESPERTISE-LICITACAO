@@ -1456,6 +1456,19 @@ export default function LicitacoesPage({
                       </a>
                       <button
                         type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          abrirAnaliseCompletaEdital(edital);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-[#081C3A] hover:border-[#0070C0] hover:text-[#0070C0] transition shadow-xs cursor-pointer"
+                        title="Abrir leitura completa e anexos no Leitor de Editais"
+                      >
+                        <FileText className="h-3.5 w-3.5" />
+                        <span>Ler Edital</span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={(e) => handleAlternarSalvar(edital, e)}
                         disabled={salvandoEste}
                         className={`rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer ${
@@ -1519,6 +1532,19 @@ export default function LicitacoesPage({
                         <span className="sr-only">Acessar Edital Oficial no PNCP ↗</span>
                         <ExternalLink className="h-3 w-3" />
                       </a>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          abrirAnaliseCompletaEdital(edital);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-[#081C3A] hover:border-[#0070C0] hover:text-[#0070C0] transition shadow-xs cursor-pointer"
+                        title="Abrir leitura completa e anexos no Leitor de Editais"
+                      >
+                        <FileText className="h-3.5 w-3.5" />
+                        <span>Ler Edital</span>
+                      </button>
 
                       <button
                         type="button"

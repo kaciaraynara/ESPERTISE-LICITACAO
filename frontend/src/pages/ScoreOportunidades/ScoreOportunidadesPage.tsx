@@ -240,6 +240,9 @@ export const ScoreOportunidadesPage: React.FC = () => {
   const [abaAtiva, setAbaAtiva] = useState<'TODOS' | NivelViabilidade>('TODOS');
   const [estadoFiltro, setEstadoFiltro] = useState<string>('TODOS');
   const [filtroApenasRemoto, setFiltroApenasRemoto] = useState(false);
+  const [buscaTexto, setBuscaTexto] = useState('');
+  const [modalidadeFiltro, setModalidadeFiltro] = useState<string>('TODOS');
+  const [ordenarPor, setOrdenarPor] = useState<'score' | 'maior_valor' | 'encerramento'>('score');
   const [lendoEditalId, setLendoEditalId] = useState<string | null>(null);
 
   const [docsStatus, setDocsStatus] = useState<{
@@ -269,7 +272,7 @@ export const ScoreOportunidadesPage: React.FC = () => {
       const resp = await licitacoesApi.avaliarViabilidade({
         companyId,
         uf: ufParam,
-        limit: 120,
+        limit: 400,
         ...(cnaePrincipal ? { cnaePrincipal } : {}),
         ...(secundarios.length > 0 ? { cnaesSecundarios: secundarios } : {}),
         ...(perfilEmpresa.termosBusca.length > 0 ? { palavrasChave: perfilEmpresa.termosBusca } : {}),
@@ -411,8 +414,29 @@ export const ScoreOportunidadesPage: React.FC = () => {
       });
     }
 
+    if (buscaTexto.trim()) {
+      const q = buscaTexto.trim().toLowerCase();
+      base = base.filter(
+        (it) =>
+          it.objetoTexto.toLowerCase().includes(q) ||
+          it.orgaoTexto.toLowerCase().includes(q) ||
+          String(it.edital?.municipio || '').toLowerCase().includes(q),
+      );
+    }
+
+    if (modalidadeFiltro !== 'TODOS') {
+      const mod = modalidadeFiltro.toLowerCase();
+      base = base.filter((it) => String(it.edital?.modalidade || '').toLowerCase().includes(mod));
+    }
+
+    if (ordenarPor === 'maior_valor') {
+      base = [...base].sort((a, b) => (b.valor || 0) - (a.valor || 0));
+    } else if (ordenarPor === 'encerramento') {
+      base = [...base].sort((a, b) => (a.diasRestantes ?? 9999) - (b.diasRestantes ?? 9999));
+    }
+
     return base;
-  }, [abaAtiva, prontos, atencao, fora, filtroApenasRemoto]);
+  }, [abaAtiva, prontos, atencao, fora, filtroApenasRemoto, buscaTexto, modalidadeFiltro, ordenarPor]);
 
   // Trava de Leitura Obrigatória e Geração de Dossiê PDF Timbrado A4
   const handleBaixarDossie = async (item: EditalViabilidade) => {
@@ -819,6 +843,38 @@ export const ScoreOportunidadesPage: React.FC = () => {
           <XCircle className="h-3.5 w-3.5" />
           Fora do Escopo (CNAE) ({fora.length})
         </button>
+      </div>
+
+      {/* BARRA DE FILTROS COMPLEMENTARES (PARIDADE COM O RADAR) */}
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+        <input
+          type="text"
+          value={buscaTexto}
+          onChange={(e) => setBuscaTexto(e.target.value)}
+          placeholder="Buscar por objeto, órgão ou município..."
+          className="sm:col-span-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#081C3A]"
+        />
+        <select
+          value={modalidadeFiltro}
+          onChange={(e) => setModalidadeFiltro(e.target.value)}
+          aria-label="Filtrar por modalidade"
+          className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#081C3A]"
+        >
+          <option value="TODOS">Todas as modalidades</option>
+          <option value="preg">Pregão Eletrônico</option>
+          <option value="dispensa">Dispensa Eletrônica</option>
+          <option value="concorr">Concorrência</option>
+        </select>
+        <select
+          value={ordenarPor}
+          onChange={(e) => setOrdenarPor(e.target.value as 'score' | 'maior_valor' | 'encerramento')}
+          aria-label="Ordenar oportunidades"
+          className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#081C3A]"
+        >
+          <option value="score">Maior Aderência (Score)</option>
+          <option value="maior_valor">Maior Valor Estimado</option>
+          <option value="encerramento">Encerramento Mais Próximo</option>
+        </select>
       </div>
 
       {erro && (

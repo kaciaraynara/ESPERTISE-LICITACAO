@@ -30,7 +30,7 @@ export const PrecificacaoPage: React.FC = () => {
     { chave: 'funcionarios', rotulo: 'Funcionários (salários + encargos)', ajuda: 'Custo real de mão de obra alocada nesta proposta.' },
     { chave: 'viagemEstadias', rotulo: 'Viagem e estadias', ajuda: 'Deslocamento, hospedagem e alimentação.' },
     { chave: 'fabricacao', rotulo: 'Fabricação / produção', ajuda: 'Custo de produzir o item ou executar o serviço.' },
-    { chave: 'manutencaoSoftware', rotulo: 'Infraestrutura, sistemas & ferramentas', ajuda: 'Aluguel, energia, sistemas, licencas e ferramentas operacionais.' },
+    { chave: 'manutencaoSoftware', rotulo: 'Infraestrutura, sistemas & ferramentas', ajuda: 'Aluguel, energia, sistemas, licenças e ferramentas operacionais.' },
     { chave: 'despesasAdministrativas', rotulo: 'Despesas administrativas', ajuda: 'Contabilidade, jurídico, internet, aluguel e afins.' },
   ];
 
@@ -692,9 +692,9 @@ export const PrecificacaoPage: React.FC = () => {
           <div className="bg-amber-50 border border-amber-200 p-5 rounded-2xl flex items-start gap-4">
             <Zap className="text-amber-600 flex-shrink-0 mt-0.5" size={20} />
             <div className="text-xs">
-              <h4 className="font-bold text-amber-900">Parâmetro de Disputa (Sala de Disputa (Planilha de Lances))</h4>
+              <h4 className="font-bold text-amber-900">Parâmetro de Disputa (Sala de Disputa)</h4>
               <p className="text-amber-700 mt-1">
-                Piso de seguranca calculado: <strong>{formatarMoeda(calculo.precoBreakeven)}</strong>.{' '}
+                Piso de segurança calculado: <strong>{formatarMoeda(calculo.precoBreakeven)}</strong>.{' '}
                 <button
                   type="button"
                   onClick={() => {

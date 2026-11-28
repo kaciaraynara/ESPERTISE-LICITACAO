@@ -100,13 +100,19 @@ function expandCnaeFilterTerms(cnaeRaw?: string | null): string[] {
     const mapped = keywordsForCnae(cnae);
     if (mapped.length > 0) return mapped;
   }
+  const stop = new Set([
+    'para', 'como', 'mais', 'pelo', 'pela', 'comercio', 'servicos', 'servico',
+    'varejista', 'atacadista', 'fabricacao', 'manutencao', 'geral', 'outros',
+    'outras', 'atividade', 'atividades', 'especificadas', 'especificado',
+    'anteriormente', 'multiplos', 'carteira', 'comercial', 'gerais', 'nacional',
+  ]);
   return cnae
     .replace(/^\s*\d[\d./\-\s]*/, '')
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .split(/[^a-z0-9]+/)
-    .filter((term) => term.length > 3);
+    .filter((term) => term.length > 3 && !stop.has(term));
 }
 
 function nullableString(value: unknown): string | null {

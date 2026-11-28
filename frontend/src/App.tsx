@@ -364,6 +364,8 @@ export default function App() {
               <Route path={FORNECEDOR_ROUTES.dashboard} element={<DashboardPage />} />
               <Route path={FORNECEDOR_ROUTES.licitacao_detalhe} element={protectFeature('radar_editais', 'Buscar Oportunidades', <LicitacaoDetalhePage />)} />
               <Route path={FORNECEDOR_ROUTES.licitacoes_detalhe_alias} element={protectFeature('radar_editais', 'Buscar Oportunidades', <LicitacaoDetalhePage />)} />
+              <Route path="/fornecedor/licitacoes" element={<Navigate to={FORNECEDOR_ROUTES.radar} replace />} />
+              <Route path="/fornecedor/viabilidade" element={<Navigate to={FORNECEDOR_ROUTES.score_viabilidade} replace />} />
 
               {/* Módulos Operacionais Conectados */}
               <Route path={FORNECEDOR_ROUTES.disputas} element={protectFeature('crm_kanban', 'Gestão de Disputas', <CrmKanbanPage />)} />

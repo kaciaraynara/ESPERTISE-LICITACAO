@@ -39,7 +39,7 @@ export const PcaPage: React.FC = () => {
   const { selectedCompany } = useCompany();
   const [termo, setTermo] = useState('');
   const [uf, setUf] = useState('');
-  const [ano, setAno] = useState<string>('2026');
+  const [ano, setAno] = useState<string>('');
   const [pagina, setPagina] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPaginas, setTotalPaginas] = useState(1);
@@ -122,9 +122,9 @@ export const PcaPage: React.FC = () => {
   const limparFiltros = () => {
     setTermo('');
     setUf('');
-    setAno('2026');
+    setAno('');
     setCnaeFiltroAtivo('');
-    void buscarPcas('', '', 1, false, { uf: '', ano: '2026' });
+    void buscarPcas('', '', 1, false, { uf: '', ano: '' });
   };
 
   const criarAlertaPca = async (item: any, idx: number) => {
@@ -242,7 +242,7 @@ export const PcaPage: React.FC = () => {
           aria-label="Ano do PCA"
           className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#081C3A]"
         >
-          <option value="">Todos os anos (2026–2027)</option>
+          <option value="">Todos os anos disponíveis</option>
           <option value="2026">PCA 2026</option>
           <option value="2027">PCA 2027</option>
           <option value="2025">PCA 2025 (Histórico)</option>

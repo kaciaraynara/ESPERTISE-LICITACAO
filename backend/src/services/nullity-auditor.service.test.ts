@@ -93,4 +93,18 @@ Declaramos para fins de participação no lote único que o profissional possui 
     const vicios = auditEditalNullities(textoIgnorado);
     expect(vicios).toHaveLength(0);
   });
+
+  test('detecta marca ou modelo especifico sem clausula ou equivalente (Art. 41, I e Sumula 270 TCU)', () => {
+    const texto =
+      '=== ANEXO: TR.pdf ===\n[Página 3 de TR.pdf]\n3.1. Fornecimento de Controlador digital TC-900 com sensor de temperatura para câmara fria.';
+    const vicios = auditEditalNullities(texto);
+    expect(vicios.some((v) => v.id === 'vicio-marca-sem-equivalencia')).toBe(true);
+  });
+
+  test('detecta exigencia desproporcional de balanco patrimonial em dispensa (Art. 70, III)', () => {
+    const texto =
+      '=== ANEXO: Edital.pdf ===\n[Página 1 de Edital.pdf]\nAVISO DE DISPENSA ELETRÔNICA Nº 66/2026.\n[Página 5 de TR.pdf]\n8.2. Exige-se balanço patrimonial dos 2 últimos exercícios sociais e índices de LG, LC e SG superiores a 1,0.';
+    const vicios = auditEditalNullities(texto);
+    expect(vicios.some((v) => v.id === 'vicio-balanco-dispensa-desproporcional')).toBe(true);
+  });
 });

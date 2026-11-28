@@ -426,7 +426,7 @@ export default function EmpresaPage() {
 
                 <div className="mt-4 border-t border-brand-blue/20 pt-4">
                   <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-brand-blue mb-2">
-                    Radar automatico vinculado ao CNAE
+                    Radar automático vinculado ao CNAE
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {radarPreview.map((tag) => (
@@ -504,8 +504,8 @@ export default function EmpresaPage() {
             {saving
               ? 'Salvando Empresa...'
               : empresa?.id
-              ? 'Salvar Alterações e Atualizar Radar'
-              : 'Salvar Empresa e Ativar Análise Expertise'}
+                ? 'Salvar Alterações e Atualizar Radar'
+                : 'Salvar Empresa e Ativar Análise Expertise'}
           </button>
         </div>
 

@@ -323,14 +323,14 @@ export const ExpertiseIntelligencePage: React.FC = () => {
             type="text"
             value={processoRef}
             onChange={(e) => setProcessoRef(e.target.value)}
-            placeholder="Certame / Edital (ex: PE 014/2026 - Orgao)"
+            placeholder="Certame / Edital (ex: PE 014/2026 - Órgão)"
             className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#081C3A] md:col-span-2"
           />
           <input
             type="text"
             value={codigoCatmat}
             onChange={(e) => setCodigoCatmat(e.target.value)}
-            placeholder="Codigo CATMAT p/ preco medio (opcional)"
+            placeholder="Código CATMAT p/ preço médio (opcional)"
             className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#081C3A]"
           />
         </div>
@@ -366,7 +366,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
             className="inline-flex items-center gap-2 rounded-xl bg-[#F97316] px-5 py-2.5 text-sm font-bold text-white hover:bg-orange-600 disabled:opacity-50"
           >
             {carregando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-            Executar Cruzamento Probatorio
+            Executar Cruzamento Probatório
           </button>
         </div>
       </div>

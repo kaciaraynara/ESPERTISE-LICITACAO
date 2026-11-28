@@ -120,6 +120,23 @@ const SEGMENT_RULES: SegmentRule[] = [
       'licenca de software',
     ],
   },
+  {
+    id: 'financeiro_bancario',
+    cnaePrefixes: /^(64|65|66)/,
+    cnaeTextTriggers: ['banco', 'bancos', 'bancario', 'financeiro', 'financeira', 'credito', 'seguro', 'previdencia', 'arrecadacao'],
+    positiveTerms: [
+      'bancario', 'servicos bancarios', 'folha de pagamento', 'arrecadacao', 'credito',
+      'emprestimo', 'consignado', 'conta corrente', 'pagamento de servidores',
+      'vale alimentacao', 'vale refeicao', 'cartao corporativo', 'seguro', 'seguros',
+      'previdencia', 'capitalizacao', 'instituicao financeira', 'fidelidade',
+    ],
+    negativeBlockers: [
+      'conteiner', 'container', 'fogao', 'geladeira', 'piso vinilico', 'merenda escolar',
+      'genero alimenticio', 'pavimentacao', 'asfalto', 'terraplenagem', 'medicamento',
+      'seringa', 'web site', 'website', 'software', 'carteira escolar', 'carteiras escolares',
+      'mudas', 'plantas ornamentais', 'refeicoes', 'self-service',
+    ],
+  },
 ];
 
 const STOPWORDS = new Set([
@@ -127,7 +144,64 @@ const STOPWORDS = new Set([
   'varejista', 'atacadista', 'fabricacao', 'manutencao', 'geral', 'outros',
   'outras', 'atividade', 'atividades', 'empresa', 'ltda', 'eireli', 'cnpj',
   'artigos', 'produtos', 'materiais', 'equipamentos', 'fornecimento', 'aquisicao',
+  'especificadas', 'especificado', 'anteriormente', 'multiplos', 'carteira',
+  'comercial', 'gerais', 'nacional', 'brasil',
 ]);
+
+const ACCENT_QUERY_VARIANTS: Record<string, string[]> = {
+  informatica: ['informatica', 'informática'],
+  construcao: ['construcao', 'construção'],
+  manutencao: ['manutencao', 'manutenção'],
+  refeicao: ['refeicao', 'refeição'],
+  refeicoes: ['refeicoes', 'refeições'],
+  alimentacao: ['alimentacao', 'alimentação'],
+  alimenticio: ['alimenticio', 'alimentício'],
+  alimenticios: ['alimenticios', 'alimentícios'],
+  saude: ['saude', 'saúde'],
+  educacao: ['educacao', 'educação'],
+  vestuario: ['vestuario', 'vestuário'],
+  calcado: ['calcado', 'calçado'],
+  calcados: ['calcados', 'calçados'],
+  confeccao: ['confeccao', 'confecção'],
+  veiculo: ['veiculo', 'veículo'],
+  veiculos: ['veiculos', 'veículos'],
+  mobiliario: ['mobiliario', 'mobiliário'],
+  eletronico: ['eletronico', 'eletrônico'],
+  eletrica: ['eletrica', 'elétrica'],
+  hidraulica: ['hidraulica', 'hidráulica'],
+  quimico: ['quimico', 'químico'],
+  farmacia: ['farmacia', 'farmácia'],
+  odontologico: ['odontologico', 'odontológico'],
+  cirurgico: ['cirurgico', 'cirúrgico'],
+  bancario: ['bancario', 'bancário'],
+  credito: ['credito', 'crédito'],
+  arrecadacao: ['arrecadacao', 'arrecadação'],
+  previdencia: ['previdencia', 'previdência'],
+  cartao: ['cartao', 'cartão'],
+  licenca: ['licenca', 'licença'],
+  instalacao: ['instalacao', 'instalação'],
+  edificacao: ['edificacao', 'edificação'],
+  pavimentacao: ['pavimentacao', 'pavimentação'],
+  impermeabilizacao: ['impermeabilizacao', 'impermeabilização'],
+  tecnologia: ['tecnologia'],
+  computador: ['computador'],
+  software: ['software'],
+};
+
+export function expandSearchTermsWithAccents(terms: string[]): string[] {
+  const out = new Set<string>();
+  for (const t of terms) {
+    const clean = String(t || '').trim();
+    if (clean.length < 3) continue;
+    out.add(clean);
+    const norm = normalizeText(clean);
+    const variants = ACCENT_QUERY_VARIANTS[norm];
+    if (variants) {
+      variants.forEach((v) => out.add(v));
+    }
+  }
+  return Array.from(out);
+}
 
 export function normalizeText(value: string | null | undefined): string {
   return String(value || '')

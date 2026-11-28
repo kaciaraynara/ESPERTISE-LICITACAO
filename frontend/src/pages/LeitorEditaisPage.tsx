@@ -628,7 +628,7 @@ export const LeitorEditaisPage: React.FC = () => {
                   {cruzamentoEmpresa.totalPendentes > 0 && (
                     <div className="pt-2 border-t border-slate-100">
                       <Link
-                        to="/fornecedor/documentos"
+                        to="/fornecedor/cofre"
                         className="text-xs font-bold text-[#EA580C] hover:underline inline-block"
                       >
                         Regularizar documentos no cofre →

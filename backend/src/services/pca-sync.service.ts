@@ -470,9 +470,14 @@ export async function queryPcaFromDb(filtros: {
   }
 
   const nowMs = Date.now();
-  const items = rows.map((r: any) => {
+  const seenPca = new Set<string>();
+  const items: any[] = [];
+  for (const r of rows as any[]) {
+    const dedupKey = `${String(r.buyerName || '').trim().toLowerCase()}::${String(r.pncpId || '').trim()}::${String(r.description || '').trim().toLowerCase()}`;
+    if (seenPca.has(dedupKey)) continue;
+    seenPca.add(dedupKey);
     const tatica = classificarJanelaTaticaPca(r.desiredDate, nowMs);
-    return {
+    items.push({
       id: r.id,
       idPcaPncp: r.pncpId,
       anoPca: r.year,
@@ -490,8 +495,8 @@ export async function queryPcaFromDb(filtros: {
       linkPcaPncp: r.linkPcaPncp || `https://pncp.gov.br/app/pca?ano=${r.year}`,
       dataPublicacao: r.publishedAt ? new Date(r.publishedAt).toISOString() : null,
       dataAtualizacao: r.updatedAt ? new Date(r.updatedAt).toISOString() : null,
-    };
-  });
+    });
+  }
 
   return {
     items,

@@ -6,6 +6,7 @@ import { prisma } from '../database/prisma';
 import {
   buildCompanyCnaeTerms,
   evaluateNoticeViability,
+  expandSearchTermsWithAccents,
   filtrarAvaliacoesAderentes,
 } from '../services/cnae-compatibility.service';
 const __radarFastCache = new Map<string, { ts: number; body: any }>();
@@ -374,7 +375,7 @@ export class LicitacoesController {
       const ufParam = typeof body.uf === 'string' && body.uf.trim() && body.uf !== 'TODOS'
         ? body.uf.trim().toUpperCase()
         : null;
-      const limit = Math.min(200, Math.max(20, Number(body.limit) || 120));
+      const limit = Math.min(600, Math.max(50, Number(body.limit) || 400));
 
       const company = await prisma.company.findFirst({
         where: requestedCompanyId
@@ -433,10 +434,10 @@ export class LicitacoesController {
 
       const now = new Date();
       const termsInfo = buildCompanyCnaeTerms(companyProfile);
-      const searchTerms = termsInfo.positiveTerms.slice(0, 8);
+      const searchTerms = expandSearchTermsWithAccents(termsInfo.positiveTerms).slice(0, 40);
 
       const baseWhere: any = {
-        closingAt: { gt: now },
+        OR: [{ closingAt: { gt: now } }, { closingAt: null }],
         ...(ufParam ? { uf: ufParam } : {}),
       };
 
@@ -446,9 +447,10 @@ export class LicitacoesController {
               ...baseWhere,
               AND: [
                 {
-                  OR: searchTerms.map((t) => ({
-                    object: { contains: t, mode: 'insensitive' as const },
-                  })),
+                  OR: searchTerms.flatMap((t) => [
+                    { object: { contains: t, mode: 'insensitive' as const } },
+                    { items: { some: { description: { contains: t, mode: 'insensitive' as const } } } },
+                  ]),
                 },
               ],
             },

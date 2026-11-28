@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { EditalSelector, EditalOption } from '@components/EditalSelector';
 import KanbanImpugnacao from '@components/juridico/KanbanImpugnacao';
 import { streamAiChat } from '@/services/aiStream.service';
+import { noticesApi } from '@/services/api';
 import { ChatMessage } from '@/components/ChatMessage';
 import { useCompany } from '@/contexts/CompanyContext';
 import {
@@ -111,6 +112,43 @@ Estrutura Obrigatória:
   const handleSelectEdital = (ed: EditalOption) => {
     setEditalSelecionado(ed);
   };
+
+  useEffect(() => {
+    if (!urlEditalId || editalSelecionado) return;
+    let active = true;
+    noticesApi
+      .getBasicSummary(urlEditalId)
+      .then((res) => {
+        if (!active) return;
+        const d = res?.data?.data || res?.data;
+        if (d) {
+          setEditalSelecionado({
+            id: String(d.id || urlEditalId),
+            numeroEdital: String(d.noticeNumber || d.numeroControlePncp || d.externalId || urlEditalId),
+            numeroControlePNCP: d.numeroControlePncp,
+            orgao: String(d.buyerName || d.orgao || 'Órgão Licitante'),
+            modalidade: String(d.modality || 'Pregão Eletrônico'),
+            objeto: d.object || d.objeto,
+            valorEstimado: d.estimatedValue ? Number(d.estimatedValue) : undefined,
+            fonte: 'salvo',
+          });
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setEditalSelecionado({
+            id: urlEditalId,
+            numeroEdital: urlEditalId,
+            orgao: 'Órgão Licitante',
+            modalidade: 'Pregão Eletrônico',
+            fonte: 'padrao',
+          });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [urlEditalId, editalSelecionado]);
 
   useEffect(() => {
     if (urlEditalId && editalSelecionado && !autoTriggeredRef.current && !analisando) {
