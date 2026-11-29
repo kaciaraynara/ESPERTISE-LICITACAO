@@ -139,7 +139,7 @@ export const LeitorEditaisPage: React.FC = () => {
   const [sourceMode, setSourceMode] = useState<'PDF_ANEXO_REAL' | 'PDF_ESCANEADO_SEM_TEXTO' | 'APENAS_METADADOS_PNCP' | null>(null);
   const [arquivosOficiais, setArquivosOficiais] = useState<ArquivoOficial[]>([]);
   const [arquivosInventario, setArquivosInventario] = useState<Array<{ nome: string; tipo: string; status: string; observacao?: string }>>([]);
-  const arquivosParaConferencia = (Array.isArray(arquivosInventario) ? arquivosInventario : []).filter(
+  const arquivosParaConferencia = (Array.isArray(arquivosOficiais) && arquivosOficiais.length > 0 ? arquivosOficiais : (Array.isArray(arquivosInventario) ? arquivosInventario : [])).filter(
     (a: any) => a?.urlDownload || a?.url || a?.nome || a?.titulo,
   );
 
@@ -149,7 +149,7 @@ export const LeitorEditaisPage: React.FC = () => {
       const primeiro = arquivosParaConferencia.find((a: any) => a?.urlDownload || a?.url) as any;
       if (primeiro) setAnexoLadoUrl(primeiro.urlDownload || primeiro.url);
     }
-  }, [ladoALado, anexoLadoUrl, arquivosInventario]);
+  }, [ladoALado, anexoLadoUrl, arquivosOficiais, arquivosInventario]);
 
   useEffect(() => {
     if (!ladoALado || !anexoLadoUrl) return;
@@ -201,6 +201,8 @@ export const LeitorEditaisPage: React.FC = () => {
       setSourceMode(null);
       setArquivosOficiais([]);
       setArquivosInventario([]);
+      setAnexoLadoUrl('');
+      setAnexoBlobUrl(null);
       setAuditoria(null);
       setStatusAprofundamento(null);
       setMensagemAprofundamento('');
