@@ -943,6 +943,65 @@ export const LeitorEditaisPage: React.FC = () => {
                       </Link>
                     </div>
 
+                    {fichaSpecs?.analisePrincipiologica && (
+                      <div className="space-y-2.5">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                          Fluxograma Investigativo Obrigatório (Lei nº 14.133/2021)
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {(['atestadoCapacidadeTecnica', 'garantiaCaucao', 'formalismoERestricoes', 'crivoPrincipios14133'] as const).map((chave) => {
+                            const bloco = (fichaSpecs as any).analisePrincipiologica?.[chave];
+                            if (!bloco) return null;
+                            const cor = bloco.statusConformidade === 'IRREGULAR'
+                              ? 'border-rose-200 bg-rose-50/50'
+                              : bloco.statusConformidade === 'ALERTA'
+                                ? 'border-amber-200 bg-amber-50/50'
+                                : 'border-emerald-200 bg-emerald-50/40';
+                            const badge = bloco.statusConformidade === 'IRREGULAR'
+                              ? 'bg-rose-100 text-rose-800'
+                              : bloco.statusConformidade === 'ALERTA'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-emerald-100 text-emerald-800';
+                            return (
+                              <div key={chave} className={`rounded-xl border p-3.5 space-y-2 text-xs ${cor}`}>
+                                <div className="flex items-start justify-between gap-2">
+                                  <strong className="text-[#0B192C] leading-snug">{bloco.titulo}</strong>
+                                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 ${badge}`}>
+                                    {bloco.statusConformidade}
+                                  </span>
+                                </div>
+                                <div>
+                                  <span className="font-semibold text-slate-700">O que exige: </span>
+                                  <span className="text-slate-800">{bloco.oQueExige}</span>
+                                </div>
+                                <div>
+                                  <span className="font-semibold text-slate-700">Valor / Limite: </span>
+                                  <span className="text-slate-800">{bloco.valorOuLimite}</span>
+                                </div>
+                                <div>
+                                  <span className="font-semibold text-slate-700">Por quê (Justificativa): </span>
+                                  <span className="text-slate-800">{bloco.porQueJustificativa}</span>
+                                </div>
+                                {Array.isArray(bloco.principiosAfetados) && bloco.principiosAfetados.length > 0 && (
+                                  <div className="flex flex-wrap gap-1">
+                                    {bloco.principiosAfetados.map((p: string, i: number) => (
+                                      <span key={i} className="rounded bg-white/80 border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-700">
+                                        {p}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                                <blockquote className="rounded-lg border border-slate-200 bg-white p-2 font-mono text-[11px] text-slate-700 break-words">
+                                  "{bloco.trechoLiteral}"
+                                </blockquote>
+                                <div className="text-[11px] text-slate-500">Fonte: {bloco.referenciaFonte}</div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
                     {auditoria && Array.isArray(auditoria.apontamentos) && auditoria.apontamentos.length > 0 ? (
                       <div className="space-y-3">
                         {auditoria.apontamentos.map((ap, idx) => (

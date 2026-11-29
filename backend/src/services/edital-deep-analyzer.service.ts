@@ -106,6 +106,25 @@ export interface TrechosLiteraisCapitulos {
   pagamentoEContrato: string | null;
 }
 
+export interface BlocoAnalisePrincipiologica {
+  titulo: string;
+  oQueExige: string;
+  valorOuLimite: string;
+  porQueJustificativa: string;
+  justificativaAusente: boolean;
+  statusConformidade: 'CONFORME' | 'ALERTA' | 'IRREGULAR';
+  principiosAfetados: string[];
+  trechoLiteral: string;
+  referenciaFonte: string;
+}
+
+export interface AnalisePrincipiologicaCompleta {
+  atestadoCapacidadeTecnica: BlocoAnalisePrincipiologica;
+  garantiaCaucao: BlocoAnalisePrincipiologica;
+  formalismoERestricoes: BlocoAnalisePrincipiologica;
+  crivoPrincipios14133: BlocoAnalisePrincipiologica;
+}
+
 export interface ExtractedSpecsFicha {
   resumoExplicado: string;
   explicacaoProfessor: ExplicacaoProfessorCompleta;
@@ -153,6 +172,7 @@ export interface ExtractedSpecsFicha {
     explicacaoSimples?: string;
     acaoRecomendada?: string;
   }>;
+  analisePrincipiologica?: AnalisePrincipiologicaCompleta;
   auditoria: AuditoriaEditalResultado;
 }
 
@@ -766,6 +786,93 @@ export class EditalDeepAnalyzerService {
   /**
    * Refina extração utilizando IA estritamente aterrada no texto real do PDF (se GEMINI_API_KEY presente)
    */
+  private static construirAnalisePrincipiologicaDeterministica(
+    ficha: ExtractedSpecsFicha,
+    textoReal: string,
+  ): AnalisePrincipiologicaCompleta {
+    const apontamentos = ficha.auditoria?.apontamentos || [];
+    const findVicio = (rx: RegExp) => apontamentos.find((a) => rx.test(`${a.id} ${a.titulo} ${a.trechoLiteral}`));
+
+    const atestadoTxt = ficha.secoes?.documentosExigidosHabilitacao?.atestadoTecnico || 'Não especificado nos arquivos analisados';
+    const limitePct = ficha.secoes?.documentosExigidosHabilitacao?.limiteAtestadoPercentual || 'Não especificado';
+    const vicioAtestado = findVicio(/atestado|capacidade|t[eé]cnic|marca|cons[oó]rcio/i);
+    const trechoAtestado = extrairSentencaPorRegex(textoReal, /(?:atestado|capacidade\s+t[eé]cnica|qualifica[çc][aã]o\s+t[eé]cnica)[^.]{10,220}/i)
+      || vicioAtestado?.trechoLiteral
+      || 'Sem exigência restritiva localizada ou não especificado nos anexos.';
+
+    const garantiaTxt = ficha.secoes?.financeiroEContrato?.garantiaContratual || 'Não especificado nos arquivos analisados';
+    const vicioGarantia = findVicio(/garantia|cau[çc][aã]o|proposta|inexequibilidade/i);
+    const trechoGarantia = extrairSentencaPorRegex(textoReal, /(?:garantia\s+da\s+proposta|garantia\s+contratual|cau[çc][aã]o|seguro-garantia)[^.]{10,220}/i)
+      || vicioGarantia?.trechoLiteral
+      || 'Sem cláusula de caução/garantia localizada nos documentos analisados.';
+
+    const vicioFormal = findVicio(/poc|presencial|formalismo|prazo|vistoria|marca|inexequibilidade|cons[oó]rcio/i);
+    const trechoFormal = vicioFormal?.trechoLiteral
+      || extrairSentencaPorRegex(textoReal, /(?:prova\s+de\s+conceito|vistoria|reconhecimento\s+de\s+firma|autentica[çc][aã]o|dilig[êe]ncia)[^.]{10,220}/i)
+      || 'Nenhuma exigência de formalismo excessivo detectada na leitura automática.';
+
+    const hasJustificativaEtp = /(?:justificativa|estudo\s+t[eé]cnico\s+preliminar|etp|parcela\s+de\s+maior\s+relev[âa]ncia)[^.]{10,200}/i.test(textoReal);
+    const totalVicios = apontamentos.length;
+    const graves = apontamentos.filter((a) => a.gravidade === 'ALTO').length;
+
+    return {
+      atestadoCapacidadeTecnica: {
+        titulo: 'Atestado e Capacidade Técnica (Art. 67)',
+        oQueExige: atestadoTxt,
+        valorOuLimite: limitePct,
+        porQueJustificativa: hasJustificativaEtp
+          ? 'O órgão menciona justificativa técnica no ETP/TR; conferir se está restrita às parcelas de maior relevância (até 50%).'
+          : 'Não foi localizada motivação técnica expressa no ETP/TR justificando exigências ou quantitativos acima do mínimo.',
+        justificativaAusente: !hasJustificativaEtp,
+        statusConformidade: vicioAtestado ? (vicioAtestado.gravidade === 'ALTO' ? 'IRREGULAR' : 'ALERTA') : 'CONFORME',
+        principiosAfetados: vicioAtestado ? ['Competitividade', 'Proporcionalidade', 'Isonomia'] : ['Competitividade', 'Eficiência'],
+        trechoLiteral: trechoAtestado,
+        referenciaFonte: vicioAtestado ? `${vicioAtestado.arquivoOrigem} | Pág. ${vicioAtestado.pagina}` : 'Edital / TR',
+      },
+      garantiaCaucao: {
+        titulo: 'Garantia e Caução (Arts. 58 e 96 a 98)',
+        oQueExige: garantiaTxt,
+        valorOuLimite: vicioGarantia ? 'Verificar limite legal (1% proposta / 5% contrato)' : garantiaTxt,
+        porQueJustificativa: vicioGarantia
+          ? 'Há exigência de garantia/caução ou ônus financeiro com potencial restrição ou sem motivação de risco no ETP.'
+          : 'Sem cobrança abusiva de caução prévia ou restrição de modalidade (caução, seguro-garantia ou fiança).',
+        justificativaAusente: Boolean(vicioGarantia),
+        statusConformidade: vicioGarantia ? (vicioGarantia.gravidade === 'ALTO' ? 'IRREGULAR' : 'ALERTA') : 'CONFORME',
+        principiosAfetados: vicioGarantia ? ['Razoabilidade', 'Competitividade', 'Proporcionalidade'] : ['Segurança Jurídica', 'Economicidade'],
+        trechoLiteral: trechoGarantia,
+        referenciaFonte: vicioGarantia ? `${vicioGarantia.arquivoOrigem} | Pág. ${vicioGarantia.pagina}` : 'Edital / Minuta',
+      },
+      formalismoERestricoes: {
+        titulo: 'Formalismo Excessivo e Restrições (Arts. 9º e 64)',
+        oQueExige: vicioFormal ? vicioFormal.titulo : 'Sem exigências burocráticas excessivas identificadas',
+        valorOuLimite: vicioFormal ? (vicioFormal.gravidade === 'ALTO' ? 'Restrição grave' : 'Ponto de atenção') : 'Dentro do formalismo moderado',
+        porQueJustificativa: vicioFormal
+          ? (vicioFormal.explicacaoSimples || 'Exigência cria barreira desproporcional sem ganho real para o interesse público.')
+          : 'Regras de habilitação e disputa compatíveis com saneamento/diligência do Art. 64.',
+        justificativaAusente: Boolean(vicioFormal),
+        statusConformidade: vicioFormal ? (vicioFormal.gravidade === 'ALTO' ? 'IRREGULAR' : 'ALERTA') : 'CONFORME',
+        principiosAfetados: vicioFormal ? ['Razoabilidade', 'Competitividade', 'Eficiência'] : ['Eficiência', 'Formalismo Moderado'],
+        trechoLiteral: trechoFormal,
+        referenciaFonte: vicioFormal ? `${vicioFormal.arquivoOrigem} | Pág. ${vicioFormal.pagina}` : 'Edital / Anexos',
+      },
+      crivoPrincipios14133: {
+        titulo: 'Crivo dos Princípios da Lei nº 14.133/2021 (Art. 5º)',
+        oQueExige: totalVicios > 0
+          ? `${totalVicios} ponto(s) crítico(s) detectado(s) (${graves} de gravidade ALTA)`
+          : 'Nenhuma violação principiológica detectada nos documentos analisados',
+        valorOuLimite: graves > 0 ? 'Risco de nulidade / impugnação recomendada' : totalVicios > 0 ? 'Atenção / pedido de esclarecimento' : 'Apto para disputa',
+        porQueJustificativa: totalVicios > 0
+          ? 'Cláusulas identificadas ferem ou tensionam igualdade, impessoalidade, competitividade, razoabilidade, proporcionalidade ou eficiência.'
+          : 'Exigências proporcionais ao objeto, preservando isonomia e ampla concorrência.',
+        justificativaAusente: totalVicios > 0,
+        statusConformidade: graves > 0 ? 'IRREGULAR' : totalVicios > 0 ? 'ALERTA' : 'CONFORME',
+        principiosAfetados: ['Igualdade', 'Impessoalidade', 'Competitividade', 'Razoabilidade', 'Proporcionalidade', 'Eficiência'],
+        trechoLiteral: apontamentos[0]?.trechoLiteral || 'Análise principiológica integral concluída sobre os anexos lidos.',
+        referenciaFonte: apontamentos[0] ? `${apontamentos[0].arquivoOrigem} | Pág. ${apontamentos[0].pagina}` : 'Todos os anexos lidos',
+      },
+    };
+  }
+
   private static async refinarExtracaoComIaReal(
     fichaBase: ExtractedSpecsFicha,
     textoReal: string,
@@ -775,6 +882,7 @@ export class EditalDeepAnalyzerService {
       console.warn('[EditalDeepAnalyzer] GEMINI_API_KEY ausente no servidor: mantendo extração determinística e auditoria de nulidades.');
       return fichaBase;
     }
+    fichaBase.analisePrincipiologica = this.construirAnalisePrincipiologicaDeterministica(fichaBase, textoReal);
     if (!fichaBase.possuiArquivosReaisLidos || textoReal.trim().length < 250) {
       return fichaBase;
     }
@@ -825,6 +933,12 @@ Retorne exatamente este JSON:
   "bloco5EntregaPagamentoVigenciaPenalidades": { "resumoDidatico": "Prazo/local de entrega ou execução remota, condições de pagamento, vigência do contrato/ata, índice de reajuste e multas", "referenciaFonte": "Arquivo | Pág. | Item" },
   "bloco6BeneficiosMeEppEstrategia": { "resumoDidatico": "Exclusividade até R$ 80 mil, cota reservada 25%, empate ficto e regularização tardia da LC 123/2006", "referenciaFonte": "Arquivo | Pág. | Item" },
   "bloco7PontosCriticosEFormalismo": { "resumoDidatico": "O que pode inabilitar na prática, cláusulas restritivas com trecho literal e abertura para diligência pelo Art. 64 e Acórdão 1.211/2021-TCU", "referenciaFonte": "Arquivo | Pág. | Item" },
+  "analisePrincipiologica": {
+    "atestadoCapacidadeTecnica": { "oQueExige": "string", "valorOuLimite": "string", "porQueJustificativa": "Qual justificativa técnica consta no ETP/TR para essa exigência (ou informe se está ausente)", "justificativaAusente": false, "statusConformidade": "CONFORME | ALERTA | IRREGULAR", "principiosAfetados": ["Competitividade", "Proporcionalidade"], "trechoLiteral": "string", "referenciaFonte": "Arquivo | Pág. | Item" },
+    "garantiaCaucao": { "oQueExige": "Garantia da proposta (Art. 58) e/ou contratual (Art. 96-98)", "valorOuLimite": "Percentual ou valor exato", "porQueJustificativa": "Por que exige e se permite escolha de modalidade (caução, seguro, fiança)", "justificativaAusente": false, "statusConformidade": "CONFORME | ALERTA | IRREGULAR", "principiosAfetados": ["Razoabilidade", "Competitividade"], "trechoLiteral": "string", "referenciaFonte": "Arquivo | Pág. | Item" },
+    "formalismoERestricoes": { "oQueExige": "Exigências formais, prazos exíguos, POC presencial, vistoria ou vedação a consórcio", "valorOuLimite": "Impacto prático na disputa", "porQueJustificativa": "Se há motivação legítima ou excesso de formalismo (Art. 9º e Art. 64)", "justificativaAusente": false, "statusConformidade": "CONFORME | ALERTA | IRREGULAR", "principiosAfetados": ["Eficiência", "Razoabilidade"], "trechoLiteral": "string", "referenciaFonte": "Arquivo | Pág. | Item" },
+    "crivoPrincipios14133": { "oQueExige": "Síntese do cumprimento dos princípios da Lei 14.133/2021 (Art. 5º)", "valorOuLimite": "Veredito objetivo", "porQueJustificativa": "Avaliação sobre igualdade, impessoalidade, competitividade, razoabilidade, proporcionalidade e eficiência", "justificativaAusente": false, "statusConformidade": "CONFORME | ALERTA | IRREGULAR", "principiosAfetados": ["Igualdade", "Impessoalidade", "Competitividade", "Razoabilidade", "Proporcionalidade", "Eficiência"], "trechoLiteral": "string", "referenciaFonte": "Arquivo | Pág. | Item" }
+  },
   "parecerExecutivoCompleto": "Resumo explicativo completo para o licitante cobrindo os 7 pontos acima com clareza"
 }
 
@@ -852,6 +966,9 @@ ${blocoTexto}`;
 
         const rawJson = String(result?.response?.text?.() || '').trim();
         const parte = JSON.parse(rawJson);
+        if (parte?.analisePrincipiologica && typeof parte.analisePrincipiologica === 'object') {
+          parsed.analisePrincipiologica = { ...(parsed.analisePrincipiologica || {}), ...parte.analisePrincipiologica };
+        }
         for (const [k, v] of Object.entries(parte || {})) {
           if (typeof v === 'string' && v.trim().length > 3 && !v.includes('Não especificado')) {
             parsed[k] = parsed[k] && !String(parsed[k]).includes(v.trim()) ? `${parsed[k]} | ${v.trim()}` : v.trim();
@@ -920,6 +1037,29 @@ ${blocoTexto}`;
       mergeBloco('bloco5EntregaPagamentoVigenciaPenalidades');
       mergeBloco('bloco6BeneficiosMeEppEstrategia');
       mergeBloco('bloco7PontosCriticosEFormalismo');
+      if (parsed.analisePrincipiologica && fichaBase.analisePrincipiologica) {
+        const mergePrincipio = (key: keyof AnalisePrincipiologicaCompleta) => {
+          const src = parsed.analisePrincipiologica?.[key];
+          const dst = fichaBase.analisePrincipiologica?.[key];
+          if (src && dst && typeof src.oQueExige === 'string' && src.oQueExige.trim().length > 5 && !src.oQueExige.includes('Não especificado')) {
+            fichaBase.analisePrincipiologica![key] = {
+              titulo: dst.titulo,
+              oQueExige: src.oQueExige.trim(),
+              valorOuLimite: typeof src.valorOuLimite === 'string' && src.valorOuLimite.trim() ? src.valorOuLimite.trim() : dst.valorOuLimite,
+              porQueJustificativa: typeof src.porQueJustificativa === 'string' && src.porQueJustificativa.trim() ? src.porQueJustificativa.trim() : dst.porQueJustificativa,
+              justificativaAusente: typeof src.justificativaAusente === 'boolean' ? src.justificativaAusente : dst.justificativaAusente,
+              statusConformidade: ['CONFORME', 'ALERTA', 'IRREGULAR'].includes(src.statusConformidade) ? src.statusConformidade : dst.statusConformidade,
+              principiosAfetados: Array.isArray(src.principiosAfetados) && src.principiosAfetados.length > 0 ? src.principiosAfetados : dst.principiosAfetados,
+              trechoLiteral: typeof src.trechoLiteral === 'string' && src.trechoLiteral.trim().length > 8 ? src.trechoLiteral.trim() : dst.trechoLiteral,
+              referenciaFonte: typeof src.referenciaFonte === 'string' && src.referenciaFonte.trim() ? src.referenciaFonte.trim() : dst.referenciaFonte,
+            };
+          }
+        };
+        mergePrincipio('atestadoCapacidadeTecnica');
+        mergePrincipio('garantiaCaucao');
+        mergePrincipio('formalismoERestricoes');
+        mergePrincipio('crivoPrincipios14133');
+      }
 
       // Sincroniza prazosECondicoes
       fichaBase.prazosECondicoes.prazoEntregaOuExecucao = fichaBase.secoes.condicoesEntregaExecucao.prazoEntrega;
@@ -962,7 +1102,7 @@ ${blocoTexto}`;
     if (!notice) return null;
 
     const existingMeta = (typeof notice.metadata === 'object' && notice.metadata ? notice.metadata : {}) as Record<string, any>;
-    if (!force && existingMeta.deepReadStatus === 'DONE' && Number(existingMeta.fichaVersion || 0) >= 7 && existingMeta.extractedSpecsJson?.explicacaoProfessor) {
+    if (!force && existingMeta.deepReadStatus === 'DONE' && Number(existingMeta.fichaVersion || 0) >= 7 && existingMeta.extractedSpecsJson?.explicacaoProfessor && existingMeta.extractedSpecsJson?.analisePrincipiologica) {
       return existingMeta.extractedSpecsJson as ExtractedSpecsFicha;
     }
 
