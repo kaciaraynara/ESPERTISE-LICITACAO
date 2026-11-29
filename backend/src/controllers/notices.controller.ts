@@ -518,16 +518,31 @@ export class NoticesController {
           meta.extractedSpecsJson?.possuiArquivosReaisLidos ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP',
         ).catch(() => null);
 
+        const specsDone = meta.extractedSpecsJson;
+        const temPdfReal = Boolean(specsDone?.possuiArquivosReaisLidos);
+        const auditoriaDone = specsDone?.auditoria || {
+          status: (specsDone?.pontosDeAtencaoERiscos?.length || 0) > 0 ? 'IRREGULARIDADE_DETECTADA' : 'CONFORME',
+          mensagem: (specsDone?.pontosDeAtencaoERiscos?.length || 0) > 0
+            ? `Detectados ${specsDone.pontosDeAtencaoERiscos.length} ponto(s) de atenção.`
+            : temPdfReal
+              ? 'Nenhuma cláusula restritiva encontrada nos arquivos analisados.'
+              : 'Auditoria de cláusulas pendente: apenas os dados básicos do portal foram publicados.',
+          totalVicios: specsDone?.pontosDeAtencaoERiscos?.length || 0,
+          apontamentos: specsDone?.pontosDeAtencaoERiscos || [],
+        };
+
         return res.json({
           success: true,
           data: {
             noticeId: notice.id,
             status: 'COMPLETO',
             statusAprofundamento: 'CONCLUIDO',
+            sourceMode: temPdfReal ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP',
             mensagemUsuario: 'Leitura integral de todos os documentos oficiais concluída.',
             arquivosInventario: meta.arquivosInventario || [],
             cruzamentoEmpresa,
-            specs: meta.extractedSpecsJson,
+            auditoriaDeterministica: auditoriaDone,
+            specs: specsDone,
           },
         });
       }
@@ -549,9 +564,11 @@ export class NoticesController {
             noticeId: notice.id,
             status: 'EM_ANDAMENTO',
             statusAprofundamento: 'EM_ANDAMENTO',
+            sourceMode: meta.extractedSpecsJson?.possuiArquivosReaisLidos ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP',
             mensagemUsuario: 'Concluindo a leitura completa de todos os anexos e preparando a análise estratégica para sua empresa...',
             arquivosInventario: meta.arquivosInventario || [],
             cruzamentoEmpresa,
+            auditoriaDeterministica: meta.extractedSpecsJson?.auditoria || null,
             specs: meta.extractedSpecsJson,
           },
         });
@@ -624,10 +641,12 @@ export class NoticesController {
           noticeId: notice.id,
           status: 'EM_ANDAMENTO',
           statusAprofundamento: 'EM_ANDAMENTO',
+          sourceMode: fichaRapida?.possuiArquivosReaisLidos ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP',
           mensagemUsuario:
             'Concluindo a leitura completa de todos os anexos e preparando a análise estratégica para sua empresa...',
           arquivosInventario: metaAtualizada.arquivosInventario || [],
           cruzamentoEmpresa,
+          auditoriaDeterministica: fichaRapida?.auditoria || null,
           specs: fichaRapida,
         },
       });

@@ -215,8 +215,16 @@ export const LeitorEditaisPage: React.FC = () => {
           const dd = deepRes.value.data.data;
           if (dd.specs) {
             fetchedSpecs = dd.specs;
-            if (dd.specs.auditoria) fetchedAuditoria = dd.specs.auditoria;
-            if (dd.specs.possuiArquivosReaisLidos) fetchedSourceMode = 'PDF_ANEXO_REAL';
+            if (dd.auditoriaDeterministica) {
+              fetchedAuditoria = dd.auditoriaDeterministica;
+            } else if (dd.specs.auditoria) {
+              fetchedAuditoria = dd.specs.auditoria;
+            }
+            if (dd.specs.possuiArquivosReaisLidos || dd.sourceMode === 'PDF_ANEXO_REAL') {
+              fetchedSourceMode = 'PDF_ANEXO_REAL';
+            }
+          } else if (dd.auditoriaDeterministica) {
+            fetchedAuditoria = dd.auditoriaDeterministica;
           }
           if (dd.cruzamentoEmpresa) {
             setCruzamentoEmpresa(dd.cruzamentoEmpresa);
@@ -251,8 +259,16 @@ export const LeitorEditaisPage: React.FC = () => {
                 if (!active || !pd) return;
                 if (pd.specs) {
                   setFichaSpecs(pd.specs);
-                  if (pd.specs.auditoria) setAuditoria(pd.specs.auditoria);
-                  if (pd.specs.possuiArquivosReaisLidos) setSourceMode('PDF_ANEXO_REAL');
+                  if (pd.auditoriaDeterministica) {
+                    setAuditoria(pd.auditoriaDeterministica);
+                  } else if (pd.specs.auditoria) {
+                    setAuditoria(pd.specs.auditoria);
+                  }
+                  if (pd.specs.possuiArquivosReaisLidos || pd.sourceMode === 'PDF_ANEXO_REAL') {
+                    setSourceMode('PDF_ANEXO_REAL');
+                  }
+                } else if (pd.auditoriaDeterministica) {
+                  setAuditoria(pd.auditoriaDeterministica);
                 }
                 if (pd.cruzamentoEmpresa) setCruzamentoEmpresa(pd.cruzamentoEmpresa);
                 if (Array.isArray(pd.arquivosInventario)) setArquivosInventario(pd.arquivosInventario);
@@ -414,7 +430,11 @@ export const LeitorEditaisPage: React.FC = () => {
 
   const secoes = fichaSpecs?.secoes;
   const textoLimpo = (v?: string | null, fallback = 'Não especificado nos arquivos analisados.') => {
-    if (!v) return fichaSpecs ? fallback : 'Carregando análise completa dos documentos oficiais...';
+    if (!v || !String(v).trim()) {
+      return !fichaSpecs || statusAprofundamento === 'EM_ANDAMENTO'
+        ? 'Analisando os documentos oficiais do certame...'
+        : fallback;
+    }
     return String(v)
       .replace(/\$\s*\\ge\s*\$/g, '≥')
       .replace(/\$\s*\\le\s*\$/g, '≤')
@@ -745,6 +765,15 @@ export const LeitorEditaisPage: React.FC = () => {
                 {/* 1. VISÃO GERAL E OBJETO */}
                 {abaDossie === 'visao' && (
                   <div className="space-y-6">
+                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                      <div className="font-bold text-[#0B192C]">Em linguagem simples</div>
+                      <p className="text-slate-700 leading-relaxed">
+                        {textoLimpo(
+                          fichaSpecs?.explicacaoProfessor?.bloco1ObjetoPratico?.resumoDidatico ||
+                          'Aqui você confere exatamente o que o órgão público quer comprar ou contratar, o valor estimado e o resumo prático de todos os documentos oficiais do certame.'
+                        )}
+                      </p>
+                    </div>
                     <div className="space-y-1.5">
                       <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                         Objeto da Contratação
@@ -935,6 +964,14 @@ export const LeitorEditaisPage: React.FC = () => {
                 {/* 1B. AUDITORIA INVESTIGATIVA E NULIDADES */}
                 {abaDossie === 'auditoria' && (
                   <div className="space-y-4 text-xs sm:text-sm">
+                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                      <div className="font-bold text-[#0B192C]">Em linguagem simples</div>
+                      <p className="text-slate-700 leading-relaxed">
+                        {auditoria?.totalVicios
+                          ? `Encontramos ${auditoria.totalVicios} ponto(s) que merecem sua atenção antes da disputa. Você pode usar as provas literais abaixo para pedir esclarecimento ou impugnar exigências abusivas dentro do prazo legal.`
+                          : 'Analisamos todas as regras do edital à luz da Lei nº 14.133/2021 para identificar exigências exageradas, restrições à concorrência ou falhas formais que possam ser questionadas.'}
+                      </p>
+                    </div>
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                       <div>
                         <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -1067,6 +1104,15 @@ export const LeitorEditaisPage: React.FC = () => {
                 {/* 2. DISPUTA E PRAZOS */}
                 {abaDossie === 'disputa' && (
                   <div className="space-y-6">
+                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                      <div className="font-bold text-[#0B192C]">Em linguagem simples</div>
+                      <p className="text-slate-700 leading-relaxed">
+                        {textoLimpo(
+                          fichaSpecs?.explicacaoProfessor?.bloco2DisputaEPrazos?.resumoDidatico ||
+                          'Fique atento ao portal onde ocorrerá o pregão, ao horário de abertura da sessão pública (sempre no horário de Brasília) e à data-limite para protocolar dúvidas ou impugnações (até 3 dias úteis antes da sessão).'
+                        )}
+                      </p>
+                    </div>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                       <div className="space-y-1">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
@@ -1132,6 +1178,14 @@ export const LeitorEditaisPage: React.FC = () => {
                 {/* 3. ITENS E QUANTIDADES */}
                 {abaDossie === 'itens' && (
                   <div className="space-y-3">
+                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                      <div className="font-bold text-[#0B192C]">Em linguagem simples</div>
+                      <p className="text-slate-700 leading-relaxed">
+                        {itens.length > 0
+                          ? `Confira abaixo os ${itens.length} item(ns) com unidade, quantidade e preço máximo estimado pelo órgão. Use esses números como referência para montar sua planilha de custos sem vender no prejuízo.`
+                          : 'Quando o órgão publica a planilha detalhada no portal oficial ou nos anexos, todos os itens, quantidades e valores de referência aparecem listados aqui.'}
+                      </p>
+                    </div>
                     {itens.length > 0 ? (
                       <>
                         {/* CARDS PARA CELULAR (< sm) */}
@@ -1214,12 +1268,21 @@ export const LeitorEditaisPage: React.FC = () => {
                 {/* 4. ENTREGA E EXECUÇÃO */}
                 {abaDossie === 'entrega' && (
                   <div className="divide-y divide-slate-100 text-xs space-y-4">
+                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                      <div className="font-bold text-[#0B192C]">Em linguagem simples</div>
+                      <p className="text-slate-700 leading-relaxed">
+                        {textoLimpo(
+                          fichaSpecs?.explicacaoProfessor?.bloco5EntregaPagamentoVigenciaPenalidades?.resumoDidatico ||
+                          'Verifique o prazo e o local onde o produto ou serviço deve ser entregue, além de possíveis exigências de amostra, catálogo ou vistoria prévia antes de formar seu preço.'
+                        )}
+                      </p>
+                    </div>
                     <div className="pb-4 space-y-1">
                       <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                         Prazo de Entrega / Início da Execução
                       </h3>
                       <p className="text-slate-800">
-                        {secoes?.condicoesEntregaExecucao?.prazoEntrega || 'Não especificado nos arquivos analisados.'}
+                        {textoLimpo(secoes?.condicoesEntregaExecucao?.prazoEntrega)}
                       </p>
                     </div>
 
@@ -1228,7 +1291,7 @@ export const LeitorEditaisPage: React.FC = () => {
                         Local de Entrega ou Execução
                       </h3>
                       <p className="text-slate-800">
-                        {secoes?.condicoesEntregaExecucao?.localEntrega || 'Não especificado nos arquivos analisados.'}
+                        {textoLimpo(secoes?.condicoesEntregaExecucao?.localEntrega)}
                       </p>
                     </div>
 
@@ -1237,7 +1300,7 @@ export const LeitorEditaisPage: React.FC = () => {
                         Vistoria Técnica
                       </h3>
                       <p className="text-slate-800">
-                        {secoes?.condicoesEntregaExecucao?.detalhesVistoria || 'Não exigido nos arquivos analisados.'}
+                        {textoLimpo(secoes?.condicoesEntregaExecucao?.detalhesVistoria, 'Não exigido nos arquivos analisados.')}
                       </p>
                     </div>
 
@@ -1247,11 +1310,11 @@ export const LeitorEditaisPage: React.FC = () => {
                       </h3>
                       <p className="text-slate-800">
                         <strong>Amostra:</strong>{' '}
-                        {secoes?.condicoesEntregaExecucao?.detalhesAmostra || 'Não exigido nos arquivos analisados.'}
+                        {textoLimpo(secoes?.condicoesEntregaExecucao?.detalhesAmostra, 'Não exigido nos arquivos analisados.')}
                       </p>
                       <p className="text-slate-800">
                         <strong>Catálogo / Ficha Técnica:</strong>{' '}
-                        {secoes?.condicoesEntregaExecucao?.detalhesCatalogo || 'Não exigido nos arquivos analisados.'}
+                        {textoLimpo(secoes?.condicoesEntregaExecucao?.detalhesCatalogo, 'Não exigido nos arquivos analisados.')}
                       </p>
                     </div>
 
@@ -1319,11 +1382,11 @@ export const LeitorEditaisPage: React.FC = () => {
                       </h3>
                       <p className="text-slate-800">
                         <strong>Balanço Patrimonial:</strong>{' '}
-                        {secoes?.documentosExigidosHabilitacao?.balancoPatrimonial || 'Não especificado nos arquivos analisados'}
+                        {textoLimpo(secoes?.documentosExigidosHabilitacao?.balancoPatrimonial)}
                       </p>
                       <p className="text-slate-800">
                         <strong>Índices Contábeis:</strong>{' '}
-                        {secoes?.documentosExigidosHabilitacao?.exigenciaIndicesContabeis || 'Não especificado nos arquivos analisados'}
+                        {textoLimpo(secoes?.documentosExigidosHabilitacao?.exigenciaIndicesContabeis)}
                       </p>
                     </div>
 
@@ -1333,19 +1396,19 @@ export const LeitorEditaisPage: React.FC = () => {
                       </h3>
                       <p className="text-slate-800">
                         <strong>Atestado de Capacidade Técnica:</strong>{' '}
-                        {secoes?.documentosExigidosHabilitacao?.atestadoTecnico || 'Não exigido nos arquivos analisados'}
+                        {textoLimpo(secoes?.documentosExigidosHabilitacao?.atestadoTecnico, 'Não exigido nos arquivos analisados')}
                       </p>
                       <p className="text-slate-800">
                         <strong>Percentual Mínimo:</strong>{' '}
-                        {secoes?.documentosExigidosHabilitacao?.limiteAtestadoPercentual || 'Não especificado'}
+                        {textoLimpo(secoes?.documentosExigidosHabilitacao?.limiteAtestadoPercentual)}
                       </p>
                       <p className="text-slate-800">
                         <strong>Tempo Mínimo de Experiência:</strong>{' '}
-                        {secoes?.documentosExigidosHabilitacao?.tempoMinimoExperiencia || 'Não exige tempo mínimo de experiência'}
+                        {textoLimpo(secoes?.documentosExigidosHabilitacao?.tempoMinimoExperiencia, 'Não exige tempo mínimo de experiência')}
                       </p>
                       <p className="text-slate-800">
                         <strong>Registro em Conselho / Alvará:</strong>{' '}
-                        {secoes?.documentosExigidosHabilitacao?.registroConselhoOuAlvara || 'Não exigido nos arquivos analisados'}
+                        {textoLimpo(secoes?.documentosExigidosHabilitacao?.registroConselhoOuAlvara, 'Não exigido nos arquivos analisados')}
                       </p>
                     </div>
 
@@ -1375,10 +1438,12 @@ export const LeitorEditaisPage: React.FC = () => {
                         </div>
                       )}
 
-                    {(selectedEditalData?.metadata?.faltamAnexosTecnicos ||
-                      /remetido ao termo|não especificado|verificar cláusula/i.test(
-                        `${secoes?.documentosExigidosHabilitacao?.atestadoTecnico || ''} ${secoes?.documentosExigidosHabilitacao?.balancoPatrimonial || ''}`,
-                      )) && (
+                    {!fichaSpecs?.possuiArquivosReaisLidos &&
+                      statusAprofundamento !== 'EM_ANDAMENTO' &&
+                      (selectedEditalData?.metadata?.faltamAnexosTecnicos ||
+                        /remetido ao termo|não especificado|verificar cláusula/i.test(
+                          `${secoes?.documentosExigidosHabilitacao?.atestadoTecnico || ''} ${secoes?.documentosExigidosHabilitacao?.balancoPatrimonial || ''}`,
+                        )) && (
                         <div className="mt-4 p-3.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900 space-y-1">
                           <p className="font-bold">Lacuna detectada nos arquivos publicados pelo órgão</p>
                           <p>
@@ -1406,7 +1471,7 @@ export const LeitorEditaisPage: React.FC = () => {
                         Prazo e Condições de Pagamento
                       </h3>
                       <p className="text-slate-800">
-                        {secoes?.financeiroEContrato?.condicoesPagamento || 'Não especificado nos arquivos analisados.'}
+                        {textoLimpo(secoes?.financeiroEContrato?.condicoesPagamento)}
                       </p>
                     </div>
 
@@ -1415,7 +1480,7 @@ export const LeitorEditaisPage: React.FC = () => {
                         Vigência do Contrato / Ata de Registro
                       </h3>
                       <p className="text-slate-800">
-                        {secoes?.financeiroEContrato?.vigenciaContrato || 'Não especificado nos arquivos analisados.'}
+                        {textoLimpo(secoes?.financeiroEContrato?.vigenciaContrato)}
                       </p>
                     </div>
 

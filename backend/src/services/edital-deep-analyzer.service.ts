@@ -180,13 +180,86 @@ export interface ExtractedSpecsFicha {
 const NAO_ESPECIFICADO = 'Não especificado nos arquivos analisados';
 const NAO_EXIGIDO = 'Não exigido nos arquivos analisados';
 
+function limparFormatacaoTexto(texto: string): string {
+  return String(texto || '')
+    .replace(/\[P[áa]gina\s+\d+\s+de\s+[^\]]+\]/gi, ' ')
+    .replace(/\$\s*\\ge\s*\$/g, '≥')
+    .replace(/\$\s*\\le\s*\$/g, '≤')
+    .replace(/\*\*/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function extrairSentencaPorRegex(texto: string, regex: RegExp, maxLen = 240): string | null {
   const m = texto.match(regex);
   if (!m || m.index === undefined) return null;
-  const start = Math.max(0, m.index - 15);
-  const end = Math.min(texto.length, m.index + m[0].length + maxLen);
-  const slice = texto.slice(start, end).replace(/\[Página \d+ de [^\]]+\]/g, '').replace(/\s+/g, ' ').trim();
+  let start = Math.max(0, m.index - 15);
+  if (start > 0 && !/\s/.test(texto[start - 1])) {
+    const nextSpace = texto.indexOf(' ', start);
+    if (nextSpace !== -1 && nextSpace < m.index) start = nextSpace + 1;
+  }
+  let end = Math.min(texto.length, m.index + m[0].length + maxLen);
+  if (end < texto.length && !/\s/.test(texto[end])) {
+    const lastSpace = texto.lastIndexOf(' ', end);
+    if (lastSpace > m.index + m[0].length) end = lastSpace;
+  }
+  const slice = limparFormatacaoTexto(texto.slice(start, end));
   return slice.length >= 10 ? slice : null;
+}
+
+function extrairGarantiaSeparada(
+  texto: string,
+  tipo: 'PROPOSTA' | 'CONTRATUAL',
+): { texto: string | null; exige: boolean; contradicao: boolean } {
+  const rx =
+    tipo === 'PROPOSTA'
+      ? /(?:garantia\s+(?:de|da)\s+proposta|cau[cç][aã]o\s+de\s+proposta|art\.?\s*58)[^.\n]{0,200}/gi
+      : /(?:garantia\s+(?:de\s+execu[cç][aã]o\s+)?contratual|garantia\s+de\s+execu[cç][aã]o|garantia\s+do\s+contrato|art\.?\s*9[678])[^.\n]{0,200}/gi;
+
+  const matches = [...texto.matchAll(rx)];
+  if (matches.length === 0) return { texto: null, exige: false, contradicao: false };
+
+  const rxDispensa = /(?:n[aã]o\s+ser[aá]\s+exigid[oa]|fica\s+dispensad[oa]|dispensa-?se|isent[oa]\s+de\s+garantia|sem\s+exig[eê]ncia\s+de\s+garantia)/i;
+  const rxExigencia = /(?:ser[aá]\s+exigid[oa]|dever[aá]\s+(?:apresentar|prestar|recolher)|exige-?se|no\s+valor\s+de|correspondente\s+a|\d+(?:[.,]\d+)?\s*%|cau[cç][aã]o\s+em\s+dinheiro|seguro-?garantia|fian[cç]a\s+banc[aá]ria)/i;
+
+  let melhorExigencia: string | null = null;
+  let melhorDispensa: string | null = null;
+
+  for (const m of matches) {
+    if (m.index === undefined) continue;
+    let start = Math.max(0, m.index - 15);
+    if (start > 0 && !/\s/.test(texto[start - 1])) {
+      const ns = texto.indexOf(' ', start);
+      if (ns !== -1 && ns < m.index) start = ns + 1;
+    }
+    let end = Math.min(texto.length, m.index + m[0].length + 120);
+    if (end < texto.length && !/\s/.test(texto[end])) {
+      const ls = texto.lastIndexOf(' ', end);
+      if (ls > m.index + m[0].length) end = ls;
+    }
+    const trecho = limparFormatacaoTexto(texto.slice(start, end));
+    if (trecho.length < 15) continue;
+
+    if (rxDispensa.test(trecho)) {
+      if (!melhorDispensa) melhorDispensa = trecho;
+    } else if (rxExigencia.test(trecho)) {
+      if (!melhorExigencia) melhorExigencia = trecho;
+    } else if (!melhorExigencia && !melhorDispensa) {
+      melhorExigencia = trecho;
+    }
+  }
+
+  if (melhorExigencia) {
+    const contradicao = Boolean(melhorDispensa);
+    const sufixo = contradicao
+      ? ' (Atenção: há cláusula em outro anexo dispensando esta mesma garantia — contradição detectada, recomendamos pedido de esclarecimento.)'
+      : '';
+    return { texto: `${melhorExigencia}${sufixo}`, exige: true, contradicao };
+  }
+  if (melhorDispensa) {
+    return { texto: `Dispensada expressamente: ${melhorDispensa}`, exige: false, contradicao: false };
+  }
+  return { texto: null, exige: false, contradicao: false };
 }
 
 /**
@@ -442,20 +515,11 @@ export class EditalDeepAnalyzerService {
       150,
     ) || (capReajuste ? capReajuste.formatado : NAO_ESPECIFICADO_REAL);
 
-    const garantiaProposta = extrairSentencaPorRegex(
-      textoCompleto,
-      new RegExp('(?:garantia\\s+(?:de|da)\\s+proposta|cau[cç][aã]o\\s+de\\s+proposta|art\\.?\\s*58)[^.\\n]{0,180}', 'i'),
-      160,
-    );
-    const garantiaExec = extrairSentencaPorRegex(
-      textoCompleto,
-      new RegExp('(?:garantia\\s+contratual|garantia\\s+de\\s+execu[cç][aã]o|art\\.?\\s*96)[^.\\n]{0,160}', 'i'),
-      150,
-    );
-    const garantiaContratual = [
-      garantiaProposta ? `Garantia de Proposta (Caução Art. 58): ${garantiaProposta}` : '',
-      garantiaExec ? `Garantia Contratual (Art. 96): ${garantiaExec}` : '',
-    ].filter(Boolean).join(' | ') || NAO_ESPECIFICADO_REAL;
+    const garPropRes = extrairGarantiaSeparada(textoCompleto, 'PROPOSTA');
+    const garExecRes = extrairGarantiaSeparada(textoCompleto, 'CONTRATUAL');
+    const garantiaProposta = garPropRes.texto;
+    const garantiaExec = garExecRes.texto;
+    const garantiaContratual = garantiaExec || NAO_ESPECIFICADO_REAL;
 
     const multasEPenalidades = extrairSentencaPorRegex(
       textoCompleto,
@@ -522,7 +586,7 @@ export class EditalDeepAnalyzerService {
     const sanitizarCampo = (val: string) =>
       (!possuiArquivosReaisLidos || emAndamento) && (val === NAO_ESPECIFICADO || val === NAO_EXIGIDO)
         ? fallbackCampoTexto
-        : val;
+        : limparFormatacaoTexto(val);
 
     const secoes: SecaoResumoExplicado = {
       objetoContratacao: {
@@ -654,7 +718,7 @@ export class EditalDeepAnalyzerService {
       `5. ENTREGA, PAGAMENTO E CONTRATO: ${explicacaoProfessor.bloco5EntregaPagamentoVigenciaPenalidades.resumoDidatico}`,
     ].join('\n\n');
 
-    return {
+    const fichaDet: ExtractedSpecsFicha = {
       resumoExplicado,
       explicacaoProfessor,
       trechosLiterais,
@@ -783,6 +847,9 @@ export class EditalDeepAnalyzerService {
       })(),
       auditoria: auditoriaResultado,
     };
+
+    fichaDet.analisePrincipiologica = this.construirAnalisePrincipiologicaDeterministica(fichaDet, textoCompleto);
+    return fichaDet;
   }
 
   /**
@@ -804,7 +871,7 @@ export class EditalDeepAnalyzerService {
 
     const garantiaPropTxt = ficha.secoes?.financeiroEContrato?.garantiaProposta || 'Não exigido nos arquivos analisados';
     const garantiaContTxt = ficha.secoes?.financeiroEContrato?.garantiaContratual || 'Não especificado nos arquivos analisados';
-    const garantiaTxt = `Proposta (Art. 58):  | Contratual (Art. 96): `;
+    const garantiaTxt = `Proposta (Art. 58): ${garantiaPropTxt} | Contratual (Arts. 96 a 98): ${garantiaContTxt}`;
     const vicioGarantia = findVicio(/garantia|cau[çc][aã]o|proposta|inexequibilidade/i);
     const trechoGarantia = extrairSentencaPorRegex(textoReal, /(?:garantia\s+da\s+proposta|garantia\s+contratual|cau[çc][aã]o|seguro-garantia)[^.]{10,220}/i)
       || vicioGarantia?.trechoLiteral
