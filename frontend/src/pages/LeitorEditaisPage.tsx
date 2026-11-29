@@ -438,7 +438,7 @@ export const LeitorEditaisPage: React.FC = () => {
     return String(v)
       .replace(/\$\s*\\ge\s*\$/g, '≥')
       .replace(/\$\s*\\le\s*\$/g, '≤')
-      .replace(/\*\*+/g, '').replace(/(?:^|\s)\*\s+/g, ' ')
+      .replace(/\*/g, '')
       .replace(/\s+/g, ' ')
       .trim();
   };
@@ -767,7 +767,7 @@ export const LeitorEditaisPage: React.FC = () => {
                   <div className="space-y-6">
                     <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
                       <div className="font-bold text-[#0B192C]">Resumo Prático desta Etapa</div>
-                      <p className="text-slate-700 leading-relaxed">
+                      <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
                         {textoLimpo(
                           fichaSpecs?.explicacaoProfessor?.bloco1ObjetoPratico?.resumoDidatico ||
                           'Aqui você confere exatamente o que o órgão público quer comprar ou contratar, o valor estimado e o resumo prático de todos os documentos oficiais do certame.'
@@ -981,7 +981,7 @@ export const LeitorEditaisPage: React.FC = () => {
                             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
                               Ramo de Atividade Compatível
                             </span>
-                            <p className="text-slate-700 leading-relaxed">{textoLimpo(fichaSpecs.tipoEmpresaParticipacao.ramoAtividadeCompativel)}</p>
+                            <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">{textoLimpo(fichaSpecs.tipoEmpresaParticipacao.ramoAtividadeCompativel)}</p>
                           </div>
 
                           <div className={`p-3.5 rounded-xl border space-y-1.5 ${fichaSpecs.tipoEmpresaParticipacao.consorcio?.alertaSemJustificativa ? 'bg-amber-50/70 border-amber-200' : 'bg-slate-50 border-slate-200'}`}>
@@ -991,7 +991,7 @@ export const LeitorEditaisPage: React.FC = () => {
                               </span>
                               <span className="text-[10px] font-mono text-slate-500">{fichaSpecs.tipoEmpresaParticipacao.consorcio?.referencia}</span>
                             </div>
-                            <p className="text-slate-700 leading-relaxed">{textoLimpo(fichaSpecs.tipoEmpresaParticipacao.consorcio?.detalhe)}</p>
+                            <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">{textoLimpo(fichaSpecs.tipoEmpresaParticipacao.consorcio?.detalhe)}</p>
                             {fichaSpecs.tipoEmpresaParticipacao.consorcio?.alertaSemJustificativa && (
                               <p className="text-[11px] font-bold text-amber-800">
                                 Atenção: vedação a consórcio sem justificativa técnica expressa pode violar o Art. 15 da Lei nº 14.133/2021.
@@ -1030,7 +1030,7 @@ export const LeitorEditaisPage: React.FC = () => {
                   <div className="space-y-4 text-xs sm:text-sm">
                     <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
                       <div className="font-bold text-[#0B192C]">Resumo Prático desta Etapa</div>
-                      <p className="text-slate-700 leading-relaxed">
+                      <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
                         {auditoria?.totalVicios
                           ? `Encontramos ${auditoria.totalVicios} ponto(s) que merecem sua atenção antes da disputa. Você pode usar as provas literais abaixo para pedir esclarecimento ou impugnar exigências abusivas dentro do prazo legal.`
                           : 'Analisamos todas as regras do edital à luz da Lei nº 14.133/2021 para identificar exigências exageradas, restrições à concorrência ou falhas formais que possam ser questionadas.'}
@@ -1101,7 +1101,7 @@ export const LeitorEditaisPage: React.FC = () => {
                                     ))}
                                   </div>
                                 )}
-                                <blockquote className="rounded-lg border border-slate-200 bg-white p-2.5 font-sans text-xs text-slate-700 leading-relaxed break-words">
+                                <blockquote className="rounded-lg border border-slate-200 bg-white p-3.5 font-sans text-[14px] font-semibold text-[#0F172A] leading-relaxed break-words">
                                   "{textoLimpo(bloco.trechoLiteral)}"
                                 </blockquote>
                                 <div className="text-[11px] text-slate-500">Fonte: {bloco.referenciaFonte}</div>
@@ -1123,11 +1123,11 @@ export const LeitorEditaisPage: React.FC = () => {
                                 {ap.clausula ? ` · ${ap.clausula}` : ''}
                               </span>
                             </div>
-                            <blockquote className="rounded-lg border border-rose-100 bg-white p-2.5 font-sans text-xs text-slate-700 leading-relaxed break-words">
+                            <blockquote className="rounded-lg border border-rose-100 bg-white p-3.5 font-sans text-[14px] font-semibold text-[#0F172A] leading-relaxed break-words">
                               &ldquo;{textoLimpo(ap.trechoLiteral)}&rdquo;
                             </blockquote>
                             {ap.explicacaoSimples && (
-                              <p className="text-slate-700 leading-relaxed">{ap.explicacaoSimples}</p>
+                              <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">{ap.explicacaoSimples}</p>
                             )}
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-rose-100">
                               <span className="font-bold text-[#0070C0]">{ap.fundamentoLegal}</span>
@@ -1170,7 +1170,7 @@ export const LeitorEditaisPage: React.FC = () => {
                   <div className="space-y-6">
                     <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
                       <div className="font-bold text-[#0B192C]">Resumo Prático desta Etapa</div>
-                      <p className="text-slate-700 leading-relaxed">
+                      <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
                         {textoLimpo(
                           fichaSpecs?.explicacaoProfessor?.bloco2DisputaEPrazos?.resumoDidatico ||
                           'Fique atento ao portal onde ocorrerá o pregão, ao horário de abertura da sessão pública (sempre no horário de Brasília) e à data-limite para protocolar dúvidas ou impugnações (até 3 dias úteis antes da sessão).'
@@ -1237,7 +1237,7 @@ export const LeitorEditaisPage: React.FC = () => {
                         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
                           Trecho comprobatório no documento oficial
                         </span>
-                        <blockquote className="text-xs sm:text-sm font-sans text-slate-700 bg-slate-50 p-3.5 rounded-lg border border-slate-200 leading-relaxed">
+                        <blockquote className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] bg-slate-50 p-4 rounded-lg border border-slate-200 leading-relaxed">
                           {textoLimpo(fichaSpecs?.trechosLiterais?.disputaEPrazos || fichaSpecs?.disputaEExecucao?.trechoComprovante)}
                         </blockquote>
                       </div>
@@ -1267,7 +1267,7 @@ export const LeitorEditaisPage: React.FC = () => {
                   <div className="space-y-3">
                     <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
                       <div className="font-bold text-[#0B192C]">Resumo Prático desta Etapa</div>
-                      <p className="text-slate-700 leading-relaxed">
+                      <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
                         {itens.length > 0
                           ? `Confira abaixo os ${itens.length} item(ns) com unidade, quantidade e preço máximo estimado pelo órgão. Use esses números como referência para montar sua planilha de custos sem vender no prejuízo.`
                           : 'Quando o órgão publica a planilha detalhada no portal oficial ou nos anexos, todos os itens, quantidades e valores de referência aparecem listados aqui.'}
@@ -1387,7 +1387,7 @@ export const LeitorEditaisPage: React.FC = () => {
                   <div className="divide-y divide-slate-100 text-xs space-y-4">
                     <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                       <div className="font-bold text-[#0B192C]">Resumo Prático desta Etapa</div>
-                      <p className="text-slate-700 leading-relaxed">
+                      <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
                         {textoLimpo(
                           fichaSpecs?.explicacaoProfessor?.bloco5EntregaPagamentoVigenciaPenalidades?.resumoDidatico ||
                           'Verifique o prazo e o local onde o produto ou serviço deve ser entregue, além de possíveis exigências de amostra, catálogo ou vistoria prévia antes de formar seu preço.'
@@ -1440,7 +1440,7 @@ export const LeitorEditaisPage: React.FC = () => {
                         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
                           Trecho Literal Extraído do Capítulo Oficial
                         </span>
-                        <blockquote className="text-xs sm:text-sm font-sans text-slate-700 bg-slate-50 p-3.5 rounded-lg border border-slate-200 leading-relaxed whitespace-pre-line">
+                        <blockquote className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] bg-slate-50 p-4 rounded-lg border border-slate-200 leading-relaxed whitespace-pre-line">
                           {textoLimpo(fichaSpecs.trechosLiterais.entregaEExecucao)}
                         </blockquote>
                       </div>
@@ -1456,7 +1456,7 @@ export const LeitorEditaisPage: React.FC = () => {
                         <div className="font-bold text-[#0B192C]">
                           O que você precisa comprovar na Habilitação
                         </div>
-                        <p className="text-slate-700 leading-relaxed">
+                        <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
                           {textoLimpo(fichaSpecs.explicacaoProfessor.bloco3HabilitacaoCompleta.resumoDidatico)}
                         </p>
                         {fichaSpecs.explicacaoProfessor.bloco3HabilitacaoCompleta.referenciaFonte && (
@@ -1564,7 +1564,7 @@ export const LeitorEditaisPage: React.FC = () => {
                             ]
                               .filter((x) => Boolean(x.txt))
                               .map((item, idx) => (
-                                <blockquote key={idx} className="text-xs sm:text-sm font-sans text-slate-700 bg-slate-50 p-3 rounded-lg border border-slate-200 leading-relaxed">
+                                <blockquote key={idx} className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] bg-slate-50 p-4 rounded-lg border border-slate-200 leading-relaxed">
                                   <strong className="font-sans text-[#0B192C] block mb-1">{item.label}:</strong>
                                   {textoLimpo(item.txt)}
                                 </blockquote>
@@ -1626,7 +1626,7 @@ export const LeitorEditaisPage: React.FC = () => {
                       {fichaSpecs?.explicacaoProfessor?.bloco5EntregaPagamentoVigenciaPenalidades?.resumoDidatico && (
                         <div className="mb-3 rounded-xl border border-sky-200 bg-sky-50/60 p-3.5 space-y-1 text-xs sm:text-sm">
                           <div className="font-bold text-[#0B192C]">Resumo de Pagamento, Garantias e Contrato</div>
-                          <p className="text-slate-700 leading-relaxed">
+                          <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
                             {textoLimpo(fichaSpecs.explicacaoProfessor.bloco5EntregaPagamentoVigenciaPenalidades.resumoDidatico)}
                           </p>
                         </div>
@@ -1654,7 +1654,7 @@ export const LeitorEditaisPage: React.FC = () => {
                         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
                           Trechos Literais de Pagamento, Vigência e Sanções
                         </span>
-                        <blockquote className="text-xs sm:text-sm font-sans text-slate-700 bg-slate-50 p-3.5 rounded-lg border border-slate-200 leading-relaxed whitespace-pre-line">
+                        <blockquote className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] bg-slate-50 p-4 rounded-lg border border-slate-200 leading-relaxed whitespace-pre-line">
                           {textoLimpo(fichaSpecs.trechosLiterais.pagamentoEContrato)}
                         </blockquote>
                       </div>
@@ -1765,7 +1765,7 @@ export const LeitorEditaisPage: React.FC = () => {
                       </button>
 
                       {mostrarTextoBruto && (
-                        <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg max-h-[420px] overflow-y-auto font-sans text-xs text-slate-700 whitespace-pre-wrap leading-relaxed">
+                        <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg max-h-[420px] overflow-y-auto font-sans text-[14px] font-semibold text-[#0F172A] whitespace-pre-wrap leading-relaxed">
                           {editalTexto.trim()
                             ? editalTexto
                             : 'Nenhum texto completo de PDF disponível para este registro. Anexe o PDF oficial pelo botão "Anexar PDF" no topo.'}

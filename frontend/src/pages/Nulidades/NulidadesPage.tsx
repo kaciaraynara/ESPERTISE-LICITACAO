@@ -455,7 +455,7 @@ export const NulidadesPage: React.FC = () => {
                             Trecho literal extraído do documento oficial
                           </span>
                           <blockquote className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 font-mono text-xs text-slate-800 leading-relaxed break-words">
-                            &quot;{vicio.trechoLiteral}&quot;
+                            &quot;{String(vicio.trechoLiteral || '').replace(/\*/g, '')}&quot;
                           </blockquote>
                         </div>
 

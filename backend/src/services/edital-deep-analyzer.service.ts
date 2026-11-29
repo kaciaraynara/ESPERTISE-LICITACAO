@@ -225,7 +225,7 @@ function limparFormatacaoTexto(texto: string): string {
     .replace(/\[P[áa]gina\s+\d+\s+de\s+[^\]]+\]/gi, ' ')
     .replace(/\$\s*\\ge\s*\$/g, '≥')
     .replace(/\$\s*\\le\s*\$/g, '≤')
-    .replace(/\*\*/g, '')
+    .replace(/\*/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
