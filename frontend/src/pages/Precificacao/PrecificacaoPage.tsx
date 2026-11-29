@@ -700,7 +700,7 @@ export const PrecificacaoPage: React.FC = () => {
                   onClick={() => {
                     try {
                       localStorage.setItem('@Expertise:piso_precificacao', JSON.stringify({ breakeven: calculo.precoBreakeven, salvoEm: new Date().toISOString() }));
-                    } catch {}
+                    } catch { }
                     toast.success(`Piso minimo de ${formatarMoeda(calculo.precoBreakeven)} salvo para a Sala de Disputa.`);
                   }}
                   className="ml-2 inline-flex items-center px-3 py-1 rounded-lg bg-[#0B192C] hover:bg-slate-800 text-white font-bold cursor-pointer"

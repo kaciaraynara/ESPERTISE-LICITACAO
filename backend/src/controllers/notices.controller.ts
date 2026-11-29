@@ -510,13 +510,16 @@ export class NoticesController {
       const userIdParam = req.user?.id || null;
       const meta = (notice.metadata as Record<string, any>) || {};
       if (!force && meta.extractedSpecsJson?.explicacaoProfessor && Number(meta.fichaVersion || 0) >= 8 && Number(meta.parserVersion || 0) >= 6 && (meta.deepReadStatus === 'DONE' || meta.deepReadStatus === 'COMPLETO')) {
-        const cruzamentoEmpresa = await cruzarEditalComEmpresa(
-          notice,
-          meta.extractedSpecsJson,
-          companyIdParam,
-          userIdParam,
-          meta.extractedSpecsJson?.possuiArquivosReaisLidos ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP',
-        ).catch(() => null);
+        const cruzamentoEmpresa = await Promise.race([
+          cruzarEditalComEmpresa(
+            notice,
+            meta.extractedSpecsJson,
+            companyIdParam,
+            userIdParam,
+            meta.extractedSpecsJson?.possuiArquivosReaisLidos ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP',
+          ).catch(() => null),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+        ]);
 
         const specsDone = meta.extractedSpecsJson;
         const temPdfReal = Boolean(specsDone?.possuiArquivosReaisLidos);

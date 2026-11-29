@@ -138,11 +138,11 @@ export default function RecursosPage() {
     const fundamentosJuridicos = analiseIaPersonalizada
       ? analiseIaPersonalizada
       : [
-          'A decisão combatida diverge da jurisprudência pacífica e consolidada do Tribunal de Contas da União (TCU) e da doutrina administrativista especializada:',
-          'a) Atestados de Qualificação Técnica: Conforme estabelece a Súmula nº 263 do TCU e o Artigo 67, § 2º da Lei 14.133/2021, é expressamente vedada a exigência de atestados com quantitativos superiores a 50% da parcela de maior relevância, configurando restrição indevida à ampla concorrência;',
-          'b) Demonstrações Contábeis e Índices de Liquidez: Na esteira da Súmula nº 289 do TCU e do Artigo 69, § 5º da Lei 14.133/2021, a comprovação da saúde financeira da licitante deve ater-se a índices usuais e justificados no processo, sendo vedada a fixação de valores desproporcionais ou não usualmente adotados;',
-          'c) Princípio da Razoabilidade e Seleção da Proposta Mais Vantajosa: A jurisprudência do TCU (Acórdãos 1.211/2021-Plenário e 2.443/2021-Plenário) condena o formalismo exacerbado em desfavor da proposta mais vantajosa para o erário público.',
-        ].join('\n');
+        'A decisão combatida diverge da jurisprudência pacífica e consolidada do Tribunal de Contas da União (TCU) e da doutrina administrativista especializada:',
+        'a) Atestados de Qualificação Técnica: Conforme estabelece a Súmula nº 263 do TCU e o Artigo 67, § 2º da Lei 14.133/2021, é expressamente vedada a exigência de atestados com quantitativos superiores a 50% da parcela de maior relevância, configurando restrição indevida à ampla concorrência;',
+        'b) Demonstrações Contábeis e Índices de Liquidez: Na esteira da Súmula nº 289 do TCU e do Artigo 69, § 5º da Lei 14.133/2021, a comprovação da saúde financeira da licitante deve ater-se a índices usuais e justificados no processo, sendo vedada a fixação de valores desproporcionais ou não usualmente adotados;',
+        'c) Princípio da Razoabilidade e Seleção da Proposta Mais Vantajosa: A jurisprudência do TCU (Acórdãos 1.211/2021-Plenário e 2.443/2021-Plenário) condena o formalismo exacerbado em desfavor da proposta mais vantajosa para o erário público.',
+      ].join('\n');
 
     const texto = [
       `ILUSTRÍSSIMO(A) SENHOR(A) PREGOEIRO(A) / AGENTE DE CONTRATAÇÃO DA COMISSÃO DE CONTRATAÇÃO`,
@@ -376,11 +376,10 @@ export default function RecursosPage() {
                 return (
                   <div key={item.passo} className="flex items-start gap-3">
                     <div
-                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 text-[10px] font-bold ${
-                        concluido
-                          ? 'border-[#FF6600] bg-orange-50 text-[#FF6600]'
-                          : 'border-slate-200 text-slate-400'
-                      }`}
+                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 text-[10px] font-bold ${concluido
+                        ? 'border-[#FF6600] bg-orange-50 text-[#FF6600]'
+                        : 'border-slate-200 text-slate-400'
+                        }`}
                     >
                       {item.passo}
                     </div>

@@ -1585,9 +1585,11 @@ export const LeitorEditaisPage: React.FC = () => {
                       </h3>
                       <ul className="list-disc list-inside text-slate-800 space-y-1">
                         {(secoes?.documentosExigidosHabilitacao?.juridica || [
-                          'Não especificado nos arquivos analisados',
+                          carregandoEdital || !fichaSpecs || statusAprofundamento === 'EM_ANDAMENTO'
+                            ? 'Analisando os documentos oficiais do certame...'
+                            : 'Não especificado nos arquivos analisados',
                         ]).map((item: string, idx: number) => (
-                          <li key={idx}>{item}</li>
+                          <li key={idx}>{textoLimpo(item)}</li>
                         ))}
                       </ul>
                     </div>
@@ -1598,9 +1600,11 @@ export const LeitorEditaisPage: React.FC = () => {
                       </h3>
                       <ul className="list-disc list-inside text-slate-800 space-y-1">
                         {(secoes?.documentosExigidosHabilitacao?.fiscalTrabalhista || [
-                          'Não especificado nos arquivos analisados',
+                          carregandoEdital || !fichaSpecs || statusAprofundamento === 'EM_ANDAMENTO'
+                            ? 'Analisando os documentos oficiais do certame...'
+                            : 'Não especificado nos arquivos analisados',
                         ]).map((item: string, idx: number) => (
-                          <li key={idx}>{item}</li>
+                          <li key={idx}>{textoLimpo(item)}</li>
                         ))}
                       </ul>
                     </div>
@@ -1951,9 +1955,15 @@ export const LeitorEditaisPage: React.FC = () => {
                           })}
                         </div>
                         {pontoDestacadoLado && (
-                          <div className="rounded bg-white border border-amber-200 p-2 text-xs text-[#0F172A] leading-relaxed">
-                            <strong>{pontoDestacadoLado.arquivoOrigem || 'Edital'} · Pág. {pontoDestacadoLado.pagina || 1}:</strong>{' '}
-                            {textoLimpo(pontoDestacadoLado.trechoLiteral)}
+                          <div className="rounded bg-white border border-amber-200 p-2.5 text-xs text-[#0F172A] leading-relaxed space-y-1">
+                            <div className="font-bold text-[#0B192C]">
+                              {pontoDestacadoLado.arquivoOrigem || 'Edital'} · Pág. {pontoDestacadoLado.pagina || 1}
+                            </div>
+                            <p>
+                              <mark className="bg-amber-200 text-[#0B192C] px-1 py-0.5 rounded font-semibold">
+                                {textoLimpo(pontoDestacadoLado.trechoLiteral)}
+                              </mark>
+                            </p>
                           </div>
                         )}
                       </div>

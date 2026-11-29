@@ -617,13 +617,37 @@ export class EditalDeepAnalyzerService {
     const objetoPrincipal = notice?.object || notice?.objeto || NAO_ESPECIFICADO;
     const orgao = notice?.buyerName || notice?.orgao || 'Órgão Licitante';
     const valorGlobal = Number(notice?.estimatedValue || 0) || null;
-    const dataSessaoFonte = notice?.closingAt || notice?.openingAt; const dataAberturaStr = dataSessaoFonte ? new Date(dataSessaoFonte).toLocaleString('pt-BR') : null;
+    const parseDataBrasileira = (raw: any): Date | null => {
+      if (!raw) return null;
+      if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : raw;
+      const s = String(raw).trim();
+      const mBr = s.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:[\sT,]+(\d{2}):(\d{2})(?::(\d{2}))?)?/);
+      if (mBr) {
+        const dt = new Date(
+          Number(mBr[3]),
+          Number(mBr[2]) - 1,
+          Number(mBr[1]),
+          Number(mBr[4] || 0),
+          Number(mBr[5] || 0),
+          Number(mBr[6] || 0),
+        );
+        return Number.isNaN(dt.getTime()) ? null : dt;
+      }
+      const parsed = new Date(s);
+      return Number.isNaN(parsed.getTime()) ? null : parsed;
+    };
+
+    const dataSessaoFonte = notice?.closingAt || notice?.openingAt;
+    const dataSessaoObj = parseDataBrasileira(dataSessaoFonte);
+    const dataAberturaStr = dataSessaoObj ? dataSessaoObj.toLocaleString('pt-BR') : null;
 
     const fallbackCampoTexto = emAndamento
       ? 'Em análise nos documentos oficiais...'
       : !possuiArquivosReaisLidos
         ? 'Não verificado (anexos digitalizados sem leitura concluída)'
         : NAO_ESPECIFICADO;
+    const mPortalTexto = textoCompleto.match(/\b([a-z0-9.-]*(?:compras|bll|bnc|licitanet|licitacoes-e|bbmnet|m2atecnologia|portaldecompraspublicas)[a-z0-9.-]*\.(?:com\.br|gov\.br))\b/i);
+    const portalDisputaReal = mPortalTexto ? mPortalTexto[1].toLowerCase() : (notice?.source || fallbackCampoTexto);
     const sanitizarCampo = (val: string) =>
       (!possuiArquivosReaisLidos || emAndamento) && (val === NAO_ESPECIFICADO || val === NAO_EXIGIDO)
         ? fallbackCampoTexto
@@ -636,7 +660,7 @@ export class EditalDeepAnalyzerService {
         valorGlobalEstimado: valorGlobal,
       },
       disputaEPrazos: {
-        portalDisputa: notice?.source || fallbackCampoTexto,
+        portalDisputa: portalDisputaReal,
         formatoDisputa,
         aberturaSessao: dataAberturaStr,
         prazoLimiteProposta: dataAberturaStr ? `Até a abertura da sessão (${dataAberturaStr})` : fallbackCampoTexto,

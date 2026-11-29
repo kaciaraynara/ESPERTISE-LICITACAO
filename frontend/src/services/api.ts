@@ -480,7 +480,7 @@ export const noticesApi = {
   baixarEditalOriginalUrl: (id: string) => `/api/v1/notices/${encodeURIComponent(id)}/download-original`,
   getItens: (id: string) => api.get(`/editais/${encodeURIComponent(id)}/itens`),
   deepRead: (id: string, force = false, companyId?: string) =>
-    api.post(`/notices/${encodeURIComponent(id)}/deep-read`, { force, companyId }),
+    api.post(`/notices/${encodeURIComponent(id)}/deep-read`, { force, companyId }, { timeout: 60000 }),
 };
 
 export const concorrentesApi = {
