@@ -125,6 +125,8 @@ export const LeitorEditaisPage: React.FC = () => {
   const [anexoLadoUrl, setAnexoLadoUrl] = useState('');
   const [anexoBlobUrl, setAnexoBlobUrl] = useState<string | null>(null);
   const [carregandoPdfLado, setCarregandoPdfLado] = useState(false);
+  const [paginaPdfLado, setPaginaPdfLado] = useState<number | null>(null);
+  const [pontoDestacadoLado, setPontoDestacadoLado] = useState<any>(null);
 
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -210,6 +212,8 @@ export const LeitorEditaisPage: React.FC = () => {
       setArquivosInventario([]);
       setAnexoLadoUrl('');
       setAnexoBlobUrl(null);
+      setPaginaPdfLado(null);
+      setPontoDestacadoLado(null);
       setAuditoria(null);
       setStatusAprofundamento(null);
       setMensagemAprofundamento('');
@@ -1889,15 +1893,59 @@ export const LeitorEditaisPage: React.FC = () => {
                         ))}
                       </select>
                     )}
+                    {auditoria && Array.isArray(auditoria.apontamentos) && auditoria.apontamentos.length > 0 && (
+                      <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 space-y-2">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-amber-900">
+                          Pontos Encontrados para Conferir no PDF ({auditoria.apontamentos.length})
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {auditoria.apontamentos.map((ap: any, idx: number) => {
+                            const pagNum = Number(String(ap.pagina || '1').replace(/\D/g, '')) || 1;
+                            const ativo = pontoDestacadoLado?.id ? pontoDestacadoLado.id === ap.id : false;
+                            return (
+                              <button
+                                key={ap.id || idx}
+                                type="button"
+                                onClick={() => {
+                                  setPontoDestacadoLado(ap);
+                                  setPaginaPdfLado(pagNum);
+                                  const alvoNome = String(ap.arquivoOrigem || '').toLowerCase();
+                                  const matchIdx = arquivosParaConferencia.findIndex((arq: any) =>
+                                    String(arq.titulo || arq.nome || '').toLowerCase().includes(alvoNome.replace(/\.pdf$/i, ''))
+                                  );
+                                  if (matchIdx >= 0) {
+                                    const urlAlvo = getUrlConferencia(arquivosParaConferencia[matchIdx], matchIdx);
+                                    if (urlAlvo) setAnexoLadoUrl(urlAlvo);
+                                  }
+                                }}
+                                className={`rounded-md px-2 py-1 text-[11px] font-bold transition border ${ativo
+                                  ? 'bg-[#0B192C] text-white border-[#0B192C]'
+                                  : 'bg-white text-amber-900 border-amber-300 hover:bg-amber-100'
+                                  }`}
+                              >
+                                Pág. {pagNum} · {String(ap.titulo || '').slice(0, 34)}{String(ap.titulo || '').length > 34 ? '...' : ''}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {pontoDestacadoLado && (
+                          <div className="rounded bg-white border border-amber-200 p-2 text-xs text-[#0F172A] leading-relaxed">
+                            <strong>{pontoDestacadoLado.arquivoOrigem || 'Edital'} · Pág. {pontoDestacadoLado.pagina || 1}:</strong>{' '}
+                            {textoLimpo(pontoDestacadoLado.trechoLiteral)}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {carregandoPdfLado ? (
                       <div className="h-[72vh] flex items-center justify-center rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600">
                         Carregando documento oficial...
                       </div>
                     ) : anexoBlobUrl ? (
                       <iframe
-                        src={anexoBlobUrl}
+                        key={`${anexoBlobUrl}-${paginaPdfLado || 1}`}
+                        src={paginaPdfLado ? `${anexoBlobUrl}#page=${paginaPdfLado}` : anexoBlobUrl}
                         title="Conferência do Edital Oficial"
-                        className="w-full h-[75vh] rounded-lg border border-slate-200 bg-white"
+                        className="w-full h-[72vh] rounded-lg border border-slate-200 bg-white"
                       />
                     ) : (
                       <div className="h-[75vh] overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 font-sans text-[13px] font-medium text-[#0F172A] whitespace-pre-wrap leading-relaxed">
