@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   FileCheck,
   CheckCircle2,
@@ -14,10 +15,17 @@ import {
   X,
   FileText,
   Eye,
+  ShieldCheck,
+  FolderOpen,
 } from 'lucide-react';
 import { useCompany } from '@/contexts/CompanyContext';
 import { habilitacaoApi } from '@/services/api';
 import { abrirDocumentoSeguro } from '@/utils/abrirDocumentoSeguro';
+
+const CertidoesPage = React.lazy(() => import('@/pages/CertidoesPage'));
+const CofrePage = React.lazy(() => import('@/pages/CofrePage'));
+
+type AbaHabilitacao = 'checklist' | 'certidoes' | 'cofre';
 
 export interface ItemDocumento {
   codigo: number;
@@ -58,6 +66,13 @@ export interface DadosHabilitacao {
 
 export const HabilitacaoPage: React.FC = () => {
   const { selectedCompany } = useCompany();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const abaParam = searchParams.get('aba');
+  const abaAtiva: AbaHabilitacao =
+    abaParam === 'certidoes' || abaParam === 'cofre' ? abaParam : 'checklist';
+  const selecionarAba = (aba: AbaHabilitacao) => {
+    setSearchParams(aba === 'checklist' ? {} : { aba });
+  };
   const [dados, setDados] = useState<DadosHabilitacao | null>(null);
   const [carregando, setCarregando] = useState<boolean>(true);
   const [emitindo, setEmitindo] = useState<boolean>(false);
@@ -362,7 +377,61 @@ export const HabilitacaoPage: React.FC = () => {
               </span>
             </div>
           </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => selecionarAba('checklist')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
+                abaAtiva === 'checklist'
+                  ? 'bg-[#0B192C] text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              <FileCheck className="h-4 w-4" />
+              <span>Checklist Lei 14.133 (13 Itens)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => selecionarAba('certidoes')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
+                abaAtiva === 'certidoes'
+                  ? 'bg-[#0B192C] text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              <ShieldCheck className="h-4 w-4" />
+              <span>Certidões Automáticas</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => selecionarAba('cofre')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
+                abaAtiva === 'cofre'
+                  ? 'bg-[#0B192C] text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              <FolderOpen className="h-4 w-4" />
+              <span>Arquivo Geral (Upload Livre)</span>
+            </button>
+          </div>
         </header>
+
+        {abaAtiva === 'certidoes' && (
+          <Suspense fallback={<div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">Carregando certidões...</div>}>
+            <CertidoesPage />
+          </Suspense>
+        )}
+
+        {abaAtiva === 'cofre' && (
+          <Suspense fallback={<div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">Carregando arquivo geral...</div>}>
+            <CofrePage />
+          </Suspense>
+        )}
+
+        {abaAtiva === 'checklist' && (
+          <>
 
         {/* MENSAGENS AMIGÁVEIS E EDUCATIVAS */}
         {mensagemSucesso && (
@@ -684,6 +753,8 @@ export const HabilitacaoPage: React.FC = () => {
               </form>
             </div>
           </div>
+        )}
+          </>
         )}
       </div>
     </div>

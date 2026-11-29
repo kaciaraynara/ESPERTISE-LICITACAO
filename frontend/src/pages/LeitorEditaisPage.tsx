@@ -314,10 +314,34 @@ export const LeitorEditaisPage: React.FC = () => {
     try {
       const normalizedUrl = url.replace(/^\/api\/v1\//, '/');
       const response = await api.get(normalizedUrl, { responseType: 'blob' });
-      const blobUrl = window.URL.createObjectURL(new Blob([response.data]));
+      const rawBlob = response.data as Blob;
+      const headerSlice = await rawBlob.slice(0, 8).text();
+      const contentTypeHeader = String(response.headers?.['content-type'] || '').toLowerCase();
+      let ext = '';
+      let mimeType = contentTypeHeader.split(';')[0].trim();
+      if (headerSlice.startsWith('%PDF-')) {
+        ext = '.pdf';
+        mimeType = 'application/pdf';
+      } else if (headerSlice.startsWith('PK')) {
+        ext = '.zip';
+        mimeType = 'application/zip';
+      } else if (mimeType.includes('pdf')) {
+        ext = '.pdf';
+      } else if (!mimeType || mimeType === 'text/plain' || mimeType === 'application/octet-stream') {
+        ext = '.pdf';
+        mimeType = 'application/pdf';
+      }
+      const baseName = (nomeArquivo || 'edital').trim();
+      const safeBase = headerSlice.startsWith('%PDF-') && /\.txt$/i.test(baseName)
+        ? baseName.replace(/\.txt$/i, '.pdf')
+        : baseName;
+      const finalName = /\.[a-z0-9]{2,5}$/i.test(safeBase)
+        ? safeBase
+        : `${safeBase}${ext || '.pdf'}`;
+      const blobUrl = window.URL.createObjectURL(new Blob([rawBlob], { type: mimeType || 'application/pdf' }));
       const link = document.createElement('a');
       link.href = blobUrl;
-      link.setAttribute('download', nomeArquivo || 'edital.pdf');
+      link.setAttribute('download', finalName);
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -460,8 +484,11 @@ export const LeitorEditaisPage: React.FC = () => {
               <span>{uploadingPdf ? 'Processando...' : 'Anexar PDF'}</span>
             </button>
 
-            <a
-              href={selectedEditalId ? `/fornecedor/precificacao?edital=${encodeURIComponent(selectedEditalId)}` : '#'}
+            <Link
+              to={selectedEditalId ? `/fornecedor/precificacao?edital=${encodeURIComponent(selectedEditalId)}` : '#'}
+              onClick={(e) => {
+                if (!selectedEditalId) e.preventDefault();
+              }}
               className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${selectedEditalId
                 ? 'bg-[#EA580C] hover:bg-orange-600 text-white'
                 : 'bg-slate-200 text-slate-400 pointer-events-none'
@@ -469,10 +496,13 @@ export const LeitorEditaisPage: React.FC = () => {
             >
               <Calculator className="w-3.5 h-3.5" />
               <span>Precificar</span>
-            </a>
+            </Link>
 
-            <a
-              href={selectedEditalId ? `/fornecedor/propostas/criar?edital=${encodeURIComponent(selectedEditalId)}` : '#'}
+            <Link
+              to={selectedEditalId ? `/fornecedor/propostas/criar?edital=${encodeURIComponent(selectedEditalId)}` : '#'}
+              onClick={(e) => {
+                if (!selectedEditalId) e.preventDefault();
+              }}
               className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${selectedEditalId
                 ? 'bg-slate-800 hover:bg-slate-900 text-white'
                 : 'bg-slate-200 text-slate-400 pointer-events-none'
@@ -480,10 +510,13 @@ export const LeitorEditaisPage: React.FC = () => {
             >
               <FileCheck className="w-3.5 h-3.5" />
               <span>Proposta</span>
-            </a>
+            </Link>
 
-            <a
-              href={selectedEditalId ? `/impugnacao?edital=${encodeURIComponent(selectedEditalId)}` : '#'}
+            <Link
+              to={selectedEditalId ? `/fornecedor/impugnacao?edital=${encodeURIComponent(selectedEditalId)}` : '#'}
+              onClick={(e) => {
+                if (!selectedEditalId) e.preventDefault();
+              }}
               className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${selectedEditalId
                 ? 'bg-white border border-slate-300 hover:bg-slate-50 text-[#0B192C]'
                 : 'bg-slate-100 text-slate-400 pointer-events-none'
@@ -491,7 +524,7 @@ export const LeitorEditaisPage: React.FC = () => {
             >
               <Scale className="w-3.5 h-3.5 text-slate-700" />
               <span>Impugnar</span>
-            </a>
+            </Link>
           </div>
         </div>
 
@@ -640,10 +673,10 @@ export const LeitorEditaisPage: React.FC = () => {
                   {cruzamentoEmpresa.totalPendentes > 0 && (
                     <div className="pt-2 border-t border-slate-100">
                       <Link
-                        to="/fornecedor/cofre"
+                        to="/fornecedor/habilitacao"
                         className="text-xs font-bold text-[#EA580C] hover:underline inline-block"
                       >
-                        Regularizar documentos no cofre →
+                        Regularizar documentos de habilitação →
                       </Link>
                     </div>
                   )}

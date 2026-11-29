@@ -1526,10 +1526,9 @@ export default function LicitacoesPage({
                         target="_blank"
                         rel="noopener noreferrer"
                         className="btn-download-edital btn-link-pncp inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0070C0] hover:border-[#0070C0] hover:bg-blue-50 transition"
-                        title="Acessar Edital Oficial no PNCP ↗"
+                        title="Acessar Edital no Portal Oficial"
                       >
-                        <span>Ver no Portal Oficial do PNCP ↗</span>
-                        <span className="sr-only">Acessar Edital Oficial no PNCP ↗</span>
+                        <span>Portal Oficial</span>
                         <ExternalLink className="h-3 w-3" />
                       </a>
 

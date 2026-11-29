@@ -476,6 +476,8 @@ export async function obterBufferArquivoOficial(
     const responseFile = await axios.get(urlDownload, {
       responseType: 'arraybuffer',
       timeout: 30000,
+      maxContentLength: 25 * 1024 * 1024,
+      maxBodyLength: 25 * 1024 * 1024,
     });
 
     const buffer = Buffer.from(responseFile.data);
@@ -694,7 +696,12 @@ export async function preencherTextoEditalAutomaticamente(
 
       try {
         const reqTimeout = fastOnly ? 4000 : 45000;
-        const docRes = await axios.get(urlArq, { responseType: 'arraybuffer', timeout: reqTimeout });
+        const docRes = await axios.get(urlArq, {
+          responseType: 'arraybuffer',
+          timeout: reqTimeout,
+          maxContentLength: 25 * 1024 * 1024,
+          maxBodyLength: 25 * 1024 * 1024,
+        });
         let buf: Buffer | null = Buffer.from(docRes.data);
         const tamanhoBytes = buf.length;
         const fileHash = createHash('sha256').update(buf).digest('hex');
@@ -739,7 +746,13 @@ export async function preencherTextoEditalAutomaticamente(
         .filter((u): u is string => typeof u === 'string' && (u.startsWith('http://') || u.startsWith('https://')));
       for (const uExtra of urlsExtras) {
         try {
-          const headOrGet = await axios.get(uExtra, { responseType: 'arraybuffer', timeout: 30000, maxRedirects: 4 });
+          const headOrGet = await axios.get(uExtra, {
+            responseType: 'arraybuffer',
+            timeout: 30000,
+            maxRedirects: 4,
+            maxContentLength: 25 * 1024 * 1024,
+            maxBodyLength: 25 * 1024 * 1024,
+          });
           const cType = String(headOrGet.headers['content-type'] || '').toLowerCase();
           if (cType.includes('pdf') || cType.includes('zip') || new RegExp('\\.(pdf|zip|docx?)(\\?|$)', 'i').test(uExtra)) {
             const nomeExtra = uExtra.split('/').pop()?.split('?')[0] || 'edital-origem.pdf';

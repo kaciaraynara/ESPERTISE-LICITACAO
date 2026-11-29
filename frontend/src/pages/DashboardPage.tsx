@@ -7,14 +7,10 @@ import {
   FileCheck2,
   FileText,
   AlertTriangle,
-  Gavel,
   ArrowRight,
   ExternalLink,
   Loader2,
   CheckCircle2,
-  Calculator,
-  TrendingUp,
-  Package,
   Info,
   X,
 } from 'lucide-react';
@@ -125,17 +121,6 @@ export const DashboardPage: React.FC = () => {
       return nomeP.toLowerCase().includes(portalFiltro.toLowerCase());
     });
   }, [oportunidadesDestaque, portalFiltro]);
-
-  const ferramentas = [
-    { titulo: 'Radar de Oportunidades', desc: 'Busca inteligente unificada', icon: Briefcase, rota: FORNECEDOR_ROUTES.radar },
-    { titulo: 'Leitor & Auditor de Editais', desc: 'Extração e vícios jurídicos', icon: FileText, rota: FORNECEDOR_ROUTES.lex },
-    { titulo: 'Sala de Disputa & Lances', desc: 'Mesa de lances sem prejuízo', icon: Gavel, rota: FORNECEDOR_ROUTES.disputa_ao_vivo },
-    { titulo: 'Precificação Estratégica', desc: 'Motor tributário por CNAE', icon: Calculator, rota: FORNECEDOR_ROUTES.precificacao_estrategica },
-    { titulo: 'Habilitação & Documentos', desc: 'Validade de CNDs e certidões', icon: ShieldCheck, rota: FORNECEDOR_ROUTES.cofre },
-    { titulo: 'Elaboração de Propostas', desc: 'Minutas oficiais Lei 14.133', icon: FileCheck2, rota: FORNECEDOR_ROUTES.propostas },
-    { titulo: 'Análise de Viabilidade', desc: 'Aderência e probabilidade', icon: TrendingUp, rota: FORNECEDOR_ROUTES.score_viabilidade },
-    { titulo: 'Catálogo de Itens & Preços', desc: 'Bancos oficiais de preços', icon: Package, rota: FORNECEDOR_ROUTES.catalogo },
-  ];
 
   return (
     <div className="mx-auto max-w-[1440px] space-y-6 p-4 md:p-6 font-sans text-slate-800">
@@ -514,10 +499,10 @@ export const DashboardPage: React.FC = () => {
                 </h3>
               </div>
               <Link
-                to={FORNECEDOR_ROUTES.cofre}
+                to={FORNECEDOR_ROUTES.habilitacao}
                 className="text-[11px] font-bold text-[#0070C0] hover:underline"
               >
-                Ver cofre
+                Ver habilitação
               </Link>
             </div>
 
@@ -548,7 +533,7 @@ export const DashboardPage: React.FC = () => {
                 ))}
 
                 <Link
-                  to={FORNECEDOR_ROUTES.cofre}
+                  to={FORNECEDOR_ROUTES.habilitacao}
                   className="w-full py-2.5 px-3 rounded-xl bg-[#0B192C] hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-xs mt-2"
                 >
                   <ShieldCheck size={14} className="text-[#EA580C]" />
@@ -566,47 +551,14 @@ export const DashboardPage: React.FC = () => {
                     : 'Nenhum documento cadastrado no cofre. Cadastre suas certidões para garantir habilitação.'}
                 </p>
                 <Link
-                  to={FORNECEDOR_ROUTES.cofre}
+                  to={`${FORNECEDOR_ROUTES.habilitacao}?aba=cofre`}
                   className="inline-flex items-center gap-1 text-xs font-bold text-[#0070C0] hover:underline"
                 >
-                  Cadastrar Certidões no Cofre <ArrowRight size={12} />
+                  Cadastrar Certidões e Documentos <ArrowRight size={12} />
                 </Link>
               </div>
             )}
           </div>
-        </div>
-      </div>
-
-      {/* =========================================================================
-          FERRAMENTAS ESTRATÉGICAS (RODAPÉ CORPORATIVO LIMPO)
-          ========================================================================= */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-        <h2 className="text-base font-black text-[#0B192C]">
-          Ferramentas Estratégicas da Plataforma
-        </h2>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {ferramentas.map((f) => {
-            const Icon = f.icon;
-            return (
-              <button
-                key={f.titulo}
-                type="button"
-                onClick={() => navigate(f.rota)}
-                className="flex flex-col items-start p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-[#0B192C] transition-all text-left group shadow-2xs cursor-pointer"
-              >
-                <div className="p-2 rounded-lg bg-white border border-slate-200 text-[#0B192C] group-hover:text-[#EA580C] shadow-2xs transition mb-2">
-                  <Icon size={16} />
-                </div>
-                <strong className="text-xs font-bold text-slate-900 group-hover:text-[#0B192C]">
-                  {f.titulo}
-                </strong>
-                <span className="text-[11px] text-slate-500 mt-0.5">
-                  {f.desc}
-                </span>
-              </button>
-            );
-          })}
         </div>
       </div>
 

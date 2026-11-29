@@ -14,6 +14,9 @@ import { preencherTextoEditalAutomaticamente, obterTextoEAnexosOficiais, obterBu
 import { EditalDeepAnalyzerService } from '../services/edital-deep-analyzer.service';
 import { cruzarEditalComEmpresa } from '../services/edital-company-matcher.service';
 
+const inFlightDeepReads = new Set<string>();
+const MAX_RSS_BYTES_FOR_BACKGROUND_OCR = 360 * 1024 * 1024;
+
 export class NoticesController {
   constructor(
     private readonly service = new NoticesSearchService(),
@@ -586,24 +589,34 @@ export class NoticesController {
       }).catch(() => null);
 
       // 2. Etapa Profunda (assíncrona em segundo plano): leitura integral de 100% dos anexos + leitura visual + auditoria definitiva
-      void (async () => {
-        try {
-          await preencherTextoEditalAutomaticamente(notice.id, {
-            fastOnly: false,
-            skipVisualOcr: false,
-          });
-          await EditalDeepAnalyzerService.processarEditalPorId(notice.id, true, {
-            skipAi: false,
-            emAndamento: false,
-          });
-        } catch (bgErr: any) {
-          console.error('[NoticesController] Erro na leitura profunda em segundo plano:', bgErr?.message || bgErr);
-          await prisma.procurementNotice.update({
-            where: { id: notice.id },
-            data: { metadata: { ...(meta || {}), deepReadStatus: 'ERROR' } as any },
-          }).catch(() => null);
-        }
-      })();
+      const currentRss = process.memoryUsage().rss;
+      if (inFlightDeepReads.has(notice.id)) {
+        // Já existe uma leitura profunda em execução para este edital neste processo
+      } else if (currentRss > MAX_RSS_BYTES_FOR_BACKGROUND_OCR) {
+        console.warn(`[NoticesController] RSS elevado (${Math.round(currentRss / 1024 / 1024)}MB); adiando leitura pesada em segundo plano para ${notice.id}.`);
+      } else {
+        inFlightDeepReads.add(notice.id);
+        void (async () => {
+          try {
+            await preencherTextoEditalAutomaticamente(notice.id, {
+              fastOnly: false,
+              skipVisualOcr: false,
+            });
+            await EditalDeepAnalyzerService.processarEditalPorId(notice.id, true, {
+              skipAi: false,
+              emAndamento: false,
+            });
+          } catch (bgErr: any) {
+            console.error('[NoticesController] Erro na leitura profunda em segundo plano:', bgErr?.message || bgErr);
+            await prisma.procurementNotice.update({
+              where: { id: notice.id },
+              data: { metadata: { ...(meta || {}), deepReadStatus: 'ERROR' } as any },
+            }).catch(() => null);
+          } finally {
+            inFlightDeepReads.delete(notice.id);
+          }
+        })();
+      }
 
       return res.json({
         success: true,

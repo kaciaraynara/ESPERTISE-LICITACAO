@@ -33,7 +33,7 @@ const DEFAULT_DEADLINE_ALERT_SCHEDULE = '0 8 * * *'; // 8h todos os dias
 const DEFAULT_CERTIFICATE_ALERT_SCHEDULE = '0 8 * * *'; // 8h todos os dias
 const TIMEZONE = 'America/Sao_Paulo';
 const PAGE_SIZE = 50;
-const PERSIST_CONCURRENCY = 10;
+const PERSIST_CONCURRENCY = 3;
 
 export const MODALIDADES_PNCP = [
   { codigo: 6, nome: 'Pregão Eletrônico' },
@@ -222,8 +222,8 @@ async function upsertPncpNoticeItem(item: LicitacaoPNCP, defaultModalityName: st
     updatedAt: new Date(),
   };
 
-  try {
-    await prisma.procurementNotice.upsert({
+  const runUpsert = () =>
+    prisma.procurementNotice.upsert({
       where: { dedupeKey },
       create: {
         source: 'PNCP',
@@ -252,7 +252,16 @@ async function upsertPncpNoticeItem(item: LicitacaoPNCP, defaultModalityName: st
       },
       update: updateFields,
     });
+
+  try {
+    await runUpsert();
   } catch (err: any) {
+    const msg = String(err?.message || '');
+    if (msg.includes('Connection terminated') || msg.includes('ECONNRESET') || msg.includes('ETIMEDOUT')) {
+      await new Promise((r) => setTimeout(r, 500));
+      await runUpsert();
+      return true;
+    }
     if (err?.code === 'P2002' && typeof prisma.procurementNotice.findFirst === 'function') {
       const existing = await prisma.procurementNotice.findFirst({
         where: {
@@ -992,7 +1001,26 @@ export function setupCronJobs(): void {
   setupEditalQueueCron();
 }
 
+const MAX_RSS_BYTES_FOR_EDITAL_QUEUE = 340 * 1024 * 1024;
+
+async function executarFilaEditaisComSeguranca(origem: string): Promise<void> {
+  if (process.env.ENABLE_WEB_EDITAL_QUEUE === 'false') {
+    return;
+  }
+  const rss = process.memoryUsage().rss;
+  if (rss > MAX_RSS_BYTES_FOR_EDITAL_QUEUE) {
+    console.warn(`[Fila Leitura Editais] RSS elevado (${Math.round(rss / 1024 / 1024)}MB) em ${origem}; ciclo adiado para proteger o servidor.`);
+    return;
+  }
+  await processarFilaEditaisAbertos();
+}
+
 export function setupEditalQueueCron(): cron.ScheduledTask | null {
+  if (process.env.ENABLE_WEB_EDITAL_QUEUE === 'false') {
+    console.info('[Fila Leitura Editais] Desabilitada no processo web (ENABLE_WEB_EDITAL_QUEUE=false).');
+    return null;
+  }
+
   const schedule = process.env.EDITAL_QUEUE_CRON_SCHEDULE || '*/20 * * * *';
   const validSchedule = cron.validate(schedule) ? schedule : '*/20 * * * *';
 
@@ -1000,7 +1028,7 @@ export function setupEditalQueueCron(): cron.ScheduledTask | null {
 
   // Executa primeiro ciclo após 45s de boot sem travar inicialização
   setTimeout(() => {
-    void processarFilaEditaisAbertos().catch((err) =>
+    void executarFilaEditaisComSeguranca('boot').catch((err) =>
       console.warn('[Fila Leitura Editais] Erro no ciclo inicial:', err?.message),
     );
   }, 45000);
@@ -1009,7 +1037,7 @@ export function setupEditalQueueCron(): cron.ScheduledTask | null {
     validSchedule,
     async () => {
       try {
-        await processarFilaEditaisAbertos();
+        await executarFilaEditaisComSeguranca('cron');
       } catch (err: any) {
         console.error('[Fila Leitura Editais] Erro no ciclo agendado:', err?.message);
       }

@@ -10,7 +10,7 @@
     "dev:stop": "powershell -ExecutionPolicy Bypass -File .\\scripts\\dev-server.ps1 stop",
     "dev:restart": "powershell -ExecutionPolicy Bypass -File .\\scripts\\dev-server.ps1 restart",
     "build": "tsc -p tsconfig.build.json",
-    "start": "npm run start:api",
+    "start": "npm run start:prod",
     "start:prod": "node --max-old-space-size=384 dist/server.js",
     "start:api": "node dist/server.js",
     "start:worker": "node dist/worker.js",

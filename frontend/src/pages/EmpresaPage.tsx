@@ -29,7 +29,7 @@ function deriveRadarPreview(empresa: any) {
 }
 
 export default function EmpresaPage() {
-  const { refreshCompanies } = useCompany();
+  const { selectedCompany, refreshCompanies } = useCompany();
   const [cnpj, setCnpj] = useState('');
   const [cpfSocio, setCpfSocio] = useState('');
   const [empresa, setEmpresa] = useState<any>(null);
@@ -59,27 +59,30 @@ export default function EmpresaPage() {
 
     api.get('/empresas')
       .then((response) => {
-        const primeiraEmpresa = response.data?.data?.[0];
-        if (!cancelled && primeiraEmpresa) {
-          setEmpresa(primeiraEmpresa);
-          setCnpj(formatCnpjMask(primeiraEmpresa.cnpj));
-          const kw = Array.isArray(primeiraEmpresa.palavras_chave)
-            ? primeiraEmpresa.palavras_chave.join(', ')
+        const lista = Array.isArray(response.data?.data) ? response.data.data : [];
+        const empresaAtiva =
+          (selectedCompany?.id ? lista.find((item: any) => item.id === selectedCompany.id) : null) ||
+          lista[0];
+        if (!cancelled && empresaAtiva) {
+          setEmpresa(empresaAtiva);
+          setCnpj(formatCnpjMask(empresaAtiva.cnpj));
+          const kw = Array.isArray(empresaAtiva.palavras_chave)
+            ? empresaAtiva.palavras_chave.join(', ')
             : '';
           setFormFields({
-            razao_social: primeiraEmpresa.razao_social || primeiraEmpresa.razaoSocial || '',
-            nome_fantasia: primeiraEmpresa.nome_fantasia || primeiraEmpresa.nomeFantasia || '',
-            cep: primeiraEmpresa.cep || '',
-            logradouro: primeiraEmpresa.logradouro || '',
-            bairro: primeiraEmpresa.bairro || '',
-            municipio: primeiraEmpresa.municipio || '',
-            uf: primeiraEmpresa.uf || '',
-            cnae_principal: primeiraEmpresa.cnae_principal || primeiraEmpresa.cnaePrincipal || '',
-            porte: primeiraEmpresa.porte || '',
-            telefone: primeiraEmpresa.telefone || '',
-            email: primeiraEmpresa.email || '',
+            razao_social: empresaAtiva.razao_social || empresaAtiva.razaoSocial || '',
+            nome_fantasia: empresaAtiva.nome_fantasia || empresaAtiva.nomeFantasia || '',
+            cep: empresaAtiva.cep || '',
+            logradouro: empresaAtiva.logradouro || '',
+            bairro: empresaAtiva.bairro || '',
+            municipio: empresaAtiva.municipio || '',
+            uf: empresaAtiva.uf || '',
+            cnae_principal: empresaAtiva.cnae_principal || empresaAtiva.cnaePrincipal || '',
+            porte: empresaAtiva.porte || '',
+            telefone: empresaAtiva.telefone || '',
+            email: empresaAtiva.email || '',
             palavras_chave: kw,
-            status: primeiraEmpresa.status || 'ATIVA',
+            status: empresaAtiva.status || 'ATIVA',
           });
         }
       })
@@ -90,7 +93,7 @@ export default function EmpresaPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [selectedCompany?.id]);
 
   const [userEditedCnpj, setUserEditedCnpj] = useState(false);
 
