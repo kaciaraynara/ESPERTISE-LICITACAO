@@ -71,6 +71,7 @@ export interface SecaoResumoExplicado {
     condicoesPagamento: string;
     vigenciaContrato: string;
     criterioReajuste: string;
+    garantiaProposta?: string;
     garantiaContratual: string;
     multasEPenalidades: string;
   };
@@ -566,7 +567,8 @@ export class EditalDeepAnalyzerService {
         condicoesPagamento: sanitizarCampo(condicoesPagamento),
         vigenciaContrato: sanitizarCampo(vigenciaContrato),
         criterioReajuste: sanitizarCampo(criterioReajuste),
-        garantiaContratual: sanitizarCampo(garantiaContratual),
+        garantiaProposta: garantiaProposta ? sanitizarCampo(garantiaProposta) : NAO_EXIGIDO_REAL,
+        garantiaContratual: garantiaExec ? sanitizarCampo(garantiaExec) : NAO_EXIGIDO_REAL,
         multasEPenalidades: sanitizarCampo(multasEPenalidades),
       },
       beneficioMeEpp: {
@@ -800,7 +802,9 @@ export class EditalDeepAnalyzerService {
       || vicioAtestado?.trechoLiteral
       || 'Sem exigência restritiva localizada ou não especificado nos anexos.';
 
-    const garantiaTxt = ficha.secoes?.financeiroEContrato?.garantiaContratual || 'Não especificado nos arquivos analisados';
+    const garantiaPropTxt = ficha.secoes?.financeiroEContrato?.garantiaProposta || 'Não exigido nos arquivos analisados';
+    const garantiaContTxt = ficha.secoes?.financeiroEContrato?.garantiaContratual || 'Não especificado nos arquivos analisados';
+    const garantiaTxt = `Proposta (Art. 58):  | Contratual (Art. 96): `;
     const vicioGarantia = findVicio(/garantia|cau[çc][aã]o|proposta|inexequibilidade/i);
     const trechoGarantia = extrairSentencaPorRegex(textoReal, /(?:garantia\s+da\s+proposta|garantia\s+contratual|cau[çc][aã]o|seguro-garantia)[^.]{10,220}/i)
       || vicioGarantia?.trechoLiteral
@@ -924,7 +928,8 @@ Retorne exatamente este JSON:
   "condicoesPagamento": "string",
   "vigenciaContrato": "string",
   "criterioReajuste": "string",
-  "garantiaContratual": "string",
+  "garantiaProposta": "string (Garantia da Proposta / Caucao Art. 58, se exigida em qualquer anexo)",
+  "garantiaContratual": "string (Garantia de Execucao Contratual Art. 96)",
   "multasEPenalidades": "string",
   "bloco1ObjetoPratico": { "resumoDidatico": "O que o órgão quer contratar na prática, itens/lotes, critério de julgamento, lote único vs por item, valor estimado e indicação de marca/modelo", "referenciaFonte": "Arquivo | Pág. | Item" },
   "bloco2DisputaEPrazos": { "resumoDidatico": "Portal oficial, modo de disputa, data/hora, prazo de esclarecimento/impugnação Art. 164 e prazo pós-lance para proposta ajustada e planilha", "referenciaFonte": "Arquivo | Pág. | Item" },
@@ -1014,7 +1019,14 @@ ${blocoTexto}`;
       fichaBase.secoes.financeiroEContrato.condicoesPagamento = safePick(parsed.condicoesPagamento, fichaBase.secoes.financeiroEContrato.condicoesPagamento);
       fichaBase.secoes.financeiroEContrato.vigenciaContrato = safePick(parsed.vigenciaContrato, fichaBase.secoes.financeiroEContrato.vigenciaContrato);
       fichaBase.secoes.financeiroEContrato.criterioReajuste = safePick(parsed.criterioReajuste, fichaBase.secoes.financeiroEContrato.criterioReajuste);
-      fichaBase.secoes.financeiroEContrato.garantiaContratual = safePick(parsed.garantiaContratual, fichaBase.secoes.financeiroEContrato.garantiaContratual);
+      const propIa = safePick(parsed.garantiaProposta, '');
+      if (propIa && (!/n[ãa]o exigido|dispensad/i.test(propIa) || /n[ãa]o exigido|n[ãa]o especificado/i.test(fichaBase.secoes.financeiroEContrato.garantiaProposta || ''))) {
+        fichaBase.secoes.financeiroEContrato.garantiaProposta = propIa;
+      }
+      const contIa = safePick(parsed.garantiaContratual, '');
+      if (contIa && (!/n[ãa]o exigido|dispensad/i.test(contIa) || /n[ãa]o exigido|n[ãa]o especificado/i.test(fichaBase.secoes.financeiroEContrato.garantiaContratual || ''))) {
+        fichaBase.secoes.financeiroEContrato.garantiaContratual = contIa;
+      }
       fichaBase.secoes.financeiroEContrato.multasEPenalidades = safePick(parsed.multasEPenalidades, fichaBase.secoes.financeiroEContrato.multasEPenalidades);
         if (typeof parsed.parecerExecutivoCompleto === 'string' && parsed.parecerExecutivoCompleto.trim().length > 80) {
           fichaBase.resumoExplicado = parsed.parecerExecutivoCompleto.trim();
@@ -1102,7 +1114,7 @@ ${blocoTexto}`;
     if (!notice) return null;
 
     const existingMeta = (typeof notice.metadata === 'object' && notice.metadata ? notice.metadata : {}) as Record<string, any>;
-    if (!force && existingMeta.deepReadStatus === 'DONE' && Number(existingMeta.fichaVersion || 0) >= 7 && existingMeta.extractedSpecsJson?.explicacaoProfessor && existingMeta.extractedSpecsJson?.analisePrincipiologica) {
+    if (!force && existingMeta.deepReadStatus === 'DONE' && Number(existingMeta.fichaVersion || 0) >= 7 && existingMeta.extractedSpecsJson?.explicacaoProfessor && existingMeta.extractedSpecsJson?.analisePrincipiologica && existingMeta.extractedSpecsJson?.secoes?.financeiroEContrato?.garantiaProposta !== undefined) {
       return existingMeta.extractedSpecsJson as ExtractedSpecsFicha;
     }
 

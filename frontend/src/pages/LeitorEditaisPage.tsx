@@ -1403,7 +1403,11 @@ export const LeitorEditaisPage: React.FC = () => {
                         {secoes?.financeiroEContrato?.criterioReajuste || 'Não especificado nos arquivos analisados.'}
                       </p>
                       <p className="text-slate-800">
-                        <strong>Garantia Contratual:</strong>{' '}
+                        <strong>Garantia da Proposta (Caução - Art. 58):</strong>{' '}
+                        {(secoes?.financeiroEContrato as any)?.garantiaProposta || 'Não exigido nos arquivos analisados.'}
+                      </p>
+                      <p className="text-slate-800">
+                        <strong>Garantia Contratual (Art. 96):</strong>{' '}
                         {secoes?.financeiroEContrato?.garantiaContratual || 'Não exigido nos arquivos analisados.'}
                       </p>
                       <p className="text-slate-800">
