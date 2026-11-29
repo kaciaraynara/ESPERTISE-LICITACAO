@@ -160,7 +160,7 @@ export const LeitorEditaisPage: React.FC = () => {
     Promise.allSettled([
       noticesApi.getBasicSummary(selectedEditalId),
       noticesApi.getById(selectedEditalId),
-      api.get('/notices/' + encodeURIComponent(selectedEditalId) + '/chunks?limit=500' + companyQuery).catch(() => null),
+      api.get('/notices/' + encodeURIComponent(selectedEditalId) + '/chunks?limit=1' + companyQuery).catch(() => null),
       noticesApi.deepRead(selectedEditalId, false, selectedCompany?.id).catch(() => null),
     ])
       .then(([basicRes, detailRes, chunksRes, deepRes]) => {
