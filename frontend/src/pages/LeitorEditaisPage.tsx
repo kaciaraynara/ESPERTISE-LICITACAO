@@ -264,7 +264,7 @@ export const LeitorEditaisPage: React.FC = () => {
 
         if (chunksRes.status === 'fulfilled' && chunksRes.value?.data) {
           const cd = chunksRes.value.data;
-          if (deepRes.status !== 'fulfilled' || !deepRes.value?.data?.data) {
+          if (deepRes.status !== 'fulfilled' || !deepRes.value?.data?.data?.specs) {
             fetchedSourceMode = cd.sourceMode || 'APENAS_METADADOS_PNCP';
             if (cd.fichaSpecs) fetchedSpecs = cd.fichaSpecs;
             if (cd.cruzamentoEmpresa) setCruzamentoEmpresa(cd.cruzamentoEmpresa);
@@ -1713,16 +1713,16 @@ export const LeitorEditaisPage: React.FC = () => {
                         </div>
                       )}
 
-                    {!fichaSpecs?.possuiArquivosReaisLidos &&
+                    {Boolean(fichaSpecs) && !fichaSpecs?.possuiArquivosReaisLidos &&
                       statusAprofundamento !== 'EM_ANDAMENTO' &&
-                      (selectedEditalData?.metadata?.faltamAnexosTecnicos ||
+                      (Boolean(fichaSpecs) && selectedEditalData?.metadata?.faltamAnexosTecnicos ||
                         /remetido ao termo|não especificado|verificar cláusula/i.test(
                           `${secoes?.documentosExigidosHabilitacao?.atestadoTecnico || ''} ${secoes?.documentosExigidosHabilitacao?.balancoPatrimonial || ''}`,
                         )) && (
                         <div className="mt-4 p-3.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900 space-y-1">
                           <p className="font-bold">Lacuna detectada nos arquivos publicados pelo órgão</p>
                           <p>
-                            {selectedEditalData?.metadata?.faltamAnexosTecnicos
+                            {Boolean(fichaSpecs) && selectedEditalData?.metadata?.faltamAnexosTecnicos
                               ? 'O Edital principal foi publicado sem o Termo de Referência / Projeto Básico completo no portal de origem.'
                               : 'Alguma exigência de habilitação remete a anexo técnico não detalhado no corpo principal publicado.'}{' '}
                             Recomendamos protocolar pedido de esclarecimento antes da disputa.
@@ -1800,7 +1800,7 @@ export const LeitorEditaisPage: React.FC = () => {
                       </div>
                     )}
 
-                    {(selectedEditalData?.metadata?.faltamAnexosTecnicos ||
+                    {(Boolean(fichaSpecs) && selectedEditalData?.metadata?.faltamAnexosTecnicos ||
                       /não especificado/i.test(
                         `${secoes?.financeiroEContrato?.condicoesPagamento || ''} ${secoes?.financeiroEContrato?.vigenciaContrato || ''}`,
                       )) && (
