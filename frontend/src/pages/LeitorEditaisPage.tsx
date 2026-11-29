@@ -413,6 +413,15 @@ export const LeitorEditaisPage: React.FC = () => {
           : [];
 
   const secoes = fichaSpecs?.secoes;
+  const textoLimpo = (v?: string | null, fallback = 'Não especificado nos arquivos analisados.') => {
+    if (!v) return fichaSpecs ? fallback : 'Carregando análise completa dos documentos oficiais...';
+    return String(v)
+      .replace(/\$\s*\\ge\s*\$/g, '≥')
+      .replace(/\$\s*\\le\s*\$/g, '≤')
+      .replace(/\*\*/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  };
   const temPdfReal = sourceMode === 'PDF_ANEXO_REAL';
 
   const menuSecoes: Array<{ id: SecaoId; label: string; icon: React.ReactNode }> = [
@@ -1262,6 +1271,22 @@ export const LeitorEditaisPage: React.FC = () => {
                 {/* 5. HABILITAÇÃO EXIGIDA */}
                 {abaDossie === 'habilitacao' && (
                   <div className="divide-y divide-slate-100 text-xs space-y-4">
+                    {fichaSpecs?.explicacaoProfessor?.bloco3HabilitacaoCompleta?.resumoDidatico && (
+                      <div className="mb-4 rounded-xl border border-sky-200 bg-sky-50/60 p-4 space-y-1.5 text-xs sm:text-sm">
+                        <div className="font-bold text-[#0B192C]">
+                          Em linguagem simples: o que você precisa comprovar na Habilitação
+                        </div>
+                        <p className="text-slate-700 leading-relaxed">
+                          {textoLimpo(fichaSpecs.explicacaoProfessor.bloco3HabilitacaoCompleta.resumoDidatico)}
+                        </p>
+                        {fichaSpecs.explicacaoProfessor.bloco3HabilitacaoCompleta.referenciaFonte && (
+                          <div className="text-[11px] text-slate-500">
+                            Fonte: {fichaSpecs.explicacaoProfessor.bloco3HabilitacaoCompleta.referenciaFonte}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     <div className="pb-4 space-y-1.5">
                       <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                         Habilitação Jurídica (Art. 66)
@@ -1398,21 +1423,29 @@ export const LeitorEditaisPage: React.FC = () => {
                       <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                         Reajuste, Garantia e Penalidades
                       </h3>
+                      {fichaSpecs?.explicacaoProfessor?.bloco5EntregaPagamentoVigenciaPenalidades?.resumoDidatico && (
+                        <div className="mb-3 rounded-xl border border-sky-200 bg-sky-50/60 p-3.5 space-y-1 text-xs sm:text-sm">
+                          <div className="font-bold text-[#0B192C]">Resumo em linguagem simples (Pagamento, Garantias e Contrato)</div>
+                          <p className="text-slate-700 leading-relaxed">
+                            {textoLimpo(fichaSpecs.explicacaoProfessor.bloco5EntregaPagamentoVigenciaPenalidades.resumoDidatico)}
+                          </p>
+                        </div>
+                      )}
                       <p className="text-slate-800">
                         <strong>Reajuste:</strong>{' '}
-                        {secoes?.financeiroEContrato?.criterioReajuste || 'Não especificado nos arquivos analisados.'}
+                        {textoLimpo(secoes?.financeiroEContrato?.criterioReajuste)}
                       </p>
                       <p className="text-slate-800">
                         <strong>Garantia da Proposta (Caução - Art. 58):</strong>{' '}
-                        {(secoes?.financeiroEContrato as any)?.garantiaProposta || 'Não exigido nos arquivos analisados.'}
+                        {textoLimpo((secoes?.financeiroEContrato as any)?.garantiaProposta, 'Não exigido nos arquivos analisados.')}
                       </p>
                       <p className="text-slate-800">
                         <strong>Garantia Contratual (Art. 96):</strong>{' '}
-                        {secoes?.financeiroEContrato?.garantiaContratual || 'Não exigido nos arquivos analisados.'}
+                        {textoLimpo(secoes?.financeiroEContrato?.garantiaContratual, 'Não exigido nos arquivos analisados.')}
                       </p>
                       <p className="text-slate-800">
                         <strong>Multas e Penalidades:</strong>{' '}
-                        {secoes?.financeiroEContrato?.multasEPenalidades || 'Não especificado nos arquivos analisados.'}
+                        {textoLimpo(secoes?.financeiroEContrato?.multasEPenalidades)}
                       </p>
                     </div>
 
