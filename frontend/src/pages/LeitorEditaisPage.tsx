@@ -57,6 +57,7 @@ export interface ArquivoOficial {
 
 type SecaoId =
   | 'visao'
+  | 'auditoria'
   | 'disputa'
   | 'itens'
   | 'entrega'
@@ -188,21 +189,17 @@ export const LeitorEditaisPage: React.FC = () => {
 
         if (chunksRes.status === 'fulfilled' && chunksRes.value?.data) {
           const cd = chunksRes.value.data;
-          fetchedSourceMode = cd.sourceMode || 'APENAS_METADADOS_PNCP';
+          if (deepRes.status !== 'fulfilled' || !deepRes.value?.data?.data) {
+            fetchedSourceMode = cd.sourceMode || 'APENAS_METADADOS_PNCP';
+            if (cd.fichaSpecs) fetchedSpecs = cd.fichaSpecs;
+            if (cd.cruzamentoEmpresa) setCruzamentoEmpresa(cd.cruzamentoEmpresa);
+            if (cd.auditoriaDeterministica) {
+              fetchedAuditoria = cd.auditoriaDeterministica;
+            } else if (cd.fichaSpecs?.auditoria) {
+              fetchedAuditoria = cd.fichaSpecs.auditoria;
+            }
+          }
           fetchedArquivos = Array.isArray(cd.arquivosOficiais) ? cd.arquivosOficiais : [];
-
-          if (cd.fichaSpecs) {
-            fetchedSpecs = cd.fichaSpecs;
-          }
-          if (cd.cruzamentoEmpresa) {
-            setCruzamentoEmpresa(cd.cruzamentoEmpresa);
-          }
-
-          if (cd.auditoriaDeterministica) {
-            fetchedAuditoria = cd.auditoriaDeterministica;
-          } else if (cd.fichaSpecs?.auditoria) {
-            fetchedAuditoria = cd.fichaSpecs.auditoria;
-          }
 
           const rawChunks = Array.isArray(cd.data) ? cd.data : Array.isArray(cd.chunks) ? cd.chunks : [];
           const cleanChunks = rawChunks
@@ -396,6 +393,13 @@ export const LeitorEditaisPage: React.FC = () => {
 
   const menuSecoes: Array<{ id: SecaoId; label: string; icon: React.ReactNode }> = [
     { id: 'visao', label: 'Visão Geral e Objeto', icon: <FileText className="w-4 h-4 shrink-0" /> },
+    {
+      id: 'auditoria',
+      label: auditoria?.totalVicios
+        ? `Auditoria Investigativa (${auditoria.totalVicios})`
+        : 'Auditoria Investigativa e Nulidades',
+      icon: <Scale className="w-4 h-4 shrink-0" />,
+    },
     { id: 'disputa', label: 'Disputa e Prazos', icon: <Calendar className="w-4 h-4 shrink-0" /> },
     { id: 'itens', label: `Itens e Quantidades (${itens.length})`, icon: <Package className="w-4 h-4 shrink-0" /> },
     { id: 'entrega', label: 'Entrega e Execução', icon: <Truck className="w-4 h-4 shrink-0" /> },
@@ -883,6 +887,79 @@ export const LeitorEditaisPage: React.FC = () => {
                         <span className="text-xs font-bold text-[#14532D]">Lei Federal nº 14.133/2021</span>
                       </div>
                     </div>
+                  </div>
+                )}
+
+                {/* 1B. AUDITORIA INVESTIGATIVA E NULIDADES */}
+                {abaDossie === 'auditoria' && (
+                  <div className="space-y-4 text-xs sm:text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                      <div>
+                        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                          Auditoria Investigativa de Cláusulas e Nulidades (Lei 14.133/2021)
+                        </h2>
+                        <p className="text-xs text-slate-600 mt-1">
+                          {auditoria?.mensagem || 'Verificando cláusulas restritivas, exigências ilegais e contradições nos documentos oficiais.'}
+                        </p>
+                      </div>
+                      <Link
+                        to={`/fornecedor/radar-nulidades?edital=${encodeURIComponent(selectedEditalId)}`}
+                        className="px-3 py-1.5 rounded-lg bg-[#0B192C] hover:bg-slate-800 text-white font-bold text-xs transition shrink-0"
+                      >
+                        Abrir no Radar de Nulidades
+                      </Link>
+                    </div>
+
+                    {auditoria && Array.isArray(auditoria.apontamentos) && auditoria.apontamentos.length > 0 ? (
+                      <div className="space-y-3">
+                        {auditoria.apontamentos.map((ap, idx) => (
+                          <div key={ap.id || idx} className="rounded-xl border border-rose-200 bg-rose-50/40 p-4 space-y-2 text-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <strong className="text-sm text-[#0B192C]">{ap.titulo}</strong>
+                              <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-800">
+                                {ap.gravidade} · {ap.arquivoOrigem || 'Documento oficial'} · Pág. {ap.pagina || '1'}
+                                {ap.clausula ? ` · ${ap.clausula}` : ''}
+                              </span>
+                            </div>
+                            <blockquote className="rounded-lg border border-rose-100 bg-white p-2.5 font-mono text-slate-700 break-words">
+                              &ldquo;{ap.trechoLiteral}&rdquo;
+                            </blockquote>
+                            {ap.explicacaoSimples && (
+                              <p className="text-slate-700 leading-relaxed">{ap.explicacaoSimples}</p>
+                            )}
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-rose-100">
+                              <span className="font-bold text-[#0070C0]">{ap.fundamentoLegal}</span>
+                              <Link
+                                to={`/fornecedor/impugnacao?${new URLSearchParams({
+                                  edital: selectedEditalId,
+                                  vicio: ap.titulo,
+                                  trecho: ap.trechoLiteral,
+                                  fundamento: ap.fundamentoLegal,
+                                  arquivo: ap.arquivoOrigem || '',
+                                  pagina: String(ap.pagina || ''),
+                                }).toString()}`}
+                                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#EA580C] hover:bg-orange-600 px-3 py-1.5 text-xs font-bold text-white transition shrink-0"
+                              >
+                                <Scale className="w-3.5 h-3.5" />
+                                Gerar Impugnação / Esclarecimento
+                              </Link>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : statusAprofundamento === 'EM_ANDAMENTO' ? (
+                      <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-xs text-blue-950 font-semibold">
+                        Lendo todos os documentos oficiais do certame para concluir a auditoria investigativa de cláusulas...
+                      </div>
+                    ) : !temPdfReal ? (
+                      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
+                        Os anexos publicados estão digitalizados ou indisponíveis para leitura automática. Anexe o documento pesquisável acima para auditar cláusula por cláusula.
+                      </div>
+                    ) : (
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900 font-semibold">
+                        Nenhuma cláusula restritiva ou vício detectado nos documentos analisados até o momento.
+                      </div>
+                    )}
                   </div>
                 )}
 

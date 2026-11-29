@@ -493,6 +493,16 @@ export class EditalDeepAnalyzerService {
     const valorGlobal = Number(notice?.estimatedValue || 0) || null;
     const dataSessaoFonte = notice?.closingAt || notice?.openingAt; const dataAberturaStr = dataSessaoFonte ? new Date(dataSessaoFonte).toLocaleString('pt-BR') : null;
 
+    const fallbackCampoTexto = emAndamento
+      ? 'Em análise nos documentos oficiais...'
+      : !possuiArquivosReaisLidos
+        ? 'Não verificado (anexos digitalizados sem leitura concluída)'
+        : NAO_ESPECIFICADO;
+    const sanitizarCampo = (val: string) =>
+      (!possuiArquivosReaisLidos || emAndamento) && (val === NAO_ESPECIFICADO || val === NAO_EXIGIDO)
+        ? fallbackCampoTexto
+        : val;
+
     const secoes: SecaoResumoExplicado = {
       objetoContratacao: {
         oQueOrgaoQuer: `${objetoPrincipal} (Órgão contratante: ${orgao}).`,
@@ -500,44 +510,48 @@ export class EditalDeepAnalyzerService {
         valorGlobalEstimado: valorGlobal,
       },
       disputaEPrazos: {
-        portalDisputa: notice?.source || NAO_ESPECIFICADO,
+        portalDisputa: notice?.source || fallbackCampoTexto,
         formatoDisputa,
         aberturaSessao: dataAberturaStr,
-        prazoLimiteProposta: dataAberturaStr ? `Até a abertura da sessão (${dataAberturaStr})` : NAO_ESPECIFICADO,
-        prazoEsclarecimento: 'Até 3 dias úteis antes da data de abertura do certame (Art. 164 da Lei 14.133/2021)',
-        prazoLimiteImpugnacao: 'Até 3 dias úteis antes da data de abertura do certame (Art. 164 da Lei 14.133/2021)',
+        prazoLimiteProposta: dataAberturaStr ? `Até a abertura da sessão (${dataAberturaStr})` : fallbackCampoTexto,
+        prazoEsclarecimento: dataAberturaStr
+          ? `Até 3 dias úteis antes da sessão em ${dataAberturaStr} (Art. 164 da Lei 14.133/2021)`
+          : 'Até 3 dias úteis antes da data de abertura do certame (Art. 164 da Lei 14.133/2021)',
+        prazoLimiteImpugnacao: dataAberturaStr
+          ? `Até 3 dias úteis antes da sessão em ${dataAberturaStr} (Art. 164 da Lei 14.133/2021)`
+          : 'Até 3 dias úteis antes da data de abertura do certame (Art. 164 da Lei 14.133/2021)',
         trechoComprovante,
       },
       condicoesEntregaExecucao: {
-        prazoEntrega: prazoEntregaExtraido,
-        localEntrega: localEntregaExtraido,
+        prazoEntrega: sanitizarCampo(prazoEntregaExtraido),
+        localEntrega: sanitizarCampo(localEntregaExtraido),
         exigeAmostra,
-        detalhesAmostra,
+        detalhesAmostra: sanitizarCampo(detalhesAmostra),
         exigeCatalogo,
-        detalhesCatalogo,
+        detalhesCatalogo: sanitizarCampo(detalhesCatalogo),
         exigeVistoria,
-        detalhesVistoria,
+        detalhesVistoria: sanitizarCampo(detalhesVistoria),
       },
       documentosExigidosHabilitacao: {
-        juridica: docJuridica,
-        fiscalTrabalhista: docFiscal,
-        balancoPatrimonial,
-        exigenciaIndicesContabeis,
-        atestadoTecnico,
-        limiteAtestadoPercentual,
-        tempoMinimoExperiencia,
-        registroConselhoOuAlvara,
+        juridica: docJuridica.map(sanitizarCampo),
+        fiscalTrabalhista: docFiscal.map(sanitizarCampo),
+        balancoPatrimonial: sanitizarCampo(balancoPatrimonial),
+        exigenciaIndicesContabeis: sanitizarCampo(exigenciaIndicesContabeis),
+        atestadoTecnico: sanitizarCampo(atestadoTecnico),
+        limiteAtestadoPercentual: sanitizarCampo(limiteAtestadoPercentual),
+        tempoMinimoExperiencia: sanitizarCampo(tempoMinimoExperiencia),
+        registroConselhoOuAlvara: sanitizarCampo(registroConselhoOuAlvara),
       },
       financeiroEContrato: {
-        condicoesPagamento,
-        vigenciaContrato,
-        criterioReajuste,
-        garantiaContratual,
-        multasEPenalidades,
+        condicoesPagamento: sanitizarCampo(condicoesPagamento),
+        vigenciaContrato: sanitizarCampo(vigenciaContrato),
+        criterioReajuste: sanitizarCampo(criterioReajuste),
+        garantiaContratual: sanitizarCampo(garantiaContratual),
+        multasEPenalidades: sanitizarCampo(multasEPenalidades),
       },
       beneficioMeEpp: {
         exclusivoOuCotaMeEpp,
-        detalhesMeEpp,
+        detalhesMeEpp: !possuiArquivosReaisLidos || emAndamento ? fallbackCampoTexto : detalhesMeEpp,
       },
     };
 
@@ -571,7 +585,7 @@ export class EditalDeepAnalyzerService {
     const explicacaoProfessor: ExplicacaoProfessorCompleta = {
       bloco1ObjetoPratico: {
         titulo: '1. O que o órgão quer contratar na prática',
-        resumoDidatico: `${orgao} pretende contratar: ${objetoPrincipal}. ${itensExtraidos.length > 0 ? `Foram mapeados ${itensExtraidos.length} item(ns) oficial(is).` : 'Itens não detalhados na API do portal.'} Critério: ${isLoteUnico ? 'Lote Único / Preço Global (exige cotação completa do grupo)' : (notice?.judgmentCriterion || 'Menor Preço por Item')}. Valor estimado: ${valorGlobal ? `R$ ${valorGlobal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : 'Sigiloso ou consultar Termo de Referência'}. Marca/Modelo: ${indicacaoMarca}`,
+        resumoDidatico: `${orgao} pretende contratar: ${objetoPrincipal}. ${itensExtraidos.length > 0 ? `Foram mapeados ${itensExtraidos.length} item(ns) oficial(is).` : 'Itens não detalhados no registro oficial do portal.'} Critério: ${isLoteUnico ? 'Lote Único / Preço Global (exige cotação completa do grupo)' : (notice?.judgmentCriterion || 'Menor Preço por Item')}. Valor estimado: ${valorGlobal ? `R$ ${valorGlobal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : 'Sigiloso ou consultar Termo de Referência'}. Marca/Modelo: ${indicacaoMarca}`,
         referenciaFonte: possuiArquivosReaisLidos ? 'Edital / Termo de Referência (Preâmbulo e Objeto)' : 'Metadados oficiais do PNCP (PDF não lido)',
       },
       bloco2DisputaEPrazos: {
@@ -768,7 +782,7 @@ export class EditalDeepAnalyzerService {
     try {
       const { GoogleGenerativeAI } = require('@google/generative-ai');
       const genAI = new GoogleGenerativeAI(apiKey);
-      const modelos = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-pro-latest'];
+      const modelos = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
 
       // Map-Reduce: envia o texto integral de todos os anexos em blocos de 240k chars (sem limite fixo de páginas)
       const blocos: string[] = [];
