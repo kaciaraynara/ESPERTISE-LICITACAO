@@ -108,8 +108,9 @@ export const NulidadesPage: React.FC = () => {
     Promise.allSettled([
       noticesApi.getBasicSummary(selectedEditalId),
       noticesApi.deepRead(selectedEditalId, false, selectedCompany?.id),
+      api.get(`/notices/${encodeURIComponent(selectedEditalId)}/chunks?limit=1`),
     ])
-      .then(([basicRes, deepRes]) => {
+      .then(([basicRes, deepRes, chunksRes]) => {
         if (!active) return;
 
         if (basicRes.status === 'fulfilled' && basicRes.value?.data) {
@@ -120,6 +121,26 @@ export const NulidadesPage: React.FC = () => {
           const dd = deepRes.value.data.data;
           setSourceMode(dd.sourceMode || (dd.specs?.possuiArquivosReaisLidos ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP'));
           setAuditoria(dd.auditoriaDeterministica || dd.specs?.auditoria || null);
+        } else {
+          if (chunksRes.status === 'fulfilled' && chunksRes.value?.data) {
+            const cd = chunksRes.value.data;
+            setSourceMode(cd.sourceMode || 'APENAS_METADADOS_PNCP');
+            setAuditoria(cd.auditoriaDeterministica || cd.fichaSpecs?.auditoria || null);
+          }
+          setTimeout(async () => {
+            if (!active) return;
+            try {
+              const retryResp = await noticesApi.deepRead(selectedEditalId, false, selectedCompany?.id);
+              const rd = retryResp?.data?.data;
+              if (!active || !rd) return;
+              setSourceMode(rd.sourceMode || (rd.specs?.possuiArquivosReaisLidos ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP'));
+              if (rd.auditoriaDeterministica || rd.specs?.auditoria) {
+                setAuditoria(rd.auditoriaDeterministica || rd.specs?.auditoria);
+              }
+            } catch {
+              // Silencioso
+            }
+          }, 2500);
         }
       })
       .catch(() => {
@@ -484,6 +505,10 @@ export const NulidadesPage: React.FC = () => {
                       </div>
                     );
                   })}
+                </div>
+              ) : carregandoEdital ? (
+                <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm font-semibold text-slate-600">
+                  Carregando auditoria completa dos documentos oficiais...
                 </div>
               ) : !temPdfReal ? (
                 <div className="rounded-2xl border border-slate-200 bg-white p-6 flex items-start gap-3">
