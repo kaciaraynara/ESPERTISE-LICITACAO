@@ -286,6 +286,28 @@ export const LeitorEditaisPage: React.FC = () => {
           }
         }
 
+        if (deepRes.status !== 'fulfilled' && active) {
+          setTimeout(async () => {
+            if (!active) return;
+            try {
+              const retryResp = await noticesApi.deepRead(selectedEditalId, false, selectedCompany?.id);
+              const rd = retryResp?.data?.data;
+              if (!active || !rd) return;
+              if (rd.specs) setFichaSpecs(rd.specs);
+              if (rd.auditoriaDeterministica || rd.specs?.auditoria) {
+                setAuditoria(rd.auditoriaDeterministica || rd.specs?.auditoria);
+              }
+              if (rd.cruzamentoEmpresa) setCruzamentoEmpresa(rd.cruzamentoEmpresa);
+              if (Array.isArray(rd.arquivosInventario)) setArquivosInventario(rd.arquivosInventario);
+              if (rd.specs?.possuiArquivosReaisLidos || rd.sourceMode === 'PDF_ANEXO_REAL') {
+                setSourceMode('PDF_ANEXO_REAL');
+              }
+            } catch {
+              // Silencioso; usuario pode recarregar se servidor estiver reiniciando
+            }
+          }, 2500);
+        }
+
         if (deepRes.status === 'fulfilled' && deepRes.value?.data?.data) {
           const dd = deepRes.value.data.data;
           if (dd.specs) {
