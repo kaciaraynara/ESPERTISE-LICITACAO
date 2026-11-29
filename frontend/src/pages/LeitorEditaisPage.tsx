@@ -16,6 +16,9 @@ import {
   AlertCircle,
   Eye,
   EyeOff,
+  AlertTriangle,
+  CheckCircle2,
+  ShieldAlert,
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -82,10 +85,27 @@ function formatBytes(bytes?: number): string {
   return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
 }
 
+function parseDataBrOuIso(valor?: string | null): Date | null {
+  if (!valor) return null;
+  const s = String(valor).trim();
+  const mBr = s.match(/(\d{2})\/(\d{2})\/(\d{4})(?:[^\d]+(\d{2})[:h](\d{2}))?/i);
+  if (mBr) {
+    const dia = Number(mBr[1]);
+    const mes = Number(mBr[2]) - 1;
+    const ano = Number(mBr[3]);
+    const hh = mBr[4] ? Number(mBr[4]) : 8;
+    const mm = mBr[5] ? Number(mBr[5]) : 30;
+    const d = new Date(ano, mes, dia, hh, mm, 0);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 function calcularPrazoImpugnacaoArt164(dataAberturaIso?: string | null): string | null {
   if (!dataAberturaIso) return null;
-  const parsed = new Date(dataAberturaIso);
-  if (Number.isNaN(parsed.getTime())) return null;
+  const parsed = parseDataBrOuIso(dataAberturaIso);
+  if (!parsed || Number.isNaN(parsed.getTime())) return null;
 
   const cursor = new Date(parsed.getTime());
   let remainingBusinessDays = 3;
@@ -101,6 +121,12 @@ function calcularPrazoImpugnacaoArt164(dataAberturaIso?: string | null): string 
 
 export const LeitorEditaisPage: React.FC = () => {
   const { selectedCompany } = useCompany();
+  const [ladoALado, setLadoALado] = useState(false);
+  const [anexoLadoUrl, setAnexoLadoUrl] = useState('');
+  const [anexoBlobUrl, setAnexoBlobUrl] = useState<string | null>(null);
+  const [carregandoPdfLado, setCarregandoPdfLado] = useState(false);
+
+
   const [searchParams, setSearchParams] = useSearchParams();
   const urlEditalId = searchParams.get('edital') || '';
 
@@ -113,6 +139,42 @@ export const LeitorEditaisPage: React.FC = () => {
   const [sourceMode, setSourceMode] = useState<'PDF_ANEXO_REAL' | 'PDF_ESCANEADO_SEM_TEXTO' | 'APENAS_METADADOS_PNCP' | null>(null);
   const [arquivosOficiais, setArquivosOficiais] = useState<ArquivoOficial[]>([]);
   const [arquivosInventario, setArquivosInventario] = useState<Array<{ nome: string; tipo: string; status: string; observacao?: string }>>([]);
+  const arquivosParaConferencia = (Array.isArray(arquivosInventario) ? arquivosInventario : []).filter(
+    (a: any) => a?.urlDownload || a?.url || a?.nome || a?.titulo,
+  );
+
+  useEffect(() => {
+    if (!ladoALado) return;
+    if (!anexoLadoUrl && arquivosParaConferencia.length > 0) {
+      const primeiro = arquivosParaConferencia.find((a: any) => a?.urlDownload || a?.url) as any;
+      if (primeiro) setAnexoLadoUrl(primeiro.urlDownload || primeiro.url);
+    }
+  }, [ladoALado, anexoLadoUrl, arquivosInventario]);
+
+  useEffect(() => {
+    if (!ladoALado || !anexoLadoUrl) return;
+    let active = true;
+    let objUrl: string | null = null;
+    setCarregandoPdfLado(true);
+    const normalizedUrl = anexoLadoUrl.replace(/^\/api\/v1\//, '/');
+    api.get(normalizedUrl, { responseType: 'blob' })
+      .then((res) => {
+        if (!active) return;
+        const blob = new Blob([res.data], { type: 'application/pdf' });
+        objUrl = window.URL.createObjectURL(blob);
+        setAnexoBlobUrl(objUrl);
+      })
+      .catch(() => {
+        if (active) setAnexoBlobUrl(null);
+      })
+      .finally(() => {
+        if (active) setCarregandoPdfLado(false);
+      });
+    return () => {
+      active = false;
+      if (objUrl) window.URL.revokeObjectURL(objUrl);
+    };
+  }, [ladoALado, anexoLadoUrl]);
   const [auditoria, setAuditoria] = useState<AuditoriaData | null>(null);
   const [statusAprofundamento, setStatusAprofundamento] = useState<'EM_ANDAMENTO' | 'CONCLUIDO' | null>(null);
   const [mensagemAprofundamento, setMensagemAprofundamento] = useState<string>('');
@@ -541,19 +603,20 @@ export const LeitorEditaisPage: React.FC = () => {
               <span>Proposta</span>
             </Link>
 
-            <Link
-              to={selectedEditalId ? `/fornecedor/impugnacao?edital=${encodeURIComponent(selectedEditalId)}` : '#'}
-              onClick={(e) => {
-                if (!selectedEditalId) e.preventDefault();
-              }}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${selectedEditalId
-                ? 'bg-white border border-slate-300 hover:bg-slate-50 text-[#0B192C]'
-                : 'bg-slate-100 text-slate-400 pointer-events-none'
+            <button
+              type="button"
+              onClick={() => setLadoALado((v) => !v)}
+              disabled={!selectedEditalId}
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${ladoALado
+                ? 'bg-[#0B192C] text-white'
+                : selectedEditalId
+                  ? 'bg-white border border-slate-300 hover:bg-slate-50 text-[#0B192C]'
+                  : 'bg-slate-100 text-slate-400 pointer-events-none'
                 }`}
             >
-              <Scale className="w-3.5 h-3.5 text-slate-700" />
-              <span>Impugnar</span>
-            </Link>
+              <Eye className="w-3.5 h-3.5" />
+              <span>{ladoALado ? 'Fechar Conferência' : 'Conferir Edital Lado a Lado'}</span>
+            </button>
           </div>
         </div>
 
@@ -715,6 +778,8 @@ export const LeitorEditaisPage: React.FC = () => {
 
             {/* COLUNA DIREITA (~72%): FOLHA CORPORATIVA DE LEITURA */}
             <main className="lg:col-span-8 xl:col-span-9 bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+              <div className={ladoALado ? 'grid grid-cols-1 xl:grid-cols-2 divide-y xl:divide-y-0 xl:divide-x divide-slate-200' : ''}>
+                <div className="min-w-0">
               {/* CABEÇALHO LIMPO DO EDITAL + VEREDITO PRÁTICO */}
               <div className="p-4 sm:p-6 border-b border-slate-200 space-y-4 break-words">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -750,11 +815,23 @@ export const LeitorEditaisPage: React.FC = () => {
                       Veredito Prático — {cruzamentoEmpresa.razaoSocial} ({cruzamentoEmpresa.porte})
                     </p>
                     <div className="space-y-1 text-xs text-slate-700 leading-relaxed">
-                      {cruzamentoEmpresa.veredito3Linhas.map((linha: string, idx: number) => (
-                        <p key={idx} className="font-medium">
-                          {linha}
-                        </p>
-                      ))}
+                      {cruzamentoEmpresa.veredito3Linhas.map((linha: string, idx: number) => {
+                        const limpa = String(linha || '').replace(/^[\s⚠️✅❌🔍📌🛡️]+/gu, '').trim();
+                        const ehAlerta = /aten[çc][ãa]o|pendente|alerta|restritiv/i.test(limpa);
+                        const ehErro = /impedid|inapto|vedad/i.test(limpa);
+                        return (
+                          <div key={idx} className="flex items-start gap-2 font-medium text-[#0F172A]">
+                            {ehErro ? (
+                              <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                            ) : ehAlerta ? (
+                              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                            ) : (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                            )}
+                            <span>{limpa}</span>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -1198,7 +1275,7 @@ export const LeitorEditaisPage: React.FC = () => {
 
                       <div className="space-y-1">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                          Abertura da Sessão Pública
+                          Data e Hora do Pregão (Disputa)
                         </span>
                         <p className="text-sm font-bold text-[#0B192C]">
                           {(() => {
@@ -1207,7 +1284,7 @@ export const LeitorEditaisPage: React.FC = () => {
                               selectedEditalData?.closingAt ||
                               crono?.aberturaSessaoPublica ||
                               selectedEditalData?.openingAt;
-                            return aber ? formatPncpDateBR(aber, true) : 'Não informada no registro';
+                            const dAber = parseDataBrOuIso(aber); return dAber ? formatPncpDateBR(dAber.toISOString(), true) : (aber || 'Não informada no registro');
                           })()}
                         </p>
                         <span className="text-xs text-slate-500 block">Horário oficial de Brasília</span>
@@ -1520,8 +1597,8 @@ export const LeitorEditaisPage: React.FC = () => {
                         {textoLimpo(secoes?.documentosExigidosHabilitacao?.limiteAtestadoPercentual)}
                       </p>
                       <p className="text-slate-800">
-                        <strong>Tempo Mínimo de Experiência:</strong>{' '}
-                        {textoLimpo(secoes?.documentosExigidosHabilitacao?.tempoMinimoExperiencia, 'Não exige tempo mínimo de experiência')}
+                        <strong>Prazo Mínimo em Anos/Meses no Atestado:</strong>{' '}
+                        {(() => { const v = textoLimpo(secoes?.documentosExigidosHabilitacao?.tempoMinimoExperiencia, 'Sem prazo mínimo em anos/meses'); return /n[ãa]o exige tempo m[íi]nimo/i.test(v) ? 'Sem prazo mínimo em anos/meses (exige experiência prévia compatível nos atestados)' : v; })()}
                       </p>
                       <p className="text-slate-800">
                         <strong>Registro em Conselho / Alvará:</strong>{' '}
@@ -1773,6 +1850,52 @@ export const LeitorEditaisPage: React.FC = () => {
                       )}
                     </div>
                   </div>
+                )}
+              </div>
+                </div>
+                {ladoALado && (
+                  <aside className="p-4 bg-slate-50/70 space-y-3 xl:sticky xl:top-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#0B192C]">
+                        Conferência do Documento Oficial
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setLadoALado(false)}
+                        className="text-xs font-semibold text-slate-600 hover:text-[#0B192C]"
+                      >
+                        Fechar
+                      </button>
+                    </div>
+                    {arquivosParaConferencia.length > 0 && (
+                      <select
+                        value={anexoLadoUrl}
+                        onChange={(e) => setAnexoLadoUrl(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#0B192C]"
+                      >
+                        {arquivosParaConferencia.map((arq: any, idx: number) => (
+                          <option key={idx} value={arq.urlDownload || arq.url || ''}>
+                            {arq.nome || arq.titulo || `Anexo ${idx + 1}`}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {carregandoPdfLado ? (
+                      <div className="h-[72vh] flex items-center justify-center rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600">
+                        Carregando documento oficial...
+                      </div>
+                    ) : anexoBlobUrl ? (
+                      <iframe
+                        src={anexoBlobUrl}
+                        title="Conferência do Edital Oficial"
+                        className="w-full h-[75vh] rounded-lg border border-slate-200 bg-white"
+                      />
+                    ) : (
+                      <div className="h-[75vh] overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 font-sans text-[13px] font-medium text-[#0F172A] whitespace-pre-wrap leading-relaxed">
+                        {editalTexto ? textoLimpo(editalTexto) : 'Selecione um anexo acima para conferir o documento oficial.'}
+                      </div>
+                    )}
+                  </aside>
                 )}
               </div>
             </main>

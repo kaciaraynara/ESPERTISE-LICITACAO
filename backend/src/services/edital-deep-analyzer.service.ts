@@ -568,7 +568,8 @@ export class EditalDeepAnalyzerService {
     ) || (capSancoes ? capSancoes.formatado : NAO_ESPECIFICADO_REAL);
 
     // 6. Benefício ME / EPP
-    const exclusivoOuCotaMeEpp = /(?:exclusiv[oa]\s+para\s+(?:me|epp|microempresa)|cota\s+reservada|lei\s+complementar\s+n[º°]?\s*123)/i.test(textoCompleto);
+    const temNegacaoExclusivaMeEpp = /(?:n[ãa]o\s+(?:ser[áa]\s+)?exclusiv[oa]|ampla\s+concorr[êe]ncia|n[ãa]o\s+sendo\s+a\s+participa[çc][ãa]o\s+exclusiva)/i.test(textoCompleto);
+    const exclusivoOuCotaMeEpp = !temNegacaoExclusivaMeEpp && /(?:exclusiv[oa]\s+para\s+(?:me|epp|microempresa)|cota\s+reservada\s+de\s+25%|participa[çc][ãa]o\s+exclusiva\s+de\s+microempresas)/i.test(textoCompleto);
     const detalhesMeEpp = exclusivoOuCotaMeEpp
       ? (extrairSentencaPorRegex(textoCompleto, /(?:exclusiv[oa]\s+para\s+me|cota\s+reservada|microempresas\s+e\s+empresas\s+de\s+pequeno\s+porte)[^.\n]{0,160}/i, 140) || 'Prevê tratamento diferenciado ou exclusividade para ME/EPP (LC 123/2006).')
       : 'Disputa aberta para ampla concorrência (sem menção expressa de exclusividade ME/EPP nos trechos analisados).';
@@ -720,7 +721,7 @@ export class EditalDeepAnalyzerService {
         referenciaFonte: capDisputa?.referencia || (possuiArquivosReaisLidos ? 'Capítulo da Sessão Pública / Lances' : 'Pendente leitura integral do PDF'),
       },
       bloco3HabilitacaoCompleta: {
-        titulo: '3. Tudo o que o órgão exige na Habilitação (sem esconder nada)',
+        titulo: 'Requisitos de Habilitação',
         resumoDidatico: `Jurídica (Art. 66): ${docJuridica.join('; ')}. Fiscal/Trabalhista (Art. 68): ${docFiscal.join('; ')}. Econômico-Financeira (Art. 69): Balanço: ${balancoPatrimonial}; Índices/Capital: ${exigenciaIndicesContabeis}. Técnica (Art. 67): ${atestadoTecnico} (${limiteAtestadoPercentual}; ${tempoMinimoExperiencia}; Conselho/Alvará: ${registroConselhoOuAlvara}).`,
         referenciaFonte: [capHabJuridica?.referencia, capEconomica?.referencia, capTecnica?.referencia].filter(Boolean).join(' · ') || (possuiArquivosReaisLidos ? 'Capítulo de Habilitação' : 'Pendente leitura integral do PDF'),
       },
@@ -1200,7 +1201,7 @@ Retorne exatamente este JSON:
   "multasEPenalidades": "string",
   "bloco1ObjetoPratico": { "resumoDidatico": "O que o órgão quer contratar na prática, itens/lotes, critério de julgamento, lote único vs por item, valor estimado e indicação de marca/modelo", "referenciaFonte": "Arquivo | Pág. | Item" },
   "bloco2DisputaEPrazos": { "resumoDidatico": "Portal oficial, modo de disputa, data/hora, prazo de esclarecimento/impugnação Art. 164 e prazo pós-lance para proposta ajustada e planilha", "referenciaFonte": "Arquivo | Pág. | Item" },
-  "bloco3HabilitacaoCompleta": { "resumoDidatico": "Habilitação jurídica Art. 66, fiscal/trabalhista Art. 68, econômico-financeira Art. 69 (balanço, índices, capital/PL mínimo) e técnica Art. 67 (atestado, % mínimo, conselho, RT) sem esconder nada", "referenciaFonte": "Arquivo | Pág. | Item" },
+  "bloco3HabilitacaoCompleta": { "resumoDidatico": "Habilitação jurídica Art. 66, fiscal/trabalhista Art. 68, econômico-financeira Art. 69 (balanço, índices, capital/PL mínimo) e técnica Art. 67 (atestado, % mínimo, conselho, RT)", "referenciaFonte": "Arquivo | Pág. | Item" },
   "bloco4GarantiasECustosOcultos": { "resumoDidatico": "Garantia de proposta/caução Art. 58, garantia contratual Art. 96, planilha de custos/BDI, vistoria Art. 63 e amostra/POC", "referenciaFonte": "Arquivo | Pág. | Item" },
   "bloco5EntregaPagamentoVigenciaPenalidades": { "resumoDidatico": "Prazo/local de entrega ou execução remota, condições de pagamento, vigência do contrato/ata, índice de reajuste e multas", "referenciaFonte": "Arquivo | Pág. | Item" },
   "bloco6BeneficiosMeEppEstrategia": { "resumoDidatico": "Exclusividade até R$ 80 mil, cota reservada 25%, empate ficto e regularização tardia da LC 123/2006", "referenciaFonte": "Arquivo | Pág. | Item" },
