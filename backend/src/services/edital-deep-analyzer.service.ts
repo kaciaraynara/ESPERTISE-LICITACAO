@@ -174,6 +174,46 @@ export interface ExtractedSpecsFicha {
     acaoRecomendada?: string;
   }>;
   analisePrincipiologica?: AnalisePrincipiologicaCompleta;
+  tipoEmpresaParticipacao?: {
+    regimePorte: string;
+    regrasMeEpp: string[];
+    ramoAtividadeCompativel: string;
+    consorcio: {
+      status: 'PERMITIDO' | 'VEDADO' | 'NAO_ESPECIFICADO';
+      detalhe: string;
+      alertaSemJustificativa: boolean;
+      referencia: string;
+    };
+    cooperativasOscip: {
+      status: string;
+      detalhe: string;
+      referencia: string;
+    };
+    empresasEstrangeiras: {
+      detalhe: string;
+      referencia: string;
+    };
+    impedimentosLegais: string[];
+  };
+  qualificacaoTecnicaDetalhada?: {
+    exigenciasHabilitacao: string;
+    justificativaEtpTr: string;
+    tempoComercializacaoOuAtestado: {
+      exigeNaHabilitacao: boolean;
+      apareceApenasNaDiligenciaPreco: boolean;
+      resumoClaro: string;
+      alertaNulidade: boolean;
+    };
+  };
+  montagemPlanilha?: {
+    exigeDecomposicao: boolean;
+    estruturaItens: Array<{ titulo: string; componentes: string[] }>;
+    gatilhoInexequibilidade: string;
+    prazoRespostaChat: string;
+    documentosAceitosDiligencia: string[];
+    permiteCorrecaoErroMaterial: boolean;
+    resumoCorrecaoMaterial: string;
+  };
   auditoria: AuditoriaEditalResultado;
 }
 
@@ -849,7 +889,167 @@ export class EditalDeepAnalyzerService {
     };
 
     fichaDet.analisePrincipiologica = this.construirAnalisePrincipiologicaDeterministica(fichaDet, textoCompleto);
+    fichaDet.tipoEmpresaParticipacao = this.construirTipoEmpresaParticipacao(fichaDet, textoCompleto, notice);
+    fichaDet.qualificacaoTecnicaDetalhada = this.construirQualificacaoTecnicaDetalhada(fichaDet, textoCompleto);
+    fichaDet.montagemPlanilha = this.construirMontagemPlanilha(fichaDet, textoCompleto);
     return fichaDet;
+  }
+
+  private static construirTipoEmpresaParticipacao(
+    ficha: ExtractedSpecsFicha,
+    texto: string,
+    notice: any,
+  ): NonNullable<ExtractedSpecsFicha['tipoEmpresaParticipacao']> {
+    const exclusivo80k = /(?:exclusiv[oa]\s+para\s+(?:me|epp|microempresa)|at[eé]\s+r\$\s*80\.?000|art\.?\s*48,?\s*(?:inciso\s*)?i\b)/i.test(texto);
+    const cota25 = /(?:cota\s+reservada|25%\s*\(vinte\s+e\s+cinco\s+por\s+cento\)|art\.?\s*48,?\s*(?:inciso\s*)?iii\b)/i.test(texto);
+    const regimePorte = exclusivo80k
+      ? 'Licitação Exclusiva para MEI, ME e EPP (LC nº 123/2006, Art. 48, I)'
+      : cota25
+        ? 'Ampla Concorrência com Cota Reservada de até 25% para ME/EPP (LC nº 123/2006)'
+        : 'Ampla Concorrência (MEI, ME, EPP, médias e grandes empresas podem participar)';
+
+    const regrasMeEpp: string[] = [
+      'Empate ficto (margem de até 5% no pregão para ME/EPP cobrir o menor lance, Arts. 44 e 45 da LC 123/2006).',
+      'Regularização fiscal tardia: prazo de 5 dias úteis (prorrogável por mais 5) para regularizar certidão fiscal/trabalhista vencida caso vença a disputa.',
+      'Enquadramento válido apenas se a receita bruta no ano-calendário não ultrapassar os limites legais da LC 123/2006 (Art. 4º da Lei 14.133/2021).',
+    ];
+
+    const objResumo = String(notice?.object || ficha.secoes?.objetoContratacao?.oQueOrgaoQuer || '').slice(0, 140);
+    const ramoAtividadeCompativel = `O contrato social e o CNAE da empresa precisam comprovar atividade compatível com o objeto: ${objResumo || 'conforme especificações do edital'}.`;
+
+    const mConsorcio = texto.match(/(?:cons[oó]rcio[s]?)[^.\n]{0,200}/i);
+    const refConsorcio = mConsorcio?.index !== undefined ? this.localizarPaginaEArquivo(texto, mConsorcio.index) : 'Edital / Regras de Participação';
+    const trechoCons = mConsorcio ? limparFormatacaoTexto(mConsorcio[0]) : '';
+    const consVedado = /(?:vedad[oa]|proibid[oa]|n[aã]o\s+ser[aá]\s+permitid[oa]|n[aã]o\s+poder[aã]o\s+participar)[^.\n]{0,80}cons[oó]rcio|cons[oó]rcio[^.\n]{0,80}(?:vedad[oa]|proibid[oa]|n[aã]o\s+ser[aá]\s+admitid[oa])/i.test(texto);
+    const consPermitido = !consVedado && /(?:permitid[oa]|admitid[oa]|poder[aã]o\s+participar)[^.\n]{0,80}cons[oó]rcio|cons[oó]rcio[^.\n]{0,80}(?:permitid[oa]|admitid[oa])/i.test(texto);
+    const hasJustCons = /(?:justificativa|etp|estudo\s+t[eé]cnico)[^.\n]{0,120}cons[oó]rcio/i.test(texto);
+
+    const mCoop = texto.match(/(?:cooperativa[s]?|oscip)[^.\n]{0,200}/i);
+    const refCoop = mCoop?.index !== undefined ? this.localizarPaginaEArquivo(texto, mCoop.index) : 'Edital / Regras de Participação';
+    const coopVedada = /(?:vedad[oa]|proibid[oa]|n[aã]o\s+poder[aã]o\s+participar)[^.\n]{0,80}(?:cooperativa|oscip)/i.test(texto);
+
+    const mEstr = texto.match(/(?:empresa[s]?\s+estrangeira[s]?|tradu[cç][aã]o\s+(?:livre|juramentada)|apostilad[oa])[^.\n]{0,200}/i);
+    const refEstr = mEstr?.index !== undefined ? this.localizarPaginaEArquivo(texto, mEstr.index) : 'Edital / Disputa';
+
+    return {
+      regimePorte,
+      regrasMeEpp,
+      ramoAtividadeCompativel,
+      consorcio: {
+        status: consVedado ? 'VEDADO' : consPermitido ? 'PERMITIDO' : 'NAO_ESPECIFICADO',
+        detalhe: consVedado
+          ? (trechoCons || 'Edital veda participação em consórcio.')
+          : consPermitido
+            ? (trechoCons || 'Participação em consórcio permitida nos termos do Art. 15 da Lei 14.133/2021.')
+            : 'Sem vedação expressa localizada — aplica-se a regra geral do Art. 15 da Lei 14.133/2021 (consórcio admitido).',
+        alertaSemJustificativa: consVedado && !hasJustCons,
+        referencia: refConsorcio,
+      },
+      cooperativasOscip: {
+        status: coopVedada ? 'Vedadas' : mCoop ? 'Com regras específicas' : 'Conforme legislação vigente (Art. 16 da Lei 14.133/2021)',
+        detalhe: mCoop
+          ? limparFormatacaoTexto(mCoop[0])
+          : 'Cooperativas podem participar se atenderem aos requisitos do Art. 16 da Lei 14.133/2021; OSCIPs seguem vedações legais de atuação comercial.',
+        referencia: refCoop,
+      },
+      empresasEstrangeiras: {
+        detalhe: mEstr
+          ? limparFormatacaoTexto(mEstr[0])
+          : 'Empresas estrangeiras que não funcionem no país podem apresentar documentos com tradução livre na disputa, exigindo tradução juramentada e apostilamento na assinatura do contrato (Art. 70, parágrafo único).',
+        referencia: refEstr,
+      },
+      impedimentosLegais: [
+        'Controladoras, controladas ou coligadas concorrendo entre si (Art. 14, IV da Lei 14.133/2021).',
+        'Vínculo com agente público do órgão contratante ou dirigente (Art. 14, § 1º).',
+        'Empresas suspensas, impedidas de licitar ou declaradas inidôneas (CEIS/CNEP).',
+        'Descumprimento da proibição de trabalho infantil, noturno/perigoso a menores ou trabalho análogo ao escravo (Art. 68, VI).',
+      ],
+    };
+  }
+
+  private static construirQualificacaoTecnicaDetalhada(
+    ficha: ExtractedSpecsFicha,
+    texto: string,
+  ): NonNullable<ExtractedSpecsFicha['qualificacaoTecnicaDetalhada']> {
+    const exigenciasHabilitacao = ficha.secoes?.documentosExigidosHabilitacao?.atestadoTecnico || NAO_ESPECIFICADO;
+    const mJust = texto.match(/(?:justificativa|parcela[s]?\s+de\s+maior\s+relev[âa]ncia|estudo\s+t[eé]cnico\s+preliminar)[^.\n]{10,200}/i);
+    const justificativaEtpTr = mJust
+      ? limparFormatacaoTexto(mJust[0])
+      : 'Não foi localizada motivação técnica expressa no ETP/TR detalhando a escolha das parcelas de maior relevância.';
+
+    const vicioTemporal = (ficha.auditoria?.apontamentos || []).find((a) => a.id === 'vicio-atestado-temporal');
+    const temPreferencia12MesesDiligencia = /(?:inexequibilidade|planilha|nota[s]?\s+fisca(?:l|is)|cota[cç][aã]o|dilig[êe]ncia)[^.\n]{0,180}(?:12\s*meses|doze\s*meses|recente[s]?)/i.test(texto);
+
+    let resumoClaro = 'O edital não impõe tempo mínimo de existência da empresa nem limitação temporal ilegal para atestados na habilitação.';
+    if (vicioTemporal) {
+      resumoClaro = `ALERTA DE NULIDADE (Art. 67 da Lei 14.133/2021 e Súmula 262 do TCU): ${vicioTemporal.explicacaoSimples}`;
+    } else if (temPreferencia12MesesDiligencia) {
+      resumoClaro = 'A menção a "preferencialmente últimos 12 meses" aparece apenas na diligência de exequibilidade de preços — NÃO é exigência de habilitação técnica. Contratos e cotações de mercado também são aceitos para comprovar seu preço.';
+    }
+
+    return {
+      exigenciasHabilitacao,
+      justificativaEtpTr,
+      tempoComercializacaoOuAtestado: {
+        exigeNaHabilitacao: Boolean(vicioTemporal),
+        apareceApenasNaDiligenciaPreco: !vicioTemporal && temPreferencia12MesesDiligencia,
+        resumoClaro,
+        alertaNulidade: Boolean(vicioTemporal),
+      },
+    };
+  }
+
+  private static construirMontagemPlanilha(
+    ficha: ExtractedSpecsFicha,
+    texto: string,
+  ): NonNullable<ExtractedSpecsFicha['montagemPlanilha']> {
+    const temPlanilha = /(?:planilha\s+(?:de\s+custos|de\s+forma[çc][aã]o\s+de\s+pre[cç]os|aberta)|composi[cç][aã]o\s+de\s+custos|bdi)/i.test(texto);
+    const ehSaasOuSistema = /(?:saas|software|sistema|nuvem|hospedagem|implanta[cç][aã]o|mensalidade|armazenamento)/i.test(texto);
+
+    const estruturaItens: Array<{ titulo: string; componentes: string[] }> = [];
+    if (ehSaasOuSistema) {
+      estruturaItens.push({
+        titulo: 'Implantação, Migração e Treinamento',
+        componentes: ['Equipe técnica de implantação', 'Deslocamento e hospedagem (se presencial)', 'Treinamento e capacitação', 'Testes e validação', 'Encargos e tributos'],
+      });
+      estruturaItens.push({
+        titulo: 'Mensalidade / Sustentação do Sistema',
+        componentes: ['Infraestrutura em nuvem e armazenamento', 'Licenciamento de usuários', 'Suporte técnico e manutenção', 'Backups e segurança', 'Leitura digital de documentos e assinaturas (se previstos)', 'Encargos e tributos'],
+      });
+    } else {
+      estruturaItens.push({
+        titulo: 'Composição de Custos do Objeto',
+        componentes: ['Custo direto de aquisição ou execução', 'Frete, logística e seguros', 'Mão de obra, encargos sociais e trabalhistas', 'Tributos incidentes (PIS, COFINS, ISS/ICMS)', 'Despesas administrativas e margem de lucro'],
+      });
+    }
+
+    const mGatilho = texto.match(/(?:inexequ[ií]vel|inexequibilidade|25%\s*\(vinte\s+e\s+cinco|50%\s*\(cinquenta|75%\s*\(setenta\s+e\s+cinco)[^.\n]{0,180}/i);
+    const gatilhoInexequibilidade = mGatilho
+      ? limparFormatacaoTexto(mGatilho[0])
+      : 'Regra da Lei nº 14.133/2021: descontos expressivos (como acima de 25% ou abaixo de 50%/75% conforme o objeto) podem abrir diligência para demonstrar que o preço cobre os custos.';
+
+    const mPrazoChat = texto.match(/(?:dilig[êe]ncia|chat|proposta\s+(?:readequada|ajustada)|planilha)[^.\n]{0,100}(\d+\s*(?:\([^)]+\)\s*)?(?:hora[s]?|dia[s]?\s*[uú]teis))/i);
+    const prazoRespostaChat = mPrazoChat
+      ? limparFormatacaoTexto(mPrazoChat[0])
+      : 'Prazo mínimo padrão de 2 horas após convocação do pregoeiro no chat (verificar prorrogação motivada).';
+
+    const permiteCorrecaoErroMaterial = /(?:erro\s+material|erro\s+formal|sem\s+majorar\s+o\s+(?:pre[cç]o|valor)\s+global|saneamento\s+de\s+planilha|art\.?\s*64)/i.test(texto);
+
+    return {
+      exigeDecomposicao: temPlanilha || ehSaasOuSistema || (ficha.itensDetalhados?.length || 0) > 1,
+      estruturaItens,
+      gatilhoInexequibilidade,
+      prazoRespostaChat,
+      documentosAceitosDiligencia: [
+        'Planilha analítica de custos e formação de preços.',
+        'Notas fiscais, contratos anteriores ou cotações recentes de fornecedores.',
+        'Justificativa técnica de economia de escala, plataforma própria ou estrutura já amortizada.',
+      ],
+      permiteCorrecaoErroMaterial,
+      resumoCorrecaoMaterial: permiteCorrecaoErroMaterial
+        ? 'O edital admite o saneamento de erro material ou formal na planilha sem aumentar o valor global proposto (formalismo moderado).'
+        : 'Mesmo sem menção expressa, o TCU e o Art. 64 da Lei 14.133/2021 permitem corrigir erros materiais na planilha desde que não majore o preço global.',
+    };
   }
 
   /**
@@ -1181,7 +1381,7 @@ ${blocoTexto}`;
     if (!notice) return null;
 
     const existingMeta = (typeof notice.metadata === 'object' && notice.metadata ? notice.metadata : {}) as Record<string, any>;
-    if (!force && existingMeta.deepReadStatus === 'DONE' && Number(existingMeta.fichaVersion || 0) >= 7 && existingMeta.extractedSpecsJson?.explicacaoProfessor && existingMeta.extractedSpecsJson?.analisePrincipiologica && existingMeta.extractedSpecsJson?.secoes?.financeiroEContrato?.garantiaProposta !== undefined) {
+    if (!force && existingMeta.deepReadStatus === 'DONE' && Number(existingMeta.fichaVersion || 0) >= 8 && existingMeta.extractedSpecsJson?.explicacaoProfessor && existingMeta.extractedSpecsJson?.analisePrincipiologica && existingMeta.extractedSpecsJson?.tipoEmpresaParticipacao && existingMeta.extractedSpecsJson?.montagemPlanilha && existingMeta.extractedSpecsJson?.secoes?.financeiroEContrato?.garantiaProposta !== undefined) {
       return existingMeta.extractedSpecsJson as ExtractedSpecsFicha;
     }
 
@@ -1225,7 +1425,7 @@ ${blocoTexto}`;
             : ficha.possuiArquivosReaisLidos
               ? 'CONCLUIDO'
               : 'SEM_ARQUIVO_LEGIVEL',
-          fichaVersion: 7,
+          fichaVersion: 8,
           deepReadAt: new Date().toISOString(),
           extractedSpecsJson: ficha as any,
           isRemoteDispute: strictExec.isRemoteDispute,

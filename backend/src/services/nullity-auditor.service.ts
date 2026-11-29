@@ -470,20 +470,25 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
         });
       }
 
-      // 16. Limitacao temporal de atestado ou exigencia > 3 anos em servicos continuos
-      if (/(?:experi[e\u00ea]ncia\s+m[i\u00ed]nima|tempo\s+m[i\u00ed]nimo|atestado)[^.\n]{0,120}(?:[4-9]\s*anos|1[0-9]\s*anos|emitido\s+h[a\u00e1]\s+no\s+m[a\u00e1]ximo|nos\s+[u\u00fa]ltimos\s+12\s+meses)/i.test(para)) {
+      // 16. Limitacao temporal de atestado, tempo minimo de existencia/comercializacao SaaS ou experiencia > 3 anos na habilitacao
+      const ehContextoDiligenciaPreco = /(?:inexequibilidade|planilha\s+de\s+custos|nota\s+fiscal|notas\s+fiscais|cota[cç][aã]o|exequibilidade\s+d[ao]\s+(?:proposta|pre[cç]o))/i.test(para);
+      if (
+        !ehContextoDiligenciaPreco &&
+        (/(?:experi[e\u00ea]ncia\s+m[i\u00ed]nima|tempo\s+m[i\u00ed]nimo|atestado)[^.\n]{0,120}(?:[4-9]\s*anos|1[0-9]\s*anos|emitido\s+h[a\u00e1]\s+no\s+m[a\u00e1]ximo|nos\s+[u\u00fa]ltimos\s+12\s+meses)/i.test(para) ||
+          /(?:tempo\s+m[i\u00ed]nimo\s+de\s+(?:exist[e\u00ea]ncia|constitui[c\u00e7][a\u00e3]o|abertura|comercializa[c\u00e7][a\u00e3]o|funcionamento)|empresa\s+constitu[i\u00ed]da\s+h[a\u00e1]\s+pelo\s+menos|sistema\s+(?:em\s+opera[c\u00e7][a\u00e3]o|comercializado)\s+h[a\u00e1]\s+pelo\s+menos)/i.test(para))
+      ) {
         registerOnce({
           id: 'vicio-atestado-temporal',
-          titulo: 'Limita\u00e7\u00e3o Temporal Abusiva em Atestado ou Experi\u00eancia > 3 Anos',
+          titulo: 'Limita\u00e7\u00e3o Temporal Abusiva em Atestado, Exist\u00eancia da Empresa ou Comercializa\u00e7\u00e3o',
           gravidade: 'ALTO',
           arquivoOrigem: seg.arquivo,
           pagina: seg.pagina,
           clausula,
           trechoLiteral: quote,
-          fundamentoLegal: 'Art. 67, \u00a7 5\u00ba da Lei n\u00ba 14.133/2021 e S\u00famula n\u00ba 263 do TCU',
+          fundamentoLegal: 'Art. 67 da Lei n\u00ba 14.133/2021 e S\u00famulas n\u00ba 262 e 263 do TCU',
           explicacaoSimples:
-            'A cl\u00e1usula imp\u00f5e prazo m\u00ednimo de experi\u00eancia superior a 3 anos ou restringe a data de emiss\u00e3o dos atestados t\u00e9cnicos. O Art. 67, \u00a7 5\u00ba da Lei n\u00ba 14.133/2021 limita a exig\u00eancia de experi\u00eancia pr\u00e9via em servi\u00e7os cont\u00ednuos ao m\u00e1ximo de 3 anos, e a jurisprud\u00eancia do TCU veda limitar a validade temporal de atestados. A regra restringe indevidamente o mercado. Cabe impugna\u00e7\u00e3o.',
-          acaoRecomendada: 'Protocolar Impugna\u00e7\u00e3o exigindo adequa\u00e7\u00e3o ao limite m\u00e1ximo de 3 anos e remo\u00e7\u00e3o de limite de data em atestados.',
+            'A cl\u00e1usula imp\u00f5e tempo m\u00ednimo de exist\u00eancia/comercializa\u00e7\u00e3o, experi\u00eancia superior a 3 anos ou restringe a data de emiss\u00e3o dos atestados t\u00e9cnicos na habilita\u00e7\u00e3o. O Art. 67 da Lei n\u00ba 14.133/2021 e as S\u00famulas 262 e 263 do TCU vedam exigir tempo m\u00ednimo de mercado ou limitar a validade temporal de atestados. Cabe impugna\u00e7\u00e3o imediata.',
+          acaoRecomendada: 'Protocolar Impugna\u00e7\u00e3o exigindo exclus\u00e3o de tempo m\u00ednimo de exist\u00eancia/comercializa\u00e7\u00e3o e remo\u00e7\u00e3o de limite de data em atestados.',
         });
       }
 

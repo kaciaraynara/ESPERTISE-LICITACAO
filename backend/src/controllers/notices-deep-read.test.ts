@@ -62,7 +62,7 @@ describe('NoticesController.deepRead e Auditoria Investigativa de Anexos', () =>
       id: 'notice-done-1',
       metadata: {
         deepReadStatus: 'DONE',
-        fichaVersion: 7,
+        fichaVersion: 8,
         parserVersion: 6,
         extractedSpecsJson: fichaSalva,
       },
