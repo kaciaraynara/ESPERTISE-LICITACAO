@@ -107,19 +107,19 @@ export const NulidadesPage: React.FC = () => {
 
     Promise.allSettled([
       noticesApi.getBasicSummary(selectedEditalId),
-      api.get(`/notices/${encodeURIComponent(selectedEditalId)}/chunks?limit=80`),
+      noticesApi.deepRead(selectedEditalId, false, selectedCompany?.id),
     ])
-      .then(([basicRes, chunksRes]) => {
+      .then(([basicRes, deepRes]) => {
         if (!active) return;
 
         if (basicRes.status === 'fulfilled' && basicRes.value?.data) {
           setEditalInfo(basicRes.value.data.data || basicRes.value.data);
         }
 
-        if (chunksRes.status === 'fulfilled' && chunksRes.value?.data) {
-          const cd = chunksRes.value.data;
-          setSourceMode(cd.sourceMode || 'APENAS_METADADOS_PNCP');
-          setAuditoria(cd.auditoriaDeterministica || cd.fichaSpecs?.auditoria || null);
+        if (deepRes.status === 'fulfilled' && deepRes.value?.data?.data) {
+          const dd = deepRes.value.data.data;
+          setSourceMode(dd.sourceMode || (dd.specs?.possuiArquivosReaisLidos ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP'));
+          setAuditoria(dd.auditoriaDeterministica || dd.specs?.auditoria || null);
         }
       })
       .catch(() => {
