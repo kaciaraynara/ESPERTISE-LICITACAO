@@ -139,17 +139,24 @@ export const LeitorEditaisPage: React.FC = () => {
   const [sourceMode, setSourceMode] = useState<'PDF_ANEXO_REAL' | 'PDF_ESCANEADO_SEM_TEXTO' | 'APENAS_METADADOS_PNCP' | null>(null);
   const [arquivosOficiais, setArquivosOficiais] = useState<ArquivoOficial[]>([]);
   const [arquivosInventario, setArquivosInventario] = useState<Array<{ nome: string; tipo: string; status: string; observacao?: string }>>([]);
-  const arquivosParaConferencia = (Array.isArray(arquivosOficiais) && arquivosOficiais.length > 0 ? arquivosOficiais : (Array.isArray(arquivosInventario) ? arquivosInventario : [])).filter(
-    (a: any) => a?.urlDownload || a?.url || a?.nome || a?.titulo,
-  );
+  const getUrlConferencia = (a: any, idx: number) =>
+    a?.urlDownloadInterno ||
+    (a?.sequencial && selectedEditalId
+      ? `/notices/${encodeURIComponent(selectedEditalId)}/download-arquivo/${a.sequencial}`
+      : a?.urlDownload || a?.url || (selectedEditalId ? `/notices/${encodeURIComponent(selectedEditalId)}/download-arquivo/${idx + 1}` : ''));
+
+  const arquivosParaConferencia = (Array.isArray(arquivosOficiais) && arquivosOficiais.length > 0
+    ? arquivosOficiais
+    : (Array.isArray(arquivosInventario) ? arquivosInventario : [])
+  ).filter((a: any) => a?.titulo || a?.nome || a?.urlDownloadInterno || a?.sequencial);
 
   useEffect(() => {
     if (!ladoALado) return;
     if (!anexoLadoUrl && arquivosParaConferencia.length > 0) {
-      const primeiro = arquivosParaConferencia.find((a: any) => a?.urlDownload || a?.url) as any;
-      if (primeiro) setAnexoLadoUrl(primeiro.urlDownload || primeiro.url);
+      const url0 = getUrlConferencia(arquivosParaConferencia[0], 0);
+      if (url0) setAnexoLadoUrl(url0);
     }
-  }, [ladoALado, anexoLadoUrl, arquivosOficiais, arquivosInventario]);
+  }, [ladoALado, anexoLadoUrl, arquivosOficiais, arquivosInventario, selectedEditalId]);
 
   useEffect(() => {
     if (!ladoALado || !anexoLadoUrl) return;
@@ -1876,7 +1883,7 @@ export const LeitorEditaisPage: React.FC = () => {
                         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#0B192C]"
                       >
                         {arquivosParaConferencia.map((arq: any, idx: number) => (
-                          <option key={idx} value={arq.urlDownload || arq.url || ''}>
+                          <option key={idx} value={getUrlConferencia(arq, idx)}>
                             {arq.nome || arq.titulo || `Anexo ${idx + 1}`}
                           </option>
                         ))}
