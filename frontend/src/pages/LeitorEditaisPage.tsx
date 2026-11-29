@@ -1289,7 +1289,7 @@ export const LeitorEditaisPage: React.FC = () => {
                         )}
                       </p>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
                       <div className="space-y-1">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
                           Portal da Disputa
@@ -1341,6 +1341,30 @@ export const LeitorEditaisPage: React.FC = () => {
                           })()}
                         </p>
                         <span className="text-xs text-slate-500 block">Art. 164 da Lei nº 14.133/2021</span>
+                      </div>
+
+                      <div className="space-y-1">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                          Data de Publicação
+                        </span>
+                        <p className="text-sm font-bold text-[#0B192C]">
+                          {selectedEditalData?.publishedAt ? formatPncpDateBR(selectedEditalData.publishedAt, false) : 'Não informada no registro'}
+                        </p>
+                        <span className="text-xs text-slate-500 block">Divulgação oficial</span>
+                      </div>
+
+                      <div className="space-y-1">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                          Data de Encerramento
+                        </span>
+                        <p className="text-sm font-bold text-[#0B192C]">
+                          {(() => {
+                            const enc = selectedEditalData?.closingAt || fichaSpecs?.prazosECondicoes?.aberturaSessao || selectedEditalData?.openingAt;
+                            const dEnc = parseDataBrOuIso(enc);
+                            return dEnc ? formatPncpDateBR(dEnc.toISOString(), true) : (enc || 'Não informada no registro');
+                          })()}
+                        </p>
+                        <span className="text-xs text-slate-500 block">Recebimento de propostas</span>
                       </div>
                     </div>
 
