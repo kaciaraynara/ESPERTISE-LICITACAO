@@ -1837,6 +1837,21 @@ export const LeitorEditaisPage: React.FC = () => {
                             <div className="flex items-center gap-2 shrink-0">
                               <button
                                 type="button"
+                                onClick={() => {
+                                  const u = arq.urlDownloadInterno || (arq.sequencial ? `/notices/${encodeURIComponent(selectedEditalId)}/download-arquivo/${arq.sequencial}` : '');
+                                  if (u) {
+                                    setAnexoLadoUrl(u);
+                                    setPaginaPdfLado(null);
+                                    setLadoALado(true);
+                                  }
+                                }}
+                                className="px-3 py-1.5 bg-[#0B192C] hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>Abrir Lado a Lado</span>
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() =>
                                   handleDownloadArquivo(
                                     arq.urlDownloadInterno ||

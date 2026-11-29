@@ -115,11 +115,11 @@ export const DashboardPage: React.FC = () => {
   ];
 
   const oportunidadesFiltradas = useMemo(() => {
-    if (portalFiltro === 'TODOS') return oportunidadesDestaque;
+    if (portalFiltro === 'TODOS') return oportunidadesDestaque.slice(0, 4);
     return oportunidadesDestaque.filter((ed) => {
       const nomeP = ed.portalDisputa?.nome || '';
       return nomeP.toLowerCase().includes(portalFiltro.toLowerCase());
-    });
+    }).slice(0, 4);
   }, [oportunidadesDestaque, portalFiltro]);
 
   return (

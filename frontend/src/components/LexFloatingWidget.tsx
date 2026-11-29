@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Maximize2, Minimize2, Send, Trash2, X, Move, Sparkles, Copy, ArrowRight, Check } from 'lucide-react';
+import { Maximize2, Minimize2, Send, Trash2, X, Sparkles, Copy, ArrowRight, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useCompany } from '../contexts/CompanyContext';
 import { lexApi } from '../services/api';
@@ -267,18 +267,27 @@ export function LexFloatingWidget() {
         className="fixed bottom-6 right-6 z-50 flex flex-col items-center select-none"
         style={{ touchAction: 'none' }}
       >
-        {/* Balão Dica ao passar o mouse ou quando fechado */}
+        {/* Balão Proativo de Conversa da Luli (sempre visível quando fechado) */}
         <AnimatePresence>
-          {hovered && !aberto && (
-            <motion.div
-              initial={{ opacity: 0, y: 8, scale: 0.9 }}
+          {!aberto && (
+            <motion.button
+              type="button"
+              onClick={() => setAberto(true)}
+              initial={{ opacity: 0, y: 8, scale: 0.94 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.9 }}
-              className="absolute -top-12 pointer-events-none flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-blue-400/30 bg-[#0B192C]/95 px-3 py-1.5 text-[11px] font-bold text-white shadow-xl backdrop-blur-md"
+              exit={{ opacity: 0, y: 8, scale: 0.94 }}
+              className="mb-2 max-w-[230px] rounded-2xl rounded-br-sm border border-blue-300/60 bg-white px-3.5 py-2 text-left shadow-xl hover:bg-blue-50/80 transition cursor-pointer"
             >
-              <Move className="h-3 w-3 text-cyan-400 animate-pulse" />
-              <span>Arraste para onde quiser ou clique para falar</span>
-            </motion.div>
+              <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-[#0B192C]">
+                <Sparkles className="h-3 w-3 text-blue-600 shrink-0" />
+                <span>Luli · Consultora de Licitações</span>
+              </div>
+              <p className="mt-0.5 text-[11px] font-medium text-slate-700 leading-snug">
+                {hovered
+                  ? 'Clique para conversar ou arraste para mover!'
+                  : 'Quer ajuda para analisar um edital ou certidão agora?'}
+              </p>
+            </motion.button>
           )}
         </AnimatePresence>
 

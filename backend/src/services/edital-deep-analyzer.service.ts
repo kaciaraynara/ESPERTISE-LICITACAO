@@ -226,7 +226,7 @@ function limparFormatacaoTexto(texto: string): string {
     .replace(/\$\s*\\ge\s*\$/g, '≥')
     .replace(/\$\s*\\le\s*\$/g, '≤')
     .replace(/\*/g, '')
-    .replace(/\s+/g, ' ')
+    .replace(/^[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{3,15}\s*[–-]\s+/g, '').replace(/\s*[–-]\s*CL[ÁA]USULA\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ\s]+[–-]?\s*$/gi, '').replace(/\s+/g, ' ')
     .trim();
 }
 
@@ -329,7 +329,7 @@ export class EditalDeepAnalyzerService {
       const rawSlice = texto
         .slice(m.index, m.index + maxLen + 120)
         .replace(/\[P[aá]gina\s+\d+\s+de\s+[^\]]+\]/gi, ' ')
-        .replace(/\s+/g, ' ')
+        .replace(/^[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{3,15}\s*[–-]\s+/g, '').replace(/\s*[–-]\s*CL[ÁA]USULA\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ\s]+[–-]?\s*$/gi, '').replace(/\s+/g, ' ')
         .trim();
       if (rawSlice.length < 30) continue;
       const textoLimpo = rawSlice.length > maxLen ? rawSlice.slice(0, maxLen).trimEnd() + '...' : rawSlice;
@@ -838,7 +838,7 @@ export class EditalDeepAnalyzerService {
           const antes = textoCompleto.slice(0, m.index);
           const pags = [...antes.matchAll(/\[P[aá]gina\s+(\d+)\s+de\s+([^\]]+)\]/gi)];
           const ultimaPag = pags.length > 0 ? pags[pags.length - 1] : null;
-          const trecho = textoCompleto.slice(Math.max(0, m.index - 40), Math.min(textoCompleto.length, m.index + m[0].length + 180)).replace(/\s+/g, ' ').trim();
+          const trecho = textoCompleto.slice(Math.max(0, m.index - 40), Math.min(textoCompleto.length, m.index + m[0].length + 180)).replace(/^[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{3,15}\s*[–-]\s+/g, '').replace(/\s*[–-]\s*CL[ÁA]USULA\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ\s]+[–-]?\s*$/gi, '').replace(/\s+/g, ' ').trim();
           extras.push({
             titulo,
             gravidade,

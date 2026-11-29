@@ -136,14 +136,22 @@ export class DashboardController {
             'varejista', 'atacadista', 'fabricacao', 'manutencao', 'geral', 'outros',
             'outras', 'atividade', 'atividades', 'especificadas', 'especificado',
             'anteriormente', 'multiplos', 'carteira', 'comercial', 'gerais', 'nacional',
+            'sistema', 'sistemas', 'artigo', 'artigos', 'acessorio', 'acessorios',
+            'confeccao', 'confecção', 'material', 'materiais', 'produto', 'produtos',
+            'equipamento', 'equipamentos', 'solucao', 'solução', 'aquisicao', 'aquisição',
+            'contratacao', 'contratação', 'fornecimento', 'registro', 'precos', 'preços',
+            'publico', 'publica', 'municipal', 'estadual', 'federal', 'apoio', 'gestao',
           ]);
           const cnaeAlvo = company.cnaePrincipal;
           const palavrasEmpresa = Array.isArray(company.palavrasChave) ? company.palavrasChave : [];
           const termosCnae = cnaeAlvo ? expandirTermosCnae(cnaeAlvo) : [];
           const termosKws = cnaeAlvo ? keywordsForCnae(cnaeAlvo) : [];
-          const termosBusca = Array.from(new Set([...palavrasEmpresa, ...termosCnae, ...termosKws]))
+          const termosPrioritarios = Array.from(new Set([...termosCnae, ...termosKws]))
             .map((t) => String(t).trim())
             .filter((t) => t.length >= 4 && !stopDashboard.has(t.toLowerCase()));
+          const termosBusca: string[] = (termosPrioritarios.length > 0 ? termosPrioritarios : palavrasEmpresa)
+            .map((t: any) => String(t).trim())
+            .filter((t: string) => t.length >= 4 && !stopDashboard.has(t.toLowerCase()));
 
           // Condição rigorosa de data futura (ZERO EDITAL VENCIDO)
           const whereAbertosSegmento: any = {
@@ -165,10 +173,12 @@ export class DashboardController {
 
           if (termosBusca.length > 0) {
             whereAbertosSegmento.AND.push({
-              OR: termosBusca.slice(0, 12).map((termo) => ({
+              OR: termosBusca.slice(0, 14).map((termo: string) => ({
                 object: { contains: termo, mode: 'insensitive' },
               })),
             });
+          } else {
+            whereAbertosSegmento.AND.push({ id: '__sem_cnae_configurado__' });
           }
 
           // Execução paralela de consultas dedicadas para a empresa ativa
@@ -219,7 +229,7 @@ export class DashboardController {
             // Tabela: Oportunidades abertas em destaque do segmento (Top 12)
             prisma.procurementNotice.findMany({
               where: whereAbertosSegmento,
-              take: 12,
+              take: 24,
               orderBy: [
                 { closingAt: { sort: 'asc', nulls: 'last' } },
                 { openingAt: { sort: 'asc', nulls: 'last' } },
@@ -453,7 +463,15 @@ export class DashboardController {
               disputasAtivasCount: editaisMonitoradosCount,
               totalAtivas: propostasAtivasCount + editaisMonitoradosCount,
             },
-            oportunidadesDestaque,
+            oportunidadesDestaque: oportunidadesDestaque
+              .map((ed: any) => {
+                const objLower = String(ed.object || ed.objeto || '').toLowerCase();
+                const matches = termosBusca.filter((t: string) => objLower.includes(t.toLowerCase())).length;
+                const score = Math.min(98, 72 + matches * 8);
+                return { ...ed, compatibilidadePercentual: score, _matches: matches };
+              })
+              .sort((a: any, b: any) => b._matches - a._matches)
+              .slice(0, 4),
             proximosPrazos,
             documentosAtencao,
           };
