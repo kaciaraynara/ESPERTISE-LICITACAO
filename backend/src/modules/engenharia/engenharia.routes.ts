@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { simularOrcamentoEngenharia } from './engenharia-engine.service';
 import { gerarPlanilhaEngenhariaXlsx } from './engenharia-excel.service';
 import { importarPlanilhaEngenhariaXlsx } from './engenharia-import.service';
+import { gerarCronogramaFisicoFinanceiro } from './engenharia-cronograma.service';
 
 const router = Router();
 
@@ -75,6 +76,23 @@ router.post('/importar-xlsx', async (req: Request, res: Response) => {
     return res.json({ success: true, data: resultado });
   } catch (err: any) {
     return res.status(400).json({ success: false, message: err?.message || 'Erro ao importar planilha Excel.' });
+  }
+});
+
+router.post('/cronograma', (req: Request, res: Response) => {
+  try {
+    const b = req.body || {};
+    const resultado = gerarCronogramaFisicoFinanceiro({
+      custoDiretoTotal: Number(b.custoDiretoTotal || 0),
+      precoTotalComBdi: Number(b.precoTotalComBdi || 0),
+      prazoMeses: Number(b.prazoMeses || 6),
+      perfil: b.perfil === 'LINEAR' ? 'LINEAR' : 'CURVA_S',
+      prazoRecebimentoDias: b.prazoRecebimentoDias !== undefined ? Number(b.prazoRecebimentoDias) : 30,
+      retencaoContratualPercentual: b.retencaoContratualPercentual !== undefined ? Number(b.retencaoContratualPercentual) : 0,
+    });
+    return res.json({ success: true, data: resultado });
+  } catch (err: any) {
+    return res.status(400).json({ success: false, message: err?.message || 'Erro ao gerar cronograma.' });
   }
 });
 

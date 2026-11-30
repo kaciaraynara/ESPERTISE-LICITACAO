@@ -88,6 +88,9 @@ export const EngenhariaObrasPage: React.FC = () => {
   const [calculando, setCalculando] = useState(false);
   const [exportando, setExportando] = useState(false);
   const [importando, setImportando] = useState(false);
+  const [prazoMeses, setPrazoMeses] = useState<number>(6);
+  const [perfilCronograma, setPerfilCronograma] = useState<'CURVA_S' | 'LINEAR'>('CURVA_S');
+  const [cronograma, setCronograma] = useState<any>(null);
 
   const adicionarItem = () => {
     setItens((prev) => [
@@ -124,6 +127,8 @@ export const EngenhariaObrasPage: React.FC = () => {
     retencaoContratualPercentual,
     bdiObra,
     bdiDiferenciado,
+    prazoMeses,
+    perfilCronograma,
     itens,
   });
 
@@ -131,7 +136,19 @@ export const EngenhariaObrasPage: React.FC = () => {
     setCalculando(true);
     try {
       const resp = await api.post('/engenharia/simular', montarPayload());
-      setResultado(resp.data?.data || null);
+      const simRes = resp.data?.data || null;
+      setResultado(simRes);
+      if (simRes) {
+        const cronRes = await api.post('/engenharia/cronograma', {
+          custoDiretoTotal: simRes.custoDiretoTotal,
+          precoTotalComBdi: simRes.precoTotalComBdi,
+          prazoMeses,
+          perfil: perfilCronograma,
+          prazoRecebimentoDias,
+          retencaoContratualPercentual: tipoLicitacao === 'PRIVADA' ? retencaoContratualPercentual : 0,
+        });
+        setCronograma(cronRes.data?.data || null);
+      }
       toast.success('Orçamento, BDI TCU e Curva ABC calculados com precisão!');
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Erro ao calcular orçamento.');
@@ -255,6 +272,17 @@ export const EngenhariaObrasPage: React.FC = () => {
             <div>
               <label className="text-xs font-semibold text-slate-600">Lance / Proposta Simulada (R$)</label>
               <input type="number" placeholder="Opcional (usa total calculado)" value={valorPropostaSimulada} onChange={(e) => setValorPropostaSimulada(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-600">Prazo da Obra (meses)</label>
+              <input type="number" min={1} max={60} value={prazoMeses} onChange={(e) => setPrazoMeses(Number(e.target.value) || 6)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-600">Perfil do Cronograma</label>
+              <select value={perfilCronograma} onChange={(e) => setPerfilCronograma(e.target.value as any)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <option value="CURVA_S">Curva S (Engenharia)</option>
+                <option value="LINEAR">Linear (Parcelas Iguais)</option>
+              </select>
             </div>
             {tipoLicitacao === 'PRIVADA' && (
               <>
@@ -452,6 +480,46 @@ export const EngenhariaObrasPage: React.FC = () => {
               </table>
             </div>
           </section>
+
+          {cronograma && (
+            <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">Cronograma Físico-Financeiro & Exposição de Caixa</h3>
+                  <p className="text-xs text-slate-500">Distribuição {cronograma.perfil === 'CURVA_S' ? 'Curva S' : 'Linear'} em {cronograma.prazoMeses} meses (também exportada na 4ª aba do Excel)</p>
+                </div>
+                <div className="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs">
+                  Exposição Máxima de Capital de Giro: <strong className="text-orange-400">{fmt(cronograma.exposicaoMaximaCaixa)}</strong>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-left text-slate-500">
+                      <th className="py-2">Mês</th>
+                      <th className="py-2">Avanço (%)</th>
+                      <th className="py-2">Acumulado (%)</th>
+                      <th className="py-2">Medição / Faturamento</th>
+                      <th className="py-2">Desembolso Custo</th>
+                      <th className="py-2">Saldo Caixa Acum.</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {cronograma.parcelas.map((p: any) => (
+                      <tr key={p.mes}>
+                        <td className="py-2 font-semibold">Mês {p.mes}</td>
+                        <td className="py-2">{p.percentualMes}%</td>
+                        <td className="py-2">{p.percentualAcumulado}%</td>
+                        <td className="py-2 font-semibold text-slate-900">{fmt(p.faturamentoPrevistoMes)}</td>
+                        <td className="py-2 text-slate-600">{fmt(p.desembolsoCustoMes)}</td>
+                        <td className={`py-2 font-semibold ${p.saldoCaixaAcumulado < 0 ? 'text-red-600' : 'text-emerald-700'}`}>{fmt(p.saldoCaixaAcumulado)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
         </div>
       )}
     </div>

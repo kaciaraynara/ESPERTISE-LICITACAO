@@ -1,6 +1,7 @@
 import { calcularBdiTcu, simularOrcamentoEngenharia } from './engenharia-engine.service';
 import { gerarPlanilhaEngenhariaXlsx } from './engenharia-excel.service';
 import { importarPlanilhaEngenhariaXlsx } from './engenharia-import.service';
+import { gerarCronogramaFisicoFinanceiro } from './engenharia-cronograma.service';
 
 describe('Módulo Engenharia & Obras - Casos Ouro TCU / Lei 14.133', () => {
   test('calcula BDI oficial TCU (Acórdão 2622/2013) dentro da faixa de Edifícios', () => {
@@ -96,5 +97,21 @@ describe('Módulo Engenharia & Obras - Casos Ouro TCU / Lei 14.133', () => {
     expect(imp.itens[0].fonte).toBe('SINAPI');
     expect(imp.itens[0].quantidade).toBe(12.5);
     expect(imp.itens[1].tipoItem).toBe('FORNECIMENTO_EQUIPAMENTO');
+  });
+
+  test('gera cronograma físico-financeiro Curva S fechando 100% e R$ exatos sem erro de centavos', () => {
+    const cron = gerarCronogramaFisicoFinanceiro({
+      custoDiretoTotal: 81814.37,
+      precoTotalComBdi: 100000.00,
+      prazoMeses: 6,
+      perfil: 'CURVA_S',
+      prazoRecebimentoDias: 30,
+      retencaoContratualPercentual: 5,
+    });
+    const somaPct = cron.parcelas.reduce((s, p) => s + p.percentualMes, 0);
+    const somaFat = cron.parcelas.reduce((s, p) => s + p.faturamentoPrevistoMes, 0);
+    expect(Math.round(somaPct * 100) / 100).toBe(100);
+    expect(Math.round(somaFat * 100) / 100).toBe(100000);
+    expect(cron.exposicaoMaximaCaixa).toBeGreaterThan(0);
   });
 });

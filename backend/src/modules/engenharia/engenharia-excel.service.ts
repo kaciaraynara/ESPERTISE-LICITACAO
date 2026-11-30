@@ -1,8 +1,9 @@
 import ExcelJS from 'exceljs';
 import { SimulacaoEngenhariaInput } from './engenharia.types';
 import { simularOrcamentoEngenharia } from './engenharia-engine.service';
+import { gerarCronogramaFisicoFinanceiro } from './engenharia-cronograma.service';
 
-export async function gerarPlanilhaEngenhariaXlsx(input: SimulacaoEngenhariaInput): Promise<Buffer> {
+export async function gerarPlanilhaEngenhariaXlsx(input: SimulacaoEngenhariaInput & { prazoMeses?: number; perfilCronograma?: 'CURVA_S' | 'LINEAR' }): Promise<Buffer> {
   const resultado = simularOrcamentoEngenharia(input);
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Expertise Licitatória - Módulo Engenharia';
@@ -163,6 +164,57 @@ export async function gerarPlanilhaEngenhariaXlsx(input: SimulacaoEngenhariaInpu
   const r75 = wsAbc.addRow(['Piso de Inexequibilidade (75% do Orçamento)', '', resultado.termometro.limiteInexequivel75, 'Abaixo presume inexequibilidade (Art. 59, § 4º)']);
   const rGar = wsAbc.addRow(['Garantia Adicional Simulada', '', resultado.termometro.garantiaAdicionalExigida, resultado.termometro.zonaRisco]);
   [r85, r75, rGar].forEach((r) => { r.getCell(3).numFmt = 'R$ #,##0.00'; });
+
+  const cron = gerarCronogramaFisicoFinanceiro({
+    custoDiretoTotal: resultado.custoDiretoTotal,
+    precoTotalComBdi: resultado.precoTotalComBdi,
+    prazoMeses: input.prazoMeses || 6,
+    perfil: input.perfilCronograma || 'CURVA_S',
+    prazoRecebimentoDias: input.prazoRecebimentoDias,
+    retencaoContratualPercentual: input.retencaoContratualPercentual,
+  });
+
+  const wsCron = wb.addWorksheet('Cronograma Físico-Financeiro');
+  wsCron.columns = [
+    { header: 'Mês', key: 'mes', width: 10 },
+    { header: 'Avanço (%)', key: 'pct', width: 14 },
+    { header: 'Acumulado (%)', key: 'acum', width: 16 },
+    { header: 'Medição / Faturamento (R$)', key: 'fat', width: 26 },
+    { header: 'Desembolso Custo (R$)', key: 'des', width: 22 },
+    { header: 'Saldo Caixa Acum. (R$)', key: 'caixa', width: 22 },
+  ];
+  wsCron.getRow(1).eachCell((c) => { c.fill = headerFill; c.font = headerFont; });
+
+  cron.parcelas.forEach((p, idx) => {
+    const r = idx + 2;
+    const row = wsCron.addRow([
+      `Mês ${p.mes}`,
+      p.percentualMes / 100,
+      { formula: r === 2 ? 'B2' : `C${r - 1}+B${r}` },
+      { formula: `ROUND('Planilha Orçamentária'!$J$${totalPlanRowNum}*B${r},2)` },
+      p.desembolsoCustoMes,
+      p.saldoCaixaAcumulado,
+    ]);
+    row.getCell(2).numFmt = '0.00%';
+    row.getCell(3).numFmt = '0.00%';
+    row.getCell(4).numFmt = 'R$ #,##0.00';
+    row.getCell(5).numFmt = 'R$ #,##0.00';
+    row.getCell(6).numFmt = 'R$ #,##0.00';
+  });
+
+  const lastCron = cron.parcelas.length + 1;
+  const totCron = wsCron.addRow([
+    'TOTAL',
+    { formula: `SUM(B2:B${lastCron})` },
+    '',
+    { formula: `SUM(D2:D${lastCron})` },
+    { formula: `SUM(E2:E${lastCron})` },
+    '',
+  ]);
+  totCron.font = { bold: true };
+  totCron.getCell(2).numFmt = '0.00%';
+  totCron.getCell(4).numFmt = 'R$ #,##0.00';
+  totCron.getCell(5).numFmt = 'R$ #,##0.00';
 
   const buf = await wb.xlsx.writeBuffer();
   return Buffer.from(buf);
