@@ -577,18 +577,28 @@ export class NoticesController {
         });
       }
 
-      // 1. Etapa Rápida (síncrona, até ~6,5s): baixa e extrai documentos digitais + auditoria investigativa preliminar
-      await preencherTextoEditalAutomaticamente(notice.id, {
-        fastOnly: true,
-        skipVisualOcr: true,
-        maxWaitMs: 6500,
-      });
-
-      const chunksDisponiveis = typeof prisma.documentChunk?.count === 'function'
+      // 1. Verifica se o texto dos anexos já existe no banco antes de disparar download rápido
+      const chunkSourceIds = [notice.id, notice.externalId, notice.numeroControlePncp].filter(Boolean) as string[];
+      let chunksDisponiveis = typeof prisma.documentChunk?.count === 'function'
         ? await prisma.documentChunk.count({
-            where: { sourceType: 'procurement_notice', sourceId: { in: [notice.id, notice.externalId, notice.numeroControlePncp].filter(Boolean) as string[] } },
+            where: { sourceType: 'procurement_notice', sourceId: { in: chunkSourceIds } },
           }).catch(() => 0)
         : 0;
+
+      if (chunksDisponiveis === 0) {
+        // Etapa Rápida (síncrona, até ~6,5s): baixa e extrai documentos digitais + auditoria investigativa preliminar
+        await preencherTextoEditalAutomaticamente(notice.id, {
+          fastOnly: true,
+          skipVisualOcr: true,
+          maxWaitMs: 6500,
+        });
+
+        chunksDisponiveis = typeof prisma.documentChunk?.count === 'function'
+          ? await prisma.documentChunk.count({
+              where: { sourceType: 'procurement_notice', sourceId: { in: chunkSourceIds } },
+            }).catch(() => 0)
+          : 0;
+      }
 
       const temTextoPronto = chunksDisponiveis > 0;
       const fichaRapida = await EditalDeepAnalyzerService.processarEditalPorId(notice.id, true, {
