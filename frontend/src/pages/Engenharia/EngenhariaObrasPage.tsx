@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Calculator, Download, Plus, Trash2, AlertTriangle, CheckCircle2, ShieldAlert, Building2 } from 'lucide-react';
+import { Calculator, Download, Upload, Plus, Trash2, AlertTriangle, CheckCircle2, ShieldAlert, Building2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useCompany } from '@/contexts/CompanyContext';
 import api from '@/services/api';
@@ -87,6 +87,7 @@ export const EngenhariaObrasPage: React.FC = () => {
   }, [selectedCompany]);
   const [calculando, setCalculando] = useState(false);
   const [exportando, setExportando] = useState(false);
+  const [importando, setImportando] = useState(false);
 
   const adicionarItem = () => {
     setItens((prev) => [
@@ -136,6 +137,33 @@ export const EngenhariaObrasPage: React.FC = () => {
       toast.error(err?.response?.data?.message || 'Erro ao calcular orçamento.');
     } finally {
       setCalculando(false);
+    }
+  };
+
+  const importarExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportando(true);
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Falha ao ler arquivo local.'));
+        reader.readAsDataURL(file);
+      });
+      const resp = await api.post('/engenharia/importar-xlsx', { fileBase64: base64, filename: file.name });
+      const dados = resp.data?.data;
+      if (Array.isArray(dados?.itens) && dados.itens.length > 0) {
+        setItens(dados.itens);
+        toast.success(`${dados.itens.length} itens importados da aba "${dados.abaUtilizada}"!`);
+        const simResp = await api.post('/engenharia/simular', { ...montarPayload(), itens: dados.itens });
+        setResultado(simResp.data?.data || null);
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Não foi possível importar a planilha .xlsx.');
+    } finally {
+      setImportando(false);
     }
   };
 
@@ -307,9 +335,16 @@ export const EngenhariaObrasPage: React.FC = () => {
       <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold text-slate-900">3. Planilha Orçamentária (Arredondamento TCU 2 casas)</h2>
-          <button onClick={adicionarItem} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">
+          <div className="flex items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 border border-orange-200 text-xs font-bold text-orange-700 cursor-pointer">
+              <Upload size={14} />
+              {importando ? 'Importando...' : 'Importar Planilha (.xlsx)'}
+              <input type="file" accept=".xlsx" className="hidden" onChange={importarExcel} disabled={importando} />
+            </label>
+            <button onClick={adicionarItem} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">
             <Plus size={14} /> Adicionar Item
           </button>
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

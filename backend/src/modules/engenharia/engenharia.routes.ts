@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { simularOrcamentoEngenharia } from './engenharia-engine.service';
 import { gerarPlanilhaEngenhariaXlsx } from './engenharia-excel.service';
+import { importarPlanilhaEngenhariaXlsx } from './engenharia-import.service';
 
 const router = Router();
 
@@ -56,6 +57,24 @@ router.post('/exportar-xlsx', async (req: Request, res: Response) => {
     return res.send(buffer);
   } catch (err: any) {
     return res.status(400).json({ success: false, message: err?.message || 'Erro ao gerar planilha Excel.' });
+  }
+});
+
+router.post('/importar-xlsx', async (req: Request, res: Response) => {
+  try {
+    const fileBase64 = String(req.body?.fileBase64 || '');
+    if (!fileBase64) {
+      return res.status(400).json({ success: false, message: 'Envie o arquivo .xlsx em base64 para importação.' });
+    }
+    const cleanB64 = fileBase64.includes(',') ? fileBase64.split(',').pop() || '' : fileBase64;
+    const buffer = Buffer.from(cleanB64, 'base64');
+    if (buffer.length === 0 || buffer.length > 10 * 1024 * 1024) {
+      return res.status(400).json({ success: false, message: 'Arquivo .xlsx inválido ou acima de 10 MB.' });
+    }
+    const resultado = await importarPlanilhaEngenhariaXlsx(buffer);
+    return res.json({ success: true, data: resultado });
+  } catch (err: any) {
+    return res.status(400).json({ success: false, message: err?.message || 'Erro ao importar planilha Excel.' });
   }
 });
 

@@ -1,5 +1,6 @@
 import { calcularBdiTcu, simularOrcamentoEngenharia } from './engenharia-engine.service';
 import { gerarPlanilhaEngenhariaXlsx } from './engenharia-excel.service';
+import { importarPlanilhaEngenhariaXlsx } from './engenharia-import.service';
 
 describe('Módulo Engenharia & Obras - Casos Ouro TCU / Lei 14.133', () => {
   test('calcula BDI oficial TCU (Acórdão 2622/2013) dentro da faixa de Edifícios', () => {
@@ -76,5 +77,24 @@ describe('Módulo Engenharia & Obras - Casos Ouro TCU / Lei 14.133', () => {
     });
     expect(buffer.length).toBeGreaterThan(3000);
     expect(buffer.subarray(0, 2).toString('utf8')).toBe('PK');
+  });
+
+  test('importa planilha .xlsx gerada e detecta itens, fontes e valores', async () => {
+    const buffer = await gerarPlanilhaEngenhariaXlsx({
+      nomeObra: 'Obra Importada Teste',
+      tipoLicitacao: 'PUBLICA_14133',
+      regimeTributario: 'LUCRO_PRESUMIDO',
+      bdiObra: { tipoObra: 'EDIFICIOS', administracaoCentral: 4.0, seguroGarantia: 0.8, risco: 1.27, despesasFinanceiras: 1.23, lucro: 7.4, iss: 2.0, pis: 0.65, cofins: 3.0 },
+      itens: [
+        { item: '1.1', codigo: '92777', fonte: 'SINAPI', descricao: 'Concreto estrutural FCK 25MPa', unidade: 'm3', quantidade: 12.5, custoUnitario: 420.5 },
+        { item: '2.1', codigo: 'EQ-01', fonte: 'PROPRIO', descricao: 'Fornecimento de equipamento grupo gerador 100kVA', unidade: 'un', quantidade: 1, custoUnitario: 55000 },
+      ],
+    });
+    const imp = await importarPlanilhaEngenhariaXlsx(buffer);
+    expect(imp.abaUtilizada).toBe('Planilha Orçamentária');
+    expect(imp.itens.length).toBe(2);
+    expect(imp.itens[0].fonte).toBe('SINAPI');
+    expect(imp.itens[0].quantidade).toBe(12.5);
+    expect(imp.itens[1].tipoItem).toBe('FORNECIMENTO_EQUIPAMENTO');
   });
 });
