@@ -127,20 +127,22 @@ export const NulidadesPage: React.FC = () => {
             setSourceMode(cd.sourceMode || 'APENAS_METADADOS_PNCP');
             setAuditoria(cd.auditoriaDeterministica || cd.fichaSpecs?.auditoria || null);
           }
-          setTimeout(async () => {
-            if (!active) return;
-            try {
-              const retryResp = await noticesApi.deepRead(selectedEditalId, false, selectedCompany?.id);
-              const rd = retryResp?.data?.data;
-              if (!active || !rd) return;
-              setSourceMode(rd.sourceMode || (rd.specs?.possuiArquivosReaisLidos ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP'));
-              if (rd.auditoriaDeterministica || rd.specs?.auditoria) {
-                setAuditoria(rd.auditoriaDeterministica || rd.specs?.auditoria);
+          [2000, 5000, 9000].forEach((delay) => {
+            setTimeout(async () => {
+              if (!active) return;
+              try {
+                const retryResp = await noticesApi.deepRead(selectedEditalId, false, selectedCompany?.id);
+                const rd = retryResp?.data?.data;
+                if (!active || !rd) return;
+                setSourceMode(rd.sourceMode || (rd.specs?.possuiArquivosReaisLidos ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP'));
+                if (rd.auditoriaDeterministica || rd.specs?.auditoria) {
+                  setAuditoria(rd.auditoriaDeterministica || rd.specs?.auditoria);
+                }
+              } catch {
+                // Tenta novamente na proxima janela
               }
-            } catch {
-              // Silencioso
-            }
-          }, 2500);
+            }, delay);
+          });
         }
       })
       .catch(() => {
