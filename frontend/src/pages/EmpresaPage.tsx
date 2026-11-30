@@ -48,6 +48,7 @@ export default function EmpresaPage() {
     uf: '',
     cnae_principal: '',
     porte: '',
+    regime_tributario: 'SIMPLES_NACIONAL',
     telefone: '',
     email: '',
     palavras_chave: '',
@@ -79,6 +80,7 @@ export default function EmpresaPage() {
             uf: empresaAtiva.uf || '',
             cnae_principal: empresaAtiva.cnae_principal || empresaAtiva.cnaePrincipal || '',
             porte: empresaAtiva.porte || '',
+            regime_tributario: empresaAtiva.regime_tributario || empresaAtiva.regimeTributario || 'SIMPLES_NACIONAL',
             telefone: empresaAtiva.telefone || '',
             email: empresaAtiva.email || '',
             palavras_chave: kw,
@@ -175,6 +177,8 @@ export default function EmpresaPage() {
         municipio: formFields.municipio.trim(),
         uf: formFields.uf.trim().toUpperCase().slice(0, 2),
         porte: formFields.porte.trim() || undefined,
+        regimeTributario: formFields.regime_tributario || 'SIMPLES_NACIONAL',
+        regime_tributario: formFields.regime_tributario || 'SIMPLES_NACIONAL',
         telefone: formFields.telefone.trim(),
         email: formFields.email.trim(),
         status: formFields.status || 'ATIVA',
@@ -361,6 +365,18 @@ export default function EmpresaPage() {
                   <option value="ME">ME - Microempresa</option>
                   <option value="EPP">EPP - Empresa de Pequeno Porte</option>
                   <option value="DEMAIS">Demais Empresas</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-brand-blue/70 mb-1">Regime Tributário</label>
+                <select
+                  value={formFields.regime_tributario}
+                  onChange={(e) => setFormFields((p) => ({ ...p, regime_tributario: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-bold text-brand-blue outline-none focus:border-brand-blue/40"
+                >
+                  <option value="SIMPLES_NACIONAL">Simples Nacional</option>
+                  <option value="LUCRO_PRESUMIDO">Lucro Presumido</option>
+                  <option value="LUCRO_REAL">Lucro Real</option>
                 </select>
               </div>
               <div>

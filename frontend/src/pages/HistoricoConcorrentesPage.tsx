@@ -435,7 +435,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
         )}
       </div>
 
-      {/* 5 KPIs do Mockup */}
+      {/* Indicadores Consolidados de Concorrentes */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Calculator, Download, Plus, Trash2, AlertTriangle, CheckCircle2, ShieldAlert, Building2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useCompany } from '@/contexts/CompanyContext';
@@ -69,6 +69,22 @@ export const EngenhariaObrasPage: React.FC = () => {
     desonerado: false,
   });
   const [resultado, setResultado] = useState<any>(null);
+
+  useEffect(() => {
+    const emp: any = selectedCompany;
+    if (!emp) return;
+    const reg = emp.regimeTributario || emp.regime_tributario;
+    if (reg === 'SIMPLES_NACIONAL' || reg === 'LUCRO_PRESUMIDO' || reg === 'LUCRO_REAL') {
+      setRegimeTributario(reg);
+    }
+    const issEmp = Number(emp.aliquotaIssPadrao ?? emp.aliquota_iss_padrao);
+    const desonEmp = Boolean(emp.desoneracaoFolha ?? emp.desoneracao_folha);
+    setBdiObra((prev) => ({
+      ...prev,
+      ...(Number.isFinite(issEmp) && issEmp > 0 ? { iss: issEmp } : {}),
+      desonerado: desonEmp,
+    }));
+  }, [selectedCompany]);
   const [calculando, setCalculando] = useState(false);
   const [exportando, setExportando] = useState(false);
 
