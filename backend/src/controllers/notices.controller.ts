@@ -584,9 +584,16 @@ export class NoticesController {
         maxWaitMs: 6500,
       });
 
+      const chunksDisponiveis = typeof prisma.documentChunk?.count === 'function'
+        ? await prisma.documentChunk.count({
+            where: { sourceType: 'procurement_notice', sourceId: { in: [notice.id, notice.externalId, notice.numeroControlePncp].filter(Boolean) as string[] } },
+          }).catch(() => 0)
+        : 0;
+
+      const temTextoPronto = chunksDisponiveis > 0;
       const fichaRapida = await EditalDeepAnalyzerService.processarEditalPorId(notice.id, true, {
         skipAi: true,
-        emAndamento: true,
+        emAndamento: !temTextoPronto,
       });
 
       const noticeAtualizado = await Promise.resolve(
@@ -604,18 +611,26 @@ export class NoticesController {
         fichaRapida?.possuiArquivosReaisLidos ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP',
       ).catch(() => null);
 
-      // Registra horario de inicio para evitar PROCESSING preso
+      const currentRss = process.memoryUsage().rss;
+      const vaiRodarSegundoPlano = !inFlightDeepReads.has(notice.id) && currentRss <= MAX_RSS_BYTES_FOR_BACKGROUND_OCR;
+
+      // Registra horario de inicio para evitar PROCESSING preso (ou marca DONE se memoria alta mas ja ha texto lido)
       await prisma.procurementNotice.update({
         where: { id: notice.id },
-        data: { metadata: { ...metaAtualizada, deepReadStartedAt: new Date().toISOString(), deepReadStatus: 'PROCESSING' } as any },
+        data: {
+          metadata: {
+            ...metaAtualizada,
+            deepReadStartedAt: new Date().toISOString(),
+            deepReadStatus: vaiRodarSegundoPlano ? 'PROCESSING' : (temTextoPronto ? 'DONE' : 'ERROR'),
+          } as any,
+        },
       }).catch(() => null);
 
       // 2. Etapa Profunda (assíncrona em segundo plano): leitura integral de 100% dos anexos + leitura visual + auditoria definitiva
-      const currentRss = process.memoryUsage().rss;
       if (inFlightDeepReads.has(notice.id)) {
         // Já existe uma leitura profunda em execução para este edital neste processo
       } else if (currentRss > MAX_RSS_BYTES_FOR_BACKGROUND_OCR) {
-        console.warn(`[NoticesController] RSS elevado (${Math.round(currentRss / 1024 / 1024)}MB); adiando leitura pesada em segundo plano para ${notice.id}.`);
+        console.warn(`[NoticesController] RSS elevado (${Math.round(currentRss / 1024 / 1024)}MB); mantendo ficha deterministica completa para ${notice.id}.`);
       } else {
         inFlightDeepReads.add(notice.id);
         void (async () => {
@@ -630,9 +645,9 @@ export class NoticesController {
             });
           } catch (bgErr: any) {
             console.error('[NoticesController] Erro na leitura profunda em segundo plano:', bgErr?.message || bgErr);
-            await prisma.procurementNotice.update({
-              where: { id: notice.id },
-              data: { metadata: { ...(meta || {}), deepReadStatus: 'ERROR' } as any },
+            await EditalDeepAnalyzerService.processarEditalPorId(notice.id, true, {
+              skipAi: true,
+              emAndamento: false,
             }).catch(() => null);
           } finally {
             inFlightDeepReads.delete(notice.id);
@@ -640,15 +655,17 @@ export class NoticesController {
         })();
       }
 
+      const jaProntoParaUsuario = Boolean(temTextoPronto && fichaRapida?.possuiArquivosReaisLidos);
       return res.json({
         success: true,
         data: {
           noticeId: notice.id,
-          status: 'EM_ANDAMENTO',
-          statusAprofundamento: 'EM_ANDAMENTO',
+          status: jaProntoParaUsuario ? 'COMPLETO' : 'EM_ANDAMENTO',
+          statusAprofundamento: jaProntoParaUsuario ? 'CONCLUIDO' : 'EM_ANDAMENTO',
           sourceMode: fichaRapida?.possuiArquivosReaisLidos ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP',
-          mensagemUsuario:
-            'Concluindo a leitura completa de todos os anexos e preparando a análise estratégica para sua empresa...',
+          mensagemUsuario: jaProntoParaUsuario
+            ? 'Leitura integral concluída com base nos documentos oficiais disponíveis.'
+            : 'Concluindo a leitura completa de todos os anexos e preparando a análise estratégica para sua empresa...',
           arquivosInventario: metaAtualizada.arquivosInventario || [],
           cruzamentoEmpresa,
           auditoriaDeterministica: fichaRapida?.auditoria || null,
