@@ -16,6 +16,13 @@ export const FAIXAS_BDI_TCU: Record<TipoObraBdi, { min: number; medio: number; m
   MERO_FORNECIMENTO: { min: 11.1, medio: 14.02, max: 16.8 },
 };
 
+function fmtBrl(v: number): string {
+  return round2(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+function fmtPct(v: number): string {
+  return `${round2(v).toFixed(2).replace('.', ',')}%`;
+}
+
 export function round2(value: number): number {
   return Math.round((Number(value || 0) + Number.EPSILON) * 100) / 100;
 }
@@ -41,14 +48,14 @@ export function calcularBdiTcu(params: ParametrosBdiInput): ResultadoBdiTcu {
   const faixaTcu = FAIXAS_BDI_TCU[params.tipoObra] || FAIXAS_BDI_TCU.EDIFICIOS;
 
   let statusTcu: ResultadoBdiTcu['statusTcu'] = 'DENTRO_FAIXA_TCU';
-  let alertaTcu = `BDI de ${bdiPercentual.toFixed(2)}% dentro da faixa referencial do Acórdão 2622/2013-TCU (${faixaTcu.min}% a ${faixaTcu.max}%).`;
+  let alertaTcu = `BDI de ${fmtPct(bdiPercentual)} dentro da faixa referencial do Acórdão 2622/2013-TCU (${fmtPct(faixaTcu.min)} a ${fmtPct(faixaTcu.max)}).`;
 
   if (bdiPercentual < faixaTcu.min) {
     statusTcu = 'ABAIXO_1_QUARTIL';
-    alertaTcu = `BDI de ${bdiPercentual.toFixed(2)}% abaixo do 1º quartil do TCU (${faixaTcu.min}%). Verifique se a margem suporta custos indiretos e tributos.`;
+    alertaTcu = `BDI de ${fmtPct(bdiPercentual)} abaixo do 1º quartil do TCU (${fmtPct(faixaTcu.min)}). Verifique se a margem suporta custos indiretos e tributos.`;
   } else if (bdiPercentual > faixaTcu.max) {
     statusTcu = 'ACIMA_3_QUARTIL';
-    alertaTcu = `BDI de ${bdiPercentual.toFixed(2)}% acima do 3º quartil do TCU (${faixaTcu.max}%). Requer justificativa técnica expressa para evitar questionamento ou glosa.`;
+    alertaTcu = `BDI de ${fmtPct(bdiPercentual)} acima do 3º quartil do TCU (${fmtPct(faixaTcu.max)}). Requer justificativa técnica expressa para evitar questionamento ou glosa.`;
   }
 
   return {
@@ -184,7 +191,7 @@ export function simularOrcamentoEngenharia(input: SimulacaoEngenhariaInput): Sim
         garantiaAdicionalExigida,
         retencaoContratualValor,
         zonaRisco: 'INEXEQUIBILIDADE_PRESUMIDA_75',
-        diagnostico: `CRÍTICO (Art. 59, § 4º e § 5º da Lei 14.133/2021): Proposta abaixo de 75% do orçamento oficial (R$ ${limiteInexequivel75.toFixed(2)}). Presunção de inexequibilidade exigindo comprovação técnica e Garantia Adicional de R$ ${garantiaAdicionalExigida.toFixed(2)}.`,
+        diagnostico: `CRÍTICO (Art. 59, § 4º e § 5º da Lei 14.133/2021): Proposta abaixo de 75% do orçamento oficial (${fmtBrl(limiteInexequivel75)}). Presunção de inexequibilidade exigindo comprovação técnica e Garantia Adicional de ${fmtBrl(garantiaAdicionalExigida)}.`,
       };
     } else if (valorProposta < limiteSeguro85) {
       termometro = {
@@ -196,7 +203,7 @@ export function simularOrcamentoEngenharia(input: SimulacaoEngenhariaInput): Sim
         garantiaAdicionalExigida,
         retencaoContratualValor,
         zonaRisco: 'GARANTIA_ADICIONAL_85',
-        diagnostico: `ATENÇÃO (Art. 59, § 5º da Lei 14.133/2021): Proposta entre 75% e 84,99% do orçamento. Exige Garantia Adicional obrigatória de R$ ${garantiaAdicionalExigida.toFixed(2)} (diferença até 85%).`,
+        diagnostico: `ATENÇÃO (Art. 59, § 5º da Lei 14.133/2021): Proposta entre 75% e 84,99% do orçamento. Exige Garantia Adicional obrigatória de ${fmtBrl(garantiaAdicionalExigida)} (diferença até 85%).`,
       };
     } else {
       termometro = {
@@ -208,7 +215,7 @@ export function simularOrcamentoEngenharia(input: SimulacaoEngenhariaInput): Sim
         garantiaAdicionalExigida: 0,
         retencaoContratualValor,
         zonaRisco: 'FAIXA_SEGURA',
-        diagnostico: `FAIXA SEGURA: Proposta igual ou superior a 85% do orçamento de referência (R$ ${limiteSeguro85.toFixed(2)}), sem exigência de Garantia Adicional.`,
+        diagnostico: `FAIXA SEGURA: Proposta igual ou superior a 85% do orçamento de referência (${fmtBrl(limiteSeguro85)}), sem exigência de Garantia Adicional.`,
       };
     }
   } else {
@@ -222,7 +229,7 @@ export function simularOrcamentoEngenharia(input: SimulacaoEngenhariaInput): Sim
       garantiaAdicionalExigida: 0,
       retencaoContratualValor,
       zonaRisco: retencaoPct > 0 || prazoDias > 45 ? 'MARGEM_PRIVADA_ATENCAO' : 'FAIXA_SEGURA',
-      diagnostico: `Obra Privada: Prazo de recebimento de ${prazoDias} dias e retenção contratual de R$ ${retencaoContratualValor.toFixed(2)} (${retencaoPct}%). Verifique o impacto no capital de giro antes de fechar o contrato.`,
+      diagnostico: `Obra Privada: Prazo de recebimento de ${prazoDias} dias e retenção contratual de ${fmtBrl(retencaoContratualValor)} (${retencaoPct}%). Verifique o impacto no capital de giro antes de fechar o contrato.`,
     };
   }
 
@@ -232,7 +239,7 @@ export function simularOrcamentoEngenharia(input: SimulacaoEngenhariaInput): Sim
   const alertasTecnicos: string[] = [bdiObra.alertaTcu];
   if (preliminares.some((p) => p.tipoItem === 'FORNECIMENTO_EQUIPAMENTO')) {
     alertasTecnicos.push(
-      `Aplicado BDI Diferenciado de ${bdiDiferenciado.bdiPercentual.toFixed(2)}% sobre itens de mero fornecimento/equipamentos (Acórdão 2622/2013-TCU).`,
+      `Aplicado BDI Diferenciado de ${fmtPct(bdiDiferenciado.bdiPercentual)} sobre itens de mero fornecimento/equipamentos (Acórdão 2622/2013-TCU).`,
     );
   }
   if (bdiObra.statusTcu !== 'DENTRO_FAIXA_TCU') {

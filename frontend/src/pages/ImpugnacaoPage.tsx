@@ -15,6 +15,14 @@ import {
   PROMPT_PADRAO_IMPUGNACAO_COMPLETA,
 } from '@/utils/legalPdfGenerator';
 
+function resolverDataSessaoEdital(edital: any): string {
+  if (!edital) return 'Conforme edital oficial';
+  const raw = edital.dataSessao || edital.dataEncerramento || edital.dataEncerramentoProposta || edital.openingAt || edital.dataAbertura;
+  if (!raw) return 'Conforme edital oficial';
+  const dt = new Date(raw);
+  return Number.isNaN(dt.getTime()) ? String(raw) : dt.toLocaleDateString('pt-BR');
+}
+
 function limparSaudacaoIa(texto: string): string {
   if (!texto) return '';
   const semSaudacao = texto
@@ -169,7 +177,7 @@ REQUERENTE (EMPRESA ATIVA):
 CERTAME:
 - Órgão: ${edital.orgao || 'Órgão Licitante'} (${(edital as any).uf || 'BR'})
 - Edital: ${edital.numeroEdital || edital.id}
-- Data da Sessão: ${(edital as any).dataAbertura || (edital as any).dataEncerramento || 'Conforme edital oficial'}
+- Data da Sessão: ${resolverDataSessaoEdital(edital)}
 
 PONTOS AUDITADOS PARA INCLUSÃO NA PEÇA (${apontamentosConsolidados.length} tópico(s)):
 ${listaTopicos}
@@ -197,7 +205,7 @@ IMPUGNANTE (EMPRESA ATIVA):
 CERTAME IMPUGNADO:
 - Órgão: ${edital.orgao || 'Órgão Licitante'} (${(edital as any).uf || 'BR'})
 - Número do Edital: ${edital.numeroEdital || edital.id}
-- Data de Abertura / Sessão: ${(edital as any).dataAbertura || (edital as any).dataEncerramento || 'Conforme edital oficial'}
+- Data de Abertura / Sessão: ${resolverDataSessaoEdital(edital)}
 
 CLÁUSULA E VÍCIO AUDITADO:
 - Irregularidade: "${vicioParam || 'Cláusula restritiva à ampla competitividade'}"
@@ -238,7 +246,7 @@ Estrutura Obrigatória:
               empLocal,
               orgao: edital.orgao || 'Órgão Licitante',
               numeroEdital: edital.numeroEdital || edital.numeroControlePNCP || 'Edital Oficial',
-              dataSessao: (() => { const dRaw = (edital as any).dataSessao || (edital as any).dataAbertura || (edital as any).dataEncerramento; if (!dRaw) return 'Conforme edital oficial'; const dt = new Date(dRaw); return Number.isNaN(dt.getTime()) ? String(dRaw) : dt.toLocaleDateString('pt-BR'); })(),
+              dataSessao: resolverDataSessaoEdital(edital),
               apontamentos: apontamentosConsolidados.length > 0 ? apontamentosConsolidados : (vicioParam ? [{ titulo: vicioParam, arquivoOrigem: arquivoParam, pagina: paginaParam, clausula: clausulaParam, trechoLiteral: trechoParam, fundamentoLegal: fundamentoParam }] : []),
             });
             setStreamingAuditText(pecaLocal);
@@ -254,7 +262,7 @@ Estrutura Obrigatória:
             empLocal,
             orgao: edital.orgao || 'Órgão Licitante',
             numeroEdital: edital.numeroEdital || edital.numeroControlePNCP || 'Edital Oficial',
-            dataSessao: (() => { const dRaw = (edital as any).dataSessao || (edital as any).dataAbertura || (edital as any).dataEncerramento; if (!dRaw) return 'Conforme edital oficial'; const dt = new Date(dRaw); return Number.isNaN(dt.getTime()) ? String(dRaw) : dt.toLocaleDateString('pt-BR'); })(),
+            dataSessao: resolverDataSessaoEdital(edital),
             apontamentos: apontamentosConsolidados.length > 0 ? apontamentosConsolidados : (vicioParam ? [{ titulo: vicioParam, arquivoOrigem: arquivoParam, pagina: paginaParam, clausula: clausulaParam, trechoLiteral: trechoParam, fundamentoLegal: fundamentoParam }] : []),
           });
           setStreamingAuditText((prev) => (prev && prev.trim().length > 200 ? prev : pecaLocal));
@@ -271,7 +279,7 @@ Estrutura Obrigatória:
         empLocal,
         orgao: edital.orgao || 'Órgão Licitante',
         numeroEdital: edital.numeroEdital || edital.numeroControlePNCP || 'Edital Oficial',
-        dataSessao: (() => { const dRaw = (edital as any).dataSessao || (edital as any).dataAbertura || (edital as any).dataEncerramento; if (!dRaw) return 'Conforme edital oficial'; const dt = new Date(dRaw); return Number.isNaN(dt.getTime()) ? String(dRaw) : dt.toLocaleDateString('pt-BR'); })(),
+        dataSessao: resolverDataSessaoEdital(edital),
         apontamentos: apontamentosConsolidados.length > 0 ? apontamentosConsolidados : (vicioParam ? [{ titulo: vicioParam, arquivoOrigem: arquivoParam, pagina: paginaParam, clausula: clausulaParam, trechoLiteral: trechoParam, fundamentoLegal: fundamentoParam }] : []),
       });
       setStreamingAuditText((prev) => (prev && prev.trim().length > 200 ? prev : pecaLocal));

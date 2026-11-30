@@ -484,7 +484,7 @@ export const EngenhariaObrasPage: React.FC = () => {
             <div className="bg-white rounded-2xl border border-slate-200 p-4">
               <div className="text-xs text-slate-500">{tipoLicitacao === 'PRIVADA' ? 'Retenção Contratual Estimada' : 'Garantia Adicional (Art. 59 § 5º)'}</div>
               <div className="text-xl font-bold text-slate-900 mt-1">{fmt(tipoLicitacao === 'PRIVADA' ? resultado.termometro.retencaoContratualValor : resultado.termometro.garantiaAdicionalExigida)}</div>
-              <div className="text-[11px] text-slate-500 mt-0.5">{tipoLicitacao === 'PRIVADA' ? `Prazo:  dias | Retenção: %` : `Piso 85%:  | 75%: `}</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">{tipoLicitacao === 'PRIVADA' ? `Prazo: ${prazoRecebimentoDias} dias | Retenção: ${retencaoContratualPercentual}%` : `Piso 85%: ${fmt(resultado.termometro.limiteSeguro85)} | 75%: ${fmt(resultado.termometro.limiteInexequivel75)}`}</div>
             </div>
           </div>
 

@@ -12,6 +12,7 @@ export interface HeaderProps {
 }
 
 const HEADER_TITLES: Record<string, string> = {
+  '/fornecedor/engenharia-obras': 'Engenharia & Obras',
   '/fornecedor/dashboard': 'Painel de Comando do Licitante',
   '/fornecedor/radar': 'Radar de Oportunidades',
   '/fornecedor/score-viabilidade': 'Análise de Viabilidade',
