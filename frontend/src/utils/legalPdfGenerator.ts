@@ -59,6 +59,11 @@ function formatarCorpoJuridicoHtml(texto: string): string {
         return `<h2 style="font-family:Arial,sans-serif;font-size:10.5pt;font-weight:bold;color:#081C3A;text-transform:uppercase;border-left:3.5px solid #EA580C;padding-left:8px;margin:14px 0 6px 0;page-break-after:avoid;">${escapeHtml(heading)}</h2>`;
       }
 
+      if (/^>\s+/.test(line)) {
+        const quoteHtml = escapeHtml(line.replace(/^>\s+/, '')).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        return `<blockquote style="margin:8px 0 10px 0;padding:8px 12px;border-left:3.5px solid #081C3A;background:#F8FAFC;font-style:italic;color:#0F172A;line-height:1.5;">${quoteHtml}</blockquote>`;
+      }
+
       const formattedInline = escapeHtml(line)
         .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
         .replace(/^\*\s+/, '• ');

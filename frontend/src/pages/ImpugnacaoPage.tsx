@@ -17,9 +17,16 @@ import {
 
 function limparSaudacaoIa(texto: string): string {
   if (!texto) return '';
-  return texto
+  const semSaudacao = texto
     .replace(/^(?:Ol[aá]|Oi|Prezado|Caro)[^\n]*(?:alegria|preparei|peti[çc][aã]o|impugna[çc][aã]o|abaixo|pronta)[^\n]*\n+/i, '')
     .trimStart();
+  return semSaudacao
+    .replace(/\s*;\s*([b-f]\)\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/g, ';\n\n$1')
+    .replace(/\s*•\s+/g, '\n- ')
+    .replace(/(^|\n)(Localiza[çc][aã]o no Edital|Cl[áa]usula(?:\s*\/\s*Subitem)?|Trecho Literal|Fundamenta[çc][aã]o Jur[íi]dica|Raz[õo]es da Impugna[çc][aã]o|Raz[õo]es Jur[íi]dicas(?: de Direito Administrativo)?|Base Legal|Requerimento Espec[íi]fico|Por que [ée] irregular):/gm, '$1**$2:**')
+    .replace(/(?<!\*)\b(Arts?\.\s*\d+[º°]?(?:\s*,\s*(?:inciso|§|par[áa]grafo|al[íi]nea)[^.,;\n*]{0,35})*(?:\s+da\s+Lei(?:\s+Federal)?\s+n[º°]?\s*[\d./-]+)?)(?!\*)/gi, '**$1**')
+    .replace(/(?<!\*)\b(S[úu]mula\s+n[º°]?\s*\d+\s+do\s+TCU)(?!\*)/gi, '**$1**')
+    .replace(/\*{4,}/g, '**');
 }
 
 function montarPecaDeterministica(params: {
@@ -353,9 +360,9 @@ Estrutura Obrigatória:
         const t = line.trim();
         if (!t) return '<p style="margin:6pt 0;">&nbsp;</p>';
         const formatted = esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-        if (/^###\s+/.test(t)) return `<h3 style="font-size:12pt;font-weight:bold;margin:14pt 0 6pt;color:#0B192C;">${formatted.replace(/^###\s+/, '')}</h3>`;
+        if (/^###\s+/.test(t)) return `<h3 style="font-size:12pt;font-weight:bold;margin:16pt 0 6pt;padding-left:8pt;border-left:3pt solid #0B192C;color:#0B192C;text-transform:uppercase;">${formatted.replace(/^###\s+/, '')}</h3>`;
         if (/^##\s+/.test(t)) return `<h2 style="font-size:13pt;font-weight:bold;text-align:center;margin:16pt 0 10pt;color:#0B192C;">${formatted.replace(/^##\s+/, '')}</h2>`;
-        if (/^>\s+/.test(t)) return `<blockquote style="margin:8pt 18pt;padding:8pt 12pt;border-left:3pt solid #0B192C;background:#f8fafc;font-style:italic;">${formatted.replace(/^&gt;\s+/, '')}</blockquote>`;
+        if (/^>\s+/.test(t)) return `<blockquote style="margin:10pt 14pt;padding:10pt 14pt;border-left:3.5pt solid #EA580C;background:#F8FAFC;font-style:italic;color:#0F172A;">${formatted.replace(/^&gt;\s+/, '')}</blockquote>`;
         return `<p style="margin:6pt 0;text-align:justify;line-height:1.5;">${formatted}</p>`;
       })
       .join('\n');
