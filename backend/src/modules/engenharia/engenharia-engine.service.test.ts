@@ -3,6 +3,7 @@ import { gerarPlanilhaEngenhariaXlsx } from './engenharia-excel.service';
 import { importarPlanilhaEngenhariaXlsx } from './engenharia-import.service';
 import { gerarCronogramaFisicoFinanceiro } from './engenharia-cronograma.service';
 import { validarAcervoTecnico } from './engenharia-acervo.service';
+import { calcularPosObraEngenharia } from './engenharia-medicao.service';
 
 describe('Módulo Engenharia & Obras - Casos Ouro TCU / Lei 14.133', () => {
   test('calcula BDI oficial TCU (Acórdão 2622/2013) dentro da faixa de Edifícios', () => {
@@ -140,5 +141,30 @@ describe('Módulo Engenharia & Obras - Casos Ouro TCU / Lei 14.133', () => {
     expect(res.parcelas[1].ilegalidadeArt67Relevancia4).toBe(true);
     expect(res.parcelas[1].ilegalidadeArt67Quantitativo50).toBe(true);
     expect(res.statusGeral).toBe('INABILITACAO_RISCO');
+  });
+
+  test('controla medições, trava de 25% sem compensação de supressões e reajuste anual', () => {
+    const pos = calcularPosObraEngenharia({
+      valorContratoInicial: 1000000,
+      tipoIntervencao: 'OBRA_NOVA',
+      dataBaseOrcamento: '2025-10-01',
+      dataReferenciaAtual: '2026-11-30',
+      indiceReajustePercentual: 5.0,
+      retencaoContratualPercentual: 0,
+      aditivos: [
+        { descricao: 'Fundação adicional', tipo: 'ACRESCIMO', valor: 260000 },
+        { descricao: 'Supressão piso', tipo: 'SUPRESSAO', valor: 50000 },
+      ],
+      medicoes: [
+        { numero: 1, dataMedicao: '2026-10-30', valorMedidoBruto: 400000 },
+      ],
+    });
+
+    // 260k > 25% de 1M (250k) mesmo havendo 50k de supressão (TCU veda compensação)
+    expect(pos.excedeLimiteAditivo).toBe(true);
+    expect(pos.valorContratoAtualizado).toBe(1210000);
+    expect(pos.saldoContratualRestante).toBe(810000);
+    expect(pos.direitoReajusteAnual).toBe(true);
+    expect(pos.valorReajusteEstimadoSobreSaldo).toBe(40500);
   });
 });

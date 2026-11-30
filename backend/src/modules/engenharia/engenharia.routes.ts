@@ -4,6 +4,7 @@ import { gerarPlanilhaEngenhariaXlsx } from './engenharia-excel.service';
 import { importarPlanilhaEngenhariaXlsx } from './engenharia-import.service';
 import { gerarCronogramaFisicoFinanceiro } from './engenharia-cronograma.service';
 import { validarAcervoTecnico } from './engenharia-acervo.service';
+import { calcularPosObraEngenharia } from './engenharia-medicao.service';
 
 const router = Router();
 
@@ -109,6 +110,25 @@ router.post('/validar-acervo', (req: Request, res: Response) => {
     return res.json({ success: true, data: resultado });
   } catch (err: any) {
     return res.status(400).json({ success: false, message: err?.message || 'Erro ao validar acervo técnico.' });
+  }
+});
+
+router.post('/medicao-aditivos', (req: Request, res: Response) => {
+  try {
+    const b = req.body || {};
+    const resultado = calcularPosObraEngenharia({
+      valorContratoInicial: Number(b.valorContratoInicial || 0),
+      tipoIntervencao: b.tipoIntervencao === 'REFORMA' ? 'REFORMA' : 'OBRA_NOVA',
+      dataBaseOrcamento: String(b.dataBaseOrcamento || new Date().toISOString().slice(0, 10)),
+      dataReferenciaAtual: b.dataReferenciaAtual ? String(b.dataReferenciaAtual) : undefined,
+      indiceReajustePercentual: b.indiceReajustePercentual !== undefined ? Number(b.indiceReajustePercentual) : 0,
+      retencaoContratualPercentual: b.retencaoContratualPercentual !== undefined ? Number(b.retencaoContratualPercentual) : 0,
+      medicoes: Array.isArray(b.medicoes) ? b.medicoes : [],
+      aditivos: Array.isArray(b.aditivos) ? b.aditivos : [],
+    });
+    return res.json({ success: true, data: resultado });
+  } catch (err: any) {
+    return res.status(400).json({ success: false, message: err?.message || 'Erro ao calcular medições e aditivos.' });
   }
 });
 

@@ -99,6 +99,12 @@ export const EngenhariaObrasPage: React.FC = () => {
     { servico: 'Estrutura de concreto armado', unidade: 'm3', quantidadeTotalObra: 300, quantidadeExigida: 150, valorParcelaObra: 120000 },
   ]);
   const [resultadoAcervo, setResultadoAcervo] = useState<any>(null);
+  const [tipoIntervencao, setTipoIntervencao] = useState<'OBRA_NOVA' | 'REFORMA'>('OBRA_NOVA');
+  const [dataBaseOrcamento, setDataBaseOrcamento] = useState('2026-01-15');
+  const [indiceReajuste, setIndiceReajuste] = useState<number>(4.5);
+  const [medicoes, setMedicoes] = useState<any[]>([{ numero: 1, dataMedicao: '2026-11-30', valorMedidoBruto: 0, observacao: 'Medição 01' }]);
+  const [aditivos, setAditivos] = useState<any[]>([]);
+  const [resultadoPosObra, setResultadoPosObra] = useState<any>(null);
 
   const adicionarItem = () => {
     setItens((prev) => [
@@ -205,6 +211,25 @@ export const EngenhariaObrasPage: React.FC = () => {
       toast.success('Acervo técnico (CAT/CAO) cruzado com as exigências do edital!');
     } catch {
       toast.error('Erro ao validar acervo técnico.');
+    }
+  };
+
+  const calcularPosObra = async () => {
+    try {
+      const contratoVal = resultado?.precoTotalComBdi || Number(valorOrcadoOrgao) || 0;
+      const resp = await api.post('/engenharia/medicao-aditivos', {
+        valorContratoInicial: contratoVal,
+        tipoIntervencao,
+        dataBaseOrcamento,
+        indiceReajustePercentual: indiceReajuste,
+        retencaoContratualPercentual: tipoLicitacao === 'PRIVADA' ? retencaoContratualPercentual : 0,
+        medicoes,
+        aditivos,
+      });
+      setResultadoPosObra(resp.data?.data || null);
+      toast.success('Boletins de medição, saldo de aditivos e reajuste atualizados!');
+    } catch {
+      toast.error('Erro ao calcular medições e aditivos.');
     }
   };
 
@@ -614,6 +639,96 @@ export const EngenhariaObrasPage: React.FC = () => {
                   <div key={j} className="mt-1 text-red-700 font-semibold">• {al}</div>
                 ))}
               </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* SEÇÃO 5: PÓS-OBRA (MEDIÇÕES, ADITIVOS 25%/50% E REAJUSTE) */}
+      <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">5. Execução Pós-Obra: Medições, Aditivos (25% / 50%) & Reajuste</h2>
+            <p className="text-xs text-slate-500">Controla boletins acumulados, trava legal de aditivos sem compensação (Art. 125) e anualidade de reajuste (INCC/SINAPI).</p>
+          </div>
+          <button onClick={calcularPosObra} className="px-4 py-2 rounded-xl bg-orange-600 text-white text-xs font-bold hover:bg-orange-700">
+            Calcular Medições & Aditivos
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div>
+            <label className="font-semibold text-slate-600">Tipo de Intervenção (Art. 125)</label>
+            <select value={tipoIntervencao} onChange={(e) => setTipoIntervencao(e.target.value as any)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+              <option value="OBRA_NOVA">Obra Nova / Serviço (Limite 25%)</option>
+              <option value="REFORMA">Reforma (Limite 50%)</option>
+            </select>
+          </div>
+          <div>
+            <label className="font-semibold text-slate-600">Data-Base do Orçamento</label>
+            <input type="date" value={dataBaseOrcamento} onChange={(e) => setDataBaseOrcamento(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="font-semibold text-slate-600">Índice INCC / SINAPI (%)</label>
+            <input type="number" step="0.01" value={indiceReajuste} onChange={(e) => setIndiceReajuste(Number(e.target.value))} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="border border-slate-200 rounded-xl p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800">Boletins de Medição</span>
+              <button onClick={() => setMedicoes((p) => [...p, { numero: p.length + 1, dataMedicao: new Date().toISOString().slice(0, 10), valorMedidoBruto: 0 }])} className="text-xs font-semibold text-orange-600">+ Nova Medição</button>
+            </div>
+            {medicoes.map((m, i) => (
+              <div key={i} className="grid grid-cols-12 gap-1.5 text-xs">
+                <span className="col-span-2 py-1.5 font-semibold text-slate-700">BM #{m.numero}</span>
+                <input type="date" value={m.dataMedicao} onChange={(e) => setMedicoes((p) => p.map((x, idx) => idx === i ? { ...x, dataMedicao: e.target.value } : x))} className="col-span-5 rounded-lg border border-slate-300 px-2 py-1" />
+                <input type="number" placeholder="Valor medido (R$)" value={m.valorMedidoBruto} onChange={(e) => setMedicoes((p) => p.map((x, idx) => idx === i ? { ...x, valorMedidoBruto: Number(e.target.value) } : x))} className="col-span-5 rounded-lg border border-slate-300 px-2 py-1" />
+              </div>
+            ))}
+          </div>
+
+          <div className="border border-slate-200 rounded-xl p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800">Termos Aditivos / Mudança de Escopo (RDO)</span>
+              <button onClick={() => setAditivos((p) => [...p, { descricao: '', tipo: 'ACRESCIMO', valor: 0 }])} className="text-xs font-semibold text-orange-600">+ Adicionar Aditivo</button>
+            </div>
+            {aditivos.map((ad, i) => (
+              <div key={i} className="grid grid-cols-12 gap-1.5 text-xs">
+                <select value={ad.tipo} onChange={(e) => setAditivos((p) => p.map((x, idx) => idx === i ? { ...x, tipo: e.target.value } : x))} className="col-span-4 rounded-lg border border-slate-300 px-1.5 py-1">
+                  <option value="ACRESCIMO">Acréscimo</option>
+                  <option value="SUPRESSAO">Supressão</option>
+                </select>
+                <input placeholder="Justificativa" value={ad.descricao} onChange={(e) => setAditivos((p) => p.map((x, idx) => idx === i ? { ...x, descricao: e.target.value } : x))} className="col-span-4 rounded-lg border border-slate-300 px-2 py-1" />
+                <input type="number" placeholder="Valor (R$)" value={ad.valor} onChange={(e) => setAditivos((p) => p.map((x, idx) => idx === i ? { ...x, valor: Number(e.target.value) } : x))} className="col-span-4 rounded-lg border border-slate-300 px-2 py-1" />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {resultadoPosObra && (
+          <div className="space-y-3 pt-2">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="text-slate-500">Contrato Atualizado</div>
+                <div className="text-base font-bold text-slate-900 mt-0.5">{fmt(resultadoPosObra.valorContratoAtualizado)}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="text-slate-500">Total Medido ({resultadoPosObra.percentualExecucaoFisicaFinanceira}%)</div>
+                <div className="text-base font-bold text-emerald-700 mt-0.5">{fmt(resultadoPosObra.totalMedidoBruto)}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="text-slate-500">Saldo a Executar</div>
+                <div className="text-base font-bold text-slate-900 mt-0.5">{fmt(resultadoPosObra.saldoContratualRestante)}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="text-slate-500">Saldo Aditivo (Limite {resultadoPosObra.limiteLegalAditivoPercentual}%)</div>
+                <div className={`text-base font-bold mt-0.5 ${resultadoPosObra.excedeLimiteAditivo ? 'text-red-600' : 'text-slate-900'}`}>{fmt(resultadoPosObra.saldoDisponivelAcrescimo)}</div>
+              </div>
+            </div>
+            {resultadoPosObra.alertasPosObra.map((al: string, i: number) => (
+              <div key={i} className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">• {al}</div>
             ))}
           </div>
         )}
