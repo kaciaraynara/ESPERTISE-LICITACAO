@@ -22,7 +22,7 @@ Elabore uma peça formal completa de RECURSO ADMINISTRATIVO OU CONTRARRAZÕES RE
 - 4. DOS PEDIDOS (Juízo de Retratação em 3 dias úteis pelo Pregoeiro/Agente de Contratação ou remessa à Autoridade Superior para decisão em até 10 dias úteis conforme Art. 165, § 2º da Lei 14.133/2021)`;
 
 export interface DadosPecaJuridicaPdf {
-  tipoPeca: 'IMPUGNAÇÃO AO EDITAL' | 'RECURSO ADMINISTRATIVO' | 'CONTRARRAZÕES DE RECURSO' | 'PARECER JURÍDICO';
+  tipoPeca: 'IMPUGNAÇÃO AO EDITAL' | 'PEDIDO DE ESCLARECIMENTO AO EDITAL' | 'RECURSO ADMINISTRATIVO' | 'CONTRARRAZÕES DE RECURSO' | 'PARECER JURÍDICO';
   orgao?: string;
   modalidade?: string;
   numeroEdital?: string;

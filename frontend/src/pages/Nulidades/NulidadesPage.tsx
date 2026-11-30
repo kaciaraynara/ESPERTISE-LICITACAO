@@ -16,7 +16,7 @@ import {
   FileText,
   AlertCircle,
 } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import api, { noticesApi } from '@services/api';
 import { formatCnpjMask, isValidCnpj, sanitizeCnpj } from '@/utils/cnpj';
@@ -34,6 +34,23 @@ interface VicioApontamento {
   fundamentoLegal: string;
   explicacaoSimples?: string;
   acaoRecomendada?: string;
+}
+
+function classificarViaJuridica(vicio: any): { via: 'IMPUGNACAO' | 'ESCLARECIMENTO'; label: string; motivo: string } {
+  const grav = String(vicio?.gravidade || '').toUpperCase();
+  const txt = `${vicio?.titulo || ''} ${vicio?.acaoRecomendada || ''} ${vicio?.explicacaoSimples || ''}`.toLowerCase();
+  if (grav === 'ALTO' || /poc presencial|marca|inexequibilidade|cons[oó]rcio|tempo m[ií]nimo|vistoria obrigat/.test(txt)) {
+    return {
+      via: 'IMPUGNACAO',
+      label: 'Impugnação Recomendada (Art. 164)',
+      motivo: 'Restrição direta à competitividade ou ilegalidade objetiva que exige retificação formal do edital.',
+    };
+  }
+  return {
+    via: 'ESCLARECIMENTO',
+    label: 'Pedido de Esclarecimento Recomendado (Art. 164)',
+    motivo: 'Ponto que depende de confirmação técnica do ETP ou esclarecimento oficial que vincule o pregoeiro.',
+  };
 }
 
 interface AuditoriaEdital {
@@ -67,6 +84,8 @@ function formatarGravidade(gravidade: string): { label: string; badgeClass: stri
 export const NulidadesPage: React.FC = () => {
   const { selectedCompany } = useCompany();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [selecionadosMap, setSelecionadosMap] = useState<Record<string, boolean>>({});
   const urlEditalId = searchParams.get('edital') || '';
 
   const [modoAtivo, setModoAtivo] = useState<'edital' | 'integridade'>('edital');
@@ -120,7 +139,7 @@ export const NulidadesPage: React.FC = () => {
         if (deepRes.status === 'fulfilled' && deepRes.value?.data?.data) {
           const dd = deepRes.value.data.data;
           setSourceMode(dd.sourceMode || (dd.specs?.possuiArquivosReaisLidos ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP'));
-          setAuditoria(dd.auditoriaDeterministica || dd.specs?.auditoria || null);
+          const aud = dd.auditoriaDeterministica || dd.specs?.auditoria || null; setAuditoria(aud); if (aud?.apontamentos) { const m: Record<string, boolean> = {}; aud.apontamentos.forEach((a: any, i: number) => { m[a.id || String(i)] = true; }); setSelecionadosMap(m); }
         } else {
           if (chunksRes.status === 'fulfilled' && chunksRes.value?.data) {
             const cd = chunksRes.value.data;
@@ -442,6 +461,47 @@ export const NulidadesPage: React.FC = () => {
 
               {auditoria?.apontamentos && auditoria.apontamentos.length > 0 ? (
                 <div className="space-y-4">
+                  {(() => {
+                    const aps = auditoria.apontamentos;
+                    const qtdImp = aps.filter((a: any) => classificarViaJuridica(a).via === 'IMPUGNACAO').length;
+                    const qtdEsc = aps.length - qtdImp;
+                    const viaPrincipal = qtdImp > 0 ? 'IMPUGNACAO' : 'ESCLARECIMENTO';
+                    const selecionados = aps.filter((a: any, idx: number) => selecionadosMap[a.id || String(idx)] !== false);
+                    return (
+                      <div className="rounded-2xl border border-[#0B192C]/15 bg-gradient-to-r from-slate-50 to-amber-50/40 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div className="space-y-1.5">
+                          <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B192C]">
+                            Estratégia Jurídica Consolidada (Art. 164 da Lei nº 14.133/2021)
+                          </div>
+                          <p className="text-sm font-bold text-[#0B192C]">
+                            {qtdImp > 0
+                              ? `Recomendado: Impugnação Unificada (${qtdImp} ponto(s) grave(s))${qtdEsc > 0 ? ` + ${qtdEsc} ponto(s) de esclarecimento` : ''}`
+                              : `Recomendado: Pedido de Esclarecimento Unificado (${qtdEsc} ponto(s) técnicos)`}
+                          </p>
+                          <p className="text-xs text-slate-600">
+                            Reúna todas as cláusulas selecionadas ({selecionados.length} de {aps.length}) em uma única peça formal e protocolável, sem inventar dados e com citação exata de página e arquivo.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={selecionados.length === 0}
+                          onClick={() => {
+                            try {
+                              sessionStorage.setItem(
+                                'expertise_impugnacao_consolidada',
+                                JSON.stringify({ editalId: selectedEditalId, tipo: viaPrincipal, apontamentos: selecionados }),
+                              );
+                            } catch {}
+                            navigate(`/fornecedor/impugnacao?edital=${encodeURIComponent(selectedEditalId)}&modo=consolidado&tipo=${viaPrincipal}`);
+                          }}
+                          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0B192C] hover:bg-slate-800 disabled:opacity-50 px-5 py-3 text-xs font-black uppercase tracking-wider text-white shadow-md transition cursor-pointer shrink-0"
+                        >
+                          <Gavel className="h-4 w-4 text-amber-400" />
+                          <span>Gerar Peça Consolidada ({selecionados.length})</span>
+                        </button>
+                      </div>
+                    );
+                  })()}
                   {auditoria.apontamentos.map((vicio, idx) => {
                     const grav = formatarGravidade(vicio.gravidade);
                     const queryImpug = new URLSearchParams({

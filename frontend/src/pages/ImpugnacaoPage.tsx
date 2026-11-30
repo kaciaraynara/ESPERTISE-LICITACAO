@@ -29,6 +29,9 @@ export default function ImpugnacaoPage() {
   const arquivoParam = searchParams.get('arquivo') || '';
   const paginaParam = searchParams.get('pagina') || '';
   const clausulaParam = searchParams.get('clausula') || '';
+  const modoParam = searchParams.get('modo') || '';
+  const tipoInicial = searchParams.get('tipo') === 'ESCLARECIMENTO' ? 'ESCLARECIMENTO' : 'IMPUGNACAO';
+  const [tipoPeca, setTipoPeca] = useState<'IMPUGNACAO' | 'ESCLARECIMENTO'>(tipoInicial);
 
   const [editalSelecionado, setEditalSelecionado] = useState<EditalOption | null>(null);
   const [analisando, setAnalisando] = useState(false);
@@ -47,8 +50,62 @@ export default function ImpugnacaoPage() {
     setIsAuditStreaming(true);
     setStreamingAuditText('');
 
+    let apontamentosConsolidados: any[] = [];
+    try {
+      const rawSess = sessionStorage.getItem('expertise_impugnacao_consolidada');
+      if (rawSess) {
+        const parsedSess = JSON.parse(rawSess);
+        if (parsedSess?.editalId === edital.id && Array.isArray(parsedSess.apontamentos)) {
+          apontamentosConsolidados = parsedSess.apontamentos;
+        }
+      }
+    } catch {}
+
+    if (apontamentosConsolidados.length === 0 && !trechoParam && !vicioParam) {
+      try {
+        const deepRes = await noticesApi.deepRead(edital.id, false, selectedCompany?.id);
+        const aps = deepRes?.data?.data?.auditoriaDeterministica?.apontamentos || deepRes?.data?.data?.specs?.auditoria?.apontamentos || [];
+        if (Array.isArray(aps) && aps.length > 0) apontamentosConsolidados = aps;
+      } catch {}
+    }
+
     let perguntaFinal = PROMPT_PADRAO_IMPUGNACAO_COMPLETA;
-    if (trechoParam || vicioParam) {
+    const empNome = selectedCompany?.razaoSocial || selectedCompany?.nomeFantasia || 'Empresa Licitante';
+    const empCnpj = selectedCompany?.cnpj || 'Conforme cadastro da empresa';
+    const empLocal = [selectedCompany?.municipio, selectedCompany?.uf].filter(Boolean).join('/') || 'Brasil';
+    const tituloPeca = tipoPeca === 'ESCLARECIMENTO' ? 'PEDIDO DE ESCLARECIMENTO AO EDITAL' : 'IMPUGNAÇÃO AO EDITAL';
+
+    if (apontamentosConsolidados.length > 0 && (modoParam === 'consolidado' || (!trechoParam && !vicioParam))) {
+      const listaTopicos = apontamentosConsolidados.map((ap: any, i: number) => `
+TÓPICO ${i + 1}: ${ap.titulo || 'Irregularidade Editalícia'} (Gravidade: ${ap.gravidade || 'ALTO'})
+- Localização: Arquivo "${ap.arquivoOrigem || 'Edital Oficial'}" | Página: ${ap.pagina || 'Conforme documento'}${ap.clausula ? ` | Cláusula: ${ap.clausula}` : ''}
+- Trecho literal extraído: "${String(ap.trechoLiteral || '').replace(/\*/g, '').trim()}"
+- Por que questionar: ${ap.explicacaoSimples || ''}
+- Fundamentação Legal: ${ap.fundamentoLegal || 'Lei Federal nº 14.133/2021'}
+- Pedido específico: ${ap.acaoRecomendada || 'Retificação ou esclarecimento oficial da cláusula'}`).join('\n');
+
+      perguntaFinal = `Elabore uma PEÇA JURÍDICA ÚNICA, FORMAL E CONSOLIDADA DE ${tituloPeca} com fundamento no Art. 164 da Lei Federal nº 14.133/2021, reunindo TODOS os tópicos abaixo sem inventar nenhum fato, valor ou data que não conste nos dados reais:
+
+REQUERENTE (EMPRESA ATIVA):
+- Razão Social: ${empNome}
+- CNPJ: ${empCnpj}
+- Sede: ${empLocal}
+
+CERTAME:
+- Órgão: ${edital.orgao || 'Órgão Licitante'} (${(edital as any).uf || 'BR'})
+- Edital: ${edital.numeroEdital || edital.id}
+- Data da Sessão: ${(edital as any).dataAbertura || (edital as any).dataEncerramento || 'Conforme edital oficial'}
+
+PONTOS AUDITADOS PARA INCLUSÃO NA PEÇA (${apontamentosConsolidados.length} tópico(s)):
+${listaTopicos}
+
+Estrutura Obrigatória:
+1. Endereçamento formal ao Ilmo. Sr. Pregoeiro / Agente de Contratação do órgão (${edital.orgao || 'Órgão Licitante'}).
+2. Qualificação da Requerente (${empNome}, CNPJ ${empCnpj}) e identificação do certame.
+3. DA TEMPESTIVIDADE (prazo de até 3 dias úteis antes da abertura nos termos do Art. 164 da Lei nº 14.133/2021).
+4. SÍNTESE FÁTICA E TÓPICOS NUMERADOS (um capítulo para cada tópico listado acima, transcrevendo o trecho literal, arquivo/página e aplicando os princípios do Art. 5º e dispositivos da Lei 14.133/2021 e súmulas do TCU).
+5. DOS PEDIDOS OBJETIVOS (acolhimento integral, retificação/esclarecimento de cada cláusula apontada e, se aplicável, republicação com reabertura de prazo nos termos do Art. 55, § 1º da Lei 14.133/2021).`;
+    } else if (trechoParam || vicioParam) {
       const empNome = selectedCompany?.razaoSocial || selectedCompany?.nomeFantasia || 'Empresa Licitante';
       const empCnpj = selectedCompany?.cnpj || 'Conforme cadastro da empresa';
       const empLocal = [selectedCompany?.municipio, selectedCompany?.uf].filter(Boolean).join('/') || 'Brasil';
@@ -166,7 +223,7 @@ Estrutura Obrigatória:
   const baixarImpugnacaoPdfTimbrado = () => {
     if (!streamingAuditText) return;
     exportarPecaJuridicaPdf({
-      tipoPeca: 'IMPUGNAÇÃO AO EDITAL',
+      tipoPeca: tipoPeca === 'ESCLARECIMENTO' ? 'PEDIDO DE ESCLARECIMENTO AO EDITAL' : 'IMPUGNAÇÃO AO EDITAL',
       orgao: editalSelecionado?.orgao || 'Órgão Público Licitante',
       numeroEdital: editalSelecionado?.numeroEdital || editalSelecionado?.id || 'Edital Oficial',
       objeto: editalSelecionado?.objeto || 'Conforme instrumento convocatório',
@@ -197,6 +254,14 @@ Estrutura Obrigatória:
             </div>
           </div>
 
+          <select
+            value={tipoPeca}
+            onChange={(e) => setTipoPeca(e.target.value as 'IMPUGNACAO' | 'ESCLARECIMENTO')}
+            className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-[#0B192C]"
+          >
+            <option value="IMPUGNACAO">Impugnação Consolidada (Art. 164)</option>
+            <option value="ESCLARECIMENTO">Pedido de Esclarecimento (Art. 164)</option>
+          </select>
           <button
             type="button"
             onClick={() => executarAnaliseImpugnacao()}
