@@ -381,16 +381,19 @@ export class NoticesSearchService {
 
     if (!notice) return null;
 
+    const chunkSourceIds = Array.from(
+      new Set([notice.id, (notice as any).externalId, (notice as any).numeroControlePncp].filter(Boolean) as string[]),
+    );
+    const sourceFilter =
+      chunkSourceIds.length <= 1
+        ? { sourceType: 'procurement_notice', sourceId: notice.id }
+        : { sourceType: 'procurement_notice', sourceId: { in: chunkSourceIds } };
+    const chunkWhere = !(notice as any).tenantId
+      ? { AND: [sourceFilter] }
+      : { AND: [tenantVisibilityWhere(context.tenantId), sourceFilter] };
+
     let rows = await this.client.documentChunk.findMany({
-      where: {
-        AND: [
-          tenantVisibilityWhere(context.tenantId),
-          {
-            sourceType: 'procurement_notice',
-            sourceId: notice.id,
-          },
-        ],
-      },
+      where: chunkWhere,
       orderBy: { chunkIndex: 'asc' },
       skip: pagination.offset,
       take: pagination.limit + 1,
@@ -411,15 +414,7 @@ export class NoticesSearchService {
       try {
         await preencherTextoEditalAutomaticamente(notice.id);
         rows = await this.client.documentChunk.findMany({
-          where: {
-            AND: [
-              tenantVisibilityWhere(context.tenantId),
-              {
-                sourceType: 'procurement_notice',
-                sourceId: notice.id,
-              },
-            ],
-          },
+          where: chunkWhere,
           orderBy: { chunkIndex: 'asc' },
           skip: pagination.offset,
           take: pagination.limit + 1,
