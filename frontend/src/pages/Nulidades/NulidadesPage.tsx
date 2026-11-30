@@ -158,6 +158,7 @@ export const NulidadesPage: React.FC = () => {
   }, [selectedEditalId]);
 
   const handleSelectEdital = (edital: EditalOption) => {
+    if (edital.id === selectedEditalId) return;
     setSelectedEditalId(edital.id);
     setSearchParams({ edital: edital.id });
     setAuditoria(null);
