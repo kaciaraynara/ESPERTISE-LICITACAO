@@ -46,6 +46,7 @@ import concorrentesRoutes from './concorrentes.routes';
 import notificacoesRoutes from './notificacoes.routes';
 import contratosRoutes from './contratos.routes';
 import taxRoutes from './tax.routes';
+import engenhariaRoutes from '../modules/engenharia/engenharia.routes';
 import guaranteesRoutes from './guarantees.routes';
 import proposalsRoutes from './proposals.routes';
 import { proposalAutomationController } from '../controllers/proposal-automation.controller';
@@ -319,6 +320,7 @@ router.use('/concorrentes', createSimpleRateLimit(45, 60000), concorrentesRoutes
 router.use('/notificacoes', notificacoesRoutes);
 router.use('/contratos', contratosRoutes);
 router.use('/tax', taxRoutes);
+router.use('/engenharia', engenhariaRoutes);
 router.use('/guarantees', guaranteesRoutes);
 router.use('/proposals', proposalsRoutes);
 

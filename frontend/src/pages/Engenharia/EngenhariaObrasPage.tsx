@@ -1,0 +1,379 @@
+import React, { useState } from 'react';
+import { Calculator, Download, Plus, Trash2, AlertTriangle, CheckCircle2, ShieldAlert, Building2 } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { useCompany } from '@/contexts/CompanyContext';
+import api from '@/services/api';
+
+type TipoObraBdi = 'EDIFICIOS' | 'RODOVIAS_FERROVIAS' | 'SANEAMENTO_REDES' | 'MANUTENCAO_PREDIAL';
+
+interface ItemPlanilha {
+  item: string;
+  codigo: string;
+  fonte: 'SINAPI' | 'SICRO' | 'ORSE' | 'PROPRIO';
+  descricao: string;
+  unidade: string;
+  quantidade: number;
+  custoUnitario: number;
+  tipoItem: 'SERVICO_OBRA' | 'FORNECIMENTO_EQUIPAMENTO';
+}
+
+export const EngenhariaObrasPage: React.FC = () => {
+  const { selectedCompany } = useCompany();
+  const [nomeObra, setNomeObra] = useState('Orçamento de Obra / Serviço de Engenharia');
+  const [tipoLicitacao, setTipoLicitacao] = useState<'PUBLICA_14133' | 'PRIVADA'>('PUBLICA_14133');
+  const [regimeTributario, setRegimeTributario] = useState<'SIMPLES_NACIONAL' | 'LUCRO_PRESUMIDO' | 'LUCRO_REAL'>('LUCRO_PRESUMIDO');
+  const [valorOrcadoOrgao, setValorOrcadoOrgao] = useState<string>('');
+  const [valorPropostaSimulada, setValorPropostaSimulada] = useState<string>('');
+  const [prazoRecebimentoDias, setPrazoRecebimentoDias] = useState<number>(30);
+  const [retencaoContratualPercentual, setRetencaoContratualPercentual] = useState<number>(5);
+
+  const [bdiObra, setBdiObra] = useState({
+    tipoObra: 'EDIFICIOS' as TipoObraBdi,
+    administracaoCentral: 4.0,
+    seguroGarantia: 0.8,
+    risco: 1.27,
+    despesasFinanceiras: 1.23,
+    lucro: 7.4,
+    iss: 2.0,
+    pis: 0.65,
+    cofins: 3.0,
+    cprb: 4.5,
+    desonerado: false,
+  });
+
+  const [itens, setItens] = useState<ItemPlanilha[]>([
+    {
+      item: '1.1',
+      codigo: 'SINAPI-92777',
+      fonte: 'SINAPI',
+      descricao: 'Execução de estrutura / serviço principal de engenharia',
+      unidade: 'm2',
+      quantidade: 100,
+      custoUnitario: 250,
+      tipoItem: 'SERVICO_OBRA',
+    },
+  ]);
+
+  const [resultado, setResultado] = useState<any>(null);
+  const [calculando, setCalculando] = useState(false);
+  const [exportando, setExportando] = useState(false);
+
+  const adicionarItem = () => {
+    setItens((prev) => [
+      ...prev,
+      {
+        item: `${prev.length + 1}.1`,
+        codigo: '',
+        fonte: 'SINAPI',
+        descricao: '',
+        unidade: 'un',
+        quantidade: 1,
+        custoUnitario: 0,
+        tipoItem: 'SERVICO_OBRA',
+      },
+    ]);
+  };
+
+  const removerItem = (idx: number) => {
+    if (itens.length <= 1) return;
+    setItens((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const atualizarItem = (idx: number, campo: keyof ItemPlanilha, valor: any) => {
+    setItens((prev) => prev.map((it, i) => (i === idx ? { ...it, [campo]: valor } : it)));
+  };
+
+  const montarPayload = () => ({
+    nomeObra,
+    tipoLicitacao,
+    regimeTributario,
+    valorOrcadoOrgao: valorOrcadoOrgao ? Number(valorOrcadoOrgao) : undefined,
+    valorPropostaSimulada: valorPropostaSimulada ? Number(valorPropostaSimulada) : undefined,
+    prazoRecebimentoDias,
+    retencaoContratualPercentual,
+    bdiObra,
+    itens,
+  });
+
+  const calcularOrcamento = async () => {
+    setCalculando(true);
+    try {
+      const resp = await api.post('/engenharia/simular', montarPayload());
+      setResultado(resp.data?.data || null);
+      toast.success('Orçamento, BDI TCU e Curva ABC calculados com precisão!');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Erro ao calcular orçamento.');
+    } finally {
+      setCalculando(false);
+    }
+  };
+
+  const exportarExcel = async () => {
+    setExportando(true);
+    try {
+      const resp = await api.post('/engenharia/exportar-xlsx', montarPayload(), { responseType: 'blob' });
+      const url = window.URL.createObjectURL(new Blob([resp.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${nomeObra.replace(/[^a-zA-Z0-9_-]+/g, '_')}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Planilha Excel com fórmulas exportada!');
+    } catch {
+      toast.error('Não foi possível exportar a planilha Excel.');
+    } finally {
+      setExportando(false);
+    }
+  };
+
+  const fmt = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-6 p-6 md:p-8 font-sans">
+      <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <span className="p-3 bg-slate-900 text-white rounded-2xl">
+            <Building2 size={24} />
+          </span>
+          <div>
+            <h1 className="text-xl md:text-2xl font-bold text-slate-900">Engenharia & Obras Públicas/Privadas</h1>
+            <p className="text-sm text-slate-600">
+              {selectedCompany?.razaoSocial || 'Empresa de Engenharia'} • BDI TCU (Acórdão 2622/2013), Curva ABC e Termômetro 75% / 85%
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={calcularOrcamento}
+            disabled={calculando}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700 disabled:opacity-60"
+          >
+            <Calculator size={18} />
+            {calculando ? 'Calculando...' : 'Calcular Orçamento & BDI'}
+          </button>
+          <button
+            onClick={exportarExcel}
+            disabled={exportando}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white font-semibold hover:bg-slate-800 disabled:opacity-60"
+          >
+            <Download size={18} />
+            {exportando ? 'Exportando...' : 'Baixar Excel (.xlsx)'}
+          </button>
+        </div>
+      </div>
+
+      {/* PARÂMETROS DA OBRA E BDI */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <h2 className="text-base font-bold text-slate-900">1. Dados da Obra & Cenário de Disputa</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="sm:col-span-2">
+              <label className="text-xs font-semibold text-slate-600">Nome da Obra / Contrato</label>
+              <input value={nomeObra} onChange={(e) => setNomeObra(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-600">Tipo de Contratação</label>
+              <select value={tipoLicitacao} onChange={(e) => setTipoLicitacao(e.target.value as any)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <option value="PUBLICA_14133">Licitação Pública (Lei 14.133/2021)</option>
+                <option value="PRIVADA">Obra / Concorrência Privada</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-600">Regime Tributário</label>
+              <select value={regimeTributario} onChange={(e) => setRegimeTributario(e.target.value as any)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <option value="LUCRO_PRESUMIDO">Lucro Presumido</option>
+                <option value="LUCRO_REAL">Lucro Real</option>
+                <option value="SIMPLES_NACIONAL">Simples Nacional</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-600">Orçamento Oficial / Referência (R$)</label>
+              <input type="number" placeholder="Ex: 250000" value={valorOrcadoOrgao} onChange={(e) => setValorOrcadoOrgao(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-600">Lance / Proposta Simulada (R$)</label>
+              <input type="number" placeholder="Opcional (usa total calculado)" value={valorPropostaSimulada} onChange={(e) => setValorPropostaSimulada(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            {tipoLicitacao === 'PRIVADA' && (
+              <>
+                <div>
+                  <label className="text-xs font-semibold text-slate-600">Prazo Recebimento (dias)</label>
+                  <input type="number" value={prazoRecebimentoDias} onChange={(e) => setPrazoRecebimentoDias(Number(e.target.value))} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-600">Retenção Contratual (%)</label>
+                  <input type="number" step="0.1" value={retencaoContratualPercentual} onChange={(e) => setRetencaoContratualPercentual(Number(e.target.value))} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+
+        <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-slate-900">2. Composição Analítica de BDI (TCU)</h2>
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
+              <input type="checkbox" checked={bdiObra.desonerado} onChange={(e) => setBdiObra((p) => ({ ...p, desonerado: e.target.checked }))} />
+              Folha Desonerada (CPRB {bdiObra.cprb}%)
+            </label>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div className="col-span-2">
+              <label className="font-semibold text-slate-600">Tipo de Obra (TCU)</label>
+              <select value={bdiObra.tipoObra} onChange={(e) => setBdiObra((p) => ({ ...p, tipoObra: e.target.value as TipoObraBdi }))} className="mt-1 w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm">
+                <option value="EDIFICIOS">Construção de Edifícios</option>
+                <option value="RODOVIAS_FERROVIAS">Rodovias e Obras Viárias</option>
+                <option value="SANEAMENTO_REDES">Saneamento e Redes</option>
+                <option value="MANUTENCAO_PREDIAL">Manutenção Predial</option>
+              </select>
+            </div>
+            <div>
+              <label className="font-semibold text-slate-600">Adm. Central (%)</label>
+              <input type="number" step="0.01" value={bdiObra.administracaoCentral} onChange={(e) => setBdiObra((p) => ({ ...p, administracaoCentral: Number(e.target.value) }))} className="mt-1 w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="font-semibold text-slate-600">Lucro (%)</label>
+              <input type="number" step="0.01" value={bdiObra.lucro} onChange={(e) => setBdiObra((p) => ({ ...p, lucro: Number(e.target.value) }))} className="mt-1 w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="font-semibold text-slate-600">Seguro/Gar. (%)</label>
+              <input type="number" step="0.01" value={bdiObra.seguroGarantia} onChange={(e) => setBdiObra((p) => ({ ...p, seguroGarantia: Number(e.target.value) }))} className="mt-1 w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="font-semibold text-slate-600">Risco (%)</label>
+              <input type="number" step="0.01" value={bdiObra.risco} onChange={(e) => setBdiObra((p) => ({ ...p, risco: Number(e.target.value) }))} className="mt-1 w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="font-semibold text-slate-600">Desp. Fin. (%)</label>
+              <input type="number" step="0.01" value={bdiObra.despesasFinanceiras} onChange={(e) => setBdiObra((p) => ({ ...p, despesasFinanceiras: Number(e.target.value) }))} className="mt-1 w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="font-semibold text-slate-600">ISS (%)</label>
+              <input type="number" step="0.01" value={bdiObra.iss} onChange={(e) => setBdiObra((p) => ({ ...p, iss: Number(e.target.value) }))} className="mt-1 w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm" />
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* PLANILHA DE ITENS */}
+      <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold text-slate-900">3. Planilha Orçamentária (Arredondamento TCU 2 casas)</h2>
+          <button onClick={adicionarItem} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">
+            <Plus size={14} /> Adicionar Item
+          </button>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
+                <th className="py-2 pr-2">Item</th>
+                <th className="py-2 pr-2">Código</th>
+                <th className="py-2 pr-2">Descrição</th>
+                <th className="py-2 pr-2">Tipo BDI</th>
+                <th className="py-2 pr-2">Unid.</th>
+                <th className="py-2 pr-2">Qtd.</th>
+                <th className="py-2 pr-2">Custo Unit. (s/ BDI)</th>
+                <th className="py-2"></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {itens.map((it, idx) => (
+                <tr key={idx}>
+                  <td className="py-2 pr-2 w-20"><input value={it.item} onChange={(e) => atualizarItem(idx, 'item', e.target.value)} className="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs" /></td>
+                  <td className="py-2 pr-2 w-28"><input value={it.codigo} onChange={(e) => atualizarItem(idx, 'codigo', e.target.value)} className="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs" /></td>
+                  <td className="py-2 pr-2 min-w-[220px]"><input value={it.descricao} onChange={(e) => atualizarItem(idx, 'descricao', e.target.value)} className="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs" /></td>
+                  <td className="py-2 pr-2 w-40">
+                    <select value={it.tipoItem} onChange={(e) => atualizarItem(idx, 'tipoItem', e.target.value)} className="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs">
+                      <option value="SERVICO_OBRA">Serviço / Obra</option>
+                      <option value="FORNECIMENTO_EQUIPAMENTO">Equipamento (BDI Dif.)</option>
+                    </select>
+                  </td>
+                  <td className="py-2 pr-2 w-16"><input value={it.unidade} onChange={(e) => atualizarItem(idx, 'unidade', e.target.value)} className="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs" /></td>
+                  <td className="py-2 pr-2 w-24"><input type="number" step="0.01" value={it.quantidade} onChange={(e) => atualizarItem(idx, 'quantidade', Number(e.target.value))} className="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs" /></td>
+                  <td className="py-2 pr-2 w-32"><input type="number" step="0.01" value={it.custoUnitario} onChange={(e) => atualizarItem(idx, 'custoUnitario', Number(e.target.value))} className="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs" /></td>
+                  <td className="py-2"><button onClick={() => removerItem(idx)} className="p-1.5 text-slate-400 hover:text-red-600"><Trash2 size={15} /></button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* RESULTADO */}
+      {resultado && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="bg-white rounded-2xl border border-slate-200 p-4">
+              <div className="text-xs text-slate-500">Custo Direto Total</div>
+              <div className="text-xl font-bold text-slate-900 mt-1">{fmt(resultado.custoDiretoTotal)}</div>
+            </div>
+            <div className="bg-white rounded-2xl border border-slate-200 p-4">
+              <div className="text-xs text-slate-500">Preço Final com BDI</div>
+              <div className="text-xl font-bold text-orange-600 mt-1">{fmt(resultado.precoTotalComBdi)}</div>
+            </div>
+            <div className="bg-white rounded-2xl border border-slate-200 p-4">
+              <div className="text-xs text-slate-500">BDI Obra / BDI Diferenciado</div>
+              <div className="text-xl font-bold text-slate-900 mt-1">
+                {resultado.bdiObra.bdiPercentual}% / {resultado.bdiDiferenciado.bdiPercentual}%
+              </div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                Desonerado: {resultado.comparativoDesoneracao.bdiDesoneradoPercentual}% | Não Deson.: {resultado.comparativoDesoneracao.bdiNaoDesoneradoPercentual}%
+              </div>
+            </div>
+            <div className="bg-white rounded-2xl border border-slate-200 p-4">
+              <div className="text-xs text-slate-500">Garantia Adicional (Art. 59 § 5º)</div>
+              <div className="text-xl font-bold text-slate-900 mt-1">{fmt(resultado.termometro.garantiaAdicionalExigida)}</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">Piso 85%: {fmt(resultado.termometro.limiteSeguro85)} | 75%: {fmt(resultado.termometro.limiteInexequivel75)}</div>
+            </div>
+          </div>
+
+          <div className={`rounded-2xl border p-4 flex items-start gap-3 ${resultado.termometro.zonaRisco === 'FAIXA_SEGURA' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : resultado.termometro.zonaRisco === 'INEXEQUIBILIDADE_PRESUMIDA_75' ? 'bg-red-50 border-red-200 text-red-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+            {resultado.termometro.zonaRisco === 'FAIXA_SEGURA' ? <CheckCircle2 size={20} className="shrink-0 mt-0.5" /> : resultado.termometro.zonaRisco === 'INEXEQUIBILIDADE_PRESUMIDA_75' ? <ShieldAlert size={20} className="shrink-0 mt-0.5" /> : <AlertTriangle size={20} className="shrink-0 mt-0.5" />}
+            <div className="text-sm space-y-1">
+              <div className="font-bold">{resultado.termometro.diagnostico}</div>
+              {resultado.alertasTecnicos.map((a: string, i: number) => (
+                <div key={i} className="text-xs opacity-90">• {a}</div>
+              ))}
+            </div>
+          </div>
+
+          <section className="bg-white rounded-2xl border border-slate-200 p-5">
+            <h3 className="text-base font-bold text-slate-900 mb-3">Curva ABC Automática</h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-left text-slate-500">
+                    <th className="py-2">Item</th>
+                    <th className="py-2">Descrição</th>
+                    <th className="py-2">BDI</th>
+                    <th className="py-2">Unit. c/ BDI</th>
+                    <th className="py-2">Total c/ BDI</th>
+                    <th className="py-2">Peso</th>
+                    <th className="py-2">Classe</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {resultado.curvaAbc.map((c: any, idx: number) => (
+                    <tr key={idx}>
+                      <td className="py-2 font-semibold">{c.item}</td>
+                      <td className="py-2">{c.descricao}</td>
+                      <td className="py-2">{c.bdiAplicadoPercentual}%</td>
+                      <td className="py-2">{fmt(c.precoUnitarioComBdi)}</td>
+                      <td className="py-2 font-semibold">{fmt(c.precoTotalComBdi)}</td>
+                      <td className="py-2">{c.participacaoPercentual}%</td>
+                      <td className="py-2"><span className={`px-2 py-0.5 rounded-full font-bold ${c.classeAbc === 'A' ? 'bg-orange-100 text-orange-800' : c.classeAbc === 'B' ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-700'}`}>{c.classeAbc}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+};

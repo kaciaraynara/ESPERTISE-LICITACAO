@@ -1,0 +1,80 @@
+import { calcularBdiTcu, simularOrcamentoEngenharia } from './engenharia-engine.service';
+import { gerarPlanilhaEngenhariaXlsx } from './engenharia-excel.service';
+
+describe('Módulo Engenharia & Obras - Casos Ouro TCU / Lei 14.133', () => {
+  test('calcula BDI oficial TCU (Acórdão 2622/2013) dentro da faixa de Edifícios', () => {
+    const res = calcularBdiTcu({
+      tipoObra: 'EDIFICIOS',
+      administracaoCentral: 4.0,
+      seguroGarantia: 0.8,
+      risco: 1.27,
+      despesasFinanceiras: 1.23,
+      lucro: 7.4,
+      iss: 2.0,
+      pis: 0.65,
+      cofins: 3.0,
+      cprb: 0,
+      desonerado: false,
+    });
+
+    expect(res.bdiPercentual).toBe(22.23);
+    expect(res.statusTcu).toBe('DENTRO_FAIXA_TCU');
+  });
+
+  test('aplica BDI Diferenciado para equipamentos, arredondamento TCU e Curva ABC', () => {
+    const sim = simularOrcamentoEngenharia({
+      nomeObra: 'Construção UBS Modelo',
+      tipoLicitacao: 'PUBLICA_14133',
+      regimeTributario: 'LUCRO_PRESUMIDO',
+      valorOrcadoOrgao: 250000,
+      valorPropostaSimulada: 200000,
+      bdiObra: {
+        tipoObra: 'EDIFICIOS',
+        administracaoCentral: 4.0,
+        seguroGarantia: 0.8,
+        risco: 1.27,
+        despesasFinanceiras: 1.23,
+        lucro: 7.4,
+        iss: 2.0,
+        pis: 0.65,
+        cofins: 3.0,
+        desonerado: false,
+      },
+      itens: [
+        { item: '1.1', codigo: 'SINAPI-92777', fonte: 'SINAPI', descricao: 'Estrutura de concreto armado', unidade: 'm3', quantidade: 100, custoUnitario: 1200, tipoItem: 'SERVICO_OBRA' },
+        { item: '2.1', codigo: 'PROP-01', fonte: 'PROPRIO', descricao: 'Grupo Gerador 150kVA', unidade: 'un', quantidade: 1, custoUnitario: 60000, tipoItem: 'FORNECIMENTO_EQUIPAMENTO' },
+        { item: '3.1', codigo: 'SINAPI-88489', fonte: 'SINAPI', descricao: 'Pintura látex acrílica', unidade: 'm2', quantidade: 200, custoUnitario: 25, tipoItem: 'SERVICO_OBRA' },
+      ],
+    });
+
+    expect(sim.itensCalculados[0].bdiAplicadoPercentual).toBe(22.23);
+    expect(sim.itensCalculados[1].bdiAplicadoPercentual).toBeLessThan(17);
+    expect(sim.curvaAbc[0].classeAbc).toBe('A');
+    expect(sim.termometro.zonaRisco).toBe('GARANTIA_ADICIONAL_85');
+    expect(sim.termometro.garantiaAdicionalExigida).toBe(12500);
+  });
+
+  test('gera arquivo .xlsx com fórmulas nativas do Excel sem erro', async () => {
+    const buffer = await gerarPlanilhaEngenhariaXlsx({
+      nomeObra: 'Reforma Escola Municipal',
+      tipoLicitacao: 'PUBLICA_14133',
+      regimeTributario: 'LUCRO_PRESUMIDO',
+      bdiObra: {
+        tipoObra: 'EDIFICIOS',
+        administracaoCentral: 4.0,
+        seguroGarantia: 0.8,
+        risco: 1.27,
+        despesasFinanceiras: 1.23,
+        lucro: 7.4,
+        iss: 2.0,
+        pis: 0.65,
+        cofins: 3.0,
+      },
+      itens: [
+        { item: '1.1', descricao: 'Alvenaria de vedação', unidade: 'm2', quantidade: 150, custoUnitario: 85.4 },
+      ],
+    });
+    expect(buffer.length).toBeGreaterThan(3000);
+    expect(buffer.subarray(0, 2).toString('utf8')).toBe('PK');
+  });
+});

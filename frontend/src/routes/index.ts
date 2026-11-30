@@ -1,4 +1,4 @@
-﻿export const FORNECEDOR_PREFIX = '/fornecedor';
+export const FORNECEDOR_PREFIX = '/fornecedor';
 
 export const FORNECEDOR_ROUTES = {
   dashboard: `${FORNECEDOR_PREFIX}/dashboard`,
@@ -45,6 +45,7 @@ export const FORNECEDOR_ROUTES = {
   historico_concorrentes: `${FORNECEDOR_PREFIX}/historico-concorrentes`,
   analise_viabilidade: `${FORNECEDOR_PREFIX}/analise-viabilidade`,
   precificacao_estrategica: `${FORNECEDOR_PREFIX}/precificacao`,
+  engenharia_obras: `${FORNECEDOR_PREFIX}/engenharia-obras`,
   investigacao_concorrencial: `${FORNECEDOR_PREFIX}/investigacao`,
   relatorios_estrategicos: `${FORNECEDOR_PREFIX}/relatorios`,
   planos: `${FORNECEDOR_PREFIX}/planos`,

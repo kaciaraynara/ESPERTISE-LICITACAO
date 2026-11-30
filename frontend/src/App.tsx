@@ -54,6 +54,7 @@ const AnaliseViabilidadeDetalhePage = React.lazy(() =>
   })),
 );
 const CrmKanbanPage = React.lazy(() => import('./pages/CrmKanbanPage'));
+const EngenhariaObrasPage = React.lazy(() => import('./pages/Engenharia/EngenhariaObrasPage').then((m) => ({ default: m.EngenhariaObrasPage })));
 const PrecificacaoPage = React.lazy(() =>
   import('./pages/Precificacao/PrecificacaoPage').then((module) => ({ default: module.PrecificacaoPage })),
 );
@@ -374,6 +375,7 @@ export default function App() {
               <Route path="/disputas" element={<Navigate to={FORNECEDOR_ROUTES.disputas} replace />} />
               <Route path="/crm-legacy" element={<Navigate to={FORNECEDOR_ROUTES.disputas} replace />} />
               <Route path={FORNECEDOR_ROUTES.precificacao_estrategica} element={protectFeature('precificacao_estrategica', 'Precificação Estratégica', <PrecificacaoPage />)} />
+              <Route path={FORNECEDOR_ROUTES.engenharia_obras} element={protectFeature('precificacao_estrategica', 'Engenharia & Obras', <EngenhariaObrasPage />)} />
 
               {/* As 16 Ferramentas Principais da Plataforma (Arte Oficial) */}
               <Route path={FORNECEDOR_ROUTES.radar} element={protectFeature('radar_editais', 'Buscar Oportunidades', <LicitacoesPage />)} />

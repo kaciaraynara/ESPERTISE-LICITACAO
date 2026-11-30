@@ -35,6 +35,7 @@ import BrandLogo from '@components/brand/BrandLogo';
 import { useLogout } from '@/hooks';
 import { FORNECEDOR_ROUTES } from '@/routes';
 import { useAuthStore } from '@/store/auth.store';
+import { useCompany } from '@/contexts/CompanyContext';
 import { useNavigationStore } from '@/store/navigation.store';
 import type { User } from '@/types';
 import { getUserDisplayName } from '@/utils';
@@ -53,6 +54,7 @@ const ROUTE_PREFETCH_MAP: Record<string, () => Promise<unknown>> = {
   [FORNECEDOR_ROUTES.disputas]: () => import('@/pages/CrmKanbanPage'),
   [FORNECEDOR_ROUTES.robo_lances]: () => import('@/pages/RoboPage'),
   [FORNECEDOR_ROUTES.precificacao_estrategica]: () => import('@/pages/Precificacao/PrecificacaoPage'),
+  [FORNECEDOR_ROUTES.engenharia_obras]: () => import('@/pages/Engenharia/EngenhariaObrasPage'),
   [FORNECEDOR_ROUTES.propostas]: () => import('@/pages/Propostas/PropostasPage'),
   [FORNECEDOR_ROUTES.catalogo]: () => import('@/pages/Catalogo/CatalogoPage'),
   [FORNECEDOR_ROUTES.prazos_alertas]: () => import('@/pages/PrazosAlertas/PrazosAlertasPage'),
@@ -266,6 +268,7 @@ export const STRATEGIC_HUBS: StrategicHubConfig[] = [
       { path: FORNECEDOR_ROUTES.robo_lances, label: 'Sala de Disputa & Mesa de Lances', icon: Gavel, requiredFeature: 'robo_lances' },
       { path: FORNECEDOR_ROUTES.disputas, label: 'Quadro de Etapas das Disputas', icon: QuadroIcon, requiredFeature: 'crm_kanban' },
       { path: FORNECEDOR_ROUTES.precificacao_estrategica, label: 'Precificação Estratégica', icon: Calculator },
+      { path: FORNECEDOR_ROUTES.engenharia_obras, label: 'Engenharia & Obras', icon: Calculator, requiredFeature: 'precificacao_estrategica' },
       { path: FORNECEDOR_ROUTES.catalogo, label: 'Catálogo de Produtos & Preços', icon: Tag, requiredFeature: 'catalogo_produtos' },
       { path: FORNECEDOR_ROUTES.propostas, label: 'Criar Proposta', icon: FileText, requiredFeature: 'fabrica_propostas' },
       { path: FORNECEDOR_ROUTES.prazos_alertas, label: 'Prazos & Alertas Críticos', icon: WarningCircle, requiredFeature: 'prazos_alertas' },
@@ -437,6 +440,9 @@ export interface SidebarProps {
 export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
   const location = useLocation();
   const user = useAuthStore((state) => state.user);
+  const { selectedCompany } = useCompany();
+  const cnaeTexto = [selectedCompany?.cnaePrincipal, ...(Array.isArray((selectedCompany as any)?.cnaesSecundarios) ? (selectedCompany as any).cnaesSecundarios : [])].filter(Boolean).join(' ').toLowerCase();
+  const isEmpresaEngenharia = /^(41|42|43|71)/.test(cnaeTexto.replace(/\D/g, '').slice(0, 2)) || /(engenharia|constru|obra|alvenaria|arquitetura|paviment|eletric|saneamento|manutencao predial)/.test(cnaeTexto);
   const isTrialActive = isUserTrialActive(user);
   const trialDaysLeft = getTrialDaysLeft(user);
   const logout = useLogout();
@@ -661,7 +667,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
             {visibleHubs.map((hub) => (
               <StrategicHubNode
                 key={hub.id}
-                hub={hub}
+                hub={{ ...hub, items: hub.items.filter((sub) => sub.path !== FORNECEDOR_ROUTES.engenharia_obras || isEmpresaEngenharia) }}
                 isCollapsed={collapsedView}
                 isExpanded={Boolean(expandedHubs[hub.id])}
                 onToggle={() => toggleHub(hub.id)}
