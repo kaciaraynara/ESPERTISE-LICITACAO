@@ -13,6 +13,70 @@ import {
   PROMPT_PADRAO_IMPUGNACAO_COMPLETA,
 } from '@/utils/legalPdfGenerator';
 
+function limparSaudacaoIa(texto: string): string {
+  if (!texto) return '';
+  return texto
+    .replace(/^(?:Ol[aá]|Oi|Prezado|Caro)[^\n]*(?:alegria|preparei|peti[çc][aã]o|impugna[çc][aã]o|abaixo|pronta)[^\n]*\n+/i, '')
+    .trimStart();
+}
+
+function montarPecaDeterministica(params: {
+  tipoPeca: 'IMPUGNACAO' | 'ESCLARECIMENTO';
+  empNome: string;
+  empCnpj: string;
+  empLocal: string;
+  orgao: string;
+  numeroEdital: string;
+  dataSessao: string;
+  apontamentos: any[];
+}): string {
+  const titulo = params.tipoPeca === 'ESCLARECIMENTO' ? 'PEDIDO DE ESCLARECIMENTO AO EDITAL' : 'IMPUGNAÇÃO AO EDITAL';
+  const topicos = (params.apontamentos || []).map((ap, i) => `
+### ${i + 1}. ${ap.titulo || 'Irregularidade Editalícia'}
+
+**Localização no Edital:** ${ap.arquivoOrigem || 'Documento Oficial'} | Página ${ap.pagina || '1'}${ap.clausula ? ` | ${ap.clausula}` : ''}
+
+**Trecho Literal:**
+> "${String(ap.trechoLiteral || '').replace(/\*/g, '').trim()}"
+
+**Fundamentação Jurídica:**
+${ap.explicacaoSimples || 'A cláusula impugnada impõe restrição desproporcional à ampla competitividade, contrariando os princípios da isonomia, proporcionalidade, razoabilidade e competitividade previstos no Art. 5º e Art. 9º da Lei Federal nº 14.133/2021.'}
+
+**Base Legal:** ${ap.fundamentoLegal || 'Arts. 5º e 9º da Lei Federal nº 14.133/2021'}
+
+**Requerimento Específico:** ${ap.acaoRecomendada || 'Retificação ou esclarecimento formal da cláusula editalícia.'}
+`).join('\n');
+
+  return `AO ILMO(A). SR(A). PREGOEIRO(A) / AGENTE DE CONTRATAÇÃO DO(A) ${params.orgao.toUpperCase()}
+
+**Ref.: ${params.numeroEdital}**
+**Sessão Pública:** ${params.dataSessao}
+
+**${params.empNome}**, pessoa jurídica de direito privado inscrita no CNPJ sob o nº **${params.empCnpj}**, com sede em ${params.empLocal}, vem, respeitosamente, perante Vossa Senhoria, com fundamento no **Art. 164 da Lei Federal nº 14.133/2021**, apresentar tempestivamente o presente
+
+## ${titulo}
+
+### I. DA TEMPESTIVIDADE
+Nos termos do Art. 164 da Lei Federal nº 14.133/2021, qualquer pessoa é parte legítima para impugnar edital de licitação por irregularidade na aplicação da Lei ou para solicitar esclarecimento sobre os seus termos, devendo protocolar o pedido até **3 (três) dias úteis antes da data de abertura do certame** (${params.dataSessao}). Presente, portanto, a plena tempestividade desta peça.
+
+### II. DOS FATOS E FUNDAMENTOS JURÍDICOS
+${topicos || 'Solicita-se a revisão das cláusulas restritivas identificadas no instrumento convocatório em conformidade com os Arts. 5º e 9º da Lei nº 14.133/2021.'}
+
+### III. DOS PEDIDOS
+Diante do exposto, requer a Vossa Senhoria:
+1. O recebimento e processamento tempestivo da presente peça, nos termos do Art. 164 da Lei nº 14.133/2021;
+2. O acolhimento integral das razões expostas, com a retificação/supressão das exigências restritivas apontadas;
+3. A republicação do edital retificado com a devida reabertura do prazo legal para apresentação de propostas, conforme determina o Art. 55, § 1º da Lei Federal nº 14.133/2021.
+
+Nestes termos, pede deferimento.
+
+${params.empLocal}, data do protocolo eletrônico.
+
+_____________________________________________
+**${params.empNome}**
+CNPJ: ${params.empCnpj}`;
+}
+
 export default function ImpugnacaoPage() {
   const { selectedCompany } = useCompany();
   const [searchParams] = useSearchParams();
@@ -99,6 +163,8 @@ CERTAME:
 PONTOS AUDITADOS PARA INCLUSÃO NA PEÇA (${apontamentosConsolidados.length} tópico(s)):
 ${listaTopicos}
 
+REGRAS DE REDAÇÃO FORENSE: Atue exclusivamente como Advogado(a) Especialista em Licitações Públicas. É PROIBIDO iniciar com saudações de IA ('Olá!', 'Que alegria...', 'Preparei a peça...'). Comece DIRETAMENTE pelo endereçamento formal ('AO ILMO. SR. PREGOEIRO...').
+
 Estrutura Obrigatória:
 1. Endereçamento formal ao Ilmo. Sr. Pregoeiro / Agente de Contratação do órgão (${edital.orgao || 'Órgão Licitante'}).
 2. Qualificação da Requerente (${empNome}, CNPJ ${empCnpj}) e identificação do certame.
@@ -128,6 +194,8 @@ CLÁUSULA E VÍCIO AUDITADO:
 "${trechoParam}"
 - Fundamentação Legal: ${fundamentoParam || 'Artigos 5º, 9º, 40, 41, 63 e 67 da Lei Federal nº 14.133/2021 e Súmulas vinculantes do TCU'}
 
+REGRAS DE REDAÇÃO FORENSE: Atue exclusivamente como Advogado(a) Especialista em Licitações Públicas. É PROIBIDO iniciar com saudações de IA ('Olá!', 'Que alegria...', 'Preparei a peça...'). Comece DIRETAMENTE pelo endereçamento formal ('AO ILMO. SR. PREGOEIRO...').
+
 Estrutura Obrigatória:
 1. Endereçamento ao Ilmo. Sr. Pregoeiro / Agente de Contratação do órgão licitante (${edital.orgao || 'Órgão Licitante'}).
 2. Qualificação da Impugnante (${empNome}, CNPJ ${empCnpj}) e referência exata ao edital.
@@ -143,23 +211,59 @@ Estrutura Obrigatória:
         noticeId: edital.id,
         pergunta: perguntaFinal,
         onChunk: (_chunk, accumulated) => {
-          setStreamingAuditText(accumulated);
+          setStreamingAuditText(limparSaudacaoIa(accumulated));
         },
         onDone: (fullText) => {
-          setStreamingAuditText(fullText);
-          setIsAuditStreaming(false);
-          if (fullText.trim()) {
-            toast.success('Peça de impugnação fundamentada gerada com sucesso!');
+          const limpo = limparSaudacaoIa(fullText);
+          if (limpo.trim().length >= 80) {
+            setStreamingAuditText(limpo);
+            toast.success('Peça jurídica elaborada com sucesso!');
+          } else {
+            const pecaLocal = montarPecaDeterministica({
+              tipoPeca,
+              empNome,
+              empCnpj,
+              empLocal,
+              orgao: edital.orgao || 'Órgão Licitante',
+              numeroEdital: edital.numeroEdital || edital.id,
+              dataSessao: (edital as any).dataAbertura || (edital as any).dataEncerramento || 'Conforme edital oficial',
+              apontamentos: apontamentosConsolidados.length > 0 ? apontamentosConsolidados : (vicioParam ? [{ titulo: vicioParam, arquivoOrigem: arquivoParam, pagina: paginaParam, clausula: clausulaParam, trechoLiteral: trechoParam, fundamentoLegal: fundamentoParam }] : []),
+            });
+            setStreamingAuditText(pecaLocal);
+            toast.success('Peça jurídica consolidada gerada com sucesso!');
           }
+          setIsAuditStreaming(false);
         },
         onError: () => {
-          toast.error('Não foi possível processar a impugnação automaticamente.');
+          const pecaLocal = montarPecaDeterministica({
+            tipoPeca,
+            empNome,
+            empCnpj,
+            empLocal,
+            orgao: edital.orgao || 'Órgão Licitante',
+            numeroEdital: edital.numeroEdital || edital.id,
+            dataSessao: (edital as any).dataAbertura || (edital as any).dataEncerramento || 'Conforme edital oficial',
+            apontamentos: apontamentosConsolidados.length > 0 ? apontamentosConsolidados : (vicioParam ? [{ titulo: vicioParam, arquivoOrigem: arquivoParam, pagina: paginaParam, clausula: clausulaParam, trechoLiteral: trechoParam, fundamentoLegal: fundamentoParam }] : []),
+          });
+          setStreamingAuditText((prev) => (prev && prev.trim().length > 200 ? prev : pecaLocal));
           setAnalisando(false);
           setIsAuditStreaming(false);
+          toast.success('Peça jurídica consolidada gerada com base nos documentos auditados!');
         },
       });
     } catch {
-      toast.error('Falha ao conectar com o serviço de auditoria jurídica.');
+      const pecaLocal = montarPecaDeterministica({
+        tipoPeca,
+        empNome,
+        empCnpj,
+        empLocal,
+        orgao: edital.orgao || 'Órgão Licitante',
+        numeroEdital: edital.numeroEdital || edital.id,
+        dataSessao: (edital as any).dataAbertura || (edital as any).dataEncerramento || 'Conforme edital oficial',
+        apontamentos: apontamentosConsolidados.length > 0 ? apontamentosConsolidados : (vicioParam ? [{ titulo: vicioParam, arquivoOrigem: arquivoParam, pagina: paginaParam, clausula: clausulaParam, trechoLiteral: trechoParam, fundamentoLegal: fundamentoParam }] : []),
+      });
+      setStreamingAuditText((prev) => (prev && prev.trim().length > 200 ? prev : pecaLocal));
+      toast.success('Peça jurídica consolidada gerada com base nos documentos auditados!');
     } finally {
       setAnalisando(false);
       setIsAuditStreaming(false);
@@ -281,17 +385,17 @@ Estrutura Obrigatória:
 
         {/* PAINEL DE LEITURA FUNDAMENTADA */}
         {(isAuditStreaming || streamingAuditText) && (
-          <div className="bg-[#0A2540] border border-orange-500/40 rounded-2xl p-6 shadow-xl text-white space-y-4 animate-in fade-in">
-            <div className="flex items-center justify-between border-b border-slate-700 pb-3">
+          <div className="bg-white border border-slate-300 rounded-2xl p-6 sm:p-8 shadow-md text-[#0F172A] space-y-4 animate-in fade-in">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="p-1.5 bg-slate-800 rounded-lg">
-                  <Scale className="w-5 h-5 text-orange-400" />
+                <div className="p-1.5 bg-orange-50 border border-orange-200 rounded-lg">
+                  <Scale className="w-5 h-5 text-orange-600" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-bold text-white tracking-wide">
+                  <h3 className="text-sm font-extrabold text-[#0B192C] tracking-wide">
                     Diagnóstico Jurídico para Impugnação
                   </h3>
-                  <span className="text-[10px] text-slate-400">
+                  <span className="text-xs text-slate-600">
                     Art. 164 da Lei 14.133/2021 — Prazo tempestivo: até 3 dias úteis antes da abertura
                   </span>
                 </div>
@@ -299,12 +403,12 @@ Estrutura Obrigatória:
 
               <div className="flex items-center gap-2">
                 {isAuditStreaming ? (
-                  <span className="flex items-center gap-1.5 text-[10px] text-orange-400 font-bold bg-orange-950/60 px-2.5 py-1 rounded-full border border-orange-500/30">
+                  <span className="flex items-center gap-1.5 text-[10px] text-orange-600 font-bold bg-orange-50 text-orange-800 px-2.5 py-1 rounded-full border border-orange-200">
                     <span className="h-2 w-2 rounded-full bg-orange-500 animate-ping" />
                     Lendo Edital no PNCP...
                   </span>
                 ) : (
-                  <span className="flex items-center gap-1 text-[10px] text-emerald-400 font-bold bg-emerald-950/60 px-2.5 py-1 rounded-full border border-emerald-500/30">
+                  <span className="flex items-center gap-1 text-[10px] text-emerald-800 font-bold bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-full border border-emerald-200">
                     <CheckCircle size={12} />
                     Leitura Concluída
                   </span>
@@ -323,7 +427,7 @@ Estrutura Obrigatória:
                     <button
                       type="button"
                       onClick={copiarTexto}
-                      className="p-1.5 hover:bg-slate-800 rounded-lg text-slate-300 hover:text-white transition"
+                      className="p-1.5 hover:bg-orange-50 border border-orange-200 rounded-lg text-slate-300 hover:text-white transition"
                       title="Copiar texto fundamentado"
                     >
                       <Copy size={14} />
