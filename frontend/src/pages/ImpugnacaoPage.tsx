@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ShieldAlert, Gavel, Scale, Loader2, CheckCircle, Copy, Download } from 'lucide-react';
+import { ShieldAlert, Gavel, Scale, Loader2, CheckCircle, Copy, Download, Pencil,
+  FileText,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
 import { EditalSelector, EditalOption } from '@components/EditalSelector';
 import KanbanImpugnacao from '@components/juridico/KanbanImpugnacao';
@@ -39,8 +41,8 @@ function montarPecaDeterministica(params: {
 **Trecho Literal:**
 > "${String(ap.trechoLiteral || '').replace(/\*/g, '').trim()}"
 
-**Fundamentação Jurídica:**
-${ap.explicacaoSimples || 'A cláusula impugnada impõe restrição desproporcional à ampla competitividade, contrariando os princípios da isonomia, proporcionalidade, razoabilidade e competitividade previstos no Art. 5º e Art. 9º da Lei Federal nº 14.133/2021.'}
+**Razões Jurídicas de Direito Administrativo:**
+${ap.explicacaoSimples || 'A disposição editalícia impõe restrição desproporcional ao caráter competitivo do certame, afastando potenciais licitantes tecnicamente aptos.'} Sob a égide da Nova Lei de Licitações (Lei Federal nº 14.133/2021), o instrumento convocatório vincula-se estritamente aos princípios da legalidade, isonomia, impessoalidade, competitividade, eficiência, razoabilidade e proporcionalidade (Art. 5º), sendo expressamente vedado aos agentes públicos admitir, prever, incluir ou tolerar cláusulas ou condições que comprometam, restrinjam ou frustrem o caráter competitivo do processo licitatório (Art. 9º, inciso I, alínea "a"). Ademais, a jurisprudência consolidada do Tribunal de Contas da União exige motivação técnica prévia e idônea para qualquer exigência excepcional que limite a participação de empresas do ramo.
 
 **Base Legal:** ${ap.fundamentoLegal || 'Arts. 5º e 9º da Lei Federal nº 14.133/2021'}
 
@@ -96,6 +98,7 @@ export default function ImpugnacaoPage() {
   const modoParam = searchParams.get('modo') || '';
   const tipoInicial = searchParams.get('tipo') === 'ESCLARECIMENTO' ? 'ESCLARECIMENTO' : 'IMPUGNACAO';
   const [tipoPeca, setTipoPeca] = useState<'IMPUGNACAO' | 'ESCLARECIMENTO'>(tipoInicial);
+  const [modoEdicao, setModoEdicao] = useState(false);
 
   const [editalSelecionado, setEditalSelecionado] = useState<EditalOption | null>(null);
   const [analisando, setAnalisando] = useState(false);
@@ -135,7 +138,8 @@ export default function ImpugnacaoPage() {
 
     let perguntaFinal = PROMPT_PADRAO_IMPUGNACAO_COMPLETA;
     const empNome = selectedCompany?.razaoSocial || selectedCompany?.nomeFantasia || 'Empresa Licitante';
-    const empCnpj = selectedCompany?.cnpj || 'Conforme cadastro da empresa';
+    const rawCnpj = String(selectedCompany?.cnpj || '').replace(/\D/g, '');
+    const empCnpj = rawCnpj.length === 14 ? rawCnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : (selectedCompany?.cnpj || 'Conforme cadastro da empresa');
     const empLocal = [selectedCompany?.municipio, selectedCompany?.uf].filter(Boolean).join('/') || 'Brasil';
     const tituloPeca = tipoPeca === 'ESCLARECIMENTO' ? 'PEDIDO DE ESCLARECIMENTO AO EDITAL' : 'IMPUGNAÇÃO AO EDITAL';
 
@@ -173,7 +177,8 @@ Estrutura Obrigatória:
 5. DOS PEDIDOS OBJETIVOS (acolhimento integral, retificação/esclarecimento de cada cláusula apontada e, se aplicável, republicação com reabertura de prazo nos termos do Art. 55, § 1º da Lei 14.133/2021).`;
     } else if (trechoParam || vicioParam) {
       const empNome = selectedCompany?.razaoSocial || selectedCompany?.nomeFantasia || 'Empresa Licitante';
-      const empCnpj = selectedCompany?.cnpj || 'Conforme cadastro da empresa';
+      const rawCnpj = String(selectedCompany?.cnpj || '').replace(/\D/g, '');
+    const empCnpj = rawCnpj.length === 14 ? rawCnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : (selectedCompany?.cnpj || 'Conforme cadastro da empresa');
       const empLocal = [selectedCompany?.municipio, selectedCompany?.uf].filter(Boolean).join('/') || 'Brasil';
       perguntaFinal = `Elabore uma PEÇA JURÍDICA FORMAL E COMPLETA DE IMPUGNAÇÃO AO EDITAL com fundamento no Art. 164 da Lei Federal nº 14.133/2021, pronta para protocolo, utilizando exclusivamente os dados reais abaixo (sem inventar dados faltantes):
 
@@ -225,8 +230,8 @@ Estrutura Obrigatória:
               empCnpj,
               empLocal,
               orgao: edital.orgao || 'Órgão Licitante',
-              numeroEdital: edital.numeroEdital || edital.id,
-              dataSessao: (edital as any).dataAbertura || (edital as any).dataEncerramento || 'Conforme edital oficial',
+              numeroEdital: edital.numeroEdital || edital.numeroControlePNCP || 'Edital Oficial',
+              dataSessao: (() => { const dRaw = (edital as any).dataSessao || (edital as any).dataAbertura || (edital as any).dataEncerramento; if (!dRaw) return 'Conforme edital oficial'; const dt = new Date(dRaw); return Number.isNaN(dt.getTime()) ? String(dRaw) : dt.toLocaleDateString('pt-BR'); })(),
               apontamentos: apontamentosConsolidados.length > 0 ? apontamentosConsolidados : (vicioParam ? [{ titulo: vicioParam, arquivoOrigem: arquivoParam, pagina: paginaParam, clausula: clausulaParam, trechoLiteral: trechoParam, fundamentoLegal: fundamentoParam }] : []),
             });
             setStreamingAuditText(pecaLocal);
@@ -241,8 +246,8 @@ Estrutura Obrigatória:
             empCnpj,
             empLocal,
             orgao: edital.orgao || 'Órgão Licitante',
-            numeroEdital: edital.numeroEdital || edital.id,
-            dataSessao: (edital as any).dataAbertura || (edital as any).dataEncerramento || 'Conforme edital oficial',
+            numeroEdital: edital.numeroEdital || edital.numeroControlePNCP || 'Edital Oficial',
+            dataSessao: (() => { const dRaw = (edital as any).dataSessao || (edital as any).dataAbertura || (edital as any).dataEncerramento; if (!dRaw) return 'Conforme edital oficial'; const dt = new Date(dRaw); return Number.isNaN(dt.getTime()) ? String(dRaw) : dt.toLocaleDateString('pt-BR'); })(),
             apontamentos: apontamentosConsolidados.length > 0 ? apontamentosConsolidados : (vicioParam ? [{ titulo: vicioParam, arquivoOrigem: arquivoParam, pagina: paginaParam, clausula: clausulaParam, trechoLiteral: trechoParam, fundamentoLegal: fundamentoParam }] : []),
           });
           setStreamingAuditText((prev) => (prev && prev.trim().length > 200 ? prev : pecaLocal));
@@ -258,8 +263,8 @@ Estrutura Obrigatória:
         empCnpj,
         empLocal,
         orgao: edital.orgao || 'Órgão Licitante',
-        numeroEdital: edital.numeroEdital || edital.id,
-        dataSessao: (edital as any).dataAbertura || (edital as any).dataEncerramento || 'Conforme edital oficial',
+        numeroEdital: edital.numeroEdital || edital.numeroControlePNCP || 'Edital Oficial',
+        dataSessao: (() => { const dRaw = (edital as any).dataSessao || (edital as any).dataAbertura || (edital as any).dataEncerramento; if (!dRaw) return 'Conforme edital oficial'; const dt = new Date(dRaw); return Number.isNaN(dt.getTime()) ? String(dRaw) : dt.toLocaleDateString('pt-BR'); })(),
         apontamentos: apontamentosConsolidados.length > 0 ? apontamentosConsolidados : (vicioParam ? [{ titulo: vicioParam, arquivoOrigem: arquivoParam, pagina: paginaParam, clausula: clausulaParam, trechoLiteral: trechoParam, fundamentoLegal: fundamentoParam }] : []),
       });
       setStreamingAuditText((prev) => (prev && prev.trim().length > 200 ? prev : pecaLocal));
@@ -337,6 +342,41 @@ Estrutura Obrigatória:
       conteudo: streamingAuditText,
     });
     toast.success('Peça de Impugnação exportada em PDF Timbrado!');
+  };
+
+  const baixarImpugnacaoWord = () => {
+    if (!streamingAuditText) return;
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const htmlBody = streamingAuditText
+      .split(/\r?\n/)
+      .map((line) => {
+        const t = line.trim();
+        if (!t) return '<p style="margin:6pt 0;">&nbsp;</p>';
+        const formatted = esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+        if (/^###\s+/.test(t)) return `<h3 style="font-size:12pt;font-weight:bold;margin:14pt 0 6pt;color:#0B192C;">${formatted.replace(/^###\s+/, '')}</h3>`;
+        if (/^##\s+/.test(t)) return `<h2 style="font-size:13pt;font-weight:bold;text-align:center;margin:16pt 0 10pt;color:#0B192C;">${formatted.replace(/^##\s+/, '')}</h2>`;
+        if (/^>\s+/.test(t)) return `<blockquote style="margin:8pt 18pt;padding:8pt 12pt;border-left:3pt solid #0B192C;background:#f8fafc;font-style:italic;">${formatted.replace(/^&gt;\s+/, '')}</blockquote>`;
+        return `<p style="margin:6pt 0;text-align:justify;line-height:1.5;">${formatted}</p>`;
+      })
+      .join('\n');
+
+    const docHtml = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8"><title>Peça Jurídica</title>
+<style>@page { size: A4; margin: 2.5cm 2.5cm 2.5cm 3cm; } body { font-family: "Times New Roman", Georgia, serif; font-size: 12pt; color: #111827; }</style>
+</head><body>${htmlBody}</body></html>`;
+
+    const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const safeEd = String(editalSelecionado?.numeroEdital || 'Edital').replace(/[^a-zA-Z0-9_-]+/g, '_');
+    a.download = `${tipoPeca === 'ESCLARECIMENTO' ? 'Esclarecimento' : 'Impugnacao'}_${safeEd}.doc`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+    toast.success('Peça jurídica exportada em Word (.doc) para edição!');
   };
 
   return (
@@ -417,6 +457,24 @@ Estrutura Obrigatória:
                   <>
                     <button
                       type="button"
+                      onClick={() => setModoEdicao((v) => !v)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 px-2.5 py-1 text-[11px] font-bold text-[#0B192C] transition cursor-pointer"
+                      title="Editar ou acrescentar texto diretamente no sistema"
+                    >
+                      <Pencil size={13} />
+                      {modoEdicao ? 'Visualizar Peça' : 'Editar Texto'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={baixarImpugnacaoWord}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#0B192C] hover:bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-white transition cursor-pointer"
+                      title="Baixar em Word (.doc) para editar"
+                    >
+                      <FileText size={13} />
+                      Baixar Word
+                    </button>
+                    <button
+                      type="button"
                       onClick={baixarImpugnacaoPdfTimbrado}
                       className="inline-flex items-center gap-1 rounded-lg bg-orange-600 hover:bg-orange-500 px-2.5 py-1 text-[11px] font-bold text-white transition cursor-pointer"
                       title="Exportar Impugnação em PDF Timbrado"
@@ -427,7 +485,7 @@ Estrutura Obrigatória:
                     <button
                       type="button"
                       onClick={copiarTexto}
-                      className="p-1.5 hover:bg-orange-50 border border-orange-200 rounded-lg text-slate-300 hover:text-white transition"
+                      className="p-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg text-slate-700 hover:text-[#0B192C] transition cursor-pointer"
                       title="Copiar texto fundamentado"
                     >
                       <Copy size={14} />
@@ -437,8 +495,18 @@ Estrutura Obrigatória:
               </div>
             </div>
 
-            <div className="text-xs leading-relaxed text-slate-100 bg-slate-900/60 p-5 rounded-xl border border-slate-800 max-h-96 overflow-y-auto custom-scrollbar">
-              <ChatMessage content={streamingAuditText} isStreaming={isAuditStreaming} />
+            <div className="bg-white text-[#111827] p-6 sm:p-10 rounded-xl border border-slate-200 shadow-inner max-h-[680px] overflow-y-auto text-[14px] sm:text-[15px] leading-relaxed">
+              {modoEdicao ? (
+                <textarea
+                  value={streamingAuditText}
+                  onChange={(e) => setStreamingAuditText(e.target.value)}
+                  className="w-full min-h-[520px] font-sans text-[14px] sm:text-[15px] text-[#111827] bg-white leading-relaxed focus:outline-none resize-y"
+                />
+              ) : (
+                <div className="text-[#111827] prose prose-slate max-w-none">
+                  <ChatMessage content={streamingAuditText} isStreaming={isAuditStreaming} />
+                </div>
+              )}
             </div>
           </div>
         )}
