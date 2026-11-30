@@ -88,7 +88,7 @@ export function simularOrcamentoEngenharia(input: SimulacaoEngenhariaInput): Sim
   let custoDiretoTotal = 0;
   let precoTotalComBdi = 0;
 
-  const preliminares = input.itens.map((it) => {
+  const preliminares = input.itens.map((it, _idx) => {
     const tipoItem = it.tipoItem || 'SERVICO_OBRA';
     const bdiPct = tipoItem === 'FORNECIMENTO_EQUIPAMENTO' ? bdiDiferenciado.bdiPercentual : bdiObra.bdiPercentual;
     const qtd = Math.max(0, Number(it.quantidade) || 0);
@@ -112,6 +112,7 @@ export function simularOrcamentoEngenharia(input: SimulacaoEngenhariaInput): Sim
       participacaoPercentual: 0,
       participacaoAcumuladaPercentual: 0,
       classeAbc: 'C' as 'A' | 'B' | 'C',
+      _idx,
     };
   });
 
@@ -149,11 +150,14 @@ export function simularOrcamentoEngenharia(input: SimulacaoEngenhariaInput): Sim
       participacaoPercentual: round2(part),
       participacaoAcumuladaPercentual: Math.min(100, round2(acumulado)),
       classeAbc,
+      _idx: (it as any)._idx,
     };
   });
 
-  const mapaAbc = new Map(curvaAbc.map((c) => [`${c.item}|${c.descricao}`, c]));
-  const itensCalculados = preliminares.map((p) => mapaAbc.get(`${p.item}|${p.descricao}`) || p);
+  const stripIdx = ({ _idx, ...rest }: any): ItemPlanilhaCalculado => rest;
+  const mapaAbc = new Map(curvaAbc.map((c: any) => [c._idx, stripIdx(c)]));
+  const itensCalculados = preliminares.map((p: any) => mapaAbc.get(p._idx) || stripIdx(p));
+  const curvaAbcLimpa = curvaAbc.map((c: any) => stripIdx(c));
 
   const valorReferencia = round2(input.valorOrcadoOrgao && input.valorOrcadoOrgao > 0 ? input.valorOrcadoOrgao : precoTotalComBdi);
   const valorProposta = round2(
@@ -245,7 +249,7 @@ export function simularOrcamentoEngenharia(input: SimulacaoEngenhariaInput): Sim
     precoTotalComBdi,
     bdiMedioPonderadoPercentual,
     itensCalculados,
-    curvaAbc,
+    curvaAbc: curvaAbcLimpa,
     resumoAbc: {
       itensA,
       percentualValorA: precoTotalComBdi > 0 ? round2((valorA / precoTotalComBdi) * 100) : 0,

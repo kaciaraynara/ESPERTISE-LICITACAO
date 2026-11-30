@@ -442,7 +442,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
   const user = useAuthStore((state) => state.user);
   const { selectedCompany } = useCompany();
   const cnaeTexto = [selectedCompany?.cnaePrincipal, ...(Array.isArray((selectedCompany as any)?.cnaesSecundarios) ? (selectedCompany as any).cnaesSecundarios : [])].filter(Boolean).join(' ').toLowerCase();
-  const isEmpresaEngenharia = /^(41|42|43|71)/.test(cnaeTexto.replace(/\D/g, '').slice(0, 2)) || /(engenharia|constru|obra|alvenaria|arquitetura|paviment|eletric|saneamento|manutencao predial)/.test(cnaeTexto);
+  const isEmpresaEngenharia = /(?:^|\D)(41|42|43|71)\d{2}/.test(cnaeTexto) || /(engenharia|constru|obra|alvenaria|arquitetura|paviment|eletric|saneamento|manutencao predial)/.test(cnaeTexto);
   const isTrialActive = isUserTrialActive(user);
   const trialDaysLeft = getTrialDaysLeft(user);
   const logout = useLogout();

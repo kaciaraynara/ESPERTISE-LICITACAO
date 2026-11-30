@@ -57,12 +57,17 @@ export async function gerarPlanilhaEngenhariaXlsx(input: SimulacaoEngenhariaInpu
 
   const bdiFinalRow = wsBdi.addRow([
     'BDI FINAL CALCULADO (Fórmula TCU)',
-    { formula: '(((1+B2+B3+B4)*(1+B5)*(1+B6))/(1-B11))-1' },
-    { formula: '(((1+C2+C3+C4)*(1+C5)*(1+C6))/(1-C11))-1' },
+    { formula: 'ROUND((((1+B2+B3+B4)*(1+B5)*(1+B6))/(1-B11))-1,4)' },
+    { formula: 'ROUND((((1+C2+C3+C4)*(1+C5)*(1+C6))/(1-C11))-1,4)' },
   ]);
   bdiFinalRow.font = { bold: true, size: 11 };
   bdiFinalRow.getCell(2).numFmt = '0.00%';
   bdiFinalRow.getCell(3).numFmt = '0.00%';
+
+  const descPct = input.percentualDesconto && input.percentualDesconto > 0 ? input.percentualDesconto / 100 : 0;
+  const descRow = wsBdi.addRow(['Desconto Global Aplicado na Proposta (%)', descPct, descPct]);
+  descRow.getCell(2).numFmt = '0.00%';
+  descRow.getCell(3).numFmt = '0.00%';
 
   const wsPlan = wb.addWorksheet('Planilha Orçamentária');
   wsPlan.columns = [
@@ -79,8 +84,10 @@ export async function gerarPlanilhaEngenhariaXlsx(input: SimulacaoEngenhariaInpu
   ];
   wsPlan.getRow(1).eachCell((c) => { c.fill = headerFill; c.font = headerFont; });
 
+  const planRowByIndex = new Map<number, number>();
   resultado.itensCalculados.forEach((it, idx) => {
     const r = idx + 2;
+    planRowByIndex.set(idx, r);
     const bdiRef = it.tipoItem === 'FORNECIMENTO_EQUIPAMENTO' ? "'Composição de BDI (TCU)'!$C$12" : "'Composição de BDI (TCU)'!$B$12";
     const row = wsPlan.addRow([
       it.item,
@@ -91,7 +98,7 @@ export async function gerarPlanilhaEngenhariaXlsx(input: SimulacaoEngenhariaInpu
       it.quantidade,
       it.custoUnitario,
       { formula: bdiRef },
-      { formula: `ROUND(G${r}*(1+H${r}),2)` },
+      { formula: `ROUND(G${r}*(1+H${r})*(1-'Composição de BDI (TCU)'!$B$13),2)` },
       { formula: `ROUND(F${r}*I${r},2)` },
     ]);
     row.getCell(6).numFmt = '#,##0.00';
@@ -116,6 +123,7 @@ export async function gerarPlanilhaEngenhariaXlsx(input: SimulacaoEngenhariaInpu
   ]);
   totRow.font = { bold: true };
   totRow.getCell(10).numFmt = 'R$ #,##0.00';
+  const totalPlanRowNum = lastDataRow + 1;
 
   const wsAbc = wb.addWorksheet('Curva ABC & Termômetro');
   wsAbc.columns = [
@@ -128,13 +136,20 @@ export async function gerarPlanilhaEngenhariaXlsx(input: SimulacaoEngenhariaInpu
   ];
   wsAbc.getRow(1).eachCell((c) => { c.fill = headerFill; c.font = headerFont; });
 
-  resultado.curvaAbc.forEach((it) => {
+  const sortedIndices = resultado.itensCalculados
+    .map((it, idx) => ({ it, idx }))
+    .sort((a, b) => b.it.precoTotalComBdi - a.it.precoTotalComBdi);
+
+  sortedIndices.forEach(({ it, idx }, abcPos) => {
+    const abcRow = abcPos + 2;
+    const origRow = planRowByIndex.get(idx) || 2;
+    const acumFormula = abcRow === 2 ? `D2` : `E${abcRow - 1}+D${abcRow}`;
     const row = wsAbc.addRow([
       it.item,
       it.descricao,
-      it.precoTotalComBdi,
-      it.participacaoPercentual / 100,
-      it.participacaoAcumuladaPercentual / 100,
+      { formula: `'Planilha Orçamentária'!J${origRow}` },
+      { formula: `'Planilha Orçamentária'!$J$${totalPlanRowNum}>0?C${abcRow}/'Planilha Orçamentária'!$J$${totalPlanRowNum}:0` },
+      { formula: acumFormula },
       it.classeAbc,
     ]);
     row.getCell(3).numFmt = 'R$ #,##0.00';

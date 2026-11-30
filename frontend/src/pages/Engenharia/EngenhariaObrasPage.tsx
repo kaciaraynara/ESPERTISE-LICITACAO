@@ -54,6 +54,20 @@ export const EngenhariaObrasPage: React.FC = () => {
     },
   ]);
 
+  const [mostrarBdiDif, setMostrarBdiDif] = useState(false);
+  const [bdiDiferenciado, setBdiDiferenciado] = useState({
+    tipoObra: 'MERO_FORNECIMENTO' as const,
+    administracaoCentral: 3.45,
+    seguroGarantia: 0.48,
+    risco: 0.85,
+    despesasFinanceiras: 0.85,
+    lucro: 5.11,
+    iss: 0,
+    pis: 0.65,
+    cofins: 3.0,
+    cprb: 4.5,
+    desonerado: false,
+  });
   const [resultado, setResultado] = useState<any>(null);
   const [calculando, setCalculando] = useState(false);
   const [exportando, setExportando] = useState(false);
@@ -92,6 +106,7 @@ export const EngenhariaObrasPage: React.FC = () => {
     prazoRecebimentoDias,
     retencaoContratualPercentual,
     bdiObra,
+    bdiDiferenciado,
     itens,
   });
 
@@ -255,6 +270,20 @@ export const EngenhariaObrasPage: React.FC = () => {
               <input type="number" step="0.01" value={bdiObra.iss} onChange={(e) => setBdiObra((p) => ({ ...p, iss: Number(e.target.value) }))} className="mt-1 w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm" />
             </div>
           </div>
+          <div className="pt-2 border-t border-slate-100">
+            <button type="button" onClick={() => setMostrarBdiDif((v) => !v)} className="text-xs font-semibold text-orange-600 hover:text-orange-700">
+              {mostrarBdiDif ? 'Ocultar BDI Diferenciado (Equipamentos)' : 'Personalizar BDI Diferenciado (Equipamentos - Acórdão 2622/2013)'}
+            </button>
+            {mostrarBdiDif && (
+              <div className="mt-3 grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <div><label className="font-semibold text-slate-600">AC (%)</label><input type="number" step="0.01" value={bdiDiferenciado.administracaoCentral} onChange={(e) => setBdiDiferenciado((p) => ({ ...p, administracaoCentral: Number(e.target.value) }))} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1" /></div>
+                <div><label className="font-semibold text-slate-600">S+G (%)</label><input type="number" step="0.01" value={bdiDiferenciado.seguroGarantia} onChange={(e) => setBdiDiferenciado((p) => ({ ...p, seguroGarantia: Number(e.target.value) }))} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1" /></div>
+                <div><label className="font-semibold text-slate-600">Risco (%)</label><input type="number" step="0.01" value={bdiDiferenciado.risco} onChange={(e) => setBdiDiferenciado((p) => ({ ...p, risco: Number(e.target.value) }))} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1" /></div>
+                <div><label className="font-semibold text-slate-600">DF (%)</label><input type="number" step="0.01" value={bdiDiferenciado.despesasFinanceiras} onChange={(e) => setBdiDiferenciado((p) => ({ ...p, despesasFinanceiras: Number(e.target.value) }))} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1" /></div>
+                <div><label className="font-semibold text-slate-600">Lucro (%)</label><input type="number" step="0.01" value={bdiDiferenciado.lucro} onChange={(e) => setBdiDiferenciado((p) => ({ ...p, lucro: Number(e.target.value) }))} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1" /></div>
+              </div>
+            )}
+          </div>
         </section>
       </div>
 
@@ -325,9 +354,9 @@ export const EngenhariaObrasPage: React.FC = () => {
               </div>
             </div>
             <div className="bg-white rounded-2xl border border-slate-200 p-4">
-              <div className="text-xs text-slate-500">Garantia Adicional (Art. 59 § 5º)</div>
-              <div className="text-xl font-bold text-slate-900 mt-1">{fmt(resultado.termometro.garantiaAdicionalExigida)}</div>
-              <div className="text-[11px] text-slate-500 mt-0.5">Piso 85%: {fmt(resultado.termometro.limiteSeguro85)} | 75%: {fmt(resultado.termometro.limiteInexequivel75)}</div>
+              <div className="text-xs text-slate-500">{tipoLicitacao === 'PRIVADA' ? 'Retenção Contratual Estimada' : 'Garantia Adicional (Art. 59 § 5º)'}</div>
+              <div className="text-xl font-bold text-slate-900 mt-1">{fmt(tipoLicitacao === 'PRIVADA' ? resultado.termometro.retencaoContratualValor : resultado.termometro.garantiaAdicionalExigida)}</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">{tipoLicitacao === 'PRIVADA' ? `Prazo:  dias | Retenção: %` : `Piso 85%:  | 75%: `}</div>
             </div>
           </div>
 
