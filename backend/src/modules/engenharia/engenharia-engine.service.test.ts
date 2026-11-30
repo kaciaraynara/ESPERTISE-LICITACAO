@@ -2,6 +2,7 @@ import { calcularBdiTcu, simularOrcamentoEngenharia } from './engenharia-engine.
 import { gerarPlanilhaEngenhariaXlsx } from './engenharia-excel.service';
 import { importarPlanilhaEngenhariaXlsx } from './engenharia-import.service';
 import { gerarCronogramaFisicoFinanceiro } from './engenharia-cronograma.service';
+import { validarAcervoTecnico } from './engenharia-acervo.service';
 
 describe('Módulo Engenharia & Obras - Casos Ouro TCU / Lei 14.133', () => {
   test('calcula BDI oficial TCU (Acórdão 2622/2013) dentro da faixa de Edifícios', () => {
@@ -113,5 +114,31 @@ describe('Módulo Engenharia & Obras - Casos Ouro TCU / Lei 14.133', () => {
     expect(Math.round(somaPct * 100) / 100).toBe(100);
     expect(Math.round(somaFat * 100) / 100).toBe(100000);
     expect(cron.exposicaoMaximaCaixa).toBeGreaterThan(0);
+  });
+
+  test('valida CAT/CAO com somatório e detecta ilegalidades do Art. 67 (< 4% relevância e > 50% quantitativo)', () => {
+    const res = validarAcervoTecnico({
+      valorEstimadoObra: 1000000,
+      permitirSomatorio: true,
+      acervos: [
+        { tipo: 'CAO_EMPRESA', numeroRegistro: 'CAO-101', responsavelOuEmpresa: 'Construtora A', servico: 'Estrutura de concreto armado', unidade: 'm3', quantidadeAtestada: 120 },
+        { tipo: 'CAT_PROFISSIONAL', numeroRegistro: 'CAT-202', responsavelOuEmpresa: 'Eng. João', servico: 'Estrutura de concreto armado', unidade: 'm3', quantidadeAtestada: 90 },
+      ],
+      exigencias: [
+        { servico: 'Estrutura de concreto armado', unidade: 'm3', quantidadeTotalObra: 400, quantidadeExigida: 200, valorParcelaObra: 300000 },
+        { servico: 'Pintura decorativa epóxi', unidade: 'm2', quantidadeTotalObra: 100, quantidadeExigida: 70, valorParcelaObra: 20000 },
+      ],
+    });
+
+    expect(res.parcelas[0].atende).toBe(true);
+    expect(res.parcelas[0].quantidadeAtendida).toBe(210);
+    expect(res.parcelas[0].ilegalidadeArt67Relevancia4).toBe(false);
+    expect(res.parcelas[0].ilegalidadeArt67Quantitativo50).toBe(false);
+
+    // 20.000 / 1.000.000 = 2% (< 4%) e 70 / 100 = 70% (> 50%)
+    expect(res.parcelas[1].atende).toBe(false);
+    expect(res.parcelas[1].ilegalidadeArt67Relevancia4).toBe(true);
+    expect(res.parcelas[1].ilegalidadeArt67Quantitativo50).toBe(true);
+    expect(res.statusGeral).toBe('INABILITACAO_RISCO');
   });
 });

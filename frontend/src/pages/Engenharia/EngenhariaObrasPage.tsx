@@ -91,6 +91,14 @@ export const EngenhariaObrasPage: React.FC = () => {
   const [prazoMeses, setPrazoMeses] = useState<number>(6);
   const [perfilCronograma, setPerfilCronograma] = useState<'CURVA_S' | 'LINEAR'>('CURVA_S');
   const [cronograma, setCronograma] = useState<any>(null);
+  const [permitirSomatorioAcervo, setPermitirSomatorioAcervo] = useState(true);
+  const [acervos, setAcervos] = useState<any[]>([
+    { tipo: 'CAO_EMPRESA', numeroRegistro: 'CAO-001', responsavelOuEmpresa: '', servico: 'Estrutura de concreto armado', unidade: 'm3', quantidadeAtestada: 150 },
+  ]);
+  const [exigenciasAcervo, setExigenciasAcervo] = useState<any[]>([
+    { servico: 'Estrutura de concreto armado', unidade: 'm3', quantidadeTotalObra: 300, quantidadeExigida: 150, valorParcelaObra: 120000 },
+  ]);
+  const [resultadoAcervo, setResultadoAcervo] = useState<any>(null);
 
   const adicionarItem = () => {
     setItens((prev) => [
@@ -181,6 +189,22 @@ export const EngenhariaObrasPage: React.FC = () => {
       toast.error(err?.response?.data?.message || 'Não foi possível importar a planilha .xlsx.');
     } finally {
       setImportando(false);
+    }
+  };
+
+  const validarAcervo = async () => {
+    try {
+      const refVal = Number(valorOrcadoOrgao) || resultado?.precoTotalComBdi || 0;
+      const resp = await api.post('/engenharia/validar-acervo', {
+        valorEstimadoObra: refVal,
+        permitirSomatorio: permitirSomatorioAcervo,
+        acervos,
+        exigencias: exigenciasAcervo,
+      });
+      setResultadoAcervo(resp.data?.data || null);
+      toast.success('Acervo técnico (CAT/CAO) cruzado com as exigências do edital!');
+    } catch {
+      toast.error('Erro ao validar acervo técnico.');
     }
   };
 
@@ -522,6 +546,78 @@ export const EngenhariaObrasPage: React.FC = () => {
           )}
         </div>
       )}
+
+      {/* SEÇÃO 5: COFRE DE CAT / CAO & PARCELAS DE MAIOR RELEVÂNCIA (ART. 67) */}
+      <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">4. Cofre de CAT / CAO & Parcelas de Maior Relevância (Art. 67, Lei 14.133/2021)</h2>
+            <p className="text-xs text-slate-500">Cruza o acervo da empresa (CAO) e do engenheiro (CAT) e detecta exigências ilegais (&lt; 4% do valor ou &gt; 50% do quantitativo).</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+              <input type="checkbox" checked={permitirSomatorioAcervo} onChange={(e) => setPermitirSomatorioAcervo(e.target.checked)} />
+              Permitir somatório de atestados
+            </label>
+            <button onClick={validarAcervo} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">
+              Validar CAT/CAO × Edital
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="border border-slate-200 rounded-xl p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800">Seu Acervo (CAT / CAO)</span>
+              <button onClick={() => setAcervos((p) => [...p, { tipo: 'CAT_PROFISSIONAL', numeroRegistro: '', responsavelOuEmpresa: '', servico: '', unidade: 'm2', quantidadeAtestada: 0 }])} className="text-xs font-semibold text-orange-600">+ Adicionar CAT/CAO</button>
+            </div>
+            {acervos.map((ac, i) => (
+              <div key={i} className="grid grid-cols-12 gap-1.5 text-xs">
+                <select value={ac.tipo} onChange={(e) => setAcervos((p) => p.map((x, idx) => idx === i ? { ...x, tipo: e.target.value } : x))} className="col-span-3 rounded-lg border border-slate-300 px-1.5 py-1">
+                  <option value="CAO_EMPRESA">CAO (Empresa)</option>
+                  <option value="CAT_PROFISSIONAL">CAT (Prof.)</option>
+                </select>
+                <input placeholder="Registro" value={ac.numeroRegistro} onChange={(e) => setAcervos((p) => p.map((x, idx) => idx === i ? { ...x, numeroRegistro: e.target.value } : x))} className="col-span-2 rounded-lg border border-slate-300 px-2 py-1" />
+                <input placeholder="Serviço executado" value={ac.servico} onChange={(e) => setAcervos((p) => p.map((x, idx) => idx === i ? { ...x, servico: e.target.value } : x))} className="col-span-4 rounded-lg border border-slate-300 px-2 py-1" />
+                <input placeholder="Un." value={ac.unidade} onChange={(e) => setAcervos((p) => p.map((x, idx) => idx === i ? { ...x, unidade: e.target.value } : x))} className="col-span-1 rounded-lg border border-slate-300 px-1.5 py-1" />
+                <input type="number" placeholder="Qtd." value={ac.quantidadeAtestada} onChange={(e) => setAcervos((p) => p.map((x, idx) => idx === i ? { ...x, quantidadeAtestada: Number(e.target.value) } : x))} className="col-span-2 rounded-lg border border-slate-300 px-1.5 py-1" />
+              </div>
+            ))}
+          </div>
+
+          <div className="border border-slate-200 rounded-xl p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800">Parcelas Exigidas no Edital</span>
+              <button onClick={() => setExigenciasAcervo((p) => [...p, { servico: '', unidade: 'm2', quantidadeTotalObra: 0, quantidadeExigida: 0, valorParcelaObra: 0 }])} className="text-xs font-semibold text-orange-600">+ Adicionar Exigência</button>
+            </div>
+            {exigenciasAcervo.map((ex, i) => (
+              <div key={i} className="grid grid-cols-12 gap-1.5 text-xs">
+                <input placeholder="Serviço exigido" value={ex.servico} onChange={(e) => setExigenciasAcervo((p) => p.map((x, idx) => idx === i ? { ...x, servico: e.target.value } : x))} className="col-span-4 rounded-lg border border-slate-300 px-2 py-1" />
+                <input placeholder="Un." value={ex.unidade} onChange={(e) => setExigenciasAcervo((p) => p.map((x, idx) => idx === i ? { ...x, unidade: e.target.value } : x))} className="col-span-1 rounded-lg border border-slate-300 px-1.5 py-1" />
+                <input type="number" title="Qtd. Total da Obra" placeholder="Total" value={ex.quantidadeTotalObra} onChange={(e) => setExigenciasAcervo((p) => p.map((x, idx) => idx === i ? { ...x, quantidadeTotalObra: Number(e.target.value) } : x))} className="col-span-2 rounded-lg border border-slate-300 px-1.5 py-1" />
+                <input type="number" title="Qtd. Exigida no Edital" placeholder="Exig." value={ex.quantidadeExigida} onChange={(e) => setExigenciasAcervo((p) => p.map((x, idx) => idx === i ? { ...x, quantidadeExigida: Number(e.target.value) } : x))} className="col-span-2 rounded-lg border border-slate-300 px-1.5 py-1" />
+                <input type="number" title="Valor da Parcela (R$)" placeholder="R$ Parc." value={ex.valorParcelaObra} onChange={(e) => setExigenciasAcervo((p) => p.map((x, idx) => idx === i ? { ...x, valorParcelaObra: Number(e.target.value) } : x))} className="col-span-3 rounded-lg border border-slate-300 px-1.5 py-1" />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {resultadoAcervo && (
+          <div className="space-y-2 pt-2">
+            {resultadoAcervo.parcelas.map((p: any, idx: number) => (
+              <div key={idx} className={`rounded-xl border p-3 text-xs ${p.atende && p.alertasLegais.length === 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+                  <span>{p.servico} ({p.unidade})</span>
+                  <span>{p.atende ? `Atende (${p.quantidadeAtendida}/${p.quantidadeExigida})` : `Falta ${p.saldoFaltante} ${p.unidade} (${p.percentualAtendido}%)`}</span>
+                </div>
+                {p.alertasLegais.map((al: string, j: number) => (
+                  <div key={j} className="mt-1 text-red-700 font-semibold">• {al}</div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 };

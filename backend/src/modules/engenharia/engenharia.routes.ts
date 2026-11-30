@@ -3,6 +3,7 @@ import { simularOrcamentoEngenharia } from './engenharia-engine.service';
 import { gerarPlanilhaEngenhariaXlsx } from './engenharia-excel.service';
 import { importarPlanilhaEngenhariaXlsx } from './engenharia-import.service';
 import { gerarCronogramaFisicoFinanceiro } from './engenharia-cronograma.service';
+import { validarAcervoTecnico } from './engenharia-acervo.service';
 
 const router = Router();
 
@@ -93,6 +94,21 @@ router.post('/cronograma', (req: Request, res: Response) => {
     return res.json({ success: true, data: resultado });
   } catch (err: any) {
     return res.status(400).json({ success: false, message: err?.message || 'Erro ao gerar cronograma.' });
+  }
+});
+
+router.post('/validar-acervo', (req: Request, res: Response) => {
+  try {
+    const b = req.body || {};
+    const resultado = validarAcervoTecnico({
+      valorEstimadoObra: Number(b.valorEstimadoObra || 0),
+      permitirSomatorio: Boolean(b.permitirSomatorio),
+      acervos: Array.isArray(b.acervos) ? b.acervos : [],
+      exigencias: Array.isArray(b.exigencias) ? b.exigencias : [],
+    });
+    return res.json({ success: true, data: resultado });
+  } catch (err: any) {
+    return res.status(400).json({ success: false, message: err?.message || 'Erro ao validar acervo técnico.' });
   }
 });
 
