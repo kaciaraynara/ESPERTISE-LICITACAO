@@ -436,11 +436,12 @@ export class NoticesController {
 
   async minutaImpugnacaoReport(req: AuthRequest, res: Response) {
     try {
-      const noticeId = req.params.id;
+      const noticeId = decodeURIComponent(String(req.params.id || '')).trim();
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(noticeId);
+      const orClauses: any[] = [{ externalId: noticeId }, { numeroControlePncp: noticeId }, { dedupeKey: `pncp-${noticeId}` }];
+      if (isUuid) orClauses.unshift({ id: noticeId });
       const notice = await prisma.procurementNotice.findFirst({
-        where: {
-          OR: [{ id: noticeId }, { externalId: noticeId }, { dedupeKey: `pncp-${noticeId}` }],
-        },
+        where: { OR: orClauses },
       });
 
       if (!notice) {
@@ -494,11 +495,12 @@ export class NoticesController {
 
   async deepRead(req: AuthRequest, res: Response) {
     try {
-      const noticeId = req.params.id;
+      const noticeId = decodeURIComponent(String(req.params.id || '')).trim();
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(noticeId);
+      const orClauses: any[] = [{ externalId: noticeId }, { numeroControlePncp: noticeId }, { dedupeKey: `pncp-${noticeId}` }];
+      if (isUuid) orClauses.unshift({ id: noticeId });
       const notice = await prisma.procurementNotice.findFirst({
-        where: {
-          OR: [{ id: noticeId }, { externalId: noticeId }, { dedupeKey: `pncp-${noticeId}` }],
-        },
+        where: { OR: orClauses },
       });
 
       if (!notice) {

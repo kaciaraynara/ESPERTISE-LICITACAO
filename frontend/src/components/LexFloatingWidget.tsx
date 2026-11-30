@@ -308,7 +308,7 @@ export function LexFloatingWidget() {
               src="/assets/mascote-3d.png"
               alt="Luli - Robô Consultor de Licitações"
               draggable={false}
-              className="h-20 w-20 sm:h-24 sm:w-24 object-contain filter drop-shadow-[0_16px_28px_rgba(0,112,192,0.45)] transition-transform duration-300 group-hover:scale-105"
+              className="h-20 w-20 sm:h-24 sm:w-24 object-contain filter drop-shadow-[0_16px_28px_rgba(0,112,192,0.45)] transition-transform duration-300 group-hover:scale-105 pointer-events-none select-none"
             />
 
             {/* Badge de Status Online (Verde Pulsante) */}
