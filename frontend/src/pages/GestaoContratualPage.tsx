@@ -112,7 +112,7 @@ export function GestaoContratualPage() {
   const [gerandoOficioCct, setGerandoOficioCct] = useState(false);
   const [simulacaoEmpenho, setSimulacaoEmpenho] = useState({
     contratoId: '',
-    valorEmpenho: 75000,
+    valorEmpenho: 0,
     prazoDias: 45,
     solicitando: false,
     solicitadoSucesso: false,

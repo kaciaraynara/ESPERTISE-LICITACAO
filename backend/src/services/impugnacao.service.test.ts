@@ -33,8 +33,8 @@ describe('impugnacao.service', () => {
 
     expect(peca.conteudo).toContain('IMPUGNAÇÃO AO EDITAL');
     expect(peca.conteudo).toContain('[NOME_DO_ORGAO]');
-    expect(peca.conteudo).toContain('[FUNDAMENTACAO_LEGAL]');
-    expect(peca.placeholders).toContain('[FUNDAMENTACAO_LEGAL]');
+    expect(peca.conteudo).toContain('art. 9º, inciso I, da Lei nº 14.133/2021');
+    expect(peca.placeholders).toEqual([]);
     expect(peca.conteudo).toContain('art. 164, caput');
     expect(peca.conteudo).not.toContain('[DATA_DO_PROTOCOLO]');
     expect(peca.prazo.prazoDecadencial).toBe('2026-05-27');

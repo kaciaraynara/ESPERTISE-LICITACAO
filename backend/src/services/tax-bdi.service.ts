@@ -7,9 +7,9 @@ import {
 
 // Alíquotas constitucionais do IVA Dual (Reforma Tributária - EC 132/2023)
 export const ALIQUOTAS_IVA_DUAL: AliquotasIvaDual = {
-  cbsPercentual: 11.3, // Contribuição sobre Bens e Serviços (União)
+  cbsPercentual: 0.9, // Contribuição sobre Bens e Serviços (União)
   ibsPercentual: 0.1,  // Imposto sobre Bens e Serviços (Estados e Municípios)
-  ivaDualTotalPercentual: 11.4, // Total de tributação na liquidação
+  ivaDualTotalPercentual: 1.0, // Total de tributação na liquidação
 };
 
 /**
@@ -38,7 +38,7 @@ export function calcularSimulacaoBdi(input: SimulateBdiInput): SimulateBdiResult
   const margemLucroDesejada = input.margemLucroDesejada !== undefined ? Number(input.margemLucroDesejada) : 15;
   const margemMinimaStopLoss = input.margemMinimaStopLoss !== undefined ? Number(input.margemMinimaStopLoss) : 5;
 
-  const taxaIvaDual = ALIQUOTAS_IVA_DUAL.ivaDualTotalPercentual / 100; // 0.114
+  const taxaIvaDual = ALIQUOTAS_IVA_DUAL.ivaDualTotalPercentual / 100; // 0.01 (2026)
   const taxaMargemDesejada = margemLucroDesejada / 100;
   const taxaMargemMinima = margemMinimaStopLoss / 100;
 
@@ -92,7 +92,7 @@ export function calcularSimulacaoBdi(input: SimulateBdiInput): SimulateBdiResult
     mensagemAuditoria = 'CRÍTICO: O lance resulta em prejuízo financeiro após a retenção do Split Payment.';
   } else if (violaStopLoss) {
     statusMargem = 'ALERTA';
-    mensagemAuditoria = `ATENÇÃO: O lance viola a margem mínima de segurança (${margemMinimaStopLoss}%). Stop-Loss ativo em R$ ${precoMinimoStopLoss.toFixed(2)}.`;
+    mensagemAuditoria = `ATENÇÃO: O lance viola a margem mínima de segurança (${margemMinimaStopLoss}%). Piso Mínimo de Lucro ativo em R$ ${precoMinimoStopLoss.toFixed(2)}.`;
   }
 
   return {
