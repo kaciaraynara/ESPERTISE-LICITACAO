@@ -209,6 +209,25 @@ export function formatarMoedaBRL(valor: number): string {
   }).format(Number.isFinite(valor) ? valor : 0);
 }
 
+function sanearTextoProposta(raw: string): string {
+  let txt = String(raw || '').trim();
+  if (!txt) return '';
+  txt = txt.replace(/Ã\?MBITO/gi, 'ÂMBITO');
+  if (/Ã[\u0080-\u00BF]/.test(txt)) {
+    try { txt = Buffer.from(txt, 'latin1').toString('utf8'); } catch {}
+  }
+  // Remove duplicacao exata colada (ex: "...MINHA VIDACONTRATACAO...")
+  const metade = Math.floor(txt.length / 2);
+  if (txt.length > 40) {
+    const prefixo = txt.slice(0, 28);
+    const secondIdx = txt.indexOf(prefixo, 25);
+    if (secondIdx > 20 && secondIdx <= metade + 8) {
+      txt = txt.slice(0, secondIdx).trim();
+    }
+  }
+  return txt.replace(/\s+/g, ' ').trim();
+}
+
 export class PropostaDocumentoService {
   async montarDadosEstruturados(
     userId: string | undefined,
@@ -333,13 +352,14 @@ export class PropostaDocumentoService {
           Math.abs(totalOverride - totalCalculadoLinha) <= 0.02
           ? totalOverride
           : totalCalculadoLinha;
+      const ehServicoOuObraItem = /(?:servi[çc]o|obra|engenharia|constru[çc][ãa]o|reforma|manuten[çc][ãa]o|projeto|execu[çc][ãa]o|limpeza|vigil[âa]ncia|loca[çc][ãa]o)/i.test(`${objeto} ${modalidade}`);
       const marcaModelo =
         [it.marca, it.modelo, it.marcaModelo].filter(Boolean).join(' / ') ||
-        'Conforme especificação técnica do Termo de Referência';
+        (ehServicoOuObraItem ? 'Execução Técnica Especializada' : 'Conforme especificação técnica do Termo de Referência');
 
       return {
         numero: String(it.numero ?? it.numeroItem ?? index + 1),
-        descricao: String(it.descricao || it.description || `Item ${index + 1}`),
+        descricao: sanearTextoProposta(String(it.descricao || it.description || `Item ${index + 1}`)),
         marcaFabricante: marcaModelo,
         quantidade: qtd,
         unidade: String(it.unidade || it.unidadeMedida || 'UN'),
@@ -367,7 +387,7 @@ export class PropostaDocumentoService {
     const garantia = String(
       overridePayload?.garantia ??
       dbProposal?.garantia ??
-      '12 (doze) meses de garantia integral contra defeitos de fabricação ou vícios ocultos, sem ônus adicional para a Administração Pública.'
+      (/(?:servi[çc]o|obra|engenharia|constru[çc][ãa]o|reforma|manuten[çc][ãa]o|projeto|execu[çc][ãa]o)/i.test(objeto) ? 'Garantia legal e responsabilidade técnica integral pela execução dos serviços nos termos do Termo de Referência e Arts. 115 e 140 da Lei nº 14.133/2021.' : '12 (doze) meses de garantia integral contra defeitos de fabricação ou vícios ocultos, sem ônus adicional para a Administração Pública.')
     );
 
     const dataFormatada = new Date().toLocaleDateString('pt-BR', {
@@ -406,7 +426,7 @@ export class PropostaDocumentoService {
         condicoesPagamento,
         garantia,
       },
-      localData: `Brasil, ${dataFormatada}`,
+      localData: `${[companyRecord?.municipio || companyRecord?.cidade, companyRecord?.uf].filter(Boolean).join("/") || "Brasil"}, ${dataFormatada}`,
     };
   }
 
@@ -418,14 +438,16 @@ export class PropostaDocumentoService {
       right: { style: BorderStyle.SINGLE, size: 1, color: 'CBD5E1' },
     };
 
+    const ehServicoOuObraDoc = /(?:servi[çc]o|obra|engenharia|constru[çc][ãa]o|reforma|manuten[çc][ãa]o|projeto|execu[çc][ãa]o)/i.test(`${dados.orgaoComprador.objeto} ${dados.orgaoComprador.modalidade}`);
+    const colWidths = [6, 42, 14, 6, 6, 13, 13];
     const headerCells = [
-      { label: 'Item', width: 7 },
-      { label: 'Descrição Detalhada', width: 33 },
-      { label: 'Marca / Fabricante', width: 15 },
-      { label: 'Qtd', width: 8 },
-      { label: 'Unid.', width: 8 },
-      { label: 'Valor Unitário', width: 14 },
-      { label: 'Valor Total', width: 15 },
+      { label: 'Item', width: colWidths[0] },
+      { label: 'Descrição Detalhada', width: colWidths[1] },
+      { label: ehServicoOuObraDoc ? 'Regime / Execução' : 'Marca / Fabricante', width: colWidths[2] },
+      { label: 'Qtd', width: colWidths[3] },
+      { label: 'Unid.', width: colWidths[4] },
+      { label: 'Valor Unitário', width: colWidths[5] },
+      { label: 'Valor Total', width: colWidths[6] },
     ].map(
       (col) =>
         new TableCell({
@@ -684,6 +706,30 @@ export class PropostaDocumentoService {
                 new TableRow({ tableHeader: true, cantSplit: true, children: headerCells }),
                 ...itemRows,
                 totalRow,
+              ],
+            }),
+
+            // BLOCO 2.1: DEMONSTRATIVO SINTÉTICO DE COMPOSIÇÃO DE PREÇOS E BDI
+            new Paragraph({
+              spacing: { before: 160, after: 80 },
+              children: [
+                new TextRun({
+                  text: '2.1. DEMONSTRATIVO DE COMPOSIÇÃO DE PREÇOS, TRIBUTOS E BDI (ART. 63, § 1º DA LEI Nº 14.133/2021)',
+                  bold: true,
+                  size: 20,
+                  font: 'Calibri',
+                  color: '0B192C',
+                }),
+              ],
+            }),
+            new Paragraph({
+              spacing: { after: 120 },
+              children: [
+                new TextRun({
+                  text: `Os valores ofertados compreendem a integralidade dos custos diretos de execução, encargos sociais e trabalhistas, despesas operacionais e administrativas, BDI/CITL, seguros, fretes, tributos federais/municipais incidentes conforme regime tributário da proponente e margem operacional, totalizando ${formatarMoedaBRL(dados.valorGlobalTotal)} (${dados.valorGlobalPorExtenso}).`,
+                  size: 19,
+                  font: 'Calibri',
+                }),
               ],
             }),
 

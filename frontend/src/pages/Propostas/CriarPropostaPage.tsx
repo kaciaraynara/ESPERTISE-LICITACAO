@@ -118,6 +118,18 @@ export const CriarPropostaPage: React.FC = () => {
 
   // Parâmetros de Precificação Automatizada e Formação de Custos
   const [tributosPercentual, setTributosPercentual] = useState<number>(12);
+
+  useEffect(() => {
+    const reg = String((selectedCompany as any)?.regimeTributario || '').toUpperCase();
+    if (!reg) return;
+    const aliq =
+      reg.includes('PRESUMIDO') ? 13.33
+      : reg.includes('REAL') ? 18
+      : reg.includes('MEI') ? 6
+      : reg.includes('SIMPLES') ? 8.5
+      : null;
+    if (aliq !== null) setTributosPercentual(aliq);
+  }, [selectedCompany?.id, (selectedCompany as any)?.regimeTributario]);
   const [margemAplicada, setMargemAplicada] = useState<'minimo' | 'competitivo' | 'teto' | null>(null);
 
   // Tabela Oficial de Itens
