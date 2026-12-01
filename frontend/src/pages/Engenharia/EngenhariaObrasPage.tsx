@@ -143,7 +143,20 @@ export const EngenhariaObrasPage: React.FC = () => {
               ? ('FORNECIMENTO_EQUIPAMENTO' as const)
               : ('SERVICO_OBRA' as const),
           })).filter((x: any) => x.custoUnitario > 0);
-          if (mapeados.length > 0) setItens(mapeados);
+          if (mapeados.length > 0) {
+            setItens(mapeados);
+          } else if (valEst > 0) {
+            setItens([{
+              item: '1.1',
+              codigo: num || 'TR',
+              fonte: 'PROPRIO',
+              descricao: String(n.objeto || n.object || 'Objeto global conforme Termo de Referência'),
+              unidade: 'vb',
+              quantidade: 1,
+              custoUnitario: Math.round((valEst / 1.2212) * 100) / 100,
+              tipoItem: 'SERVICO_OBRA',
+            }]);
+          }
         }
         toast.success('Dados do Termo de Referência importados automaticamente!');
       })
@@ -177,6 +190,12 @@ export const EngenhariaObrasPage: React.FC = () => {
   };
 
   const montarPayload = () => ({
+    empresaNome: selectedCompany?.razaoSocial || 'Empresa Proponente',
+    empresaCnpj: selectedCompany?.cnpj || '',
+    empresaEndereco: [selectedCompany?.municipio, selectedCompany?.uf].filter(Boolean).join('/'),
+    orgao: dadosEditalRef.orgao || 'Órgão Licitante',
+    numeroEdital: dadosEditalRef.numeroEdital || nomeObra,
+    objeto: dadosEditalRef.objeto || nomeObra,
     nomeObra,
     tipoLicitacao,
     regimeTributario,

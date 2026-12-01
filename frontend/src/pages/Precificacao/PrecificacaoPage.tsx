@@ -749,9 +749,9 @@ export const PrecificacaoPage: React.FC = () => {
 
         <PlanilhaCompletaUniversalCard
           segmento="SERVICOS_MAO_DE_OBRA"
-          orgao={String((editalData as any)?.buyerName || (editalData as any)?.orgao || 'Órgão Licitante')}
-          numeroEdital={String((editalData as any)?.noticeNumber || (editalData as any)?.numeroEdital || 'Edital Oficial')}
-          objeto={String((editalData as any)?.object || (editalData as any)?.objeto || 'Objeto conforme Termo de Referência')}
+          orgao={String((editalData as any)?.data?.buyerName || (editalData as any)?.data?.orgao || (editalData as any)?.buyerName || (editalData as any)?.orgao || 'Órgão Licitante')}
+          numeroEdital={String((editalData as any)?.data?.noticeNumber || (editalData as any)?.data?.numeroEdital || (editalData as any)?.noticeNumber || (editalData as any)?.numeroEdital || 'Edital Oficial')}
+          objeto={String((editalData as any)?.data?.object || (editalData as any)?.data?.objeto || (editalData as any)?.object || (editalData as any)?.objeto || 'Objeto conforme Termo de Referência')}
           empresaNome={selectedCompany?.razaoSocial || 'Empresa Licitante'}
           empresaCnpj={selectedCompany?.cnpj || ''}
           valorMaximoEdital={Number(valorMaximoEdital) || Number((editalData as any)?.estimatedValue || 0)}
