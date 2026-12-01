@@ -15,7 +15,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { licitacoesApi, propostasApi, crmApi } from '@/services/api';
+import api, { licitacoesApi, propostasApi, crmApi } from '@/services/api';
 import { useCompany } from '@/contexts/CompanyContext';
 import { buildOfficialPncpPortalUrl } from '@/utils/pncp';
 import { InfoTooltip } from '@/components/common/InfoTooltip';
@@ -336,6 +336,44 @@ export const CriarPropostaPage: React.FC = () => {
       }
 
       if (!active) return;
+            if (initialEditalId && !registros.some((r) => r.id === initialEditalId || r.numeroControlePNCP === initialEditalId)) {
+        try {
+          const nRes = await api.get(`/notices/${encodeURIComponent(initialEditalId)}`);
+          const n = nRes.data?.data || nRes.data;
+          if (n && n.id) {
+            const itensN: SavedEditalItem[] = Array.isArray(n.items)
+              ? n.items.map((it: any, idx: number) => {
+                  const est = Number(it.unitValue ?? it.valorUnitarioEstimado ?? 0);
+                  const custoDir = est > 0 ? Number((est * 0.65).toFixed(2)) : 0;
+                  return {
+                    id: it.id,
+                    numeroItem: Number(it.itemNumber ?? it.numeroItem ?? idx + 1),
+                    descricao: String(it.description || it.descricao || `Item ${idx + 1}`),
+                    unidadeMedida: String(it.unit || it.unidade || 'UN'),
+                    quantidade: Number(it.quantity ?? it.quantidade ?? 1),
+                    custoDiretoUnitario: custoDir,
+                    valorUnitarioEstimado: est,
+                    valorUnitarioProposto: est > 0 ? Number((est * 0.95).toFixed(2)) : 0,
+                    marcaModelo: '',
+                  };
+                })
+              : [];
+            registros.unshift({
+              id: n.id,
+              numeroControlePNCP: n.numeroControlePncp || n.externalId || n.id,
+              numeroEdital: n.noticeNumber || n.numeroEdital || n.numeroControlePncp || 'Edital Oficial',
+              orgao: n.buyerName || n.agency || n.orgao || 'Órgão Licitante',
+              cnpjOrgao: n.agencyCnpj,
+              objeto: n.object || n.objeto || 'Objeto conforme Termo de Referência',
+              valorEstimado: n.estimatedValue ? Number(n.estimatedValue) : undefined,
+              modalidade: n.modality || 'Pregão Eletrônico',
+              itens: itensN,
+            } as any);
+          }
+        } catch {
+          // segue sem bloquear
+        }
+      }
       setEditaisSalvos(registros);
       setLoadingSalvos(false);
 

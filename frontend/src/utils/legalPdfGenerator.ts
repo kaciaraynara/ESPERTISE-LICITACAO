@@ -75,7 +75,7 @@ function formatarCorpoJuridicoHtml(texto: string): string {
 
 export function construirHtmlPecaJuridicaPdf(dados: DadosPecaJuridicaPdf): string {
   const empresa = dados.empresaNome || 'Empresa Licitante Proponente';
-  const cnpj = dados.empresaCnpj || 'Conforme cadastro oficial';
+  const rawCnpj = String(dados.empresaCnpj || '').replace(/\D/g, ''); const cnpj = rawCnpj.length === 14 ? rawCnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : (dados.empresaCnpj || 'Conforme cadastro oficial');
   const endereco = dados.empresaEndereco || 'Sede Administrativa da Empresa';
   const representante = dados.representanteLegal || 'Representante Legal Constituído';
   const orgao = dados.orgao || 'Administração Pública Licitante';
@@ -179,12 +179,12 @@ export function construirHtmlPecaJuridicaPdf(dados: DadosPecaJuridicaPdf): strin
   </div>
 
   <div class="assinatura-box">
-    <p style="margin-bottom:24px;">Emitido em ${escapeHtml(dataExtenso)}.</p>
+    <p style="margin-bottom:18px;">Emitido em ${escapeHtml(dataExtenso)}.</p>
     <div class="linha-assinatura"></div>
     <strong>${escapeHtml(empresa)}</strong><br/>
     <span>CNPJ: ${escapeHtml(cnpj)}</span><br/>
     <span style="font-size:8.5pt;color:#334155;">${escapeHtml(representante)} — Assinatura Digital ICP-Brasil / Gov.br</span>
-  </div>
+  </div>}
 </body>
 </html>`;
 }

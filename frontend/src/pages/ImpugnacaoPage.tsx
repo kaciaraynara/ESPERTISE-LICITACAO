@@ -28,7 +28,9 @@ function limparSaudacaoIa(texto: string): string {
   const semSaudacao = texto
     .replace(/^(?:Ol[aá]|Oi|Prezado|Caro)[^\n]*(?:alegria|preparei|peti[çc][aã]o|impugna[çc][aã]o|abaixo|pronta)[^\n]*\n+/i, '')
     .trimStart();
+  const hojeAssinatura = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
   return semSaudacao
+    .replace(/,\s*\d{1,2}\s+de\s+[a-zç]+\s+de\s+20\d{2}\./gi, `, ${hojeAssinatura}.`)
     .replace(/\s*;\s*([b-f]\)\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/g, ';\n\n$1')
     .replace(/\s*•\s+/g, '\n- ')
     .replace(/(^|\n)(Localiza[çc][aã]o no Edital|Cl[áa]usula(?:\s*\/\s*Subitem)?|Trecho Literal|Fundamenta[çc][aã]o Jur[íi]dica|Raz[õo]es da Impugna[çc][aã]o|Raz[õo]es Jur[íi]dicas(?: de Direito Administrativo)?|Base Legal|Requerimento Espec[íi]fico|Por que [ée] irregular):/gm, '$1**$2:**')
@@ -352,6 +354,7 @@ Estrutura Obrigatória:
     exportarPecaJuridicaPdf({
       tipoPeca: tipoPeca === 'ESCLARECIMENTO' ? 'PEDIDO DE ESCLARECIMENTO AO EDITAL' : 'IMPUGNAÇÃO AO EDITAL',
       orgao: editalSelecionado?.orgao || 'Órgão Público Licitante',
+      modalidade: editalSelecionado?.modalidade || 'Licitação Eletrônica',
       numeroEdital: editalSelecionado?.numeroEdital || editalSelecionado?.numeroControlePNCP || 'Edital Oficial',
       objeto: editalSelecionado?.objeto || 'Conforme instrumento convocatório',
       empresaNome: selectedCompany?.razaoSocial || 'Empresa Licitante',
