@@ -66,7 +66,7 @@ export const PrecificacaoPage: React.FC = () => {
       setRefMercado(r.data?.data || null);
     } catch { toast.error('Falha ao consultar referências CATMAT/CATSER e PNCP.'); } finally { setBuscandoRef(false); }
   };
-  const noticeId = searchParams.get('noticeId') || searchParams.get('editalId') || searchParams.get('licitacaoId') || searchParams.get('id') || '';
+  const noticeId = searchParams.get('noticeId') || searchParams.get('edital') || searchParams.get('editalId') || searchParams.get('licitacaoId') || searchParams.get('id') || '';
 
   const { data: editalData } = useQuery({
     queryKey: ['precificacao-edital', noticeId],

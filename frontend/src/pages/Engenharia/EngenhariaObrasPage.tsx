@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Calculator, Download, Upload, Plus, Trash2, AlertTriangle, CheckCircle2, ShieldAlert, Building2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useCompany } from '@/contexts/CompanyContext';
@@ -19,6 +20,9 @@ interface ItemPlanilha {
 
 export const EngenhariaObrasPage: React.FC = () => {
   const { selectedCompany } = useCompany();
+  const [searchParams] = useSearchParams();
+  const editalUrlId = searchParams.get('edital') || searchParams.get('editalId') || searchParams.get('noticeId') || '';
+  const [dadosEditalRef, setDadosEditalRef] = useState<{ orgao: string; numeroEdital: string; objeto: string }>({ orgao: '', numeroEdital: '', objeto: '' });
   const [nomeObra, setNomeObra] = useState('Orçamento de Obra / Serviço de Engenharia');
   const [tipoLicitacao, setTipoLicitacao] = useState<'PUBLICA_14133' | 'PRIVADA'>('PUBLICA_14133');
   const [regimeTributario, setRegimeTributario] = useState<'SIMPLES_NACIONAL' | 'LUCRO_PRESUMIDO' | 'LUCRO_REAL'>('LUCRO_PRESUMIDO');
@@ -105,6 +109,47 @@ export const EngenhariaObrasPage: React.FC = () => {
   const [medicoes, setMedicoes] = useState<any[]>([{ numero: 1, dataMedicao: '2026-11-30', valorMedidoBruto: 0, observacao: 'Medição 01' }]);
   const [aditivos, setAditivos] = useState<any[]>([]);
   const [resultadoPosObra, setResultadoPosObra] = useState<any>(null);
+  const [modoArredondamento, setModoArredondamento] = useState<'ROUND' | 'TRUNC'>('ROUND');
+  const [postosMo, setPostosMo] = useState<any[]>([
+    { cargo: 'Servente / Ajudante de Obra', cbo: '7170-20', quantidadeFuncionarios: 4, escala: '44h semanais', salarioBase: 1650, adicionalPericulosidadePct: 0, adicionalInsalubridadePct: 20, valeTransporteDia: 10, valeAlimentacaoDia: 26, uniformesEpisMes: 75, materiaisEquipamentosMes: 120 },
+  ]);
+  const [resultadoMo, setResultadoMo] = useState<any>(null);
+
+  useEffect(() => {
+    if (!editalUrlId) return;
+    let cancel = false;
+    api.get(`/notices/${encodeURIComponent(editalUrlId)}`)
+      .then((resp) => {
+        if (cancel) return;
+        const n = resp.data?.data || resp.data;
+        if (!n) return;
+        const orgao = n.orgao || n.agencyName || 'Órgão Licitante';
+        const num = n.numeroEdital || n.noticeNumber || '';
+        setDadosEditalRef({ orgao, numeroEdital: num, objeto: n.objeto || n.object || '' });
+        if (num || orgao) setNomeObra(`${num ? `Edital ${num} — ` : ''}${orgao}`);
+        const valEst = Number(n.valorEstimado ?? n.estimatedValue ?? 0);
+        if (valEst > 0) setValorOrcadoOrgao(String(valEst));
+        const itensTr = Array.isArray(n.items) ? n.items : [];
+        if (itensTr.length > 0) {
+          const mapeados = itensTr.slice(0, 120).map((it: any, idx: number) => ({
+            item: String(it.itemNumber || it.numeroItem || idx + 1),
+            codigo: String(it.codigo || it.catmatCatser || 'TR'),
+            fonte: 'PROPRIO' as const,
+            descricao: String(it.description || it.descricao || 'Item do Termo de Referência'),
+            unidade: String(it.unit || it.unidade || 'un'),
+            quantidade: Number(it.quantity ?? it.quantidade ?? 1) || 1,
+            custoUnitario: Number(it.unitValue ?? it.valorUnitarioEstimado ?? 0) || 0,
+            tipoItem: /equipamento|gerador|elevador|transformador|chiller|ar condicionado/i.test(String(it.description || it.descricao || ''))
+              ? ('FORNECIMENTO_EQUIPAMENTO' as const)
+              : ('SERVICO_OBRA' as const),
+          })).filter((x: any) => x.custoUnitario > 0);
+          if (mapeados.length > 0) setItens(mapeados);
+        }
+        toast.success('Dados do Termo de Referência importados automaticamente!');
+      })
+      .catch(() => {});
+    return () => { cancel = true; };
+  }, [editalUrlId]);
 
   const adicionarItem = () => {
     setItens((prev) => [
@@ -230,6 +275,56 @@ export const EngenhariaObrasPage: React.FC = () => {
       toast.success('Boletins de medição, saldo de aditivos e reajuste atualizados!');
     } catch {
       toast.error('Erro ao calcular medições e aditivos.');
+    }
+  };
+
+  const montarPayloadMo = () => ({
+    segmento: 'ENGENHARIA_OBRAS',
+    modoArredondamento,
+    orgao: dadosEditalRef.orgao || nomeObra,
+    numeroEdital: dadosEditalRef.numeroEdital || 'Edital Oficial',
+    objeto: dadosEditalRef.objeto || nomeObra,
+    empresaNome: selectedCompany?.razaoSocial || 'Empresa Licitante',
+    empresaCnpj: selectedCompany?.cnpj || '',
+    valorMaximoEdital: Number(valorOrcadoOrgao) || resultado?.precoTotalComBdi || 0,
+    prazoMeses,
+    postos: postosMo,
+    citl: {
+      administracaoCentralPct: bdiObra.administracaoCentral,
+      lucroDesejadoPct: bdiObra.lucro,
+      lucroMinimoPct: 3,
+      issPct: bdiObra.iss,
+      pisPct: bdiObra.pis,
+      cofinsPct: bdiObra.cofins,
+      cprbPct: bdiObra.cprb,
+      desonerado: bdiObra.desonerado,
+    },
+  });
+
+  const simularPlanilhaMo = async () => {
+    try {
+      const resp = await api.post('/engenharia/planilha-completa/simular', montarPayloadMo());
+      setResultadoMo(resp.data?.data || null);
+      toast.success('Composição completa (Módulos 1–6) e estratégia de lances calculadas!');
+    } catch {
+      toast.error('Erro ao calcular composição de mão de obra.');
+    }
+  };
+
+  const baixarPlanilhaMoXlsx = async () => {
+    try {
+      const resp = await api.post('/engenharia/planilha-completa/exportar-xlsx', montarPayloadMo(), { responseType: 'blob' });
+      const url = window.URL.createObjectURL(new Blob([resp.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'Planilha_Completa_Modulos_1a6.xlsx';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Planilha Completa (.xlsx) exportada!');
+    } catch {
+      toast.error('Não foi possível exportar a planilha completa.');
     }
   };
 
@@ -730,6 +825,65 @@ export const EngenhariaObrasPage: React.FC = () => {
             {resultadoPosObra.alertasPosObra.map((al: string, i: number) => (
               <div key={i} className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">• {al}</div>
             ))}
+          </div>
+        )}
+      </section>
+
+      {/* SEÇÃO 6: PLANILHA COMPLETA POR Nº DE FUNCIONÁRIOS (MÓDULOS 1 A 6) & 3 DESCONTOS */}
+      <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">6. Planilha Completa por Nº de Funcionários (Módulos 1 a 6) & Estratégia de Lances</h2>
+            <p className="text-xs text-slate-500">Calcula Remuneração, Férias/13º, Encargos (INSS/RAT/Sistema S/FGTS), VT/VA, Rescisão, Ausentes, Insumos e sugere Lance Abertura, Alvo e Limite.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select value={modoArredondamento} onChange={(e) => setModoArredondamento(e.target.value as any)} className="rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold">
+              <option value="ROUND">Arredondamento TCU (ROUND 2)</option>
+              <option value="TRUNC">Truncamento Edital (TRUNC 2)</option>
+            </select>
+            <button onClick={simularPlanilhaMo} className="px-4 py-2 rounded-xl bg-orange-600 text-white text-xs font-bold hover:bg-orange-700">
+              Calcular Módulos 1–6
+            </button>
+            <button onClick={baixarPlanilhaMoXlsx} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">
+              Baixar Excel Módulos 1–6
+            </button>
+          </div>
+        </div>
+
+        <div className="border border-slate-200 rounded-xl p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-800">Cargos e Quantidade de Funcionários</span>
+            <button onClick={() => setPostosMo((p) => [...p, { cargo: '', cbo: '', quantidadeFuncionarios: 1, escala: '44h semanais', salarioBase: 1650, adicionalPericulosidadePct: 0, adicionalInsalubridadePct: 0, valeTransporteDia: 10, valeAlimentacaoDia: 26, uniformesEpisMes: 60, materiaisEquipamentosMes: 0 }])} className="text-xs font-semibold text-orange-600">+ Adicionar Cargo</button>
+          </div>
+          {postosMo.map((p, i) => (
+            <div key={i} className="grid grid-cols-2 md:grid-cols-6 gap-2 text-xs">
+              <input placeholder="Cargo / Posto" value={p.cargo} onChange={(e) => setPostosMo((prev) => prev.map((x, idx) => idx === i ? { ...x, cargo: e.target.value } : x))} className="md:col-span-2 rounded-lg border border-slate-300 px-2 py-1.5" />
+              <input type="number" title="Qtd. Funcionários" placeholder="Qtd. Func." value={p.quantidadeFuncionarios} onChange={(e) => setPostosMo((prev) => prev.map((x, idx) => idx === i ? { ...x, quantidadeFuncionarios: Number(e.target.value) } : x))} className="rounded-lg border border-slate-300 px-2 py-1.5" />
+              <input type="number" title="Salário-Base (R$)" placeholder="Salário (R$)" value={p.salarioBase} onChange={(e) => setPostosMo((prev) => prev.map((x, idx) => idx === i ? { ...x, salarioBase: Number(e.target.value) } : x))} className="rounded-lg border border-slate-300 px-2 py-1.5" />
+              <input type="number" title="Vale-Alimentação/dia (R$)" placeholder="VA/dia" value={p.valeAlimentacaoDia} onChange={(e) => setPostosMo((prev) => prev.map((x, idx) => idx === i ? { ...x, valeAlimentacaoDia: Number(e.target.value) } : x))} className="rounded-lg border border-slate-300 px-2 py-1.5" />
+              <input type="number" title="Uniformes/EPIs/mês (R$)" placeholder="EPI/mês" value={p.uniformesEpisMes} onChange={(e) => setPostosMo((prev) => prev.map((x, idx) => idx === i ? { ...x, uniformesEpisMes: Number(e.target.value) } : x))} className="rounded-lg border border-slate-300 px-2 py-1.5" />
+            </div>
+          ))}
+        </div>
+
+        {resultadoMo && (
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs pt-1">
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="text-slate-500">Equipe ({resultadoMo.totalFuncionarios} func.) / Mês</div>
+              <div className="text-base font-bold text-slate-900 mt-0.5">{fmt(resultadoMo.precoMensalTotal)}</div>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="text-slate-500">Lance Abertura ({resultadoMo.estrategiaLances.descontoAberturaPct}%)</div>
+              <div className="text-base font-bold text-slate-900 mt-0.5">{fmt(resultadoMo.estrategiaLances.valorAbertura)}</div>
+            </div>
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+              <div className="text-emerald-700">Lance Alvo ({resultadoMo.estrategiaLances.descontoAlvoPct}%)</div>
+              <div className="text-base font-bold text-emerald-900 mt-0.5">{fmt(resultadoMo.estrategiaLances.valorAlvo)}</div>
+            </div>
+            <div className="p-3 rounded-xl bg-orange-50 border border-orange-200">
+              <div className="text-orange-700">Piso Limite ({resultadoMo.estrategiaLances.descontoLimitePct}%)</div>
+              <div className="text-base font-bold text-orange-900 mt-0.5">{fmt(resultadoMo.estrategiaLances.valorLimiteWalkAway)}</div>
+            </div>
           </div>
         )}
       </section>

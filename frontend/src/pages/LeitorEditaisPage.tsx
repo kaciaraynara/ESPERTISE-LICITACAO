@@ -615,7 +615,7 @@ export const LeitorEditaisPage: React.FC = () => {
             </button>
 
             <Link
-              to={selectedEditalId ? `/fornecedor/precificacao?edital=${encodeURIComponent(selectedEditalId)}` : '#'}
+              to={selectedEditalId ? `${/(?:^|\D)(41|42|43|71)\d{2}|(engenharia|constru|obra|alvenaria|arquitetura|paviment)/i.test(String(selectedCompany?.cnaePrincipal || '')) ? '/fornecedor/engenharia-obras' : '/fornecedor/precificacao'}?edital=${encodeURIComponent(selectedEditalId)}` : '#'}
               onClick={(e) => {
                 if (!selectedEditalId) e.preventDefault();
               }}
