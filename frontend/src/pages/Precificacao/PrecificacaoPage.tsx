@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { AlertCircle, Calculator, Zap, Percent, Loader2, FileText } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+import { PlanilhaCompletaUniversalCard } from '@/components/PlanilhaCompletaUniversalCard';
 import { precificacaoApi, licitacoesApi, propostasApi, catalogoApi } from '@services/api';
 import { useCompany } from '@/contexts/CompanyContext';
 
@@ -745,6 +746,17 @@ export const PrecificacaoPage: React.FC = () => {
           )}
 
         </div>
+
+        <PlanilhaCompletaUniversalCard
+          segmento="SERVICOS_MAO_DE_OBRA"
+          orgao={String((editalData as any)?.buyerName || (editalData as any)?.orgao || 'Órgão Licitante')}
+          numeroEdital={String((editalData as any)?.noticeNumber || (editalData as any)?.numeroEdital || 'Edital Oficial')}
+          objeto={String((editalData as any)?.object || (editalData as any)?.objeto || 'Objeto conforme Termo de Referência')}
+          empresaNome={selectedCompany?.razaoSocial || 'Empresa Licitante'}
+          empresaCnpj={selectedCompany?.cnpj || ''}
+          valorMaximoEdital={Number(valorMaximoEdital) || Number((editalData as any)?.estimatedValue || 0)}
+          regimeTributario={(selectedCompany as any)?.regimeTributario}
+        />
 
       </div>
 
