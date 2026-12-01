@@ -612,7 +612,8 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
       // 22. Direcionamento de marca/modelo especifico sem clausula "ou equivalente" (Art. 41, I e Sumula 270 TCU)
       if (
         !found.has('vicio-direcionamento-marca') &&
-        /(?:\bmodelo\s+[A-Z0-9][A-Za-z0-9-]{2,}|controlador\s+digital\s+[A-Z]{1,4}-?\d{2,4}|refer[eê]ncia\s+[A-Z]{2,}-?\d{2,})/i.test(para) &&
+        /(?:\bmodelo\s+(?=[A-Za-z0-9-]*\d)[A-Z0-9][A-Za-z0-9-]{2,}|controlador\s+digital\s+[A-Z]{1,4}-?\d{2,4}|refer[eê]ncia\s+[A-Z]{2,}-?\d{2,})/i.test(para) &&
+        !/\bmodelo\s+(?:constante|anexo|de\s+|da\s+|do\s+|proposta|declara[çc][ãa]o|planilha|padr[ãa]o|edital|contrato|termo)/i.test(para) &&
         !/(?:ou\s+equivalente|ou\s+similar|equivalente\s+ou\s+superior|de\s+qualidade\s+equivalente|apenas\s+como\s+refer[eê]ncia)/i.test(para)
       ) {
         registerOnce({

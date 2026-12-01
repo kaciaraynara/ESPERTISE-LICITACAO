@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isValidCnpj, sanitizeCnpj } from '@/utils/cnpj';
+import api from '@/services/api';
 
 export interface BrasilApiCnpjRawResponse {
   cnpj?: string;
@@ -156,20 +157,12 @@ export function useBrasilApiCnpj(
     setError(null);
 
     try {
-      const response = await fetch(
-        `https://brasilapi.com.br/api/cnpj/v1/${encodeURIComponent(sanitized)}`,
-        {
-          method: 'GET',
-          headers: { Accept: 'application/json' },
-          signal: controller.signal,
-        },
+      const response = await api.get(
+        `/empresas/consulta-cnpj/${encodeURIComponent(sanitized)}`,
+        { signal: controller.signal },
       );
 
-      if (!response.ok) {
-        throw new Error(`HTTP_${response.status}`);
-      }
-
-      const rawData = (await response.json()) as BrasilApiCnpjRawResponse;
+      const rawData = (response.data?.data ?? response.data) as BrasilApiCnpjRawResponse;
       if (!rawData || typeof rawData !== 'object') {
         throw new Error('INVALID_PAYLOAD');
       }

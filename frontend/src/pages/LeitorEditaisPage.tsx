@@ -1323,7 +1323,13 @@ export const LeitorEditaisPage: React.FC = () => {
                               selectedEditalData?.closingAt ||
                               crono?.aberturaSessaoPublica ||
                               selectedEditalData?.openingAt;
-                            if (!aber) return 'Não informada no registro'; const mIso = String(aber).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/); if (mIso && !/[+-]\d{2}:?\d{2}$/.test(String(aber))) return `//, :`; const dAber = parseDataBrOuIso(aber); return dAber ? dAber.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : String(aber);
+                            if (!aber) return 'Não informada no registro';
+                            const mIso = String(aber).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+                            if (mIso && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(String(aber))) {
+                              return `${mIso[3]}/${mIso[2]}/${mIso[1]}, ${mIso[4]}:${mIso[5]}`;
+                            }
+                            const dAber = parseDataBrOuIso(aber);
+                            return dAber ? dAber.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : String(aber);
                           })()}
                         </p>
                         <span className="text-xs text-slate-500 block">Horário oficial de Brasília</span>
@@ -1364,8 +1370,13 @@ export const LeitorEditaisPage: React.FC = () => {
                         <p className="text-sm font-bold text-[#0B192C]">
                           {(() => {
                             const enc = selectedEditalData?.closingAt || fichaSpecs?.prazosECondicoes?.aberturaSessao || selectedEditalData?.openingAt;
+                            if (!enc) return 'Não informada no registro';
+                            const mEnc = String(enc).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+                            if (mEnc && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(String(enc))) {
+                              return `${mEnc[3]}/${mEnc[2]}/${mEnc[1]}, ${mEnc[4]}:${mEnc[5]}`;
+                            }
                             const dEnc = parseDataBrOuIso(enc);
-                            return dEnc ? formatPncpDateBR(dEnc.toISOString(), true) : (enc || 'Não informada no registro');
+                            return dEnc ? formatPncpDateBR(dEnc.toISOString(), true) : String(enc);
                           })()}
                         </p>
                         <span className="text-xs text-slate-500 block">Recebimento de propostas</span>

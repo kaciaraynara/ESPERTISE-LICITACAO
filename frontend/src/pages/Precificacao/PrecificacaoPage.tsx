@@ -39,6 +39,20 @@ export const PrecificacaoPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { selectedCompany } = useCompany();
+
+  useEffect(() => {
+    const reg = String((selectedCompany as any)?.regimeTributario || '').toUpperCase();
+    if (!reg) return;
+    const aliquota =
+      reg.includes('PRESUMIDO') ? 13.33
+      : reg.includes('REAL') ? 18
+      : reg.includes('MEI') ? 6
+      : reg.includes('SIMPLES') ? 8.5
+      : null;
+    if (aliquota !== null) {
+      setCustos((prev) => ({ ...prev, impostosPercentual: aliquota }));
+    }
+  }, [selectedCompany?.id, (selectedCompany as any)?.regimeTributario]);
   const [gerandoProposta, setGerandoProposta] = useState(false);
   const [termoRef, setTermoRef] = useState(() => searchParams.get('refNome') || '');
   const [codigoRef, setCodigoRef] = useState(() => searchParams.get('refCodigo') || '');

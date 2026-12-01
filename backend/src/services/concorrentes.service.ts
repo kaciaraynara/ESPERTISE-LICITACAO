@@ -290,7 +290,7 @@ export function buildEstatisticas(contratos: ContratoConcorrente[]): Estatistica
   const porModalidade: Record<string, number> = {};
 
   for (const contrato of contratos) {
-    const orgao = contrato.orgao || 'Órgão não informado';
+    const orgRaw = String(contrato.orgao || '').trim(); const orgao = orgRaw ? (/Ã[\u0080-\u00BF]/.test(orgRaw) ? Buffer.from(orgRaw, 'latin1').toString('utf8') : orgRaw) : 'Órgão não informado';
     const current = orgaos.get(orgao) ?? { total: 0, valorTotal: 0 };
     orgaos.set(orgao, {
       total: current.total + 1,

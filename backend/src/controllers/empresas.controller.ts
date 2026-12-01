@@ -57,4 +57,62 @@ export class EmpresasController {
 
     return res.json({ success: true, data: empresa });
   }
+
+  async consultarCnpjPublico(req: any, res: any): Promise<void> {
+    const cnpj = String(req.params.cnpj || '').replace(/\D/g, '');
+    if (cnpj.length !== 14) {
+      res.status(400).json({ success: false, message: 'CNPJ inválido.' });
+      return;
+    }
+
+    try {
+      const resp = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`, {
+        headers: { Accept: 'application/json', 'User-Agent': 'ExpertiseLicitatoria/1.0' },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        res.json({ success: true, data });
+        return;
+      }
+    } catch {
+      // fallback abaixo
+    }
+
+    try {
+      const resp2 = await fetch(`https://publica.cnpj.ws/cnpj/${cnpj}`, {
+        headers: { Accept: 'application/json', 'User-Agent': 'ExpertiseLicitatoria/1.0' },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (resp2.ok) {
+        const raw: any = await resp2.json();
+        const est = raw?.estabelecimento || {};
+        const data = {
+          cnpj,
+          razao_social: raw?.razao_social || '',
+          nome_fantasia: est?.nome_fantasia || raw?.razao_social || '',
+          cep: est?.cep || '',
+          descricao_tipo_de_logradouro: est?.tipo_logradouro || '',
+          logradouro: est?.logradouro || '',
+          numero: est?.numero || '',
+          bairro: est?.bairro || '',
+          municipio: est?.cidade?.nome || '',
+          uf: est?.estado?.sigla || '',
+          cnae_fiscal: est?.atividade_principal?.id || '',
+          cnae_fiscal_descricao: est?.atividade_principal?.descricao || '',
+          descricao_situacao_cadastral: est?.situacao_cadastral || 'ATIVA',
+          porte: raw?.porte?.descricao || '',
+        };
+        res.json({ success: true, data });
+        return;
+      }
+    } catch {
+      // falha controlada
+    }
+
+    res.status(502).json({
+      success: false,
+      message: 'Não foi possível consultar os dados do CNPJ nos serviços públicos no momento.',
+    });
+  }
 }
