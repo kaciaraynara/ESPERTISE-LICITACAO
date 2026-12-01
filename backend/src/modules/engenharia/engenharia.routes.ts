@@ -5,6 +5,7 @@ import { importarPlanilhaEngenhariaXlsx } from './engenharia-import.service';
 import { gerarCronogramaFisicoFinanceiro } from './engenharia-cronograma.service';
 import { validarAcervoTecnico } from './engenharia-acervo.service';
 import { calcularPosObraEngenharia } from './engenharia-medicao.service';
+import { simularPlanilhaUniversal, gerarPlanilhaUniversalXlsx } from './planilha-completa.service';
 
 const router = Router();
 
@@ -129,6 +130,26 @@ router.post('/medicao-aditivos', (req: Request, res: Response) => {
     return res.json({ success: true, data: resultado });
   } catch (err: any) {
     return res.status(400).json({ success: false, message: err?.message || 'Erro ao calcular medições e aditivos.' });
+  }
+});
+
+router.post('/planilha-completa/simular', (req: Request, res: Response) => {
+  try {
+    const resultado = simularPlanilhaUniversal(req.body);
+    return res.json({ success: true, data: resultado });
+  } catch (err: any) {
+    return res.status(400).json({ success: false, message: err?.message || 'Erro ao simular planilha completa.' });
+  }
+});
+
+router.post('/planilha-completa/exportar-xlsx', async (req: Request, res: Response) => {
+  try {
+    const buffer = await gerarPlanilhaUniversalXlsx(req.body);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename="Planilha_Completa_Licitacao.xlsx"');
+    return res.send(buffer);
+  } catch (err: any) {
+    return res.status(400).json({ success: false, message: err?.message || 'Erro ao exportar planilha completa.' });
   }
 });
 

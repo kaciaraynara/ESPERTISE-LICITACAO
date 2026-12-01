@@ -4,6 +4,7 @@ import { importarPlanilhaEngenhariaXlsx } from './engenharia-import.service';
 import { gerarCronogramaFisicoFinanceiro } from './engenharia-cronograma.service';
 import { validarAcervoTecnico } from './engenharia-acervo.service';
 import { calcularPosObraEngenharia } from './engenharia-medicao.service';
+import { simularPlanilhaUniversal, gerarPlanilhaUniversalXlsx } from './planilha-completa.service';
 
 describe('Módulo Engenharia & Obras - Casos Ouro TCU / Lei 14.133', () => {
   test('calcula BDI oficial TCU (Acórdão 2622/2013) dentro da faixa de Edifícios', () => {
@@ -166,5 +167,48 @@ describe('Módulo Engenharia & Obras - Casos Ouro TCU / Lei 14.133', () => {
     expect(pos.saldoContratualRestante).toBe(810000);
     expect(pos.direitoReajusteAnual).toBe(true);
     expect(pos.valorReajusteEstimadoSobreSaldo).toBe(40500);
+  });
+
+  test('simula planilha completa (Módulos 1-6) por nº de funcionários, estratégia 3 descontos e gera .xlsx', async () => {
+    const input = {
+      segmento: 'SERVICOS_MAO_DE_OBRA' as const,
+      modoArredondamento: 'TRUNC' as const,
+      orgao: 'Prefeitura Teste',
+      numeroEdital: 'PE 10/2026',
+      objeto: 'Serviços contínuos de limpeza e conservação predial',
+      empresaNome: 'ServClean Ltda',
+      empresaCnpj: '12.345.678/0001-90',
+      valorMaximoEdital: 650000,
+      prazoMeses: 12,
+      postos: [
+        {
+          cargo: 'Servente de Limpeza',
+          cbo: '5143-20',
+          quantidadeFuncionarios: 8,
+          escala: '44h semanais',
+          salarioBase: 1650,
+          adicionalInsalubridadePct: 20,
+          valeTransporteDia: 10,
+          valeAlimentacaoDia: 26,
+          uniformesEpisMes: 65,
+          materiaisEquipamentosMes: 180,
+        },
+      ],
+      citl: {
+        administracaoCentralPct: 4.5,
+        lucroDesejadoPct: 6.0,
+        lucroMinimoPct: 3.0,
+        issPct: 5.0,
+        pisPct: 0.65,
+        cofinsPct: 3.0,
+        desonerado: false,
+      },
+    };
+    const sim = simularPlanilhaUniversal(input);
+    expect(sim.totalFuncionarios).toBe(8);
+    expect(sim.postosCalculados[0].modulo1Remuneracao).toBeGreaterThan(1900);
+    expect(sim.estrategiaLances.valorLimiteWalkAway).toBeLessThan(650000);
+    const xlsx = await gerarPlanilhaUniversalXlsx(input);
+    expect(xlsx.subarray(0, 2).toString('utf8')).toBe('PK');
   });
 });
