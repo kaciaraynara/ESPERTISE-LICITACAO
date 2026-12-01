@@ -11,11 +11,11 @@ function formatarCnpjMask(cnpj?: string): string {
 function traduzirZonaRisco(zona: string): string {
   switch (zona) {
     case 'FAIXA_SEGURA':
-      return 'Faixa Segura (>= 85% do Orçamento — Sem Garantia Adicional)';
+      return 'Faixa Segura — Sem Garantia Adicional';
     case 'GARANTIA_ADICIONAL_85':
-      return 'Atenção: Entre 75% e 84,99% — Exige Garantia Adicional (Art. 59, § 5º)';
+      return 'Atenção: Entre 75% e 84,99% — Exige Garantia Adicional';
     case 'INEXEQUIBILIDADE_PRESUMIDA_75':
-      return 'Crítico: Abaixo de 75% — Risco de Inexequibilidade + Garantia Adicional (Art. 59, §§ 4º e 5º)';
+      return 'Crítico: Abaixo de 75% — Risco de Inexequibilidade e Garantia Adicional';
     default:
       return 'Obra Privada — Avaliar Capital de Giro e Retenção Contratual';
   }
@@ -56,11 +56,11 @@ export async function gerarPlanilhaEngenhariaXlsx(
   const headerFont: Partial<ExcelJS.Font> = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
 
   // === ABA 1: COMPOSIÇÃO DE BDI (TCU) ===
-  const wsBdi = wb.addWorksheet('Composição de BDI (TCU)');
+  const wsBdi = wb.addWorksheet('Composição de BDI');
   wsBdi.columns = [{ width: 44 }, { width: 20 }, { width: 22 }];
-  adicionarCabecalhoInstitucional(wsBdi, input, 'COMPOSIÇÃO ANALÍTICA DE BDI (ACÓRDÃO Nº 2622/2013 - TCU)', 'C');
+  adicionarCabecalhoInstitucional(wsBdi, input, 'COMPOSIÇÃO ANALÍTICA DE BDI', 'C');
 
-  const hdrBdi = wsBdi.addRow(['Componente (Acórdão 2622/2013-TCU)', 'BDI Obra (%)', 'BDI Diferenciado (%)']);
+  const hdrBdi = wsBdi.addRow(['Componente do BDI', 'BDI Obra %', 'BDI Diferenciado %']);
   hdrBdi.eachCell((c) => { c.fill = headerFill; c.font = headerFont; });
 
   const bdiDif = input.bdiDiferenciado || {
@@ -79,15 +79,15 @@ export async function gerarPlanilhaEngenhariaXlsx(
 
   // Linhas 7 a 15
   const bdiRows = [
-    ['Administração Central (AC)', input.bdiObra.administracaoCentral / 100, bdiDif.administracaoCentral / 100],
-    ['Seguro e Garantia (S+G)', input.bdiObra.seguroGarantia / 100, bdiDif.seguroGarantia / 100],
-    ['Risco (R)', input.bdiObra.risco / 100, bdiDif.risco / 100],
-    ['Despesas Financeiras (DF)', input.bdiObra.despesasFinanceiras / 100, bdiDif.despesasFinanceiras / 100],
-    ['Lucro (L)', input.bdiObra.lucro / 100, bdiDif.lucro / 100],
+    ['Administração Central', input.bdiObra.administracaoCentral / 100, bdiDif.administracaoCentral / 100],
+    ['Seguro e Garantia', input.bdiObra.seguroGarantia / 100, bdiDif.seguroGarantia / 100],
+    ['Risco', input.bdiObra.risco / 100, bdiDif.risco / 100],
+    ['Despesas Financeiras', input.bdiObra.despesasFinanceiras / 100, bdiDif.despesasFinanceiras / 100],
+    ['Lucro', input.bdiObra.lucro / 100, bdiDif.lucro / 100],
     ['ISS', input.bdiObra.iss / 100, bdiDif.iss / 100],
     ['PIS', input.bdiObra.pis / 100, bdiDif.pis / 100],
     ['COFINS', input.bdiObra.cofins / 100, bdiDif.cofins / 100],
-    ['CPRB (Desoneração)', (input.bdiObra.desonerado ? (input.bdiObra.cprb ?? 4.5) : 0) / 100, (bdiDif.desonerado ? (bdiDif.cprb ?? 4.5) : 0) / 100],
+    ['CPRB Desoneração', (input.bdiObra.desonerado ? (input.bdiObra.cprb ?? 4.5) : 0) / 100, (bdiDif.desonerado ? (bdiDif.cprb ?? 4.5) : 0) / 100],
   ];
   bdiRows.forEach((r) => {
     const row = wsBdi.addRow(r);
@@ -96,14 +96,14 @@ export async function gerarPlanilhaEngenhariaXlsx(
   });
 
   // Linha 16: Total Tributos
-  const totalTributosRow = wsBdi.addRow(['Total Tributos (T)', { formula: 'SUM(B12:B15)' }, { formula: 'SUM(C12:C15)' }]);
+  const totalTributosRow = wsBdi.addRow(['Total Tributos', { formula: 'SUM(B12:B15)' }, { formula: 'SUM(C12:C15)' }]);
   totalTributosRow.font = { bold: true };
   totalTributosRow.getCell(2).numFmt = '0.00%';
   totalTributosRow.getCell(3).numFmt = '0.00%';
 
   // Linha 17: BDI Final
   const bdiFinalRow = wsBdi.addRow([
-    'BDI FINAL CALCULADO (Fórmula TCU)',
+    'BDI FINAL CALCULADO',
     { formula: 'ROUND((((1+B7+B8+B9)*(1+B10)*(1+B11))/(1-B16))-1,4)' },
     { formula: 'ROUND((((1+C7+C8+C9)*(1+C10)*(1+C11))/(1-C16))-1,4)' },
   ]);
@@ -113,7 +113,7 @@ export async function gerarPlanilhaEngenhariaXlsx(
 
   // Linha 18: Desconto Global
   const descPct = input.percentualDesconto && input.percentualDesconto > 0 ? input.percentualDesconto / 100 : 0;
-  const descRow = wsBdi.addRow(['Desconto Global Aplicado na Proposta (%)', descPct, descPct]);
+  const descRow = wsBdi.addRow(['Desconto Global Aplicado na Proposta %', descPct, descPct]);
   descRow.getCell(2).numFmt = '0.00%';
   descRow.getCell(3).numFmt = '0.00%';
 
@@ -127,7 +127,7 @@ export async function gerarPlanilhaEngenhariaXlsx(
 
   const hdrPlan = wsPlan.addRow([
     'Item', 'Código', 'Fonte', 'Descrição dos Serviços', 'Unid.',
-    'Qtd.', 'Custo Unit. (s/ BDI)', 'BDI (%)', 'Preço Unit. (c/ BDI)', 'Total (c/ BDI)',
+    'Qtd.', 'Custo Unitário Base', 'BDI %', 'Preço Unitário com BDI', 'Total com BDI',
   ]);
   hdrPlan.eachCell((c) => { c.fill = headerFill; c.font = headerFont; });
 
@@ -135,7 +135,7 @@ export async function gerarPlanilhaEngenhariaXlsx(
   resultado.itensCalculados.forEach((it, idx) => {
     const r = idx + 7;
     planRowByIndex.set(idx, r);
-    const bdiRef = it.tipoItem === 'FORNECIMENTO_EQUIPAMENTO' ? "'Composição de BDI (TCU)'!$C$17" : "'Composição de BDI (TCU)'!$B$17";
+    const bdiRef = it.tipoItem === 'FORNECIMENTO_EQUIPAMENTO' ? "'Composição de BDI'!$C$17" : "'Composição de BDI'!$B$17";
     const row = wsPlan.addRow([
       it.item,
       it.codigo || '-',
@@ -145,7 +145,7 @@ export async function gerarPlanilhaEngenhariaXlsx(
       it.quantidade,
       it.custoUnitario,
       { formula: bdiRef },
-      { formula: `ROUND(G${r}*(1+H${r})*(1-'Composição de BDI (TCU)'!$B$18),2)` },
+      { formula: `ROUND(G${r}*(1+H${r})*(1-'Composição de BDI'!$B$18),2)` },
       { formula: `ROUND(F${r}*I${r},2)` },
     ]);
     row.getCell(6).numFmt = '#,##0.00';
@@ -157,7 +157,7 @@ export async function gerarPlanilhaEngenhariaXlsx(
 
   const lastDataRow = resultado.itensCalculados.length + 6;
   const totRow = wsPlan.addRow([
-    '', '', '', 'TOTAL GERAL DA PROPOSTA (Arredondamento TCU)', '', '', '', '', '',
+    '', '', '', 'TOTAL GERAL DA PROPOSTA', '', '', '', '', '',
     { formula: lastDataRow >= 7 ? `SUM(J7:J${lastDataRow})` : '0' },
   ]);
   totRow.font = { bold: true };
@@ -165,11 +165,11 @@ export async function gerarPlanilhaEngenhariaXlsx(
   const totalPlanRowNum = lastDataRow + 1;
 
   // === ABA 3: CURVA ABC & TERMÔMETRO ===
-  const wsAbc = wb.addWorksheet('Curva ABC & Termômetro');
+  const wsAbc = wb.addWorksheet('Curva ABC e Risco');
   wsAbc.columns = [{ width: 10 }, { width: 46 }, { width: 20 }, { width: 14 }, { width: 15 }, { width: 14 }];
-  adicionarCabecalhoInstitucional(wsAbc, input, 'CURVA ABC & ANÁLISE DE EXEQUIBILIDADE (LEI Nº 14.133/2021)', 'F');
+  adicionarCabecalhoInstitucional(wsAbc, input, 'CURVA ABC E ANÁLISE DE EXEQUIBILIDADE', 'F');
 
-  const hdrAbc = wsAbc.addRow(['Item', 'Descrição', 'Total (R$)', 'Peso (%)', 'Acumulado (%)', 'Classe ABC']);
+  const hdrAbc = wsAbc.addRow(['Item', 'Descrição', 'Total R$', 'Peso %', 'Acumulado %', 'Classe ABC']);
   hdrAbc.eachCell((c) => { c.fill = headerFill; c.font = headerFont; });
 
   const sortedIndices = resultado.itensCalculados
@@ -194,10 +194,10 @@ export async function gerarPlanilhaEngenhariaXlsx(
   });
 
   wsAbc.addRow([]);
-  const hdrTerm = wsAbc.addRow(['INDICADORES DE RISCO (LEI Nº 14.133/2021)', '', 'Valor (R$)', 'Diagnóstico Estratégico']);
+  const hdrTerm = wsAbc.addRow(['INDICADORES DE RISCO', '', 'Valor R$', 'Diagnóstico Estratégico']);
   hdrTerm.font = { bold: true };
-  const r85 = wsAbc.addRow(['Limite Seguro (85% do Orçamento)', '', resultado.termometro.limiteSeguro85, 'Abaixo exige Garantia Adicional (Art. 59, § 5º)']);
-  const r75 = wsAbc.addRow(['Piso de Inexequibilidade (75% do Orçamento)', '', resultado.termometro.limiteInexequivel75, 'Abaixo presume inexequibilidade (Art. 59, § 4º)']);
+  const r85 = wsAbc.addRow(['Limite Seguro 85% do Orçamento', '', resultado.termometro.limiteSeguro85, 'Abaixo exige Garantia Adicional']);
+  const r75 = wsAbc.addRow(['Piso de Inexequibilidade 75% do Orçamento', '', resultado.termometro.limiteInexequivel75, 'Abaixo exige comprovação de exequibilidade']);
   const rGar = wsAbc.addRow(['Garantia Adicional Simulada', '', resultado.termometro.garantiaAdicionalExigida, traduzirZonaRisco(resultado.termometro.zonaRisco)]);
   [r85, r75, rGar].forEach((r) => { r.getCell(3).numFmt = 'R$ #,##0.00'; });
 
@@ -213,9 +213,9 @@ export async function gerarPlanilhaEngenhariaXlsx(
 
   const wsCron = wb.addWorksheet('Cronograma Físico-Financeiro');
   wsCron.columns = [{ width: 12 }, { width: 14 }, { width: 16 }, { width: 26 }, { width: 22 }, { width: 22 }];
-  adicionarCabecalhoInstitucional(wsCron, input, `CRONOGRAMA FÍSICO-FINANCEIRO (${cron.prazoMeses} MESES — ${cron.perfil === 'CURVA_S' ? 'CURVA S' : 'LINEAR'})`, 'F');
+  adicionarCabecalhoInstitucional(wsCron, input, `CRONOGRAMA FÍSICO-FINANCEIRO — ${cron.prazoMeses} MESES`, 'F');
 
-  const hdrCron = wsCron.addRow(['Mês', 'Avanço (%)', 'Acumulado (%)', 'Medição / Faturamento (R$)', 'Desembolso Custo (R$)', 'Saldo Caixa Acum. (R$)']);
+  const hdrCron = wsCron.addRow(['Mês', 'Avanço %', 'Acumulado %', 'Medição / Faturamento R$', 'Desembolso Custo R$', 'Saldo Caixa Acumulado R$']);
   hdrCron.eachCell((c) => { c.fill = headerFill; c.font = headerFont; });
 
   cron.parcelas.forEach((p, idx) => {
