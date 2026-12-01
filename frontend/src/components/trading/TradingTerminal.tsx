@@ -776,6 +776,28 @@ export const TradingTerminal: React.FC = () => {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 pb-16 font-sans">
       <div className="mx-auto max-w-[1600px] px-3 sm:px-6 py-4 space-y-4">
+        {/* GUIA OPERACIONAL DE 3 PASSOS PARA O LICITANTE */}
+        <div className="rounded-2xl border border-blue-200/80 bg-gradient-to-r from-slate-900 to-[#0B192C] text-white p-4 shadow-sm">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-orange-400">Como operar esta Sala de Disputa</span>
+              <div className="mt-1.5 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-200">
+                <div className="bg-white/5 rounded-xl p-2.5 border border-white/10">
+                  <strong className="text-white block">1. Escolha o Edital e confira o Piso</strong>
+                  <span>Os itens e o Piso Mínimo de Lucro vêm da sua Precificação. O robô nunca envia lance abaixo do piso.</span>
+                </div>
+                <div className="bg-white/5 rounded-xl p-2.5 border border-white/10">
+                  <strong className="text-white block">2. Defina o Modo de cada Item</strong>
+                  <span><strong>Automático:</strong> cobre lances até o piso. <strong>Assistido:</strong> sugere e aguarda seu clique. <strong>Manual:</strong> controle total.</span>
+                </div>
+                <div className="bg-white/5 rounded-xl p-2.5 border border-white/10">
+                  <strong className="text-white block">3. Conecte no Portal Oficial</strong>
+                  <span>Abra o pregão no portal (Compras.gov, BLL, BNC ou PCP) com a extensão do navegador ativa para enviar em tempo real.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
         {/* 1. CABEÇALHO ENXUTO E BARRA DE COMANDO */}
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
