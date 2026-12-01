@@ -1,10 +1,53 @@
 import ExcelJS from 'exceljs';
 import { SimulacaoEngenhariaInput } from './engenharia.types';
 import { simularOrcamentoEngenharia } from './engenharia-engine.service';
-import { gerarCronogramaFisicoFinanceiro } from './engenharia-cronograma.service';
 
-export async function gerarPlanilhaEngenhariaXlsx(input: SimulacaoEngenhariaInput & { prazoMeses?: number; perfilCronograma?: 'CURVA_S' | 'LINEAR' }): Promise<Buffer> {
+function formatarCnpjMask(cnpj?: string): string {
+  const d = String(cnpj || '').replace(/\D/g, '');
+  if (d.length !== 14) return cnpj || 'Não informado';
+  return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+}
+
+function traduzirZonaRisco(zona: string): string {
+  switch (zona) {
+    case 'FAIXA_SEGURA':
+      return 'Faixa Segura (>= 85% do Orçamento — Sem Garantia Adicional)';
+    case 'GARANTIA_ADICIONAL_85':
+      return 'Atenção: Entre 75% e 84,99% — Exige Garantia Adicional (Art. 59, § 5º)';
+    case 'INEXEQUIBILIDADE_PRESUMIDA_75':
+      return 'Crítico: Abaixo de 75% — Risco de Inexequibilidade + Garantia Adicional (Art. 59, §§ 4º e 5º)';
+    default:
+      return 'Obra Privada — Avaliar Capital de Giro e Retenção Contratual';
+  }
+}
+
+function adicionarCabecalhoInstitucional(
+  ws: ExcelJS.Worksheet,
+  input: SimulacaoEngenhariaInput,
+  tituloAba: string,
+  colSpanEndLetter: string,
+) {
+  const emp = `${input.empresaNome || 'Empresa Proponente'} — CNPJ: ${formatarCnpjMask(input.empresaCnpj)}`;
+  const end = input.empresaEndereco ? `Endereço: ${input.empresaEndereco}` : `Regime Tributário: ${input.regimeTributario.replace(/_/g, ' ')}`;
+  const ed = `Órgão: ${input.orgao || 'Órgão Licitante'} | Edital: ${input.numeroEdital || input.nomeObra}`;
+  const obj = `Objeto: ${input.objeto || input.nomeObra}`;
+  const tit = `${tituloAba} • Data: ${new Date().toLocaleDateString('pt-BR')}`;
+
+  [emp, end, ed, obj, tit].forEach((txt, idx) => {
+    const row = ws.addRow([txt]);
+    ws.mergeCells(`A${idx + 1}:${colSpanEndLetter}${idx + 1}`);
+    row.getCell(1).font = idx === 0 || idx === 4 ? { bold: true, size: 11, color: { argb: 'FF0B192C' } } : { size: 9, color: { argb: 'FF334155' } };
+    if (idx === 4) {
+      row.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+    }
+  });
+}
+
+export async function gerarPlanilhaEngenhariaXlsx(
+  input: SimulacaoEngenhariaInput & { prazoMeses?: number; perfilCronograma?: 'CURVA_S' | 'LINEAR' },
+): Promise<Buffer> {
   const resultado = simularOrcamentoEngenharia(input);
+  const { gerarCronogramaFisicoFinanceiro } = await import('./engenharia-cronograma.service');
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Expertise Licitatória - Módulo Engenharia';
   wb.created = new Date();
@@ -12,13 +55,13 @@ export async function gerarPlanilhaEngenhariaXlsx(input: SimulacaoEngenhariaInpu
   const headerFill: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B192C' } };
   const headerFont: Partial<ExcelJS.Font> = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
 
+  // === ABA 1: COMPOSIÇÃO DE BDI (TCU) ===
   const wsBdi = wb.addWorksheet('Composição de BDI (TCU)');
-  wsBdi.columns = [
-    { header: 'Componente (Acórdão 2622/2013-TCU)', key: 'comp', width: 42 },
-    { header: 'BDI Obra (%)', key: 'obra', width: 18 },
-    { header: 'BDI Diferenciado (%)', key: 'dif', width: 22 },
-  ];
-  wsBdi.getRow(1).eachCell((c) => { c.fill = headerFill; c.font = headerFont; });
+  wsBdi.columns = [{ width: 44 }, { width: 20 }, { width: 22 }];
+  adicionarCabecalhoInstitucional(wsBdi, input, 'COMPOSIÇÃO ANALÍTICA DE BDI (ACÓRDÃO Nº 2622/2013 - TCU)', 'C');
+
+  const hdrBdi = wsBdi.addRow(['Componente (Acórdão 2622/2013-TCU)', 'BDI Obra (%)', 'BDI Diferenciado (%)']);
+  hdrBdi.eachCell((c) => { c.fill = headerFill; c.font = headerFont; });
 
   const bdiDif = input.bdiDiferenciado || {
     tipoObra: 'MERO_FORNECIMENTO',
@@ -34,6 +77,7 @@ export async function gerarPlanilhaEngenhariaXlsx(input: SimulacaoEngenhariaInpu
     desonerado: input.bdiObra.desonerado,
   };
 
+  // Linhas 7 a 15
   const bdiRows = [
     ['Administração Central (AC)', input.bdiObra.administracaoCentral / 100, bdiDif.administracaoCentral / 100],
     ['Seguro e Garantia (S+G)', input.bdiObra.seguroGarantia / 100, bdiDif.seguroGarantia / 100],
@@ -51,45 +95,47 @@ export async function gerarPlanilhaEngenhariaXlsx(input: SimulacaoEngenhariaInpu
     row.getCell(3).numFmt = '0.00%';
   });
 
-  const totalTributosRow = wsBdi.addRow(['Total Tributos (T)', { formula: 'SUM(B7:B10)' }, { formula: 'SUM(C7:C10)' }]);
+  // Linha 16: Total Tributos
+  const totalTributosRow = wsBdi.addRow(['Total Tributos (T)', { formula: 'SUM(B12:B15)' }, { formula: 'SUM(C12:C15)' }]);
   totalTributosRow.font = { bold: true };
   totalTributosRow.getCell(2).numFmt = '0.00%';
   totalTributosRow.getCell(3).numFmt = '0.00%';
 
+  // Linha 17: BDI Final
   const bdiFinalRow = wsBdi.addRow([
     'BDI FINAL CALCULADO (Fórmula TCU)',
-    { formula: 'ROUND((((1+B2+B3+B4)*(1+B5)*(1+B6))/(1-B11))-1,4)' },
-    { formula: 'ROUND((((1+C2+C3+C4)*(1+C5)*(1+C6))/(1-C11))-1,4)' },
+    { formula: 'ROUND((((1+B7+B8+B9)*(1+B10)*(1+B11))/(1-B16))-1,4)' },
+    { formula: 'ROUND((((1+C7+C8+C9)*(1+C10)*(1+C11))/(1-C16))-1,4)' },
   ]);
   bdiFinalRow.font = { bold: true, size: 11 };
   bdiFinalRow.getCell(2).numFmt = '0.00%';
   bdiFinalRow.getCell(3).numFmt = '0.00%';
 
+  // Linha 18: Desconto Global
   const descPct = input.percentualDesconto && input.percentualDesconto > 0 ? input.percentualDesconto / 100 : 0;
   const descRow = wsBdi.addRow(['Desconto Global Aplicado na Proposta (%)', descPct, descPct]);
   descRow.getCell(2).numFmt = '0.00%';
   descRow.getCell(3).numFmt = '0.00%';
 
+  // === ABA 2: PLANILHA ORÇAMENTÁRIA ===
   const wsPlan = wb.addWorksheet('Planilha Orçamentária');
   wsPlan.columns = [
-    { header: 'Item', key: 'item', width: 10 },
-    { header: 'Código', key: 'codigo', width: 16 },
-    { header: 'Fonte', key: 'fonte', width: 10 },
-    { header: 'Descrição dos Serviços', key: 'descricao', width: 46 },
-    { header: 'Unid.', key: 'unidade', width: 8 },
-    { header: 'Qtd.', key: 'quantidade', width: 12 },
-    { header: 'Custo Unit. (s/ BDI)', key: 'custoUnit', width: 18 },
-    { header: 'BDI (%)', key: 'bdi', width: 12 },
-    { header: 'Preço Unit. (c/ BDI)', key: 'precoUnit', width: 18 },
-    { header: 'Total (c/ BDI)', key: 'total', width: 18 },
+    { width: 10 }, { width: 16 }, { width: 10 }, { width: 46 }, { width: 8 },
+    { width: 12 }, { width: 18 }, { width: 12 }, { width: 18 }, { width: 18 },
   ];
-  wsPlan.getRow(1).eachCell((c) => { c.fill = headerFill; c.font = headerFont; });
+  adicionarCabecalhoInstitucional(wsPlan, input, 'PLANILHA ORÇAMENTÁRIA SINTÉTICA — PROPOSTA COMERCIAL', 'J');
+
+  const hdrPlan = wsPlan.addRow([
+    'Item', 'Código', 'Fonte', 'Descrição dos Serviços', 'Unid.',
+    'Qtd.', 'Custo Unit. (s/ BDI)', 'BDI (%)', 'Preço Unit. (c/ BDI)', 'Total (c/ BDI)',
+  ]);
+  hdrPlan.eachCell((c) => { c.fill = headerFill; c.font = headerFont; });
 
   const planRowByIndex = new Map<number, number>();
   resultado.itensCalculados.forEach((it, idx) => {
-    const r = idx + 2;
+    const r = idx + 7;
     planRowByIndex.set(idx, r);
-    const bdiRef = it.tipoItem === 'FORNECIMENTO_EQUIPAMENTO' ? "'Composição de BDI (TCU)'!$C$12" : "'Composição de BDI (TCU)'!$B$12";
+    const bdiRef = it.tipoItem === 'FORNECIMENTO_EQUIPAMENTO' ? "'Composição de BDI (TCU)'!$C$17" : "'Composição de BDI (TCU)'!$B$17";
     const row = wsPlan.addRow([
       it.item,
       it.codigo || '-',
@@ -99,7 +145,7 @@ export async function gerarPlanilhaEngenhariaXlsx(input: SimulacaoEngenhariaInpu
       it.quantidade,
       it.custoUnitario,
       { formula: bdiRef },
-      { formula: `ROUND(G${r}*(1+H${r})*(1-'Composição de BDI (TCU)'!$B$13),2)` },
+      { formula: `ROUND(G${r}*(1+H${r})*(1-'Composição de BDI (TCU)'!$B$18),2)` },
       { formula: `ROUND(F${r}*I${r},2)` },
     ]);
     row.getCell(6).numFmt = '#,##0.00';
@@ -109,42 +155,31 @@ export async function gerarPlanilhaEngenhariaXlsx(input: SimulacaoEngenhariaInpu
     row.getCell(10).numFmt = 'R$ #,##0.00';
   });
 
-  const lastDataRow = resultado.itensCalculados.length + 1;
+  const lastDataRow = resultado.itensCalculados.length + 6;
   const totRow = wsPlan.addRow([
-    '',
-    '',
-    '',
-    'TOTAL GERAL DA PROPOSTA (Arredondamento TCU)',
-    '',
-    '',
-    '',
-    '',
-    '',
-    { formula: lastDataRow >= 2 ? `SUM(J2:J${lastDataRow})` : '0' },
+    '', '', '', 'TOTAL GERAL DA PROPOSTA (Arredondamento TCU)', '', '', '', '', '',
+    { formula: lastDataRow >= 7 ? `SUM(J7:J${lastDataRow})` : '0' },
   ]);
   totRow.font = { bold: true };
   totRow.getCell(10).numFmt = 'R$ #,##0.00';
   const totalPlanRowNum = lastDataRow + 1;
 
+  // === ABA 3: CURVA ABC & TERMÔMETRO ===
   const wsAbc = wb.addWorksheet('Curva ABC & Termômetro');
-  wsAbc.columns = [
-    { header: 'Item', key: 'item', width: 10 },
-    { header: 'Descrição', key: 'desc', width: 44 },
-    { header: 'Total (R$)', key: 'total', width: 18 },
-    { header: 'Peso (%)', key: 'peso', width: 12 },
-    { header: 'Acumulado (%)', key: 'acum', width: 15 },
-    { header: 'Classe ABC', key: 'classe', width: 12 },
-  ];
-  wsAbc.getRow(1).eachCell((c) => { c.fill = headerFill; c.font = headerFont; });
+  wsAbc.columns = [{ width: 10 }, { width: 46 }, { width: 20 }, { width: 14 }, { width: 15 }, { width: 14 }];
+  adicionarCabecalhoInstitucional(wsAbc, input, 'CURVA ABC & ANÁLISE DE EXEQUIBILIDADE (LEI Nº 14.133/2021)', 'F');
+
+  const hdrAbc = wsAbc.addRow(['Item', 'Descrição', 'Total (R$)', 'Peso (%)', 'Acumulado (%)', 'Classe ABC']);
+  hdrAbc.eachCell((c) => { c.fill = headerFill; c.font = headerFont; });
 
   const sortedIndices = resultado.itensCalculados
     .map((it, idx) => ({ it, idx }))
     .sort((a, b) => b.it.precoTotalComBdi - a.it.precoTotalComBdi);
 
   sortedIndices.forEach(({ it, idx }, abcPos) => {
-    const abcRow = abcPos + 2;
-    const origRow = planRowByIndex.get(idx) || 2;
-    const acumFormula = abcRow === 2 ? `D2` : `E${abcRow - 1}+D${abcRow}`;
+    const abcRow = abcPos + 7;
+    const origRow = planRowByIndex.get(idx) || 7;
+    const acumFormula = abcRow === 7 ? 'D7' : `E${abcRow - 1}+D${abcRow}`;
     const row = wsAbc.addRow([
       it.item,
       it.descricao,
@@ -159,12 +194,14 @@ export async function gerarPlanilhaEngenhariaXlsx(input: SimulacaoEngenhariaInpu
   });
 
   wsAbc.addRow([]);
-  wsAbc.addRow(['INDICADORES DE RISCO (LEI Nº 14.133/2021)', '', 'Valor (R$)', 'Diagnóstico']);
+  const hdrTerm = wsAbc.addRow(['INDICADORES DE RISCO (LEI Nº 14.133/2021)', '', 'Valor (R$)', 'Diagnóstico Estratégico']);
+  hdrTerm.font = { bold: true };
   const r85 = wsAbc.addRow(['Limite Seguro (85% do Orçamento)', '', resultado.termometro.limiteSeguro85, 'Abaixo exige Garantia Adicional (Art. 59, § 5º)']);
   const r75 = wsAbc.addRow(['Piso de Inexequibilidade (75% do Orçamento)', '', resultado.termometro.limiteInexequivel75, 'Abaixo presume inexequibilidade (Art. 59, § 4º)']);
-  const rGar = wsAbc.addRow(['Garantia Adicional Simulada', '', resultado.termometro.garantiaAdicionalExigida, resultado.termometro.zonaRisco]);
+  const rGar = wsAbc.addRow(['Garantia Adicional Simulada', '', resultado.termometro.garantiaAdicionalExigida, traduzirZonaRisco(resultado.termometro.zonaRisco)]);
   [r85, r75, rGar].forEach((r) => { r.getCell(3).numFmt = 'R$ #,##0.00'; });
 
+  // === ABA 4: CRONOGRAMA FÍSICO-FINANCEIRO ===
   const cron = gerarCronogramaFisicoFinanceiro({
     custoDiretoTotal: resultado.custoDiretoTotal,
     precoTotalComBdi: resultado.precoTotalComBdi,
@@ -175,22 +212,18 @@ export async function gerarPlanilhaEngenhariaXlsx(input: SimulacaoEngenhariaInpu
   });
 
   const wsCron = wb.addWorksheet('Cronograma Físico-Financeiro');
-  wsCron.columns = [
-    { header: 'Mês', key: 'mes', width: 10 },
-    { header: 'Avanço (%)', key: 'pct', width: 14 },
-    { header: 'Acumulado (%)', key: 'acum', width: 16 },
-    { header: 'Medição / Faturamento (R$)', key: 'fat', width: 26 },
-    { header: 'Desembolso Custo (R$)', key: 'des', width: 22 },
-    { header: 'Saldo Caixa Acum. (R$)', key: 'caixa', width: 22 },
-  ];
-  wsCron.getRow(1).eachCell((c) => { c.fill = headerFill; c.font = headerFont; });
+  wsCron.columns = [{ width: 12 }, { width: 14 }, { width: 16 }, { width: 26 }, { width: 22 }, { width: 22 }];
+  adicionarCabecalhoInstitucional(wsCron, input, `CRONOGRAMA FÍSICO-FINANCEIRO (${cron.prazoMeses} MESES — ${cron.perfil === 'CURVA_S' ? 'CURVA S' : 'LINEAR'})`, 'F');
+
+  const hdrCron = wsCron.addRow(['Mês', 'Avanço (%)', 'Acumulado (%)', 'Medição / Faturamento (R$)', 'Desembolso Custo (R$)', 'Saldo Caixa Acum. (R$)']);
+  hdrCron.eachCell((c) => { c.fill = headerFill; c.font = headerFont; });
 
   cron.parcelas.forEach((p, idx) => {
-    const r = idx + 2;
+    const r = idx + 7;
     const row = wsCron.addRow([
       `Mês ${p.mes}`,
       p.percentualMes / 100,
-      { formula: r === 2 ? 'B2' : `C${r - 1}+B${r}` },
+      { formula: r === 7 ? 'B7' : `C${r - 1}+B${r}` },
       { formula: `ROUND('Planilha Orçamentária'!$J$${totalPlanRowNum}*B${r},2)` },
       p.desembolsoCustoMes,
       p.saldoCaixaAcumulado,
@@ -202,13 +235,13 @@ export async function gerarPlanilhaEngenhariaXlsx(input: SimulacaoEngenhariaInpu
     row.getCell(6).numFmt = 'R$ #,##0.00';
   });
 
-  const lastCron = cron.parcelas.length + 1;
+  const lastCron = cron.parcelas.length + 6;
   const totCron = wsCron.addRow([
     'TOTAL',
-    { formula: `SUM(B2:B${lastCron})` },
+    { formula: `SUM(B7:B${lastCron})` },
     '',
-    { formula: `SUM(D2:D${lastCron})` },
-    { formula: `SUM(E2:E${lastCron})` },
+    { formula: `SUM(D7:D${lastCron})` },
+    { formula: `SUM(E7:E${lastCron})` },
     '',
   ]);
   totCron.font = { bold: true };

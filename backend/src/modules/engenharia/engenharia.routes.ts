@@ -42,6 +42,12 @@ router.post('/exportar-xlsx', async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, message: 'Informe ao menos um item para exportar.' });
     }
     const buffer = await gerarPlanilhaEngenhariaXlsx({
+      empresaNome: body.empresaNome ? String(body.empresaNome) : undefined,
+      empresaCnpj: body.empresaCnpj ? String(body.empresaCnpj) : undefined,
+      empresaEndereco: body.empresaEndereco ? String(body.empresaEndereco) : undefined,
+      orgao: body.orgao ? String(body.orgao) : undefined,
+      numeroEdital: body.numeroEdital ? String(body.numeroEdital) : undefined,
+      objeto: body.objeto ? String(body.objeto) : undefined,
       nomeObra: String(body.nomeObra || 'Orcamento_Engenharia'),
       tipoLicitacao: body.tipoLicitacao === 'PRIVADA' ? 'PRIVADA' : 'PUBLICA_14133',
       regimeTributario: body.regimeTributario || 'LUCRO_PRESUMIDO',

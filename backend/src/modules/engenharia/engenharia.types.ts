@@ -57,6 +57,12 @@ export interface ItemPlanilhaCalculado extends ItemPlanilhaEngenharia {
 }
 
 export interface SimulacaoEngenhariaInput {
+  empresaNome?: string;
+  empresaCnpj?: string;
+  empresaEndereco?: string;
+  orgao?: string;
+  numeroEdital?: string;
+  objeto?: string;
   nomeObra: string;
   tipoLicitacao: TipoLicitacaoEngenharia;
   regimeTributario: RegimeTributarioEngenharia;
