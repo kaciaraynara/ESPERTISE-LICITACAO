@@ -1,3 +1,4 @@
+import { AnalyticalTestRunnerService, AnalyticalSuiteReport } from './analytical-test-runner.service';
 
 const __isUuid = (val: any): boolean =>
   typeof val === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
@@ -93,6 +94,7 @@ export interface AiGroundedResponse extends LexResponsePayload {
   confidence: number;
   limitations: string[];
   legalAnalysisId?: string | null;
+  analyticalReport?: AnalyticalSuiteReport | null;
 }
 
 interface RetrievalResult {
@@ -355,6 +357,16 @@ export class AiGroundingService {
         },
       });
 
+      const computedAnalyticalReport = AnalyticalTestRunnerService.runFullSuite({
+        noticeId: retrieval.notices[0]?.id || retrieval.sourceIds[0] || 'sem-id',
+        textoIntegral: [
+          input.providedDocumentText || '',
+          ...retrieval.chunks.map((c) => c.content || ''),
+        ].filter(Boolean).join('\n\n'),
+        noticeMeta: retrieval.notices[0] || undefined,
+        activeCompany: retrieval.activeCompany || null,
+      });
+
       await this.auditAi(
         'ai_run_completed',
         'success',
@@ -367,6 +379,7 @@ export class AiGroundingService {
           calculosCount: calculos.length,
           confidence,
           legalAnalysisId: legalAnalysis?.id ?? null,
+        analyticalReport: computedAnalyticalReport,
         },
         'ai_run',
         aiRun.id,
@@ -386,6 +399,8 @@ export class AiGroundingService {
         confidence >= 0.75 ? 'alto' : confidence >= 0.5 ? 'medio' : 'baixo';
 
       const distribuicaoEpistemica = computeEpistemicDistribution(fontes, calculos);
+
+      
 
       return {
         aiRunId: aiRun.id,
@@ -1269,6 +1284,25 @@ function buildGroundedPrompt(
     })
     .join('\n\n');
 
+  const fullDocumentText = [
+    providedDocumentText || '',
+    ...retrieval.chunks.map((c) => c.content || ''),
+  ].filter(Boolean).join('\n\n');
+
+  const analyticalReport: AnalyticalSuiteReport = AnalyticalTestRunnerService.runFullSuite({
+    noticeId: retrieval.notices[0]?.id || retrieval.sourceIds[0] || 'sem-id',
+    textoIntegral: fullDocumentText,
+    noticeMeta: retrieval.notices[0] || undefined,
+    activeCompany: retrieval.activeCompany || null,
+  });
+
+  const analyticalMatrixBlock = analyticalReport.testes
+    .map(
+      (t) =>
+        `[${t.status}] ${t.testId} (${t.eixo}) - ${t.nomeTeste}\n  Fundamento: ${t.fundamentoLegal}\n  Evidencia: ${t.evidenciaLiteral}\n  Referencia: ${t.referenciaDocumento}\n  Diagnostico: ${t.diagnostico}`
+    )
+    .join('\n\n');
+
   const chunks = retrieval.chunks
     .map((chunk, index) =>
       [
@@ -1327,6 +1361,9 @@ function buildGroundedPrompt(
     '',
     '[TRECHOS RELEVANTES DOS DOCUMENTOS RECUPERADOS]',
     chunks || 'Nenhum trecho de documento disponível.',
+    '',
+    '[MATRIZ DE TESTES ANALITICOS EXECUTADOS (SCORE DE RISCO: ' + analyticalReport.scoreRiscoGlobal + '/100)]',
+    analyticalMatrixBlock,
     '',
     '[REGRAS E ORIENTAÇÕES DO TCU / LEI 14.133]',
     rules || 'Nenhuma regra recuperada.',
