@@ -290,7 +290,9 @@ export function LexFloatingWidget() {
         </AnimatePresence>
 
         {/* CONTAINER DA LULI 3D COM ANIMAÇÃO DE LEVITAÇÃO E SOMBRA REALISTA */}
-        <div
+        <button
+          type="button"
+          aria-label="Abrir Assistente Luli"
           onClick={handleBotaoClick}
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
@@ -342,7 +344,7 @@ export function LexFloatingWidget() {
           />
 
 
-        </div>
+        </button>
       </motion.div>
 
       {/* JANELA DO CHAT DA LULI (ABERTA) */}

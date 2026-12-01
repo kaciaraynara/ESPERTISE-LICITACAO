@@ -2015,13 +2015,23 @@ export const LeitorEditaisPage: React.FC = () => {
                       <div className="h-[72vh] flex items-center justify-center rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600">
                         Carregando documento oficial...
                       </div>
-                    ) : anexoBlobUrl ? (
+                    ) : anexoBlobUrl && !/\.zip$/i.test(String((arquivosOficiais || []).find((a: any) => (a.urlDownloadInterno && a.urlDownloadInterno === anexoLadoUrl) || (a.sequencial && anexoLadoUrl.endsWith('/' + String(a.sequencial))))?.titulo || anexoLadoUrl)) ? (
                       <iframe
                         key={`${anexoBlobUrl}-${paginaPdfLado || 1}`}
                         src={paginaPdfLado ? `${anexoBlobUrl}#page=${paginaPdfLado}` : anexoBlobUrl}
                         title="Conferência do Edital Oficial"
                         className="w-full h-[72vh] rounded-lg border border-slate-200 bg-white"
                       />
+                    ) : anexoBlobUrl ? (
+                      <div className="space-y-3">
+                        <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 flex items-center justify-between gap-2 text-xs text-slate-800">
+                          <span>Arquivo compactado (.zip) — os textos internos já foram lidos no resumo. Baixe o pacote completo se desejar abrir os originais no computador.</span>
+                          <a href={anexoBlobUrl} download={(arquivosOficiais || []).find((a: any) => (a.urlDownloadInterno && a.urlDownloadInterno === anexoLadoUrl) || (a.sequencial && anexoLadoUrl.endsWith('/' + String(a.sequencial))))?.titulo || 'anexos.zip'} className="shrink-0 px-3 py-1.5 rounded-lg bg-[#081C3A] text-white font-bold">Baixar .zip</a>
+                        </div>
+                        <div className="h-[62vh] overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 font-sans text-[13px] font-medium text-[#0F172A] whitespace-pre-wrap leading-relaxed">
+                          {editalTexto ? textoLimpo(editalTexto) : 'Texto integral extraído disponível nas abas de análise.'}
+                        </div>
+                      </div>
                     ) : (
                       <div className="h-[75vh] overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 font-sans text-[13px] font-medium text-[#0F172A] whitespace-pre-wrap leading-relaxed">
                         {editalTexto ? textoLimpo(editalTexto) : 'Selecione um anexo acima para conferir o documento oficial.'}
