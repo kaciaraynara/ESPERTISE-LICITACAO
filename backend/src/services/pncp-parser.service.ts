@@ -77,6 +77,7 @@ async function saveDocumentChunks(
     for (let offset = 0; offset < rows.length; offset += 100) {
       await prisma.documentChunk.createMany({
         data: rows.slice(offset, offset + 100),
+        skipDuplicates: true,
       });
     }
   } catch (err: any) {

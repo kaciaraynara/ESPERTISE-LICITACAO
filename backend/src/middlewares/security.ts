@@ -46,9 +46,9 @@ export function getSecurityRedisClient(): Redis | null {
 
   client.on('error', (err) => {
     const now = Date.now();
-    if (now - lastRedisErrorLogAt >= 60_000) {
+    if (now - lastRedisErrorLogAt >= 300_000) {
       lastRedisErrorLogAt = now;
-      console.error('[SECURITY_REDIS_ERROR] Falha na conexão Redis de Rate Limit:', err.message);
+      console.warn('[SECURITY_REDIS_WARN] Falha na conexão Redis de Rate Limit:', err.message);
     }
   });
 
