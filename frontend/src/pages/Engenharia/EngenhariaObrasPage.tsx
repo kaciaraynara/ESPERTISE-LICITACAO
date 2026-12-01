@@ -867,6 +867,7 @@ export const EngenhariaObrasPage: React.FC = () => {
         </div>
 
         {resultadoMo && (
+          <>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs pt-1">
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
               <div className="text-slate-500">Equipe ({resultadoMo.totalFuncionarios} func.) / Mês</div>
@@ -881,10 +882,45 @@ export const EngenhariaObrasPage: React.FC = () => {
               <div className="text-base font-bold text-emerald-900 mt-0.5">{fmt(resultadoMo.estrategiaLances.valorAlvo)}</div>
             </div>
             <div className="p-3 rounded-xl bg-orange-50 border border-orange-200">
-              <div className="text-orange-700">Piso Limite ({resultadoMo.estrategiaLances.descontoLimitePct}%)</div>
+              <div className="text-orange-700">Piso Limite ({String(resultadoMo.estrategiaLances.descontoLimitePct).replace('.', ',')}%)</div>
               <div className="text-base font-bold text-orange-900 mt-0.5">{fmt(resultadoMo.estrategiaLances.valorLimiteWalkAway)}</div>
             </div>
           </div>
+          {Array.isArray(resultadoMo.cenariosDesconto) && (
+            <div className="overflow-x-auto pt-3">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-left text-slate-500">
+                    <th className="py-2">Desconto</th>
+                    <th className="py-2">Valor Proposta</th>
+                    <th className="py-2">% Orçado</th>
+                    <th className="py-2">Garantia Adic. (85%)</th>
+                    <th className="py-2">Lucro Líquido Est.</th>
+                    <th className="py-2">Margem Líq.</th>
+                    <th className="py-2">Situação</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {resultadoMo.cenariosDesconto.map((c: any) => (
+                    <tr key={c.descontoPct}>
+                      <td className="py-1.5 font-semibold">{Number(c.descontoPct).toFixed(2).replace('.', ',')}%</td>
+                      <td className="py-1.5 font-semibold text-slate-900">{fmt(c.valorProposta)}</td>
+                      <td className="py-1.5">{Number(c.percentualSobreOrcado).toFixed(2).replace('.', ',')}%</td>
+                      <td className="py-1.5">{fmt(c.garantiaAdicionalArt59)}</td>
+                      <td className={`py-1.5 font-semibold ${c.lucroLiquidoEstimado <= 0 ? 'text-red-600' : 'text-emerald-700'}`}>{fmt(c.lucroLiquidoEstimado)}</td>
+                      <td className="py-1.5">{Number(c.margemLiquidaPct).toFixed(2).replace('.', ',')}%</td>
+                      <td className="py-1.5">
+                        <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${c.situacao === 'SEGURA' ? 'bg-emerald-100 text-emerald-800' : c.situacao === 'PREJUIZO' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>
+                          {c.situacao === 'SEGURA' ? 'Segura' : c.situacao === 'PREJUIZO' ? 'Prejuízo' : c.situacao === 'GARANTIA_ADICIONAL' ? 'Garantia Adicional (85%)' : 'Risco Inexequibilidade'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          </>
         )}
       </section>
     </div>
