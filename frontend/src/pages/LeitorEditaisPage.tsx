@@ -1103,7 +1103,7 @@ export const LeitorEditaisPage: React.FC = () => {
                           <div className={`p-3.5 rounded-xl border space-y-1.5 ${fichaSpecs.tipoEmpresaParticipacao.consorcio?.alertaSemJustificativa ? 'bg-amber-50/70 border-amber-200' : 'bg-slate-50 border-slate-200'}`}>
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                                Consórcios ({fichaSpecs.tipoEmpresaParticipacao.consorcio?.status || 'Regra geral'})
+                                Consórcios ({fichaSpecs.tipoEmpresaParticipacao.consorcio?.status === 'PERMITIDO' ? 'Permitido' : fichaSpecs.tipoEmpresaParticipacao.consorcio?.status === 'VEDADO' ? 'Vedado' : 'Não especificado no edital'})
                               </span>
                               <span className="text-[10px] font-mono text-slate-500">{fichaSpecs.tipoEmpresaParticipacao.consorcio?.referencia}</span>
                             </div>
@@ -1314,7 +1314,7 @@ export const LeitorEditaisPage: React.FC = () => {
 
                       <div className="space-y-1">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                          Data e Hora do Pregão (Disputa)
+                          {/concorr/i.test(String(selectedEditalData?.modality || '')) ? 'Data e Hora da Sessão (Disputa)' : 'Data e Hora do Pregão (Disputa)'}
                         </span>
                         <p className="text-sm font-bold text-[#0B192C]">
                           {(() => {
@@ -1323,7 +1323,7 @@ export const LeitorEditaisPage: React.FC = () => {
                               selectedEditalData?.closingAt ||
                               crono?.aberturaSessaoPublica ||
                               selectedEditalData?.openingAt;
-                            const dAber = parseDataBrOuIso(aber); return dAber ? formatPncpDateBR(dAber.toISOString(), true) : (aber || 'Não informada no registro');
+                            const dAber = parseDataBrOuIso(aber); return dAber ? dAber.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : (aber || 'Não informada no registro');
                           })()}
                         </p>
                         <span className="text-xs text-slate-500 block">Horário oficial de Brasília</span>
