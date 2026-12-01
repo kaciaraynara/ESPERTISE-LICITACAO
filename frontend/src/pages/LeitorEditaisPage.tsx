@@ -162,6 +162,13 @@ export const LeitorEditaisPage: React.FC = () => {
 
   useEffect(() => {
     if (!ladoALado || !anexoLadoUrl) return;
+    const arqSelecionado = arquivosParaConferencia.find((a: any, idx: number) => getUrlConferencia(a, idx) === anexoLadoUrl);
+    const nomeSelecionado = String((arqSelecionado as any)?.titulo || (arqSelecionado as any)?.nome || anexoLadoUrl || '');
+    if (/\.zip$/i.test(nomeSelecionado)) {
+      setAnexoBlobUrl(null);
+      setCarregandoPdfLado(false);
+      return;
+    }
     let active = true;
     let objUrl: string | null = null;
     setCarregandoPdfLado(true);
@@ -235,7 +242,7 @@ export const LeitorEditaisPage: React.FC = () => {
     Promise.allSettled([
       noticesApi.getBasicSummary(selectedEditalId),
       noticesApi.getById(selectedEditalId),
-      api.get('/notices/' + encodeURIComponent(selectedEditalId) + '/chunks?limit=1' + companyQuery).catch(() => null),
+      api.get('/notices/' + encodeURIComponent(selectedEditalId) + '/chunks?limit=1' + companyQuery, { timeout: 5000 }).catch(() => null),
       noticesApi.deepRead(selectedEditalId, false, selectedCompany?.id).catch(() => null),
     ])
       .then(([basicRes, detailRes, chunksRes, deepRes]) => {
@@ -561,7 +568,7 @@ export const LeitorEditaisPage: React.FC = () => {
     { id: 'contrato', label: 'Pagamento e Contrato', icon: <CreditCard className="w-4 h-4 shrink-0" /> },
     {
       id: 'arquivos',
-      label: arquivosOficiais.length ? `Anexos Oficiais (${arquivosOficiais.length})` : 'Anexos Oficiais',
+      label: arquivosParaConferencia.length ? `Anexos Oficiais (${arquivosParaConferencia.length})` : 'Anexos Oficiais',
       icon: <Download className="w-4 h-4 shrink-0" />,
     },
   ];
@@ -1847,9 +1854,9 @@ export const LeitorEditaisPage: React.FC = () => {
                       </p>
                     </div>
 
-                    {arquivosOficiais.length > 0 ? (
+                    {arquivosParaConferencia.length > 0 ? (
                       <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg">
-                        {arquivosOficiais.map((arq, idx) => (
+                        {arquivosParaConferencia.map((arq: any, idx: number) => (
                           <div
                             key={idx}
                             className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition"

@@ -197,7 +197,7 @@ Estrutura Obrigatória:
       const rawCnpj = String(selectedCompany?.cnpj || '').replace(/\D/g, '');
     const empCnpj = rawCnpj.length === 14 ? rawCnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : (selectedCompany?.cnpj || 'Conforme cadastro da empresa');
       const empLocal = [selectedCompany?.municipio, selectedCompany?.uf].filter(Boolean).join('/') || 'Brasil';
-      perguntaFinal = `Elabore uma PEÇA JURÍDICA FORMAL E COMPLETA DE IMPUGNAÇÃO AO EDITAL com fundamento no Art. 164 da Lei Federal nº 14.133/2021, pronta para protocolo, utilizando exclusivamente os dados reais abaixo (sem inventar dados faltantes):
+      perguntaFinal = `Elabore uma PEÇA JURÍDICA FORMAL E COMPLETA DE ${tituloPeca} com fundamento no Art. 164 da Lei Federal nº 14.133/2021, pronta para protocolo, utilizando exclusivamente os dados reais abaixo (sem inventar dados faltantes):
 
 IMPUGNANTE (EMPRESA ATIVA):
 - Razão Social: ${empNome}

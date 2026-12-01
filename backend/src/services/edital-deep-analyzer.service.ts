@@ -569,7 +569,8 @@ export class EditalDeepAnalyzerService {
 
     // 6. Benefício ME / EPP
     const temNegacaoExclusivaMeEpp = /(?:n[ãa]o\s+(?:ser[áa]\s+)?exclusiv[oa]|ampla\s+concorr[êe]ncia|n[ãa]o\s+sendo\s+a\s+participa[çc][ãa]o\s+exclusiva)/i.test(textoCompleto);
-    const exclusivoOuCotaMeEpp = !temNegacaoExclusivaMeEpp && /(?:exclusiv[oa]\s+para\s+(?:me|epp|microempresa)|cota\s+reservada\s+de\s+25%|participa[çc][ãa]o\s+exclusiva\s+de\s+microempresas)/i.test(textoCompleto);
+    const valorEstimadoNum = Number(notice?.estimatedValue || 0);
+    const exclusivoOuCotaMeEpp = !temNegacaoExclusivaMeEpp && (valorEstimadoNum <= 0 || valorEstimadoNum <= 80000) && /(?:exclusiv[oa]\s+para\s+(?:me|epp|microempresa)|cota\s+reservada\s+de\s+25%|participa[çc][ãa]o\s+exclusiva\s+de\s+microempresas)/i.test(textoCompleto);
     const detalhesMeEpp = exclusivoOuCotaMeEpp
       ? (extrairSentencaPorRegex(textoCompleto, /(?:exclusiv[oa]\s+para\s+me|cota\s+reservada|microempresas\s+e\s+empresas\s+de\s+pequeno\s+porte)[^.\n]{0,160}/i, 140) || 'Prevê tratamento diferenciado ou exclusividade para ME/EPP (LC 123/2006).')
       : 'Disputa aberta para ampla concorrência (sem menção expressa de exclusividade ME/EPP nos trechos analisados).';
@@ -925,7 +926,9 @@ export class EditalDeepAnalyzerService {
     texto: string,
     notice: any,
   ): NonNullable<ExtractedSpecsFicha['tipoEmpresaParticipacao']> {
-    const exclusivo80k = /(?:exclusiv[oa]\s+para\s+(?:me|epp|microempresa)|at[eé]\s+r\$\s*80\.?000|art\.?\s*48,?\s*(?:inciso\s*)?i\b)/i.test(texto);
+    const valorEditalPorte = Number(notice?.estimatedValue || 0);
+    const temNegacaoPorte = /(?:ampla\s+concorr[êe]ncia|n[ãa]o\s+(?:ser[áa]\s+)?exclusiv[oa])/i.test(texto);
+    const exclusivo80k = !temNegacaoPorte && (valorEditalPorte <= 0 || valorEditalPorte <= 80000) && /(?:exclusiv[oa]\s+para\s+(?:me|epp|microempresa)|at[eé]\s+r\$\s*80\.?000|art\.?\s*48,?\s*(?:inciso\s*)?i\b)/i.test(texto);
     const cota25 = /(?:cota\s+reservada|25%\s*\(vinte\s+e\s+cinco\s+por\s+cento\)|art\.?\s*48,?\s*(?:inciso\s*)?iii\b)/i.test(texto);
     const regimePorte = exclusivo80k
       ? 'Licitação Exclusiva para MEI, ME e EPP (LC nº 123/2006, Art. 48, I)'
