@@ -305,21 +305,24 @@ Estrutura Obrigatória:
         if (d) {
           setEditalSelecionado({
             id: String(d.id || urlEditalId),
-            numeroEdital: String(d.noticeNumber || d.numeroControlePncp || d.externalId || urlEditalId),
+            numeroEdital: String(d.noticeNumber || d.numeroControlePncp || d.externalId || 'Edital Oficial'),
             numeroControlePNCP: d.numeroControlePncp,
             orgao: String(d.buyerName || d.orgao || 'Órgão Licitante'),
             modalidade: String(d.modality || 'Pregão Eletrônico'),
             objeto: d.object || d.objeto,
             valorEstimado: d.estimatedValue ? Number(d.estimatedValue) : undefined,
+            dataAbertura: d.openingAt || d.dataAbertura,
+            dataEncerramento: d.closingAt || d.dataEncerramento,
+            dataSessao: d.closingAt || d.dataSessao || d.dataEncerramento || d.openingAt,
             fonte: 'salvo',
-          });
+          } as any);
         }
       })
       .catch(() => {
         if (active) {
           setEditalSelecionado({
             id: urlEditalId,
-            numeroEdital: urlEditalId,
+            numeroEdital: 'Edital Oficial',
             orgao: 'Órgão Licitante',
             modalidade: 'Pregão Eletrônico',
             fonte: 'padrao',
@@ -349,7 +352,7 @@ Estrutura Obrigatória:
     exportarPecaJuridicaPdf({
       tipoPeca: tipoPeca === 'ESCLARECIMENTO' ? 'PEDIDO DE ESCLARECIMENTO AO EDITAL' : 'IMPUGNAÇÃO AO EDITAL',
       orgao: editalSelecionado?.orgao || 'Órgão Público Licitante',
-      numeroEdital: editalSelecionado?.numeroEdital || editalSelecionado?.id || 'Edital Oficial',
+      numeroEdital: editalSelecionado?.numeroEdital || editalSelecionado?.numeroControlePNCP || 'Edital Oficial',
       objeto: editalSelecionado?.objeto || 'Conforme instrumento convocatório',
       empresaNome: selectedCompany?.razaoSocial || 'Empresa Licitante',
       empresaCnpj: selectedCompany?.cnpj || '',

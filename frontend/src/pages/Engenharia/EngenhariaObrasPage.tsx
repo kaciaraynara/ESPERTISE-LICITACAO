@@ -123,7 +123,7 @@ export const EngenhariaObrasPage: React.FC = () => {
         if (cancel) return;
         const n = resp.data?.data || resp.data;
         if (!n) return;
-        const orgao = n.orgao || n.agencyName || 'Órgão Licitante';
+        const orgao = n.buyerName || n.agency || n.orgaoNome || n.orgao || n.agencyName || 'Órgão Licitante';
         const num = n.numeroEdital || n.noticeNumber || '';
         setDadosEditalRef({ orgao, numeroEdital: num, objeto: n.objeto || n.object || '' });
         if (num || orgao) setNomeObra(`${num ? `Edital ${num} — ` : ''}${orgao}`);
@@ -570,7 +570,7 @@ export const EngenhariaObrasPage: React.FC = () => {
             <div className="bg-white rounded-2xl border border-slate-200 p-4">
               <div className="text-xs text-slate-500">BDI Obra / BDI Diferenciado</div>
               <div className="text-xl font-bold text-slate-900 mt-1">
-                {resultado.bdiObra.bdiPercentual}% / {resultado.bdiDiferenciado.bdiPercentual}%
+                {String(resultado.bdiObra.bdiPercentual).replace('.', ',')}% / {String(resultado.bdiDiferenciado.bdiPercentual).replace('.', ',')}%
               </div>
               <div className="text-[11px] text-slate-500 mt-0.5">
                 Desonerado: {resultado.comparativoDesoneracao.bdiDesoneradoPercentual}% | Não Deson.: {resultado.comparativoDesoneracao.bdiNaoDesoneradoPercentual}%

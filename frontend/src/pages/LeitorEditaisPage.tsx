@@ -1323,7 +1323,7 @@ export const LeitorEditaisPage: React.FC = () => {
                               selectedEditalData?.closingAt ||
                               crono?.aberturaSessaoPublica ||
                               selectedEditalData?.openingAt;
-                            const dAber = parseDataBrOuIso(aber); return dAber ? dAber.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : (aber || 'Não informada no registro');
+                            if (!aber) return 'Não informada no registro'; const mIso = String(aber).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/); if (mIso && !/[+-]\d{2}:?\d{2}$/.test(String(aber))) return `//, :`; const dAber = parseDataBrOuIso(aber); return dAber ? dAber.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : String(aber);
                           })()}
                         </p>
                         <span className="text-xs text-slate-500 block">Horário oficial de Brasília</span>

@@ -68,7 +68,16 @@ export function LexFloatingWidget() {
   const [posicao, setPosicao] = useState<{ x: number; y: number }>(() => {
     try {
       const salva = localStorage.getItem('luli_pos_coords');
-      if (salva) return JSON.parse(salva);
+      if (salva) {
+        const parsed = JSON.parse(salva);
+        const w = typeof window !== 'undefined' ? window.innerWidth : 1280;
+        const h = typeof window !== 'undefined' ? window.innerHeight : 720;
+        const x = Number(parsed?.x || 0);
+        const y = Number(parsed?.y || 0);
+        if (Number.isFinite(x) && Number.isFinite(y) && x <= 0 && y <= 0 && x >= -(w - 110) && y >= -(h - 110)) {
+          return { x, y };
+        }
+      }
     } catch { }
     return { x: 0, y: 0 };
   });
