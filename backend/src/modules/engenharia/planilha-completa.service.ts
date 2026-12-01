@@ -336,21 +336,32 @@ export async function gerarPlanilhaUniversalXlsx(input: PlanilhaUniversalInput):
   const hdrFill: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B192C' } };
   const hdrFont: Partial<ExcelJS.Font> = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
 
+  const lastMoRow = res.postosCalculados.length + 5;
+  const totMoRow = lastMoRow + 1;
+
   const wsRes = wb.addWorksheet('Resumo & Lances');
-  wsRes.columns = [{ width: 46 }, { width: 26 }];
-  addCabecalhoUniversal(wsRes, input, 'RESUMO EXECUTIVO & ESTRATÉGIA DE LANCES', 'B');
-  wsRes.addRow(['Indicador / Estratégia', 'Valor / Percentual']).eachCell((c) => { c.fill = hdrFill; c.font = hdrFont; });
-  wsRes.addRow(['Empresa Proponente', `${input.empresaNome} — CNPJ ${formatarCnpjUniversal(input.empresaCnpj)}`]);
-  wsRes.addRow(['Órgão / Edital', `${input.orgao} — ${input.numeroEdital}`]);
-  wsRes.addRow(['Total de Funcionários Alocados', res.totalFuncionarios]);
-  wsRes.addRow(['Prazo Contratual em Meses', input.prazoMeses]);
-  wsRes.addRow(['Valor Máximo Informado no Edital', input.valorMaximoEdital || res.precoGlobalTotal]).getCell(2).numFmt = 'R$ #,##0.00';
-  wsRes.addRow(['Custo Direto Mensal', res.custoDiretoMensalTotal]).getCell(2).numFmt = 'R$ #,##0.00';
-  wsRes.addRow(['BDI / CITL Aplicado %', res.citlAplicadoPct / 100]).getCell(2).numFmt = '0.00%';
-  wsRes.addRow(['Valor Global Calculado da Equipe', res.precoGlobalTotal]).getCell(2).numFmt = 'R$ #,##0.00';
-  wsRes.addRow(['Lance Abertura Sugerido', res.estrategiaLances.valorAbertura]).getCell(2).numFmt = 'R$ #,##0.00';
-  wsRes.addRow(['Lance Alvo Sugerido', res.estrategiaLances.valorAlvo]).getCell(2).numFmt = 'R$ #,##0.00';
-  wsRes.addRow(['Lance Limite — Piso Mínimo', res.estrategiaLances.valorLimiteWalkAway]).getCell(2).numFmt = 'R$ #,##0.00';
+  wsRes.columns = [{ width: 38 }, { width: 26 }, { width: 56 }];
+  addCabecalhoUniversal(wsRes, input, 'RESUMO EXECUTIVO & ESTRATÉGIA DE LANCES', 'C');
+  wsRes.addRow(['Indicador / Estratégia', 'Valor / Percentual', 'Nota Técnica e Fundamentação']).eachCell((c) => { c.fill = hdrFill; c.font = hdrFont; });
+  wsRes.addRow(['Empresa Proponente', `${input.empresaNome} — CNPJ ${formatarCnpjUniversal(input.empresaCnpj)}`, 'Dados oficiais da licitante ativa']);
+  wsRes.addRow(['Órgão / Edital', `${input.orgao} — ${input.numeroEdital}`, 'Identificação do certame licitatório']);
+  wsRes.addRow(['Total de Funcionários Alocados', { formula: `'Composição Mão de Obra'!C${totMoRow}` }, 'Soma dos postos cadastrados na aba Composição Mão de Obra']);
+  wsRes.addRow(['Prazo Contratual em Meses', input.prazoMeses, 'Período de execução adotado para cálculo global']);
+  wsRes.addRow(['Valor Máximo Informado no Edital', input.valorMaximoEdital || res.precoGlobalTotal, 'Teto oficial do certame (Lei nº 14.133/2021)']).getCell(2).numFmt = 'R$ #,##0.00';
+  wsRes.addRow(['Custo Direto Mensal', { formula: `SUMPRODUCT('Composição Mão de Obra'!C6:C${lastMoRow},'Composição Mão de Obra'!K6:K${lastMoRow})` }, 'Soma mensal de Remuneração + Encargos + Benefícios + Insumos (Mód. 1 a 5)']).getCell(2).numFmt = 'R$ #,##0.00';
+  wsRes.addRow(['BDI / CITL Aplicado %', res.citlAplicadoPct / 100, 'Custos Indiretos + Tributos do Regime + Lucro (Módulo 6)']).getCell(2).numFmt = '0.00%';
+  wsRes.addRow(['Valor Global Calculado da Equipe', { formula: `ROUND('Composição Mão de Obra'!N${totMoRow}*B9,2)` }, 'Total mensal da equipe com BDI multiplicado pelo prazo em meses']).getCell(2).numFmt = 'R$ #,##0.00';
+  wsRes.addRow(['Lance Abertura Sugerido', res.estrategiaLances.valorAbertura, 'Valor inicial competitivo próximo ao teto calculado da proposta']).getCell(2).numFmt = 'R$ #,##0.00';
+  wsRes.addRow(['Lance Alvo Sugerido', res.estrategiaLances.valorAlvo, 'Meta equilibrada preservando margem líquida saudável']).getCell(2).numFmt = 'R$ #,##0.00';
+  wsRes.addRow(['Lance Limite — Piso Mínimo', res.estrategiaLances.valorLimiteWalkAway, 'Limite mínimo intransponível para não operar com prejuízo']).getCell(2).numFmt = 'R$ #,##0.00';
+  if (input.valorMaximoEdital && input.valorMaximoEdital > 0 && res.precoGlobalTotal < input.valorMaximoEdital * 0.5) {
+    const notaEscopo = wsRes.addRow([
+      'Escopo da Simulação',
+      'Composição Parcial de Equipe',
+      `Esta planilha modela ${res.totalFuncionarios} posto(s) por ${input.prazoMeses} meses. Para igualar ao objeto global do edital, inclua todos os postos, materiais e BDI previstos no Termo de Referência.`,
+    ]);
+    notaEscopo.font = { italic: true, size: 9 };
+  }
 
   const wsMo = wb.addWorksheet('Composição Mão de Obra');
   wsMo.columns = [
@@ -375,6 +386,15 @@ export async function gerarPlanilhaUniversalXlsx(input: PlanilhaUniversalInput):
     ]);
     for (let c = 4; c <= 14; c++) row.getCell(c).numFmt = 'R$ #,##0.00';
   });
+
+  const totMo = wsMo.addRow([
+    'TOTAL MENSAL DA EQUIPE', '',
+    { formula: `SUM(C6:C${lastMoRow})` },
+    '', '', '', '', '', '', '', '', '', '',
+    { formula: `SUM(N6:N${lastMoRow})` },
+  ]);
+  totMo.font = { bold: true };
+  totMo.getCell(14).numFmt = 'R$ #,##0.00';
 
   const wsCen = wb.addWorksheet('Cenários de Lance');
   wsCen.columns = [{ width: 14 }, { width: 20 }, { width: 16 }, { width: 20 }, { width: 16 }, { width: 38 }];

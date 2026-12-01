@@ -57,10 +57,10 @@ export async function gerarPlanilhaEngenhariaXlsx(
 
   // === ABA 1: COMPOSIÇÃO DE BDI (TCU) ===
   const wsBdi = wb.addWorksheet('Composição de BDI');
-  wsBdi.columns = [{ width: 44 }, { width: 20 }, { width: 22 }];
-  adicionarCabecalhoInstitucional(wsBdi, input, 'COMPOSIÇÃO ANALÍTICA DE BDI', 'C');
+  wsBdi.columns = [{ width: 34 }, { width: 16 }, { width: 18 }, { width: 52 }];
+  adicionarCabecalhoInstitucional(wsBdi, input, 'COMPOSIÇÃO ANALÍTICA DE BDI — ACÓRDÃO Nº 2622/2013-TCU', 'D');
 
-  const hdrBdi = wsBdi.addRow(['Componente do BDI', 'BDI Obra %', 'BDI Diferenciado %']);
+  const hdrBdi = wsBdi.addRow(['Componente do BDI', 'BDI Obra %', 'BDI Diferenciado %', 'Base Técnica e Legal']);
   hdrBdi.eachCell((c) => { c.fill = headerFill; c.font = headerFont; });
 
   const bdiDif = input.bdiDiferenciado || {
@@ -79,14 +79,14 @@ export async function gerarPlanilhaEngenhariaXlsx(
 
   // Linhas 7 a 15
   const bdiRows = [
-    ['Administração Central', input.bdiObra.administracaoCentral / 100, bdiDif.administracaoCentral / 100],
-    ['Seguro e Garantia', input.bdiObra.seguroGarantia / 100, bdiDif.seguroGarantia / 100],
-    ['Risco', input.bdiObra.risco / 100, bdiDif.risco / 100],
-    ['Despesas Financeiras', input.bdiObra.despesasFinanceiras / 100, bdiDif.despesasFinanceiras / 100],
-    ['Lucro', input.bdiObra.lucro / 100, bdiDif.lucro / 100],
-    ['ISS', input.bdiObra.iss / 100, bdiDif.iss / 100],
-    ['PIS', input.bdiObra.pis / 100, bdiDif.pis / 100],
-    ['COFINS', input.bdiObra.cofins / 100, bdiDif.cofins / 100],
+    ['Administração Central', input.bdiObra.administracaoCentral / 100, bdiDif.administracaoCentral / 100, 'Rateio da estrutura administrativa central (Acórdão 2622/2013-TCU)'],
+    ['Seguro e Garantia', input.bdiObra.seguroGarantia / 100, bdiDif.seguroGarantia / 100, 'Garantia contratual e seguros de obra (Art. 96 da Lei 14.133/2021)'],
+    ['Risco', input.bdiObra.risco / 100, bdiDif.risco / 100, 'Contingências técnicas e imprevisões de execução (TCU)'],
+    ['Despesas Financeiras', input.bdiObra.despesasFinanceiras / 100, bdiDif.despesasFinanceiras / 100, 'Custo de capital de giro entre medição e recebimento'],
+    ['Lucro', input.bdiObra.lucro / 100, bdiDif.lucro / 100, 'Remuneração líquida prevista da contratada (faixa TCU)'],
+    ['ISS', input.bdiObra.iss / 100, bdiDif.iss / 100, 'Imposto Sobre Serviços municipal (2% a 5% conforme município)'],
+    ['PIS', input.bdiObra.pis / 100, bdiDif.pis / 100, 'Contribuição PIS incidente sobre o faturamento'],
+    ['COFINS', input.bdiObra.cofins / 100, bdiDif.cofins / 100, 'Contribuição COFINS incidente sobre o faturamento'],
     ['CPRB Desoneração', (input.bdiObra.desonerado ? (input.bdiObra.cprb ?? 4.5) : 0) / 100, (bdiDif.desonerado ? (bdiDif.cprb ?? 4.5) : 0) / 100],
   ];
   bdiRows.forEach((r) => {
@@ -184,7 +184,7 @@ export async function gerarPlanilhaEngenhariaXlsx(
       it.item,
       it.descricao,
       { formula: `'Planilha Orçamentária'!J${origRow}` },
-      { formula: `'Planilha Orçamentária'!$J$${totalPlanRowNum}>0?C${abcRow}/'Planilha Orçamentária'!$J$${totalPlanRowNum}:0` },
+      { formula: `IF('Planilha Orçamentária'!$J$${totalPlanRowNum}>0,C${abcRow}/'Planilha Orçamentária'!$J$${totalPlanRowNum},0)` },
       { formula: acumFormula },
       it.classeAbc,
     ]);
@@ -196,8 +196,8 @@ export async function gerarPlanilhaEngenhariaXlsx(
   wsAbc.addRow([]);
   const hdrTerm = wsAbc.addRow(['INDICADORES DE RISCO', '', 'Valor R$', 'Diagnóstico Estratégico']);
   hdrTerm.font = { bold: true };
-  const r85 = wsAbc.addRow(['Limite Seguro 85% do Orçamento', '', resultado.termometro.limiteSeguro85, 'Abaixo exige Garantia Adicional']);
-  const r75 = wsAbc.addRow(['Piso de Inexequibilidade 75% do Orçamento', '', resultado.termometro.limiteInexequivel75, 'Abaixo exige comprovação de exequibilidade']);
+  const r85 = wsAbc.addRow(['Limite Seguro 85% do Orçamento', '', resultado.termometro.limiteSeguro85, 'Art. 59, § 5º da Lei 14.133/2021 — Abaixo de 85% exige Garantia Adicional']);
+  const r75 = wsAbc.addRow(['Piso de Inexequibilidade 75% do Orçamento', '', resultado.termometro.limiteInexequivel75, 'Art. 59, § 4º da Lei 14.133/2021 — Abaixo de 75% presume-se inexequível']);
   const rGar = wsAbc.addRow(['Garantia Adicional Simulada', '', resultado.termometro.garantiaAdicionalExigida, traduzirZonaRisco(resultado.termometro.zonaRisco)]);
   [r85, r75, rGar].forEach((r) => { r.getCell(3).numFmt = 'R$ #,##0.00'; });
 
