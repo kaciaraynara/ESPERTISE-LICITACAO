@@ -3,6 +3,7 @@ import { CalendarClock, Compass, ExternalLink, BellPlus, Search, Loader2, Target
 import toast from 'react-hot-toast';
 import { licitacoesApi, prazosApi } from '@/services/api';
 import { useCompany } from '@/contexts/CompanyContext';
+import { useInfiniteScroll } from '@/hooks/useInfiniteScroll';
 
 const UFS_BRASIL = [
   { sigla: '', nome: 'Todas as UFs (Brasil)' },
@@ -61,6 +62,7 @@ export const PcaPage: React.FC = () => {
     setCnaeFiltroAtivo('');
   }, [selectedCompany?.id, selectedCompany?.cnaePrincipal]);
   const [carregando, setCarregando] = useState(false);
+  const [carregandoMais, setCarregandoMais] = useState(false);
   const [erroBusca, setErroBusca] = useState<string | null>(null);
   const [pcas, setPcas] = useState<any[]>([]);
   const [criandoAlertaId, setCriandoAlertaId] = useState<string | null>(null);
@@ -71,9 +73,14 @@ export const PcaPage: React.FC = () => {
     paginaAlvo = 1,
     forceRefresh = false,
     overrides?: { uf?: string; ano?: string },
+    append = false,
   ) => {
-    setCarregando(true);
-    setErroBusca(null);
+    if (append) {
+      setCarregandoMais(true);
+    } else {
+      setCarregando(true);
+      setErroBusca(null);
+    }
     setPagina(paginaAlvo);
     try {
       const qVal = (termoOverride !== undefined ? termoOverride : termo).trim();
@@ -92,22 +99,45 @@ export const PcaPage: React.FC = () => {
       });
       const lista = resp.data?.data || resp.data?.items || [];
       const arr = Array.isArray(lista) ? lista : [];
-      const arrUnico = arr.filter((it: any, i: number, a: any[]) => a.findIndex((x: any) => (x.orgao || x.orgaoNome) === (it.orgao || it.orgaoNome) && (x.objeto || x.descricao) === (it.objeto || it.descricao) && Number(x.valorEstimado || 0) === Number(it.valorEstimado || 0)) === i);
-      setPcas(arrUnico);
+      const dedup = (source: any[]) =>
+        source.filter(
+          (it: any, i: number, a: any[]) =>
+            a.findIndex(
+              (x: any) =>
+                (x.id && it.id && x.id === it.id) ||
+                ((x.orgao || x.orgaoNome) === (it.orgao || it.orgaoNome) &&
+                  (x.objeto || x.descricao || x.descricaoItem) === (it.objeto || it.descricao || it.descricaoItem) &&
+                  Number(x.valorEstimado || x.valorTotalEstimado || 0) === Number(it.valorEstimado || it.valorTotalEstimado || 0)),
+            ) === i,
+        );
+      setPcas((prev) => (append ? dedup([...prev, ...arr]) : dedup(arr)));
       setTotal(Number(resp.data?.total ?? arr.length));
       setTotalPaginas(Math.max(1, Number(resp.data?.totalPaginas || 1)));
       setResumoGlobal(resp.data?.resumo || null);
     } catch {
-      const msg = 'Não foi possível consultar os PCAs do PNCP agora. Tente atualizar em instantes.';
-      setErroBusca(msg);
-      toast.error(msg);
-      setPcas([]);
-      setTotal(0);
-      setTotalPaginas(1);
+      if (!append) {
+        const msg = 'Não foi possível consultar os PCAs do PNCP agora. Tente atualizar em instantes.';
+        setErroBusca(msg);
+        toast.error(msg);
+        setPcas([]);
+        setTotal(0);
+        setTotalPaginas(1);
+      }
     } finally {
       setCarregando(false);
+      setCarregandoMais(false);
     }
   };
+
+  const pcaSentinelRef = useInfiniteScroll({
+    hasMore: pagina < totalPaginas,
+    isLoading: carregando || carregandoMais,
+    onLoadMore: () => {
+      if (pagina < totalPaginas && !carregando && !carregandoMais) {
+        void buscarPcas(undefined, undefined, pagina + 1, false, undefined, true);
+      }
+    },
+  });
 
   useEffect(() => {
     void buscarPcas('', '', 1);
@@ -408,31 +438,20 @@ export const PcaPage: React.FC = () => {
           ))
         )}
 
-        {totalPaginas > 1 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 sm:px-5 py-3.5 shadow-sm">
-            <span className="text-xs font-semibold text-slate-600">
-              Página <strong className="text-[#081C3A]">{pagina}</strong> de <strong className="text-[#081C3A]">{totalPaginas}</strong> ({total} itens encontrados)
+        <div ref={pcaSentinelRef} className="flex flex-col items-center justify-center gap-2 py-6 text-xs font-semibold text-slate-500">
+          {carregandoMais ? (
+            <span className="inline-flex items-center gap-2 text-[#081C3A]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#F97316]" />
+              Carregando mais itens do PCA...
             </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={pagina <= 1 || carregando}
-                onClick={() => void buscarPcas(undefined, undefined, pagina - 1)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-[#081C3A] hover:border-[#0070C0] disabled:opacity-40 cursor-pointer"
-              >
-                Anterior
-              </button>
-              <button
-                type="button"
-                disabled={pagina >= totalPaginas || carregando}
-                onClick={() => void buscarPcas(undefined, undefined, pagina + 1)}
-                className="rounded-xl bg-[#081C3A] px-4 py-2 text-xs font-bold text-white hover:bg-[#0f2b56] disabled:opacity-40 cursor-pointer"
-              >
-                Próxima
-              </button>
-            </div>
-          </div>
-        )}
+          ) : pcas.length > 0 ? (
+            <span>
+              Exibindo <strong className="text-[#081C3A]">{pcas.length.toLocaleString('pt-BR')}</strong> de{' '}
+              <strong className="text-[#081C3A]">{total.toLocaleString('pt-BR')}</strong> itens vigentes
+              {pagina < totalPaginas ? ' · role para carregar mais' : ' · todos carregados'}
+            </span>
+          ) : null}
+        </div>
       </div>
     </div>
   );

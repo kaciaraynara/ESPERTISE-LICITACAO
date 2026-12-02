@@ -28,6 +28,7 @@ import {
 import toast from 'react-hot-toast';
 import api, { licitacoesApi, noticesApi } from '@/services/api';
 import { useCompany } from '@/contexts/CompanyContext';
+import { useInfiniteScroll } from '@/hooks/useInfiniteScroll';
 import { BrazilMapChart } from '@/components/BrazilMapChart';
 import { exportarDossieEditalPdf, DadosDossieEditalPdf } from '@/utils/dossieEditalPdfGenerator';
 
@@ -442,18 +443,23 @@ export const ScoreOportunidadesPage: React.FC = () => {
     return base;
   }, [abaAtiva, prontos, atencao, fora, filtroApenasRemoto, buscaTexto, modalidadeFiltro, ordenarPor]);
 
-  const [paginaViabilidade, setPaginaViabilidade] = useState(1);
-  const VIABILIDADE_POR_PAGINA = 20;
-  const totalPaginasViabilidade = Math.max(1, Math.ceil(listaVisivel.length / VIABILIDADE_POR_PAGINA));
-  const paginaViabilidadeSegura = Math.min(paginaViabilidade, totalPaginasViabilidade);
+  const [visiveisViabilidade, setVisiveisViabilidade] = useState(20);
+  const VIABILIDADE_POR_LOTE = 20;
+  useEffect(() => {
+    setVisiveisViabilidade(VIABILIDADE_POR_LOTE);
+  }, [abaAtiva, filtroApenasRemoto, buscaTexto, modalidadeFiltro, ordenarPor]);
+
+  const temMaisViabilidade = visiveisViabilidade < listaVisivel.length;
   const listaPaginada = useMemo(
-    () =>
-      listaVisivel.slice(
-        (paginaViabilidadeSegura - 1) * VIABILIDADE_POR_PAGINA,
-        paginaViabilidadeSegura * VIABILIDADE_POR_PAGINA,
-      ),
-    [listaVisivel, paginaViabilidadeSegura],
+    () => listaVisivel.slice(0, visiveisViabilidade),
+    [listaVisivel, visiveisViabilidade],
   );
+  const viabilidadeSentinelRef = useInfiniteScroll({
+    hasMore: temMaisViabilidade,
+    isLoading: carregando,
+    onLoadMore: () =>
+      setVisiveisViabilidade((prev) => Math.min(listaVisivel.length, prev + VIABILIDADE_POR_LOTE)),
+  });
 
   // Trava de Leitura Obrigatória e Geração de Dossiê PDF Timbrado A4
   const handleBaixarDossie = async (item: EditalViabilidade) => {
@@ -1111,32 +1117,14 @@ export const ScoreOportunidadesPage: React.FC = () => {
               </div>
             );
           })}
-          {totalPaginasViabilidade > 1 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200 text-xs font-bold text-slate-600">
-              <span>
-                Mostrando {(paginaViabilidadeSegura - 1) * VIABILIDADE_POR_PAGINA + 1}–{Math.min(paginaViabilidadeSegura * VIABILIDADE_POR_PAGINA, listaVisivel.length)} de {listaVisivel.length} oportunidades
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={paginaViabilidadeSegura <= 1}
-                  onClick={() => setPaginaViabilidade((p) => Math.max(1, p - 1))}
-                  className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
-                >
-                  Anterior
-                </button>
-                <span>Página {paginaViabilidadeSegura} de {totalPaginasViabilidade}</span>
-                <button
-                  type="button"
-                  disabled={paginaViabilidadeSegura >= totalPaginasViabilidade}
-                  onClick={() => setPaginaViabilidade((p) => Math.min(totalPaginasViabilidade, p + 1))}
-                  className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
-                >
-                  Próxima
-                </button>
-              </div>
-            </div>
-          )}
+          <div ref={viabilidadeSentinelRef} className="flex flex-col items-center justify-center gap-1 py-5 text-xs font-semibold text-slate-500">
+            <span>
+              Exibindo {listaPaginada.length} de {listaVisivel.length} oportunidades
+            </span>
+            {temMaisViabilidade && (
+              <span className="text-[11px] text-[#FF6600]">Role para carregar mais oportunidades...</span>
+            )}
+          </div>
         </div>
       )}
     </div>

@@ -592,7 +592,7 @@ export class NoticesController {
       }
 
       const procStartedAt = meta.deepReadStartedAt ? new Date(meta.deepReadStartedAt).getTime() : 0;
-      const procStillFresh = procStartedAt > 0 && (Date.now() - procStartedAt) < 90000;
+      const procStillFresh = procStartedAt > 0 && (Date.now() - procStartedAt) < 45000;
       if (!force && meta.deepReadStatus === 'PROCESSING' && procStillFresh && meta.extractedSpecsJson) {
         const cruzamentoEmpresa = await cruzarEditalComEmpresa(
           notice,
@@ -627,11 +627,11 @@ export class NoticesController {
         : 0;
 
       if (chunksDisponiveis === 0) {
-        // Etapa Rápida (síncrona, até ~6,5s): baixa e extrai documentos digitais + auditoria investigativa preliminar
+        // Etapa Rápida (síncrona, até ~14s): baixa e extrai Edital + TR + anexos digitais já na 1ª abertura
         await preencherTextoEditalAutomaticamente(notice.id, {
           fastOnly: true,
           skipVisualOcr: true,
-          maxWaitMs: 6500,
+          maxWaitMs: 14000,
         });
 
         chunksDisponiveis = typeof prisma.documentChunk?.count === 'function'
@@ -641,10 +641,13 @@ export class NoticesController {
           : 0;
       }
 
+      const currentRss = process.memoryUsage().rss;
+      const vaiRodarSegundoPlano = !inFlightDeepReads.has(notice.id) && currentRss <= MAX_RSS_BYTES_FOR_BACKGROUND_OCR;
+
       const temTextoPronto = chunksDisponiveis > 0;
       const fichaRapida = await EditalDeepAnalyzerService.processarEditalPorId(notice.id, true, {
         skipAi: true,
-        emAndamento: !temTextoPronto,
+        emAndamento: !temTextoPronto && vaiRodarSegundoPlano,
       });
 
       const noticeAtualizado = await Promise.resolve(
@@ -661,9 +664,6 @@ export class NoticesController {
         userIdParam,
         fichaRapida?.possuiArquivosReaisLidos ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP',
       ).catch(() => null);
-
-      const currentRss = process.memoryUsage().rss;
-      const vaiRodarSegundoPlano = !inFlightDeepReads.has(notice.id) && currentRss <= MAX_RSS_BYTES_FOR_BACKGROUND_OCR;
 
       // Registra horario de inicio para evitar PROCESSING preso (ou marca DONE se memoria alta mas ja ha texto lido)
       await prisma.procurementNotice.update({

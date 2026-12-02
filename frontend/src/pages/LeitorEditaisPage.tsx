@@ -592,12 +592,14 @@ const LeitorEditaisPage: React.FC = () => {
 
   const secoes = fichaSpecs?.secoes;
   const textoLimpo = (v?: string | null, fallback = 'Não especificado nos arquivos analisados.') => {
-    if (!v || !String(v).trim()) {
+    const rawStr = String(v || '').trim();
+    const ehPlaceholderAnalise = /^Em an[aá]lise nos documentos oficiais/i.test(rawStr);
+    if (!rawStr || (ehPlaceholderAnalise && statusAprofundamento !== 'EM_ANDAMENTO')) {
       return !fichaSpecs || statusAprofundamento === 'EM_ANDAMENTO'
         ? 'Analisando os documentos oficiais do certame...'
         : fallback;
     }
-    return String(v)
+    return rawStr
       .replace(/\$\s*\\ge\s*\$/g, '≥')
       .replace(/\$\s*\\le\s*\$/g, '≤')
       .replace(/\*/g, '')
@@ -2029,17 +2031,44 @@ const LeitorEditaisPage: React.FC = () => {
                       </button>
                     </div>
                     {arquivosParaConferencia.length > 0 && (
-                      <select
-                        value={anexoLadoUrl}
-                        onChange={(e) => setAnexoLadoUrl(e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#0B192C]"
-                      >
-                        {arquivosParaConferencia.map((arq: any, idx: number) => (
-                          <option key={idx} value={getUrlConferencia(arq, idx)}>
-                            {arq.nome || arq.titulo || `Anexo ${idx + 1}`}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+                          <span>Documentos Oficiais ({arquivosParaConferencia.length}) — clique para alternar</span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
+                          {arquivosParaConferencia.map((arq: any, idx: number) => {
+                            const urlArq = getUrlConferencia(arq, idx);
+                            const nomeArq = String(arq.nome || arq.titulo || `Anexo ${idx + 1}`);
+                            const ativo = anexoLadoUrl === urlArq;
+                            const ext = (nomeArq.match(/\.([a-z0-9]{2,5})$/i)?.[1] || 'PDF').toUpperCase();
+                            return (
+                              <button
+                                key={`${urlArq}-${idx}`}
+                                type="button"
+                                onClick={() => {
+                                  setPaginaPdfLado(1);
+                                  setAnexoLadoUrl(urlArq);
+                                }}
+                                title={nomeArq}
+                                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                                  ativo
+                                    ? 'bg-[#0B192C] text-white border-[#0B192C] shadow-xs'
+                                    : 'bg-white text-[#0B192C] border-slate-200 hover:border-[#EA580C] hover:bg-orange-50/40'
+                                }`}
+                              >
+                                <span
+                                  className={`rounded px-1 py-0.5 text-[9px] font-black ${
+                                    ativo ? 'bg-[#EA580C] text-white' : 'bg-slate-100 text-slate-600'
+                                  }`}
+                                >
+                                  {idx + 1} · {ext}
+                                </span>
+                                <span className="max-w-[170px] truncate">{nomeArq}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                     )}
                     {auditoria && Array.isArray(auditoria.apontamentos) && auditoria.apontamentos.length > 0 && (
                       <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 space-y-2">
