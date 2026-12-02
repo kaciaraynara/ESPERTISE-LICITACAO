@@ -116,11 +116,11 @@ export async function syncPcaRecentDays(options: {
   if (pcaSyncInFlight) return pcaSyncInFlight;
 
   pcaSyncInFlight = (async () => {
-    const daysBack = Math.max(1, Math.min(14, options.daysBack ?? 7));
-    const maxPages = Math.max(1, Math.min(20, options.maxPagesPerDay ?? 8));
+    const daysBack = Math.max(1, Math.min(30, options.daysBack ?? 14));
+    const maxPages = Math.max(1, Math.min(50, options.maxPagesPerDay ?? 15));
     const maxCatalogPages = options.maxCatalogPagesPerClass === 0
       ? 0
-      : Math.max(1, Math.min(20, options.maxCatalogPagesPerClass ?? 12));
+      : Math.max(1, Math.min(40, options.maxCatalogPagesPerClass ?? 20));
     const pageSize = PCA_PAGE_SIZE;
     let fetched = 0;
     let persisted = 0;
@@ -387,7 +387,7 @@ export async function queryPcaFromDb(filtros: {
   const totalInDb = await repo.count();
 
   if (filtros.forceRefresh) {
-    await syncPcaRecentDays({ daysBack: 7, maxPagesPerDay: 4, maxCatalogPagesPerClass: 6 }).catch(() => ({
+    await Promise.race([syncPcaRecentDays({ daysBack: 10, maxPagesPerDay: 25, maxCatalogPagesPerClass: 25 }), sleep(6500)]).catch(() => ({
       fetched: 0,
       persisted: 0,
     }));
@@ -402,7 +402,7 @@ export async function queryPcaFromDb(filtros: {
     ]);
   } else if (totalInDb < 2000) {
     // Dispara backfill nacional sem bloquear a requisição do usuário
-    void syncPcaRecentDays({ daysBack: 7, maxPagesPerDay: 4, maxCatalogPagesPerClass: 6 }).catch(() => undefined);
+    void syncPcaRecentDays({ daysBack: 14, maxPagesPerDay: 20, maxCatalogPagesPerClass: 20 }).catch(() => undefined);
   }
 
   const page = Math.max(1, Number(filtros.pagina || 1));
@@ -448,7 +448,7 @@ export async function queryPcaFromDb(filtros: {
 
   // Se filtro específico (UF/palavra/CNAE) trouxe poucos resultados locais, dispara sync complementar não-bloqueante
   if (!filtros.forceRefresh && total < 5 && (filtros.uf || filtros.palavraChave || filtros.cnae)) {
-    void syncPcaRecentDays({ daysBack: 7, maxPagesPerDay: 4, maxCatalogPagesPerClass: 6 }).catch(() => undefined);
+    void syncPcaRecentDays({ daysBack: 14, maxPagesPerDay: 20, maxCatalogPagesPerClass: 20 }).catch(() => undefined);
   }
 
   let resumo: { total: number; imediatos: number; estrategicos: number; valorTotal: number } | undefined;
