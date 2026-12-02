@@ -806,7 +806,7 @@ export const CriarPropostaPage: React.FC = () => {
               {exportandoFormato === 'docx' ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-orange-400" />
               ) : null}
-              <span>📄 Baixar Proposta em Word (.docx)</span>
+              <span>Baixar Proposta em Word</span>
             </button>
             <button
               type="button"
@@ -818,7 +818,7 @@ export const CriarPropostaPage: React.FC = () => {
               {exportandoFormato === 'pdf' ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-blue" />
               ) : null}
-              <span>📑 Baixar Proposta em PDF</span>
+              <span>Baixar Proposta em PDF</span>
             </button>
 
             <div

@@ -648,7 +648,7 @@ export default function PlanosPage() {
                     {plan.id === 'pro' && (
                       <li className="flex items-start gap-2.5 pt-2 border-t border-white/10 text-white font-bold">
                         <RocketLaunch className="w-4 h-4 text-brand-orange shrink-0 mt-0.5" weight="duotone" />
-                        <span>Envio Automático de Lances, Quadro de Etapas & Lex</span>
+                        <span>Envio Automático de Lances, Quadro de Etapas & Luli</span>
                       </li>
                     )}
 
@@ -754,7 +754,7 @@ export default function PlanosPage() {
               className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 transition-all cursor-pointer disabled:opacity-50"
             >
               {checkoutLoading === 'expertise_fiscal' ? <Spinner className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" weight="bold" />}
-              <span>Ativar Add-on no Asaas</span>
+              <span>Ativar Módulo Fiscal</span>
             </button>
           </div>
         </div>

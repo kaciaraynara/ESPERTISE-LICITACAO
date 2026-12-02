@@ -554,7 +554,7 @@ export default function ContenciosoHubPage() {
                     </p>
 
                     <p className="mt-2 text-[10px] text-slate-500 italic border-t border-slate-200/60 pt-1.5">
-                      🎯 <strong className="text-slate-700 not-italic">Aplicação:</strong>{' '}
+                      <strong className="text-slate-700 not-italic">Aplicação:</strong>{' '}
                       {citacao.aplicabilidadeContrarrazao}
                     </p>
                   </div>
@@ -573,7 +573,7 @@ export default function ContenciosoHubPage() {
                 {result.pontosChaveRefutados.map((ponto, i) => (
                   <div key={i} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
                     <span className="text-[10px] font-bold text-red-600 block mb-0.5">
-                      ❌ Alegação Concorrente:
+                      Alegação Concorrente:
                     </span>
                     <p className="text-xs font-bold text-slate-800">{ponto.alegacaoAdversaria}</p>
 
