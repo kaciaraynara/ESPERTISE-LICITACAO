@@ -857,8 +857,8 @@ export const EngenhariaObrasPage: React.FC = () => {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select value={modoArredondamento} onChange={(e) => setModoArredondamento(e.target.value as any)} className="rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold">
-              <option value="ROUND">Arredondamento TCU (ROUND 2)</option>
-              <option value="TRUNC">Truncamento Edital (TRUNC 2)</option>
+              <option value="ROUND">Arredondamento Padrão TCU — 2 Casas</option>
+              <option value="TRUNC">Truncamento do Edital — 2 Casas</option>
             </select>
             <button onClick={simularPlanilhaMo} className="px-4 py-2 rounded-xl bg-orange-600 text-white text-xs font-bold hover:bg-orange-700">
               Calcular Módulos 1–6

@@ -11,7 +11,6 @@ import {
   MapPin,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
   XCircle,
   PieChart as PieIcon,
   Coins,
@@ -1077,7 +1076,7 @@ export const ScoreOportunidadesPage: React.FC = () => {
                       onClick={() => navigate(`/fornecedor/leitor-editais?edital=${idEdital}`)}
                       className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white hover:border-[#0070C0] px-3.5 py-2 text-xs font-bold text-[#081C3A] transition cursor-pointer"
                     >
-                      <Sparkles className="h-3.5 w-3.5 text-[#FF6600]" />
+                      <ShieldCheck className="h-3.5 w-3.5 text-[#FF6600]" />
                       Analisar Edital
                     </button>
                   </div>

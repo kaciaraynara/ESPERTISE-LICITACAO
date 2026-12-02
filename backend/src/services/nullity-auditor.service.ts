@@ -131,7 +131,7 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
         });
       }
 
-      // 1b. Prova de Conceito (POC) presencial obrigatoria em sistema web/SaaS ou prazo exiguo
+      // 1b. Prova de Conceito (POC) presencial obrigatoria em sistema web/SaaS ou prazo exíguo
       if (
         /(?:prova\s+de\s+conceito|poc\b)/i.test(para) &&
         /(?:presencial|depend[eê]ncias\s+da\s+prefeitura|sede\s+do\s+[oó]rg[aã]o|2[º°]\s*\(segundo\)\s*e\s*o?\s*3[º°]|prazo\s+de\s+at[eé]\s+0?2\s*\(duas\)\s*horas)/i.test(para)
@@ -357,10 +357,10 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
           pagina: seg.pagina,
           clausula,
           trechoLiteral: quote,
-          fundamentoLegal: 'Art. 58, paragrafo 1o da Lei no 14.133/2021',
+          fundamentoLegal: 'Art. 58, § 1º da Lei nº 14.133/2021',
           explicacaoSimples:
-            'O edital fixa garantia de proposta em percentual superior a 1% do valor estimado da contratacao. O Art. 58, paragrafo 1o da Lei 14.133/2021 estabelece teto absoluto de 1% para a garantia de proposta. Exigencia superior cria barreira financeira ilegal antes mesmo da fase de lances e afasta pequenas e medias empresas. Recomenda-se impugnar imediatamente para reducao ao teto legal.',
-          acaoRecomendada: 'Protocolar Impugnacao exigindo adequacao da garantia de proposta ao limite maximo de 1%.',
+            'O edital fixa garantia de proposta em percentual superior a 1% do valor estimado da contratação. O Art. 58, § 1º da Lei 14.133/2021 estabelece teto absoluto de 1% para a garantia de proposta. Exigência superior cria barreira financeira ilegal antes mesmo da fase de lances e afasta pequenas e médias empresas. Recomenda-se impugnar imediatamente para redução ao teto legal.',
+          acaoRecomendada: 'Protocolar Impugnação exigindo adequação da garantia de proposta ao limite máximo de 1%.',
         });
       }
 
@@ -368,16 +368,16 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
       if (/(?:atestado|experi[eê]ncia|comprova[cç][aã]o)[^.]{0,140}(?:exclusivamente\s+(?:em|com|por)\s+[oó]rg[aã]os?\s+p[uú]blicos?|somente\s+(?:de|por)\s+pessoa\s+jur[ií]dica\s+de\s+direito\s+p[uú]blico|vedad[oa]\s+atestado\s+de\s+empresa\s+privada)/i.test(para)) {
         registerOnce({
           id: 'vicio-exclusividade-orgao-publico',
-          titulo: 'Restricao Ilegal: Exigencia de Atestado Exclusivo de Orgao Publico',
+          titulo: 'Restrição Ilegal: Exigência de Atestado Exclusivo de Órgão Público',
           gravidade: 'ALTO',
           arquivoOrigem: seg.arquivo,
           pagina: seg.pagina,
           clausula,
           trechoLiteral: quote,
-          fundamentoLegal: 'Art. 67, inciso II da Lei no 14.133/2021 e Jurisprudencia Consolidada do TCU',
+          fundamentoLegal: 'Art. 67, inciso II da Lei nº 14.133/2021 e Jurisprudencia Consolidada do TCU',
           explicacaoSimples:
-            'A clausula restringe a comprovacao de capacidade tecnica a atestados emitidos exclusivamente por orgaos ou entidades publicas, vedando atestados de pessoas juridicas de direito privado. A Lei no 14.133/2021 admite expressamente atestados fornecidos por pessoas juridicas de direito publico ou privado. Essa restricao elimina empresas tecnicamente aptas que atuam no setor privado e fere a isonomia. Cabe impugnacao direta do subitem.',
-          acaoRecomendada: 'Protocolar Impugnacao requerendo a aceitacao expressa de atestados emitidos por pessoas juridicas de direito privado.',
+            'A cláusula restringe a comprovacao de capacidade tecnica a atestados emitidos exclusivamente por órgãos ou entidades públicas, vedando atestados de pessoas juridicas de direito privado. A Lei nº 14.133/2021 admite expressamente atestados fornecidos por pessoas juridicas de direito público ou privado. Essa restrição elimina empresas tecnicamente aptas que atuam no setor privado e fere a isonomia. Cabe impugnação direta do subitem.',
+          acaoRecomendada: 'Protocolar Impugnação requerendo a aceitacao expressa de atestados emitidos por pessoas juridicas de direito privado.',
         });
       }
 
@@ -391,14 +391,14 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
           pagina: seg.pagina,
           clausula,
           trechoLiteral: quote,
-          fundamentoLegal: 'Art. 40, paragrafo 3o da Lei no 14.133/2021 e Sumula no 247 do TCU',
+          fundamentoLegal: 'Art. 40, § 3º da Lei nº 14.133/2021 e Súmula nº 247 do TCU',
           explicacaoSimples:
-            'O certame reune o objeto em lote unico com julgamento pelo menor preco global. Conforme a Sumula 247 do TCU, e obrigatoria a adjudicacao por item quando o objeto for divisivel e nao houver prejuizo tecnico ou perda de economia de escala. A aglutinacao imotivada impede empresas especializadas em parte dos servicos ou itens de participar da disputa. Recomenda-se verificar o ETP e pedir esclarecimento ou impugnar se houver divisibilidade tecnica.',
+            'O certame reune o objeto em lote unico com julgamento pelo menor preco global. Conforme a Súmula 247 do TCU, é obrigatória a adjudicação por item quando o objeto for divisivel e nao houver prejuízo técnico ou perda de economia de escala. A aglutinação imotivada impede empresas especializadas em parte dos serviços ou itens de participar da disputa. Recomenda-se verificar o ETP e pedir esclarecimento ou impugnar se houver divisibilidade tecnica.',
           acaoRecomendada: 'Solicitar via Esclarecimento a justificativa tecnica do ETP para o nao parcelamento ou impugnar pelo parcelamento por item.',
         });
       }
 
-      // 11. Prova de conceito exigindo solucao pronta ou prazo exiguo
+      // 11. Prova de conceito exigindo solucao pronta ou prazo exíguo
       if (/(?:prova\s+de\s+conceito|poc\b)[^.]{0,160}(?:24\s*horas|48\s*horas|1\s*dia\s*[uú]til|integralmente\s+operacional|todos\s+os\s+licitantes)/i.test(para)) {
         registerOnce({
           id: 'vicio-poc-restritiva',
@@ -408,10 +408,10 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
           pagina: seg.pagina,
           clausula,
           trechoLiteral: quote,
-          fundamentoLegal: 'Art. 17, paragrafo 3o e Art. 41, inciso II da Lei no 14.133/2021',
+          fundamentoLegal: 'Art. 17, § 3º e Art. 41, inciso II da Lei nº 14.133/2021',
           explicacaoSimples:
-            'O edital impoe Prova de Conceito com prazo exiguo, exigencia a todos os licitantes simultaneamente ou cobranca de sistema ja customizado antes da contratacao. Pela Lei no 14.133/2021 e jurisprudencia do TCU, a POC so pode ser exigida do licitante provisoriamente classificado em primeiro lugar e em prazo razoavel, com criterios objetivos. Exigir customizacao previa onera indevidamente a disputa. Cabe impugnacao ou esclarecimento.',
-          acaoRecomendada: 'Protocolar Impugnacao ou Esclarecimento para limitar a POC ao 1o colocado, com roteiro objetivo e prazo razoavel.',
+            'O edital impõe Prova de Conceito com prazo exíguo, exigência a todos os licitantes simultaneamente ou cobrança de sistema ja customizado antes da contratação. Pela Lei nº 14.133/2021 e jurisprudencia do TCU, a POC só pode ser exigida do licitante provisoriamente classificado em primeiro lugar e em prazo razoável, com critérios objetivos. Exigir customização prévia onera indevidamente a disputa. Cabe impugnacao ou esclarecimento.',
+          acaoRecomendada: 'Protocolar Impugnação ou Esclarecimento para limitar a POC ao 1o colocado, com roteiro objetivo e prazo razoável.',
         });
       }
 
@@ -543,23 +543,23 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
         });
       }
 
-      // 12. Capital social + patrimonio liquido cumulativos ou acima de 10%
+      // 12. Capital social + patrimônio líquido cumulativos ou acima de 10%
       if (
         /(?:capital\s+social|patrim[oô]nio\s+l[ií]quido)[^.]{0,140}(?:1[1-9]|[2-9]\d)\s*%/i.test(para) ||
         (/capital\s+social/i.test(para) && /patrim[oô]nio\s+l[ií]quido/i.test(para) && /cumulativ/i.test(para))
       ) {
         registerOnce({
           id: 'vicio-economico-financeiro',
-          titulo: 'Exigencia Econ.-Financeira Ilegal (Cumulativa ou Acima de 10%)',
+          titulo: 'Exigência Econômico-Financeira Ilegal (Cumulativa ou Acima de 10%)',
           gravidade: 'ALTO',
           arquivoOrigem: seg.arquivo,
           pagina: seg.pagina,
           clausula,
           trechoLiteral: quote,
-          fundamentoLegal: 'Art. 69, paragrafo 4o da Lei no 14.133/2021 e Sumula no 275 do TCU',
+          fundamentoLegal: 'Art. 69, § 4º da Lei nº 14.133/2021 e Súmula nº 275 do TCU',
           explicacaoSimples:
-            'A clausula exige capital social ou patrimonio liquido minimo acima de 10% do valor estimado ou de forma cumulativa. O Art. 69, paragrafo 4o da Lei 14.133/2021 limita a exigencia a ate 10% e veda a cumulacao conforme a Sumula 275 do TCU. Essa pratica exclui empresas saudaveis financeiramente. Recomenda-se impugnar o subitem para adequacao ao teto legal de 10% de forma alternativa.',
-          acaoRecomendada: 'Protocolar Impugnacao exigindo adequacao ao limite maximo de 10% e vedacao de cumulatividade.',
+            'A cláusula exige capital social ou patrimônio líquido minimo acima de 10% do valor estimado ou de forma cumulativa. O Art. 69, § 4º da Lei 14.133/2021 limita a exigencia a ate 10% e veda a cumulação conforme a Súmula 275 do TCU. Essa pratica exclui empresas saudáveis financeiramente. Recomenda-se impugnar o subitem para adequacao ao teto legal de 10% de forma alternativa.',
+          acaoRecomendada: 'Protocolar Impugnação exigindo adequacao ao limite máximo de 10% e vedação de cumulatividade.',
         });
       }
 
@@ -577,11 +577,11 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
           pagina: seg.pagina,
           clausula,
           trechoLiteral: quote,
-          fundamentoLegal: 'Art. 40, paragrafo 3o e inciso V, alinea b da Lei no 14.133/2021 e Sumula no 247 do TCU',
+          fundamentoLegal: 'Art. 40, § 3º e inciso V, alínea "b" da Lei nº 14.133/2021 e Súmula nº 247 do TCU',
           explicacaoSimples:
             'O edital adota julgamento por lote único, grupo único ou preço global reunindo itens ou serviços distintos sem demonstrar justificativa técnica no trecho analisado. A regra legal impõe o parcelamento por item sempre que o objeto for divisível, para ampliar a competitividade entre empresas especializadas. Sem comprovação formal de perda de economia de escala ou indivisibilidade técnica no Estudo Técnico Preliminar (ETP), a aglutinação é irregular. Recomenda-se consultar o ETP e, se ausente a justificativa, protocolar esclarecimento ou impugnação.',
           acaoRecomendada:
-            'Solicitar via Esclarecimento a justificativa tecnica do ETP ou protocolar Impugnacao requerendo a adjudicacao por item (Sumula 247 do TCU).',
+            'Solicitar via Esclarecimento a justificativa tecnica do ETP ou protocolar Impugnacao requerendo a adjudicacao por item (Súmula 247 do TCU).',
         });
       }
 
@@ -601,11 +601,11 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
           pagina: seg.pagina,
           clausula,
           trechoLiteral: quote,
-          fundamentoLegal: 'Art. 67, inciso I e paragrafo 1o da Lei no 14.133/2021 e Sumula no 272 do TCU',
+          fundamentoLegal: 'Art. 67, inciso I e § 1º da Lei nº 14.133/2021 e Súmula nº 272 do TCU',
           explicacaoSimples:
             'A cláusula exige que o responsável técnico já possua vínculo empregatício prévio (como CTPS assinada, ficha de registro ou quadro permanente consolidado) na data da sessão ou da habilitação, sem aceitar alternativas legais. Pela Lei nº 14.133/2021 e jurisprudência do TCU, é ilegal obrigar o licitante a manter profissional contratado antes mesmo de vencer o certame, pois basta comprovar a disponibilidade por contrato de prestação de serviços ou declaração de contratação futura. Essa exigência impõe ônus trabalhista e previdenciário antecipado e restringe a competição.',
           acaoRecomendada:
-            'Protocolar Impugnacao ao Edital exigindo a aceitacao de contrato de prestacao de servicos ou declaracao formal de disponibilidade futura do profissional.',
+            'Protocolar Impugnação ao Edital exigindo a aceitacao de contrato de prestação de serviços ou declaração formal de disponibilidade futura do profissional.',
         });
       }
 
