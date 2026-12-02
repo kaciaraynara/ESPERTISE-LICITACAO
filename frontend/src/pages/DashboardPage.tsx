@@ -1,3 +1,4 @@
+import { motion } from 'framer-motion';
 import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
@@ -57,7 +58,7 @@ export const DashboardPage: React.FC = () => {
 
   const [metrics, setMetrics] = useState<any>(null);
   const [carregando, setCarregando] = useState<boolean>(true);
-  const [portalFiltro, setPortalFiltro] = useState<string>('TODOS');
+  const portalFiltro: string = 'TODOS';
   const [modalGuiaAberto, setModalGuiaAberto] = useState<boolean>(false);
 
   useEffect(() => {
@@ -104,15 +105,7 @@ export const DashboardPage: React.FC = () => {
   const documentosAtencao: any[] = metrics?.documentosAtencao || [];
 
   // Filtragem multi-portal
-  const portaisDisponiveis = [
-    'TODOS',
-    'Compras.gov.br',
-    'BLL Compras',
-    'BNC Compras',
-    'Portal de Compras Públicas',
-    'Licitanet',
-    'PNCP Oficial',
-  ];
+  
 
   const oportunidadesFiltradas = useMemo(() => {
     const vistos = new Set<string>();
@@ -327,23 +320,33 @@ export const DashboardPage: React.FC = () => {
             </div>
 
             {/* SELETOR DE PORTAIS DE DISPUTA UNIFICADOS */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs scrollbar-thin">
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mr-1 shrink-0">
-                Portal:
-              </span>
-              {portaisDisponiveis.map((portal) => (
-                <button
-                  key={portal}
-                  type="button"
-                  onClick={() => setPortalFiltro(portal)}
-                  className={`px-3 py-1 rounded-lg font-bold text-xs transition-all whitespace-nowrap cursor-pointer ${portalFiltro === portal
-                    ? 'bg-[#0B192C] text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80'
-                    }`}
-                >
-                  {portal === 'TODOS' ? 'Todos os Portais' : portal}
-                </button>
-              ))}
+                        <div className="rounded-xl border border-slate-200/80 bg-gradient-to-r from-slate-50 via-white to-slate-50 p-3.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-extrabold text-[#0B192C]">
+                  Índice de Prontidão para Disputa
+                </span>
+                <span className="font-bold text-slate-600">
+                  {metrics?.documentosEmDia ?? 0} de {metrics?.totalDocumentos ?? 13} documentos prontos · {oportunidadesFiltradas.length} destaque(s) aderentes ao CNAE
+                </span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200/80">
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{
+                    width: `${Math.min(
+                      100,
+                      Math.max(
+                        6,
+                        Math.round(
+                          ((Number(metrics?.documentosEmDia ?? 0) / Math.max(1, Number(metrics?.totalDocumentos ?? 13))) * 100),
+                        ),
+                      ),
+                    )}%`,
+                  }}
+                  transition={{ duration: 0.9, ease: 'easeOut' }}
+                  className="h-full rounded-full bg-gradient-to-r from-[#0B192C] via-[#0070C0] to-[#16A34A]"
+                />
+              </div>
             </div>
 
             {/* LISTAGEM DE EDITAIS */}
