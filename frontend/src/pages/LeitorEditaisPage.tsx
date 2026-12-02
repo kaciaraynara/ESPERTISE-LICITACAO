@@ -439,7 +439,7 @@ const LeitorEditaisPage: React.FC = () => {
         atualizarAuditoriaPreservando(fetchedAuditoria);
 
         if (mergedData) {
-          setSelectedEditalData(mergedData);
+          setSelectedEditalData(mergedData); try { sessionStorage.setItem("expertise_edital_ativo_luli", JSON.stringify({ id: selectedEditalId, numero: mergedData.noticeNumber || mergedData.numeroEdital || "", orgao: mergedData.buyerName || mergedData.orgao || "", objeto: String(mergedData.object || mergedData.objeto || "").slice(0, 350), valorEstimado: mergedData.estimatedValue || mergedData.valorEstimado || 0, sessao: mergedData.closingAt || mergedData.openingAt || "" })); } catch {}
         }
 
         if (fetchedSourceMode === 'PDF_ANEXO_REAL' && textoRealExtraido.trim().length >= 50) {
