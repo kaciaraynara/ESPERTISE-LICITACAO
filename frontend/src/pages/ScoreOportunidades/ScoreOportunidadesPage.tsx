@@ -403,6 +403,11 @@ export const ScoreOportunidadesPage: React.FC = () => {
             ? fora
             : [...prontos, ...atencao];
 
+    // Exclui Inexigibilidade (contratação direta sem disputa competitiva)
+    base = base.filter(
+      (it) => !/inexigibilidade/i.test(String(it.edital?.modalidade || it.edital?.modalidadeNome || '')),
+    );
+
     if (filtroApenasRemoto) {
       base = base.filter((it) => {
         const specs = it.edital?.metadata?.extractedSpecsJson;
@@ -436,6 +441,19 @@ export const ScoreOportunidadesPage: React.FC = () => {
 
     return base;
   }, [abaAtiva, prontos, atencao, fora, filtroApenasRemoto, buscaTexto, modalidadeFiltro, ordenarPor]);
+
+  const [paginaViabilidade, setPaginaViabilidade] = useState(1);
+  const VIABILIDADE_POR_PAGINA = 20;
+  const totalPaginasViabilidade = Math.max(1, Math.ceil(listaVisivel.length / VIABILIDADE_POR_PAGINA));
+  const paginaViabilidadeSegura = Math.min(paginaViabilidade, totalPaginasViabilidade);
+  const listaPaginada = useMemo(
+    () =>
+      listaVisivel.slice(
+        (paginaViabilidadeSegura - 1) * VIABILIDADE_POR_PAGINA,
+        paginaViabilidadeSegura * VIABILIDADE_POR_PAGINA,
+      ),
+    [listaVisivel, paginaViabilidadeSegura],
+  );
 
   // Trava de Leitura Obrigatória e Geração de Dossiê PDF Timbrado A4
   const handleBaixarDossie = async (item: EditalViabilidade) => {
@@ -913,7 +931,7 @@ export const ScoreOportunidadesPage: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-4">
-          {listaVisivel.map((item, idx) => {
+          {listaPaginada.map((item, idx) => {
             const ed = item.edital;
             const idEdital = encodeURIComponent(String(ed.numeroControlePNCP || ed.id || ''));
             const corBadge =
@@ -1093,6 +1111,32 @@ export const ScoreOportunidadesPage: React.FC = () => {
               </div>
             );
           })}
+          {totalPaginasViabilidade > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200 text-xs font-bold text-slate-600">
+              <span>
+                Mostrando {(paginaViabilidadeSegura - 1) * VIABILIDADE_POR_PAGINA + 1}–{Math.min(paginaViabilidadeSegura * VIABILIDADE_POR_PAGINA, listaVisivel.length)} de {listaVisivel.length} oportunidades
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={paginaViabilidadeSegura <= 1}
+                  onClick={() => setPaginaViabilidade((p) => Math.max(1, p - 1))}
+                  className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                >
+                  Anterior
+                </button>
+                <span>Página {paginaViabilidadeSegura} de {totalPaginasViabilidade}</span>
+                <button
+                  type="button"
+                  disabled={paginaViabilidadeSegura >= totalPaginasViabilidade}
+                  onClick={() => setPaginaViabilidade((p) => Math.min(totalPaginasViabilidade, p + 1))}
+                  className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                >
+                  Próxima
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

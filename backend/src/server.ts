@@ -58,6 +58,7 @@ app.use(cors({
   exposedHeaders: ['x-request-id', 'x-correlation-id', 'Content-Disposition'],
   credentials: true,
   optionsSuccessStatus: 204,
+  maxAge: 86400,
 }));
 
 // 2. Health Checks

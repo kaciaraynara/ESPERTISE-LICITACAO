@@ -182,6 +182,13 @@ const LeitorEditaisPage: React.FC = () => {
     : (Array.isArray(arquivosInventario) ? arquivosInventario : [])
   ).filter((a: any) => a?.titulo || a?.nome || a?.urlDownloadInterno || a?.sequencial);
 
+  // Ao trocar de edital, limpa imediatamente o blob/URL do edital anterior para nunca exibir ou baixar o PDF errado
+  useEffect(() => {
+    setAnexoLadoUrl('');
+    setAnexoBlobUrl(null);
+    setAnexoEhPdfReal(true);
+  }, [selectedEditalId]);
+
   useEffect(() => {
     if (!ladoALado) return;
     if (!anexoLadoUrl && arquivosParaConferencia.length > 0) {
@@ -200,10 +207,19 @@ const LeitorEditaisPage: React.FC = () => {
     const normalizedUrl = anexoLadoUrl.replace(/^\/api\/v1\//, '/');
     const previewUrl = normalizedUrl.includes('?') ? `${normalizedUrl}&previewPdf=1` : `${normalizedUrl}?previewPdf=1`;
     api.get(previewUrl, { responseType: 'blob' })
-      .then((res) => {
+      .then(async (res) => {
         if (!active) return;
         const contentType = String(res.headers?.['content-type'] || res.data?.type || '');
-        const ehPdf = /pdf/i.test(contentType);
+        const disposition = String(res.headers?.['content-disposition'] || '');
+        let magicHeader = '';
+        try {
+          if (res.data instanceof Blob) {
+            magicHeader = await res.data.slice(0, 4).text();
+          }
+        } catch {
+          magicHeader = '';
+        }
+        const ehPdf = /pdf/i.test(contentType) || /\.pdf["']?/i.test(disposition) || magicHeader === '%PDF';
         setAnexoEhPdfReal(ehPdf);
         const blob = new Blob([res.data], { type: ehPdf ? 'application/pdf' : (contentType || 'application/octet-stream') });
         objUrl = window.URL.createObjectURL(blob);
@@ -219,7 +235,7 @@ const LeitorEditaisPage: React.FC = () => {
       active = false;
       if (objUrl) window.URL.revokeObjectURL(objUrl);
     };
-  }, [ladoALado, anexoLadoUrl]);
+  }, [ladoALado, anexoLadoUrl, selectedEditalId]);
   const [auditoria, setAuditoria] = useState<AuditoriaData | null>(null);
   const atualizarAuditoriaPreservando = (nova: AuditoriaData | null | undefined) => {
     if (!nova) return;

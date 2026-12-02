@@ -47,6 +47,8 @@ export const DispensaEletronicaPage: React.FC = () => {
   const [ufSelecionada, setUfSelecionada] = useState('TODOS');
   const [limiteValor, setLimiteValor] = useState<'TODOS' | 'COMPRAS' | 'ENGENHARIA'>('TODOS');
   const [formatoFiltro, setFormatoFiltro] = useState<'TODOS' | FormatoLicitacao>('TODOS');
+  const [paginaAtual, setPaginaAtual] = useState(1);
+  const ITENS_POR_PAGINA = 20;
 
   // Valores limites atualizados pelo Decreto Federal nº 12.807/2025 (Art. 75, I e II da Lei 14.133/21 — exercício 2026)
   const LIMITE_COMPRAS = 65492.11;
@@ -128,6 +130,13 @@ export const DispensaEletronicaPage: React.FC = () => {
     if (formatoFiltro !== 'TODOS' && d.formatoInfo.tipo !== formatoFiltro) return false;
     return true;
   });
+
+  const totalPaginas = Math.max(1, Math.ceil(dispensasFiltradas.length / ITENS_POR_PAGINA));
+  const paginaSegura = Math.min(paginaAtual, totalPaginas);
+  const dispensasPaginadas = dispensasFiltradas.slice(
+    (paginaSegura - 1) * ITENS_POR_PAGINA,
+    paginaSegura * ITENS_POR_PAGINA,
+  );
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 p-6 md:p-8 font-sans">
@@ -355,7 +364,8 @@ export const DispensaEletronicaPage: React.FC = () => {
               </div>
             </div>
           ) : (
-            dispensasFiltradas.map((disp) => (
+            <>
+            {dispensasPaginadas.map((disp) => (
               <div
                 key={disp.id}
                 className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm hover:border-[#EA580C]/40 transition-all flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4"
@@ -410,7 +420,34 @@ export const DispensaEletronicaPage: React.FC = () => {
                   </div>
                 </div>
               </div>
-            ))
+            ))}
+            {totalPaginas > 1 && (
+              <div className="flex items-center justify-between pt-4 border-t border-slate-200 text-xs font-bold text-slate-600">
+                <span>
+                  Mostrando {(paginaSegura - 1) * ITENS_POR_PAGINA + 1}–{Math.min(paginaSegura * ITENS_POR_PAGINA, dispensasFiltradas.length)} de {dispensasFiltradas.length} dispensas
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={paginaSegura <= 1}
+                    onClick={() => setPaginaAtual((p) => Math.max(1, p - 1))}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                  >
+                    Anterior
+                  </button>
+                  <span>Página {paginaSegura} de {totalPaginas}</span>
+                  <button
+                    type="button"
+                    disabled={paginaSegura >= totalPaginas}
+                    onClick={() => setPaginaAtual((p) => Math.min(totalPaginas, p + 1))}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                  >
+                    Próxima
+                  </button>
+                </div>
+              </div>
+            )}
+            </>
           )}
         </div>
       </div>

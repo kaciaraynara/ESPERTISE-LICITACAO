@@ -187,7 +187,14 @@ export class NoticesController {
         }
       }
 
-      res.setHeader('Content-Type', arquivo.mimeType || 'application/pdf');
+      const isPdfBuffer =
+        (arquivo.buffer && arquivo.buffer.length >= 4 && arquivo.buffer.slice(0, 4).toString('latin1') === '%PDF') ||
+        /\.pdf$/i.test(String(arquivo.fileName || ''));
+      const resolvedMimeType = isPdfBuffer
+        ? 'application/pdf'
+        : (arquivo.mimeType && arquivo.mimeType !== 'application/octet-stream' ? arquivo.mimeType : 'application/octet-stream');
+
+      res.setHeader('Content-Type', resolvedMimeType);
       res.setHeader('Content-Disposition', `${wantsPdfPreview ? 'inline' : 'attachment'}; filename="${encodeURIComponent(arquivo.fileName)}"`);
       res.setHeader('Content-Length', arquivo.tamanhoBytes);
       return res.send(arquivo.buffer);
@@ -206,7 +213,10 @@ export class NoticesController {
         return res.status(404).json({ success: false, message: 'Edital original não encontrado no portal oficial.' });
       }
 
-      res.setHeader('Content-Type', arquivo.mimeType || 'application/pdf');
+      const isPdfPrincipal =
+        (arquivo.buffer && arquivo.buffer.length >= 4 && arquivo.buffer.slice(0, 4).toString('latin1') === '%PDF') ||
+        /\.pdf$/i.test(String(arquivo.fileName || ''));
+      res.setHeader('Content-Type', isPdfPrincipal ? 'application/pdf' : (arquivo.mimeType || 'application/pdf'));
       res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(arquivo.fileName)}"`);
       res.setHeader('Content-Length', arquivo.tamanhoBytes);
       return res.send(arquivo.buffer);

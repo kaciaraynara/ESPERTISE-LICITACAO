@@ -322,6 +322,16 @@ export class PrazosController {
           } as any,
         });
         criados += 1;
+      } else if (
+        existeSessao.dueAt &&
+        Math.abs(new Date(existeSessao.dueAt).getTime() - sessaoDate.getTime()) > 60 * 60 * 1000
+      ) {
+        // Corrige prazos antigos que foram salvos com a data de início de propostas em vez da sessão real
+        await prisma.deadline.update({
+          where: { id: existeSessao.id },
+          data: { dueAt: sessaoDate, date: sessaoDate } as any,
+        });
+        criados += 1;
       } else {
         ignorados += 1;
       }
