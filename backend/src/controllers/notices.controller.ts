@@ -158,8 +158,37 @@ export class NoticesController {
         return res.status(404).json({ success: false, message: 'Arquivo oficial não encontrado para este edital.' });
       }
 
+      const wantsPdfPreview = String(req.query?.previewPdf || '') === '1';
+      const isZipBuffer =
+        (arquivo.buffer && arquivo.buffer.length >= 2 && arquivo.buffer.slice(0, 2).toString() === 'PK') ||
+        /\.zip$/i.test(String(arquivo.fileName || ''));
+
+      if (wantsPdfPreview && isZipBuffer) {
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-var-requires
+          const PizZip = require('pizzip');
+          const zip = new PizZip(arquivo.buffer);
+          const pdfEntries = Object.keys(zip.files)
+            .filter((name) => !zip.files[name].dir && /\.pdf$/i.test(name) && !/^__MACOSX/i.test(name))
+            .sort((a, b) => {
+              const score = (n: string) => (/edital/i.test(n) ? 0 : /termo|tr\b/i.test(n) ? 1 : 2);
+              return score(a) - score(b);
+            });
+          if (pdfEntries.length > 0) {
+            const pdfBuf = zip.files[pdfEntries[0]].asNodeBuffer();
+            const pdfName = pdfEntries[0].split('/').pop() || 'edital-oficial.pdf';
+            res.setHeader('Content-Type', 'application/pdf');
+            res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(pdfName)}"`);
+            res.setHeader('Content-Length', pdfBuf.length);
+            return res.send(pdfBuf);
+          }
+        } catch {
+          // Segue entregando o arquivo original caso o .zip nao contenha PDF legivel
+        }
+      }
+
       res.setHeader('Content-Type', arquivo.mimeType || 'application/pdf');
-      res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(arquivo.fileName)}"`);
+      res.setHeader('Content-Disposition', `${wantsPdfPreview ? 'inline' : 'attachment'}; filename="${encodeURIComponent(arquivo.fileName)}"`);
       res.setHeader('Content-Length', arquivo.tamanhoBytes);
       return res.send(arquivo.buffer);
     } catch (error: any) {

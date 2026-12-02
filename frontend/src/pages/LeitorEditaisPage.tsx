@@ -119,7 +119,37 @@ function calcularPrazoImpugnacaoArt164(dataAberturaIso?: string | null): string 
   return cursor.toISOString();
 }
 
-export const LeitorEditaisPage: React.FC = () => {
+export function limparTextoExibicaoOriginal(raw: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(/===\s*(?:ANEXO|ARQUIVO INTERNO DO PACOTE)[^=\n]*===/gi, '\n')
+    .replace(/\[P[áa]gina\s+\d+\s+de\s+[^\]]+\]/gi, '\n')
+    .split(/\r?\n/)
+    .filter((linha) => {
+      const t = linha.trim();
+      if (!t) return false;
+      if (/[≡]{2,}/.test(t)) return false;
+      const letras = (t.match(/[A-Za-zÀ-ÿ0-9]/g) || []).length;
+      if (t.length > 15 && letras / t.length < 0.45) return false;
+      return true;
+    })
+    .join('\n')
+    .trim();
+}
+
+function traduzirLinguagemClara(raw: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(/>=/g, 'igual ou superior a')
+    .replace(/<=/g, 'igual ou inferior a')
+    .replace(/\bILC\b/g, 'Índice de Liquidez Corrente')
+    .replace(/\bILG\b/g, 'Índice de Liquidez Geral')
+    .replace(/\bISG\b/g, 'Índice de Solvência Geral')
+    .replace(/\bGE\b/g, 'Grau de Endividamento')
+    .replace(/\s*\((?:RFB\/PGFN|CRF|CNDT|Art\.\s*\d+[^)]*)\)/gi, '');
+}
+
+const LeitorEditaisPage: React.FC = () => {
   const { selectedCompany } = useCompany();
   const [ladoALado, setLadoALado] = useState(false);
   const [anexoLadoUrl, setAnexoLadoUrl] = useState('');
@@ -160,23 +190,22 @@ export const LeitorEditaisPage: React.FC = () => {
     }
   }, [ladoALado, anexoLadoUrl, arquivosOficiais, arquivosInventario, selectedEditalId]);
 
+  const [anexoEhPdfReal, setAnexoEhPdfReal] = useState(true);
+
   useEffect(() => {
     if (!ladoALado || !anexoLadoUrl) return;
-    const arqSelecionado = arquivosParaConferencia.find((a: any, idx: number) => getUrlConferencia(a, idx) === anexoLadoUrl);
-    const nomeSelecionado = String((arqSelecionado as any)?.titulo || (arqSelecionado as any)?.nome || anexoLadoUrl || '');
-    if (/\.zip$/i.test(nomeSelecionado)) {
-      setAnexoBlobUrl(null);
-      setCarregandoPdfLado(false);
-      return;
-    }
     let active = true;
     let objUrl: string | null = null;
     setCarregandoPdfLado(true);
     const normalizedUrl = anexoLadoUrl.replace(/^\/api\/v1\//, '/');
-    api.get(normalizedUrl, { responseType: 'blob' })
+    const previewUrl = normalizedUrl.includes('?') ? `${normalizedUrl}&previewPdf=1` : `${normalizedUrl}?previewPdf=1`;
+    api.get(previewUrl, { responseType: 'blob' })
       .then((res) => {
         if (!active) return;
-        const blob = new Blob([res.data], { type: 'application/pdf' });
+        const contentType = String(res.headers?.['content-type'] || res.data?.type || '');
+        const ehPdf = /pdf/i.test(contentType);
+        setAnexoEhPdfReal(ehPdf);
+        const blob = new Blob([res.data], { type: ehPdf ? 'application/pdf' : (contentType || 'application/octet-stream') });
         objUrl = window.URL.createObjectURL(blob);
         setAnexoBlobUrl(objUrl);
       })
@@ -1672,10 +1701,17 @@ export const LeitorEditaisPage: React.FC = () => {
                         <strong>Balanço Patrimonial:</strong>{' '}
                         {textoLimpo(secoes?.documentosExigidosHabilitacao?.balancoPatrimonial)}
                       </p>
-                      <p className="text-slate-800">
-                        <strong>Índices Contábeis:</strong>{' '}
-                        {textoLimpo(secoes?.documentosExigidosHabilitacao?.exigenciaIndicesContabeis)}
-                      </p>
+                      <div className="space-y-1.5">
+                        <p className="text-slate-800">
+                          <strong>Saúde Financeira Exigida:</strong>{' '}
+                          {traduzirLinguagemClara(textoLimpo(secoes?.documentosExigidosHabilitacao?.exigenciaIndicesContabeis))}
+                        </p>
+                        {/(?:ILC|ILG|ISG|liquidez|solv[êe]ncia|>=)/i.test(String(secoes?.documentosExigidosHabilitacao?.exigenciaIndicesContabeis || '')) && (
+                          <p className="rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2 text-[11px] text-slate-700 leading-relaxed">
+                            <strong className="text-[#0B192C]">Na prática, o que fazer:</strong> o órgão exige que sua empresa comprove saúde financeira no Balanço Patrimonial — ou seja, ter mais recursos e valores a receber do que dívidas. Envie este resumo ao seu contador para emitir o demonstrativo de índices assinado junto com o Balanço dos 2 últimos exercícios.
+                          </p>
+                        )}
+                      </div>
                     </div>
 
                     <div className="space-y-1">
@@ -2042,7 +2078,7 @@ export const LeitorEditaisPage: React.FC = () => {
                       <div className="h-[72vh] flex items-center justify-center rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600">
                         Carregando documento oficial...
                       </div>
-                    ) : anexoBlobUrl && !/\.zip$/i.test(String((arquivosOficiais || []).find((a: any) => (a.urlDownloadInterno && a.urlDownloadInterno === anexoLadoUrl) || (a.sequencial && anexoLadoUrl.endsWith('/' + String(a.sequencial))))?.titulo || anexoLadoUrl)) ? (
+                    ) : anexoBlobUrl && anexoEhPdfReal ? (
                       <iframe
                         key={`${anexoBlobUrl}-${paginaPdfLado || 1}`}
                         src={paginaPdfLado ? `${anexoBlobUrl}#page=${paginaPdfLado}` : anexoBlobUrl}
@@ -2056,12 +2092,12 @@ export const LeitorEditaisPage: React.FC = () => {
                           <a href={anexoBlobUrl} download={(arquivosOficiais || []).find((a: any) => (a.urlDownloadInterno && a.urlDownloadInterno === anexoLadoUrl) || (a.sequencial && anexoLadoUrl.endsWith('/' + String(a.sequencial))))?.titulo || 'anexos.zip'} className="shrink-0 px-3 py-1.5 rounded-lg bg-[#081C3A] text-white font-bold">Baixar .zip</a>
                         </div>
                         <div className="h-[62vh] overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 font-sans text-[13px] font-medium text-[#0F172A] whitespace-pre-wrap leading-relaxed">
-                          {editalTexto ? textoLimpo(editalTexto) : 'Texto integral extraído disponível nas abas de análise.'}
+                          {editalTexto ? limparTextoExibicaoOriginal(textoLimpo(editalTexto)) : 'Texto integral extraído disponível nas abas de análise.'}
                         </div>
                       </div>
                     ) : (
                       <div className="h-[75vh] overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 font-sans text-[13px] font-medium text-[#0F172A] whitespace-pre-wrap leading-relaxed">
-                        {editalTexto ? textoLimpo(editalTexto) : 'Selecione um anexo acima para conferir o documento oficial.'}
+                        {editalTexto ? limparTextoExibicaoOriginal(textoLimpo(editalTexto)) : 'Selecione um anexo acima para conferir o documento oficial.'}
                       </div>
                     )}
                   </aside>
