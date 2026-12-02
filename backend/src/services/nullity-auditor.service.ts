@@ -634,7 +634,7 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
 
       // 23. Exigencia desproporcional de Balanco Patrimonial em Dispensa ou entrega imediata (Art. 70, III)
       if (
-        /\bdispensa\b/i.test(textoCompleto) &&
+        /(?:aviso\s+de\s+)?dispensa\s+(?:de\s+licita[çc][ãa]o|eletr[ôo]nica)/i.test(textoCompleto.slice(0, 2000)) && !/\b(?:concorr[êe]ncia|preg[ãa]o\s+eletr[ôo]nico)\b/i.test(textoCompleto.slice(0, 1500)) &&
         /(?:balan[cç]o\s+patrimonial|demonstra[cç][oõ]es\s+cont[aá]beis)[^.]{0,180}(?:2\s*\(?dois\)?\s*(?:[uú]ltimos\s*)?exerc[ií]cios|[ií]ndices?\s+(?:de\s+)?(?:LG|LC|SG|liquidez)|capital\s+(?:social\s+)?m[ií]nimo)/i.test(para)
       ) {
         registerOnce({

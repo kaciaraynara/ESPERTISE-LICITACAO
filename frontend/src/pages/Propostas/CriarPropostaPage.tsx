@@ -1114,7 +1114,7 @@ export const CriarPropostaPage: React.FC = () => {
                       type="number"
                       min={0}
                       max={100}
-                      step="0.5"
+                      step="0.01"
                       value={tributosPercentual}
                       onChange={(e) => handleAlterarAliquotaTributos(Number(e.target.value))}
                       className="w-32 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-[#0B192C] focus:outline-none focus:border-[#0B192C]"

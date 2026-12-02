@@ -1064,7 +1064,7 @@ export const ScoreOportunidadesPage: React.FC = () => {
 
                     <button
                       type="button"
-                      onClick={() => navigate(`/fornecedor/propostas?edital=${idEdital}`)}
+                      onClick={() => navigate(`/fornecedor/propostas/criar?edital=${idEdital}`)}
                       className="inline-flex items-center gap-1.5 rounded-full bg-[#FF6600] hover:bg-[#e55b00] px-4 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer"
                     >
                       <FileText className="h-3.5 w-3.5" />

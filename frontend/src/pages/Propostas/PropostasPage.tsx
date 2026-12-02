@@ -47,6 +47,12 @@ function moeda(v: number): string {
 
 export function PropostasPage() {
   const { selectedCompany } = useCompany();
+
+  useEffect(() => {
+    const porte = String((selectedCompany as any)?.porte || '').toUpperCase();
+    const ehMeEpp = /\b(ME|EPP|MEI)\b|MICRO|PEQUENO/.test(porte) && !/DEMAIS|GRANDE/.test(porte);
+    setDiagnostico((prev) => ({ ...prev, declararMeEpp: ehMeEpp }));
+  }, [selectedCompany?.id, (selectedCompany as any)?.porte]);
   const authUser = useAuthStore((s) => s.user);
 
   const [etapa, setEtapa] = useState(1);
@@ -85,7 +91,7 @@ export function PropostasPage() {
     momentoEnvio: 'READEQUADA_VENCEDORA',
     criterioJulgamento: 'MENOR_PRECO_ITEM',
     exigeProspectoTecnico: true,
-    declararMeEpp: true,
+    declararMeEpp: false,
     validadeDias: 60,
     prazoEntrega: '10 (dez) dias úteis a contar do recebimento da Nota de Empenho',
     garantia: '12 (doze) meses a contar do recebimento definitivo do objeto',
