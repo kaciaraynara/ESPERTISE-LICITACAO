@@ -18,10 +18,18 @@ import {
 
 function resolverDataSessaoEdital(edital: any): string {
   if (!edital) return 'Conforme edital oficial';
-  const raw = edital.dataSessao || edital.dataEncerramento || edital.dataEncerramentoProposta || edital.openingAt || edital.dataAbertura;
+  const raw =
+    edital.dataSessao ||
+    edital.dataSessaoPublica ||
+    edital.closingAt ||
+    edital.dataEncerramento ||
+    edital.dataEncerramentoProposta ||
+    edital.data_sessao ||
+    edital.openingAt ||
+    edital.dataAbertura;
   if (!raw) return 'Conforme edital oficial';
   const dt = new Date(raw);
-  return Number.isNaN(dt.getTime()) ? String(raw) : dt.toLocaleDateString('pt-BR');
+  return Number.isNaN(dt.getTime()) ? String(raw) : dt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 }
 
 function limparSaudacaoIa(texto: string): string {
@@ -31,6 +39,8 @@ function limparSaudacaoIa(texto: string): string {
     .trimStart();
   const hojeAssinatura = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
   return semSaudacao
+    .replace(/\bIMPURGNANTE\b/g, 'IMPUGNANTE')
+    .replace(/,\s*(?:na\s+)?data\s+do\s+protocolo(?:\s+eletr[oô]nico)?\.?/gi, `, ${hojeAssinatura}.`)
     .replace(/,\s*\d{1,2}\s+de\s+[a-zç]+\s+de\s+20\d{2}\./gi, `, ${hojeAssinatura}.`)
     .replace(/\s*;\s*([b-f]\)\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/g, ';\n\n$1')
     .replace(/\s*•\s+/g, '\n- ')

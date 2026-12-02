@@ -153,8 +153,8 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
 
       // 1c. Vedacao imotivada a participacao de consorcios (Art. 15 da Lei 14.133/2021)
       if (
-        /(?:pessoas\s+jur[ií]dicas\s+reunidas\s+em\s+cons[oó]rcio|n[aã]o\s+ser[aá]\s+permitida\s+a\s+participa[cç][aã]o\s+de\s+cons[oó]rcio|vedad[oa]\s+a\s+participa[cç][aã]o\s+de\s+cons[oó]rcio)/i.test(para) &&
-        !/(?:justificativa\s+do\s+estudo\s+t[eé]cnico|justifica-se\s+pela|devidamente\s+justificada\s+n[ao])/i.test(para)
+        /(?:n[aã]o\s+ser[aá]\s+(?:permitida|admitida)\s+(?:a\s+participa[cç][aã]o\s+de\s+)?[^.]{0,50}cons[oó]rcio|vedad[oa]\s+a\s+participa[cç][aã]o\s+de\s+[^.]{0,40}cons[oó]rcio|proibid[oa]\s+a\s+participa[cç][aã]o\s+em\s+cons[oó]rcio)/i.test(para) &&
+        !/(?:observar[aá]\s+o\s+disposto\s+no\s+termo\s+de\s+refer[eê]ncia|justificativa\s+do\s+estudo\s+t[eé]cnico|justifica-se\s+pela|devidamente\s+justificada\s+n[ao])/i.test(para)
       ) {
         registerOnce({
           id: 'vicio-vedacao-consorcio-imotivada',
@@ -509,8 +509,11 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
         });
       }
 
-      // 18. Reconhecimento de firma em cartorio ou copia autenticada fisica
-      if (/(?:reconhecimento\s+de\s+firma|firma\s+reconhecida\s+em\s+cart[o\u00f3]rio|c[o\u00f3]pia\s+autenticada\s+em\s+cart[o\u00f3]rio|autentica[c\u00e7][a\u00e3]o\s+cartor[a\u00e1]ria\s+obrigat[o\u00f3]ria)/i.test(para)) {
+      // 18. Reconhecimento de firma em cartorio ou copia autenticada fisica (exclui reproducao legal do Art. 12, IV)
+      if (
+        /(?:reconhecimento\s+de\s+firma|firma\s+reconhecida\s+em\s+cart[o\u00f3]rio|c[o\u00f3]pia\s+autenticada\s+em\s+cart[o\u00f3]rio|autentica[c\u00e7][a\u00e3]o\s+cartor[a\u00e1]ria\s+obrigat[o\u00f3]ria)/i.test(para) &&
+        !/(?:somente\s+ser[aá]\s+exigid|apenas\s+quando\s+houver\s+d[uú]vida|salvo\s+(?:quando\s+houver\s+)?d[uú]vida|dispensad[oa]|n[aã]o\s+ser[aá]\s+exigid|vedad[oa]\s+a\s+exig[eê]ncia)/i.test(para)
+      ) {
         registerOnce({
           id: 'vicio-cartorio-firma',
           titulo: 'Formalismo Excessivo: Exig\u00eancia de Cart\u00f3rio / Reconhecimento de Firma',
@@ -655,5 +658,16 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
     }
   }
 
-  return Array.from(found.values());
+  // Deduplicação final por cláusula + página para evitar 2 cards sobre a mesma cláusula (ex: vedação a consórcios)
+  const seenClauseKey = new Set<string>();
+  return Array.from(found.values()).filter((item) => {
+    const normClause = String(item.clausula || '').toLowerCase().trim();
+    const normTema = item.id.includes('consorcio') ? 'consorcio' : item.id;
+    const key = normClause && normClause !== 'cláusula não numerada'
+      ? `${normTema}|${normClause}|${item.pagina || ''}`
+      : `${normTema}|${String(item.trechoLiteral || '').slice(0, 60).toLowerCase()}`;
+    if (seenClauseKey.has(key)) return false;
+    seenClauseKey.add(key);
+    return true;
+  });
 }

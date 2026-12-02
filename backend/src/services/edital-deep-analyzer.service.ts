@@ -1032,7 +1032,8 @@ export class EditalDeepAnalyzerService {
     texto: string,
   ): NonNullable<ExtractedSpecsFicha['montagemPlanilha']> {
     const temPlanilha = /(?:planilha\s+(?:de\s+custos|de\s+forma[çc][aã]o\s+de\s+pre[cç]os|aberta)|composi[cç][aã]o\s+de\s+custos|bdi)/i.test(texto);
-    const ehSaasOuSistema = /(?:saas|software|sistema|nuvem|hospedagem|implanta[cç][aã]o|mensalidade|armazenamento)/i.test(texto);
+    const objetoTexto = String((ficha as any).objetoResumido || (ficha as any).objeto || texto.slice(0, 1200));
+    const ehSaasOuSistema = /\b(?:saas|software|licenciamento\s+de\s+software|hospedagem\s+em\s+nuvem|sistema\s+(?:informatizado|de\s+gest[aã]o|erp|web|eletr[oô]nico\s+de)|desenvolvimento\s+de\s+sistemas?|plataforma\s+digital|computa[cç][aã]o\s+em\s+nuvem)\b/i.test(objetoTexto);
 
     const estruturaItens: Array<{ titulo: string; componentes: string[] }> = [];
     if (ehSaasOuSistema) {

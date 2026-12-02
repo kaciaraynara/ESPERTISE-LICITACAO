@@ -390,7 +390,11 @@ export function gerarRespostaLicitatoriaAutonoma(pergunta: string): string {
     return `A habilitação na Lei 14.133 compreende quatro etapas claras: habilitação jurídica com comprovante de CNPJ e contrato social, regularidade fiscal e trabalhista com as certidões e o FGTS, qualificação econômico-financeira com balanço patrimonial e certidão de falência, e qualificação técnica com os atestados e declarações da lei. Lembre-se de que vigora a inversão de fases, ou seja, somente quem vencer a etapa de lances precisa apresentar a documentação complementar solicitada pelo pregoeiro.`;
   }
 
-  if (p.includes('me') || p.includes('epp') || p.includes('123') || p.includes('microempresa') || p.includes('porte')) {
+  if (/\b(iniciante|come[çc]ar|primeiro\s+passo|o\s+que\s+fazer\s+primeiro|nunca\s+participei)\b/i.test(p)) {
+    return `Se você está começando agora em licitações, siga estes 5 passos simples aqui na plataforma: 1) Complete os dados e o porte da sua empresa em Minha Empresa; 2) Envie os 13 documentos básicos em Habilitação (o sistema mostra exatamente onde tirar cada certidão); 3) Escolha um edital aderente ao seu ramo no Radar de Oportunidades; 4) Leia o resumo no Leitor de Editais e monte seu preço mínimo em Precificação e Propostas; 5) No dia da sessão, acompanhe na Sala de Disputa sem nunca dar lance abaixo do seu piso mínimo. Se estiver com um edital aberto, me diga qual ponto você quer conferir agora!`;
+  }
+
+  if (/\b(me|epp|mei|123|microempresa|porte)\b/i.test(p)) {
     return `Para microempresas e empresas de pequeno porte regidas pela Lei Complementar 123, os principais benefícios são o empate ficto, em que propostas com até cinco por cento de diferença no pregão podem cobrir a melhor oferta em até cinco minutos, a regularização fiscal tardia com prazo de cinco dias úteis para sanar restrições de certidões após ser declarada vencedora, e a cota exclusiva para contratações de até oitenta mil reais.`;
   }
 
