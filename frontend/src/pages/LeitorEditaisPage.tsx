@@ -192,6 +192,15 @@ export const LeitorEditaisPage: React.FC = () => {
     };
   }, [ladoALado, anexoLadoUrl]);
   const [auditoria, setAuditoria] = useState<AuditoriaData | null>(null);
+  const atualizarAuditoriaPreservando = (nova: AuditoriaData | null | undefined) => {
+    if (!nova) return;
+    setAuditoria((prev) => {
+      const prevCount = Array.isArray(prev?.apontamentos) ? prev!.apontamentos.length : (prev?.totalVicios || 0);
+      const novaCount = Array.isArray(nova?.apontamentos) ? nova.apontamentos.length : (nova?.totalVicios || 0);
+      if (prev && prevCount > 0 && novaCount === 0) return prev;
+      return nova;
+    });
+  };
   const [statusAprofundamento, setStatusAprofundamento] = useState<'EM_ANDAMENTO' | 'CONCLUIDO' | null>(null);
   const [mensagemAprofundamento, setMensagemAprofundamento] = useState<string>('');
 
@@ -305,7 +314,7 @@ export const LeitorEditaisPage: React.FC = () => {
                 jaRecuperou = true;
                 if (rd.specs) setFichaSpecs(rd.specs);
                 if (rd.auditoriaDeterministica || rd.specs?.auditoria) {
-                  setAuditoria(rd.auditoriaDeterministica || rd.specs?.auditoria);
+                  atualizarAuditoriaPreservando(rd.auditoriaDeterministica || rd.specs?.auditoria);
                 }
                 if (rd.cruzamentoEmpresa) setCruzamentoEmpresa(rd.cruzamentoEmpresa);
                 if (Array.isArray(rd.arquivosInventario)) setArquivosInventario(rd.arquivosInventario);
@@ -368,15 +377,15 @@ export const LeitorEditaisPage: React.FC = () => {
                 if (pd.specs) {
                   setFichaSpecs(pd.specs);
                   if (pd.auditoriaDeterministica) {
-                    setAuditoria(pd.auditoriaDeterministica);
+                    atualizarAuditoriaPreservando(pd.auditoriaDeterministica);
                   } else if (pd.specs.auditoria) {
-                    setAuditoria(pd.specs.auditoria);
+                    atualizarAuditoriaPreservando(pd.specs.auditoria);
                   }
                   if (pd.specs.possuiArquivosReaisLidos || pd.sourceMode === 'PDF_ANEXO_REAL') {
                     setSourceMode('PDF_ANEXO_REAL');
                   }
                 } else if (pd.auditoriaDeterministica) {
-                  setAuditoria(pd.auditoriaDeterministica);
+                  atualizarAuditoriaPreservando(pd.auditoriaDeterministica);
                 }
                 if (pd.cruzamentoEmpresa) setCruzamentoEmpresa(pd.cruzamentoEmpresa);
                 if (Array.isArray(pd.arquivosInventario)) setArquivosInventario(pd.arquivosInventario);
@@ -398,7 +407,7 @@ export const LeitorEditaisPage: React.FC = () => {
         setSourceMode(fetchedSourceMode);
         setArquivosOficiais(fetchedArquivos);
         setFichaSpecs(fetchedSpecs);
-        setAuditoria(fetchedAuditoria);
+        atualizarAuditoriaPreservando(fetchedAuditoria);
 
         if (mergedData) {
           setSelectedEditalData(mergedData);
@@ -503,7 +512,7 @@ export const LeitorEditaisPage: React.FC = () => {
           setEditalTexto(res.data.textoExtraido);
         }
         if (res.data.auditoriaDeterministica) {
-          setAuditoria(res.data.auditoriaDeterministica);
+          atualizarAuditoriaPreservando(res.data.auditoriaDeterministica);
         }
         if (res.data.fichaSpecs) {
           setFichaSpecs(res.data.fichaSpecs);

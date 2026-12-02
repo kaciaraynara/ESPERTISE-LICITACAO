@@ -191,7 +191,10 @@ export const HistoricoConcorrentesPage: React.FC = () => {
   const modalidadesMapa: Record<string, number> = {};
   dossies.forEach((d) => {
     Object.entries(d.estatisticas?.porModalidade || {}).forEach(([mod, qtd]) => {
-      modalidadesMapa[mod] = (modalidadesMapa[mod] || 0) + qtd;
+      const limpo = /^(demais|me|epp|me\/epp|microempresa)$/i.test(String(mod).trim())
+        ? 'Pregão / PNCP 14.133'
+        : String(mod).trim();
+      modalidadesMapa[limpo] = (modalidadesMapa[limpo] || 0) + qtd;
     });
   });
   const listaModalidades = Object.entries(modalidadesMapa).map(([nome, qtd]) => ({ nome, qtd }));

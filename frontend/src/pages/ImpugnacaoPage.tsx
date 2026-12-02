@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ShieldAlert, Gavel, Scale, Loader2, CheckCircle, Copy, Download, Pencil,
   FileText,
@@ -39,8 +39,76 @@ function limparSaudacaoIa(texto: string): string {
     .replace(/\*{4,}/g, '**');
 }
 
+type TipoPecaJuridica =
+  | 'IMPUGNACAO'
+  | 'ESCLARECIMENTO'
+  | 'IMPUGNACAO_SUSPENSIVA'
+  | 'RECURSO_ADMINISTRATIVO'
+  | 'CONTRARRAZOES'
+  | 'REPRESENTACAO_TCU';
+
+const MAPA_TITULO_PECA: Record<TipoPecaJuridica, string> = {
+  IMPUGNACAO: 'IMPUGNAÇÃO AO EDITAL',
+  ESCLARECIMENTO: 'PEDIDO DE ESCLARECIMENTO AO EDITAL',
+  IMPUGNACAO_SUSPENSIVA: 'IMPUGNAÇÃO AO EDITAL COM PEDIDO DE SUSPENSÃO E REPUBLICAÇÃO',
+  RECURSO_ADMINISTRATIVO: 'RECURSO ADMINISTRATIVO — ART. 165, INCISO I DA LEI Nº 14.133/2021',
+  CONTRARRAZOES: 'CONTRARRAZÕES DE RECURSO ADMINISTRATIVO — ART. 165, § 4º',
+  REPRESENTACAO_TCU: 'REPRESENTAÇÃO AO TRIBUNAL DE CONTAS COM PEDIDO CAUTELAR — ART. 170, § 4º',
+};
+
+function recomendarMelhorPecaJuridica(apontamentos: any[], dataSessao?: string): {
+  tipo: TipoPecaJuridica;
+  tituloCurto: string;
+  justificativa: string;
+} {
+  const lista = Array.isArray(apontamentos) ? apontamentos : [];
+  const graves = lista.filter((a) => /CRITIC|ALTO/i.test(String(a?.gravidade || '')));
+  const alteraProposta = lista.some((a) =>
+    /(marca|atestado|50%|balan[çc]o|patrim[ôo]nio|10%|lote\s+[úu]nico|garantia|cons[óo]rcio|inexequibilidade)/i.test(
+      `${a?.titulo || ''} ${a?.explicacaoSimples || ''}`,
+    ),
+  );
+
+  let prazoArt164Vencido = false;
+  if (dataSessao) {
+    const m = String(dataSessao).match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    if (m) {
+      const dtSessao = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+      const diffDias = Math.floor((dtSessao.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+      if (diffDias >= 0 && diffDias < 3) prazoArt164Vencido = true;
+    }
+  }
+
+  if (prazoArt164Vencido && graves.length > 0) {
+    return {
+      tipo: 'REPRESENTACAO_TCU',
+      tituloCurto: 'Representação ao Tribunal de Contas com Pedido Cautelar',
+      justificativa: `Foram detectados ${graves.length} vício(s) grave(s) e o prazo de 3 dias úteis antes da sessão (Art. 164) está encerrado ou crítico. A via estratégica imediata é a Representação ao Tribunal de Contas (Art. 170, § 4º da Lei nº 14.133/2021) com pedido cautelar.`,
+    };
+  }
+  if (graves.length > 0 && alteraProposta) {
+    return {
+      tipo: 'IMPUGNACAO_SUSPENSIVA',
+      tituloCurto: 'Impugnação com Pedido de Suspensão e Republicação',
+      justificativa: `A auditoria encontrou ${graves.length} exigência(s) restritiva(s) que impactam diretamente a formulação da proposta ou a habilitação. Exige retificação e reabertura integral do prazo (Arts. 164 e 55, § 1º da Lei nº 14.133/2021).`,
+    };
+  }
+  if (lista.length > 0) {
+    return {
+      tipo: 'IMPUGNACAO',
+      tituloCurto: 'Impugnação Consolidada ao Edital',
+      justificativa: `Foram identificados ${lista.length} apontamento(s) de irregularidade no instrumento convocatório. A Impugnação Consolidada (Art. 164) reúne todas as teses em uma única peça formal.`,
+    };
+  }
+  return {
+    tipo: 'ESCLARECIMENTO',
+    tituloCurto: 'Pedido de Esclarecimento Vinculante',
+    justificativa: 'Não há nulidade restritiva grave detectada de plano. O Pedido de Esclarecimento (Art. 164) esclarece omissões técnicas e vincula a Administração na etapa de julgamento.',
+  };
+}
+
 function montarPecaDeterministica(params: {
-  tipoPeca: 'IMPUGNACAO' | 'ESCLARECIMENTO';
+  tipoPeca: TipoPecaJuridica;
   empNome: string;
   empCnpj: string;
   empLocal: string;
@@ -49,7 +117,7 @@ function montarPecaDeterministica(params: {
   dataSessao: string;
   apontamentos: any[];
 }): string {
-  const titulo = params.tipoPeca === 'ESCLARECIMENTO' ? 'PEDIDO DE ESCLARECIMENTO AO EDITAL' : 'IMPUGNAÇÃO AO EDITAL';
+  const titulo = MAPA_TITULO_PECA[params.tipoPeca] || 'IMPUGNAÇÃO AO EDITAL';
   const topicos = (params.apontamentos || []).map((ap, i) => `
 ### ${i + 1}. ${ap.titulo || 'Irregularidade Editalícia'}
 
@@ -113,11 +181,30 @@ export default function ImpugnacaoPage() {
   const paginaParam = searchParams.get('pagina') || '';
   const clausulaParam = searchParams.get('clausula') || '';
   const modoParam = searchParams.get('modo') || '';
-  const tipoInicial = searchParams.get('tipo') === 'ESCLARECIMENTO' ? 'ESCLARECIMENTO' : 'IMPUGNACAO';
-  const [tipoPeca, setTipoPeca] = useState<'IMPUGNACAO' | 'ESCLARECIMENTO'>(tipoInicial);
+  const tipoParamRaw = (searchParams.get('tipo') || 'IMPUGNACAO').toUpperCase() as TipoPecaJuridica;
+  const tipoInicial: TipoPecaJuridica = tipoParamRaw in MAPA_TITULO_PECA ? tipoParamRaw : 'IMPUGNACAO';
+  const [tipoPeca, setTipoPeca] = useState<TipoPecaJuridica>(tipoInicial);
+  
   const [modoEdicao, setModoEdicao] = useState(false);
 
   const [editalSelecionado, setEditalSelecionado] = useState<EditalOption | null>(null);
+  const [apontamentosAuditados, setApontamentosAuditados] = useState<any[]>(() => {
+    try {
+      const r = sessionStorage.getItem('expertise_impugnacao_consolidada');
+      const p = r ? JSON.parse(r) : null;
+      if (Array.isArray(p?.apontamentos) && p.apontamentos.length > 0) return p.apontamentos;
+    } catch {}
+    return vicioParam ? [{ titulo: vicioParam, gravidade: 'ALTO' }] : [];
+  });
+  const recomendacaoJuridica = useMemo(
+    () => recomendarMelhorPecaJuridica(apontamentosAuditados, editalSelecionado ? resolverDataSessaoEdital(editalSelecionado) : undefined),
+    [apontamentosAuditados, editalSelecionado],
+  );
+  useEffect(() => {
+    if (!searchParams.get('tipo') && recomendacaoJuridica?.tipo) {
+      setTipoPeca(recomendacaoJuridica.tipo);
+    }
+  }, [recomendacaoJuridica.tipo]);
   const [analisando, setAnalisando] = useState(false);
   const [streamingAuditText, setStreamingAuditText] = useState('');
   const [isAuditStreaming, setIsAuditStreaming] = useState(false);
@@ -149,7 +236,7 @@ export default function ImpugnacaoPage() {
       try {
         const deepRes = await noticesApi.deepRead(edital.id, false, selectedCompany?.id);
         const aps = deepRes?.data?.data?.auditoriaDeterministica?.apontamentos || deepRes?.data?.data?.specs?.auditoria?.apontamentos || [];
-        if (Array.isArray(aps) && aps.length > 0) apontamentosConsolidados = aps;
+        if (Array.isArray(aps) && aps.length > 0) { apontamentosConsolidados = aps; setApontamentosAuditados(aps); }
       } catch {}
     }
 
@@ -158,7 +245,7 @@ export default function ImpugnacaoPage() {
     const rawCnpj = String(selectedCompany?.cnpj || '').replace(/\D/g, '');
     const empCnpj = rawCnpj.length === 14 ? rawCnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : (selectedCompany?.cnpj || 'Conforme cadastro da empresa');
     const empLocal = [selectedCompany?.municipio, selectedCompany?.uf].filter(Boolean).join('/') || 'Brasil';
-    const tituloPeca = tipoPeca === 'ESCLARECIMENTO' ? 'PEDIDO DE ESCLARECIMENTO AO EDITAL' : 'IMPUGNAÇÃO AO EDITAL';
+    const tituloPeca = MAPA_TITULO_PECA[tipoPeca] || 'IMPUGNAÇÃO AO EDITAL';
 
     if (apontamentosConsolidados.length > 0 && (modoParam === 'consolidado' || (!trechoParam && !vicioParam))) {
       const listaTopicos = apontamentosConsolidados.map((ap: any, i: number) => `
@@ -352,7 +439,7 @@ Estrutura Obrigatória:
   const baixarImpugnacaoPdfTimbrado = () => {
     if (!streamingAuditText) return;
     exportarPecaJuridicaPdf({
-      tipoPeca: tipoPeca === 'ESCLARECIMENTO' ? 'PEDIDO DE ESCLARECIMENTO AO EDITAL' : 'IMPUGNAÇÃO AO EDITAL',
+      tipoPeca: MAPA_TITULO_PECA[tipoPeca] || 'IMPUGNAÇÃO AO EDITAL',
       orgao: editalSelecionado?.orgao || 'Órgão Público Licitante',
       modalidade: editalSelecionado?.modalidade || 'Licitação Eletrônica',
       numeroEdital: editalSelecionado?.numeroEdital || editalSelecionado?.numeroControlePNCP || 'Edital Oficial',
@@ -421,12 +508,19 @@ Estrutura Obrigatória:
 
           <select
             value={tipoPeca}
-            onChange={(e) => setTipoPeca(e.target.value as 'IMPUGNACAO' | 'ESCLARECIMENTO')}
+            onChange={(e) => setTipoPeca(e.target.value as TipoPecaJuridica)}
             className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-[#0B192C]"
           >
-            <option value="IMPUGNACAO">Impugnação Consolidada (Art. 164)</option>
-            <option value="ESCLARECIMENTO">Pedido de Esclarecimento (Art. 164)</option>
+            <option value="IMPUGNACAO">Impugnação Consolidada — Art. 164</option>
+            <option value="ESCLARECIMENTO">Pedido de Esclarecimento — Art. 164</option>
+            <option value="IMPUGNACAO_SUSPENSIVA">Impugnação com Pedido de Suspensão e Republicação — Art. 55, § 1º</option>
+            <option value="RECURSO_ADMINISTRATIVO">Recurso Administrativo — Art. 165, I</option>
+            <option value="CONTRARRAZOES">Contrarrazões de Recurso — Art. 165, § 4º</option>
+                        <option value="REPRESENTACAO_TCU">Representação ao Tribunal de Contas — Art. 170, § 4º</option>
           </select>
+          <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-950">
+            <span className="font-extrabold">Recomendação Estratégica: {recomendacaoJuridica.tituloCurto}</span> — {recomendacaoJuridica.justificativa}
+          </div>
           <button
             type="button"
             onClick={() => executarAnaliseImpugnacao()}

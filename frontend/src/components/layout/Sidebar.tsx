@@ -451,8 +451,8 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
   const currentPlanLabel = getPlanDisplayLabel(currentPlanTier);
 
   const [isPinned, setIsPinned] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return localStorage.getItem('expertise_sidebar_pinned') === 'true';
+    if (typeof window === 'undefined') return true;
+    return localStorage.getItem('expertise_sidebar_pinned') !== 'false';
   });
 
   const [isHovered, setIsHovered] = useState(false);

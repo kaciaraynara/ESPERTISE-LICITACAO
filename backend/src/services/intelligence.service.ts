@@ -1,4 +1,4 @@
-﻿
+
 function extractTransparenciaToken(raw?: string): string {
   const t = String(raw || '').trim();
   if (!t) return '';
@@ -46,11 +46,11 @@ export async function consultarComprasGovContratos(cnpj: string): Promise<Array<
     const lista = Array.isArray(json?.resultado) ? json.resultado : [];
     return lista.map((c: any, idx: number) => ({
       id: String(c.idCompra || c.numeroControlePNCPCompra || `comprasgov-${idx}`),
-      orgao: String(c.orgaoEntidadeRazaoSocial || c.unidadeOrgaoNomeUnidade || (c.orgaoEntidadeCnpj ? `Ã“rgÃ£o CNPJ ${c.orgaoEntidadeCnpj}` : 'Ã“rgÃ£o PÃºblico')),
+      orgao: String(c.orgaoEntidadeRazaoSocial || c.unidadeOrgaoNomeUnidade || (c.orgaoEntidadeCnpj ? `Órgão CNPJ ${c.orgaoEntidadeCnpj}` : 'Órgão Público')),
       objeto: String(c.descricaoItem || c.nomeMaterialOuServico || c.numeroControlePNCPCompra || 'Item homologado PNCP/Compras.gov'),
       valor: Number(c.valorTotalHomologado || c.valorUnitarioHomologado || 0),
       dataAssinatura: c.dataResultado || c.dataResultadoPncp || null,
-      modalidade: String(c.porteFornecedorNome || 'PregÃ£o / PNCP 14.133'),
+      modalidade: String(c.modalidadeNome || c.modalidadeCompra || 'Pregão Eletrônico / PNCP 14.133'),
     }));
   } catch {
     return [];
