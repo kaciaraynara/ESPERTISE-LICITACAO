@@ -6,13 +6,18 @@ import {
   DollarSign,
   Search,
   ArrowRight,
-  Gavel,
+  FileSearch,
   FileCheck2,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { licitacoesApi } from '@/services/api';
 import { FORNECEDOR_ROUTES } from '@/routes';
+import {
+  classificarFormatoLicitacao,
+  type ClassificacaoFormato,
+  type FormatoLicitacao,
+} from '@/utils/formatoLicitacao';
 
 interface DispensaItem {
   id: string;
@@ -21,7 +26,7 @@ interface DispensaItem {
   objeto: string;
   valor: number;
   modalidade: string;
-  formatoConfirmado?: 'REMOTO' | 'PRESENCIAL' | 'NAO_ESPECIFICADO';
+  formatoInfo: ClassificacaoFormato;
   dataAbertura: string;
   uf: string;
   municipio: string;
@@ -34,24 +39,6 @@ interface RadarProfile {
   palavras_chave?: string[];
 }
 
-function classificarFormatoDispensa(item: any): 'REMOTO' | 'PRESENCIAL' | 'NAO_ESPECIFICADO' {
-  const mod = String(item?.modalidade ?? item?.modality ?? '').trim();
-  const obj = String(item?.objeto ?? item?.object ?? '').trim();
-  const link = String(item?.link ?? item?.linkSistemaOrigem ?? item?.portalUrl ?? '').trim();
-  const portal = String(item?.portalDisputa?.nome ?? item?.portal ?? '').trim();
-
-  if (/\bpresencial\b/i.test(`${mod} ${obj}`)) {
-    return 'PRESENCIAL';
-  }
-  if (
-    /eletr[ôo]nic|dispensa\s+com\s+disputa/i.test(mod) ||
-    /(compras\.gov\.br|comprasnet|bll\.org|bnc\.org|portaldecompraspublicas|licitacoes-e|licitanet|novobbmnet)/i.test(`${link} ${portal}`)
-  ) {
-    return 'REMOTO';
-  }
-  return 'NAO_ESPECIFICADO';
-}
-
 export const DispensaEletronicaPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [dispensas, setDispensas] = useState<DispensaItem[]>([]);
@@ -59,7 +46,7 @@ export const DispensaEletronicaPage: React.FC = () => {
   const [busca, setBusca] = useState('');
   const [ufSelecionada, setUfSelecionada] = useState('TODOS');
   const [limiteValor, setLimiteValor] = useState<'TODOS' | 'COMPRAS' | 'ENGENHARIA'>('TODOS');
-  const [formatoFiltro, setFormatoFiltro] = useState<'TODOS' | 'REMOTO' | 'PRESENCIAL' | 'NAO_ESPECIFICADO'>('TODOS');
+  const [formatoFiltro, setFormatoFiltro] = useState<'TODOS' | FormatoLicitacao>('TODOS');
 
   // Valores limites atualizados pelo Decreto Federal nº 12.807/2025 (Art. 75, I e II da Lei 14.133/21 — exercício 2026)
   const LIMITE_COMPRAS = 65492.11;
@@ -101,8 +88,8 @@ export const DispensaEletronicaPage: React.FC = () => {
           objeto: String(item.objeto ?? ''),
           valor: Number(item.valor ?? item.valorEstimado ?? item.valor_estimado ?? 0),
           modalidade: String(item.modalidade ?? 'Dispensa'),
-          formatoConfirmado: classificarFormatoDispensa(item),
-          dataAbertura: String(item.dataAbertura ?? item.data_abertura ?? ''),
+          formatoInfo: classificarFormatoLicitacao(item),
+          dataAbertura: String(item.closingAt ?? item.dataEncerramento ?? item.dataEncerramentoProposta ?? item.dataAbertura ?? item.data_abertura ?? ''),
           uf: String(item.uf ?? ''),
           municipio: String(item.municipio ?? ''),
           link: typeof item.link === 'string' ? item.link : undefined,
@@ -125,7 +112,7 @@ export const DispensaEletronicaPage: React.FC = () => {
     if (!val) return 'Em aberto';
     const d = new Date(val);
     if (Number.isNaN(d.getTime())) return String(val);
-    return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   };
 
   const formatarMoeda = (val: number | null | undefined) =>
@@ -138,7 +125,7 @@ export const DispensaEletronicaPage: React.FC = () => {
     if (busca && !d.objeto.toLowerCase().includes(busca.toLowerCase()) && !d.orgao.toLowerCase().includes(busca.toLowerCase())) {
       return false;
     }
-    if (formatoFiltro !== 'TODOS' && (d.formatoConfirmado || 'NAO_ESPECIFICADO') !== formatoFiltro) return false;
+    if (formatoFiltro !== 'TODOS' && d.formatoInfo.tipo !== formatoFiltro) return false;
     return true;
   });
 
@@ -311,9 +298,9 @@ export const DispensaEletronicaPage: React.FC = () => {
               className="py-2.5 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
             >
               <option value="TODOS">Todos os Formatos</option>
-              <option value="REMOTO">Remoto · Eletrônico (Confirmado)</option>
-              <option value="PRESENCIAL">Presencial (Confirmado)</option>
-              <option value="NAO_ESPECIFICADO">Formato não especificado</option>
+              <option value="REMOTO">Remoto · Eletrônico</option>
+              <option value="HIBRIDO">Híbrido · Disputa Online + Local</option>
+              <option value="PRESENCIAL">Presencial</option>
             </select>
             <button
               type="button"
@@ -384,19 +371,12 @@ export const DispensaEletronicaPage: React.FC = () => {
                     <span className="px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold flex items-center gap-1">
                       <Clock size={12} /> {formatarDataBR(disp.dataAbertura)}
                     </span>
-                    {disp.formatoConfirmado === 'REMOTO' ? (
-                      <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
-                        Remoto · Eletrônico
-                      </span>
-                    ) : disp.formatoConfirmado === 'PRESENCIAL' ? (
-                      <span className="px-2.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold">
-                        Presencial
-                      </span>
-                    ) : (
-                      <span className="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-bold">
-                        Não especificado
-                      </span>
-                    )}
+                    <span
+                      title={disp.formatoInfo.detalhe}
+                      className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold ${disp.formatoInfo.badgeClass}`}
+                    >
+                      {disp.formatoInfo.label}
+                    </span>
                   </div>
 
                   <h3 className="text-sm font-black text-slate-900 leading-snug">{disp.objeto}</h3>
@@ -415,11 +395,11 @@ export const DispensaEletronicaPage: React.FC = () => {
 
                   <div className="flex items-center gap-2">
                     <Link
-                      to={`${FORNECEDOR_ROUTES.robo_lances}?id=${disp.id}`}
+                      to={`${FORNECEDOR_ROUTES.leitor_editais}?edital=${disp.id}`}
                       className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-all"
-                      title="Configurar robô para envio de lances nesta dispensa"
+                      title="Abrir o Leitor Inteligente para conferir o edital, anexos, formato e exigências"
                     >
-                      <Gavel size={14} className="text-[#0A2540]" /> Lances
+                      <FileSearch size={14} className="text-[#0A2540]" /> Ler Edital
                     </Link>
                     <Link
                       to={`/fornecedor/propostas/criar?edital=${disp.id}`}

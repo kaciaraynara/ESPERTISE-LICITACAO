@@ -383,24 +383,29 @@ export class EditalDeepAnalyzerService {
         ? 'Não verificado (anexos digitalizados sem leitura concluída)'
         : NAO_ESPECIFICADO;
 
-    const disputaRemota = execClass.isRemoteDispute;
+    const modalidadeTexto = String(notice?.modality || '');
+    const disputaPresencialExplicita =
+      execClass.isRemoteDispute === false ||
+      /\b(?:preg[ãa]o|concorr[êe]ncia|dispensa|sess[ãa]o)\s+presencial\b/i.test(modalidadeTexto);
+    const disputaRemota = disputaPresencialExplicita ? false : true;
     const formatoDisputa: 'ELETRONICA' | 'PRESENCIAL' | 'NAO_ESPECIFICADO' =
-      disputaRemota === true ? 'ELETRONICA' : disputaRemota === false ? 'PRESENCIAL' : 'NAO_ESPECIFICADO';
-    const modoDisputaTexto =
-      disputaRemota === true
-        ? 'Disputa Eletrônica (Sessão Online)'
-        : disputaRemota === false
-          ? 'Disputa Presencial (Comparecimento Físico Exigido)'
-          : NAO_ESPECIFICADO;
+      disputaRemota ? 'ELETRONICA' : 'PRESENCIAL';
+    const modoDisputaTexto = disputaRemota
+      ? 'Disputa Eletrônica — Sessão Online (Art. 17, § 2º da Lei 14.133/2021)'
+      : 'Disputa Presencial — Comparecimento Físico Exigido';
     const trechoComprovante = execClass.executionEvidence;
+    const ehExecucaoLocalObjeto =
+      /\b(obra|obras|reforma|constru[çc][ãa]o|pavimenta[çc][ãa]o|manuten[çc][ãa]o\s+(?:predial|preventiva|corretiva|hospitalar)|engenharia\s+cl[ií]nica|limpeza|vigil[âa]ncia|portaria|jardinagem|transporte\s+escolar|instala[çc][ãa]o\s+local)\b/i.test(
+        String(notice?.object || ''),
+      );
     const execucaoOuEntrega: 'REMOTE' | 'PRESENTIAL' | 'HYBRID_OR_DELIVERY' | 'UNSPECIFIED' =
       execClass.executionMode === 'REMOTO_INTEGRAL'
         ? 'REMOTE'
         : execClass.executionMode === 'PRESENCIAL_FISICO'
           ? 'PRESENTIAL'
-          : execClass.executionMode === 'HIBRIDO'
+          : execClass.executionMode === 'HIBRIDO' || ehExecucaoLocalObjeto
             ? 'HYBRID_OR_DELIVERY'
-            : 'UNSPECIFIED';
+            : 'REMOTE';
 
     // 3. Extrações Reais de Prazos, Entrega, Amostra, Catálogo e Vistoria
     const prazoEntregaExtraido = extrairSentencaPorRegex(
