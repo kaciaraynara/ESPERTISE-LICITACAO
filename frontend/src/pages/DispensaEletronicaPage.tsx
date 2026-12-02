@@ -21,6 +21,7 @@ interface DispensaItem {
   objeto: string;
   valor: number;
   modalidade: string;
+  formatoConfirmado?: 'REMOTO' | 'PRESENCIAL' | 'NAO_ESPECIFICADO';
   dataAbertura: string;
   uf: string;
   municipio: string;
@@ -33,6 +34,24 @@ interface RadarProfile {
   palavras_chave?: string[];
 }
 
+function classificarFormatoDispensa(item: any): 'REMOTO' | 'PRESENCIAL' | 'NAO_ESPECIFICADO' {
+  const mod = String(item?.modalidade ?? item?.modality ?? '').trim();
+  const obj = String(item?.objeto ?? item?.object ?? '').trim();
+  const link = String(item?.link ?? item?.linkSistemaOrigem ?? item?.portalUrl ?? '').trim();
+  const portal = String(item?.portalDisputa?.nome ?? item?.portal ?? '').trim();
+
+  if (/\bpresencial\b/i.test(`${mod} ${obj}`)) {
+    return 'PRESENCIAL';
+  }
+  if (
+    /eletr[ôo]nic|dispensa\s+com\s+disputa/i.test(mod) ||
+    /(compras\.gov\.br|comprasnet|bll\.org|bnc\.org|portaldecompraspublicas|licitacoes-e|licitanet|novobbmnet)/i.test(`${link} ${portal}`)
+  ) {
+    return 'REMOTO';
+  }
+  return 'NAO_ESPECIFICADO';
+}
+
 export const DispensaEletronicaPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [dispensas, setDispensas] = useState<DispensaItem[]>([]);
@@ -40,6 +59,7 @@ export const DispensaEletronicaPage: React.FC = () => {
   const [busca, setBusca] = useState('');
   const [ufSelecionada, setUfSelecionada] = useState('TODOS');
   const [limiteValor, setLimiteValor] = useState<'TODOS' | 'COMPRAS' | 'ENGENHARIA'>('TODOS');
+  const [formatoFiltro, setFormatoFiltro] = useState<'TODOS' | 'REMOTO' | 'PRESENCIAL' | 'NAO_ESPECIFICADO'>('TODOS');
 
   // Valores limites atualizados pelo Decreto Federal nº 12.807/2025 (Art. 75, I e II da Lei 14.133/21 — exercício 2026)
   const LIMITE_COMPRAS = 65492.11;
@@ -80,7 +100,8 @@ export const DispensaEletronicaPage: React.FC = () => {
           orgao: String(item.orgao ?? ''),
           objeto: String(item.objeto ?? ''),
           valor: Number(item.valor ?? item.valorEstimado ?? item.valor_estimado ?? 0),
-          modalidade: String(item.modalidade ?? 'Dispensa Eletrônica'),
+          modalidade: String(item.modalidade ?? 'Dispensa'),
+          formatoConfirmado: classificarFormatoDispensa(item),
           dataAbertura: String(item.dataAbertura ?? item.data_abertura ?? ''),
           uf: String(item.uf ?? ''),
           municipio: String(item.municipio ?? ''),
@@ -117,6 +138,7 @@ export const DispensaEletronicaPage: React.FC = () => {
     if (busca && !d.objeto.toLowerCase().includes(busca.toLowerCase()) && !d.orgao.toLowerCase().includes(busca.toLowerCase())) {
       return false;
     }
+    if (formatoFiltro !== 'TODOS' && (d.formatoConfirmado || 'NAO_ESPECIFICADO') !== formatoFiltro) return false;
     return true;
   });
 
@@ -281,6 +303,17 @@ export const DispensaEletronicaPage: React.FC = () => {
               <option value="SP">São Paulo (SP)</option>
               <option value="SE">Sergipe (SE)</option>
               <option value="TO">Tocantins (TO)</option>
+            </select>
+            <select
+              value={formatoFiltro}
+              onChange={(e) => setFormatoFiltro(e.target.value as any)}
+              aria-label="Filtrar por Formato de Disputa"
+              className="py-2.5 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+            >
+              <option value="TODOS">Todos os Formatos</option>
+              <option value="REMOTO">Remoto · Eletrônico (Confirmado)</option>
+              <option value="PRESENCIAL">Presencial (Confirmado)</option>
+              <option value="NAO_ESPECIFICADO">Formato não especificado</option>
             </select>
             <button
               type="button"
