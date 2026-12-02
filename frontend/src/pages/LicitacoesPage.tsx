@@ -343,8 +343,10 @@ export default function LicitacoesPage({
     } catch {}
 
     let cancelled = false;
-    fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpjLimpo}`)
-      .then((r) => (r.ok ? r.json() : null))
+    setCnaesStorageCache([]);
+    setCnaesExtrasApi([]);
+    api.get(`/empresas/consulta-cnpj/${cnpjLimpo}`)
+      .then((r) => r.data?.data || r.data || null)
       .then((data) => {
         if (cancelled || !data) return;
         const lista = [

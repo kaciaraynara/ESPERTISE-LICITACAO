@@ -45,6 +45,10 @@ export const PcaPage: React.FC = () => {
   const [totalPaginas, setTotalPaginas] = useState(1);
   const [resumoGlobal, setResumoGlobal] = useState<{ imediatos: number; estrategicos: number; valorTotal: number } | null>(null);
   const [cnaeFiltroAtivo, setCnaeFiltroAtivo] = useState('');
+
+  useEffect(() => {
+    setCnaeFiltroAtivo('');
+  }, [selectedCompany?.id, selectedCompany?.cnaePrincipal]);
   const [carregando, setCarregando] = useState(false);
   const [erroBusca, setErroBusca] = useState<string | null>(null);
   const [pcas, setPcas] = useState<any[]>([]);
