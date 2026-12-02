@@ -81,7 +81,8 @@ export const PcaPage: React.FC = () => {
       });
       const lista = resp.data?.data || resp.data?.items || [];
       const arr = Array.isArray(lista) ? lista : [];
-      setPcas(arr);
+      const arrUnico = arr.filter((it: any, i: number, a: any[]) => a.findIndex((x: any) => (x.orgao || x.orgaoNome) === (it.orgao || it.orgaoNome) && (x.objeto || x.descricao) === (it.objeto || it.descricao) && Number(x.valorEstimado || 0) === Number(it.valorEstimado || 0)) === i);
+      setPcas(arrUnico);
       setTotal(Number(resp.data?.total ?? arr.length));
       setTotalPaginas(Math.max(1, Number(resp.data?.totalPaginas || 1)));
       setResumoGlobal(resp.data?.resumo || null);
