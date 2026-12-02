@@ -167,6 +167,90 @@ export const DashboardPage: React.FC = () => {
       {/* =========================================================================
           PASSO 2: 4 CARTÕES DO TOPO (100% REAIS DA EMPRESA ATIVA)
           ========================================================================= */}
+      {/* TRILHA GUIADA — MEU 1º PREGÃO (NA PALMA DA MÃO PARA INICIANTES) */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-xs font-black uppercase tracking-wider text-[#0B192C]">
+              Caminho Rápido para sua Primeira Licitação
+            </h2>
+            <p className="text-[11px] text-slate-500">
+              Siga estes 5 passos na ordem para sair do zero e disputar com segurança.
+            </p>
+          </div>
+          <Link
+            to={FORNECEDOR_ROUTES.academia}
+            className="text-[11px] font-bold text-[#EA580C] hover:underline"
+          >
+            Ver aulas rápidas na Academia
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          {[
+            {
+              passo: '1',
+              titulo: 'Conferir Empresa',
+              detalhe: 'CNPJ, porte e regime',
+              to: FORNECEDOR_ROUTES.empresa,
+              concluido: Boolean(selectedCompany?.cnpj),
+            },
+            {
+              passo: '2',
+              titulo: 'Enviar Certidões',
+              detalhe: `${kpis.documentosValidos} de ${kpis.documentosTotal || 13} prontos`,
+              to: FORNECEDOR_ROUTES.habilitacao,
+              concluido: kpis.documentosValidos >= Math.max(1, kpis.documentosTotal || 13),
+            },
+            {
+              passo: '3',
+              titulo: 'Escolher Edital',
+              detalhe: 'Salvar no Radar',
+              to: FORNECEDOR_ROUTES.radar,
+              concluido: kpis.totalAtivas > 0,
+            },
+            {
+              passo: '4',
+              titulo: 'Preço e Proposta',
+              detalhe: 'Calcular margem segura',
+              to: FORNECEDOR_ROUTES.propostas,
+              concluido: kpis.propostasAtivasCount > 0,
+            },
+            {
+              passo: '5',
+              titulo: 'Sala de Disputa',
+              detalhe: 'Piso mínimo protegido',
+              to: FORNECEDOR_ROUTES.robo_lances,
+              concluido: kpis.disputasAtivasCount > 0,
+            },
+          ].map((etapa) => (
+            <Link
+              key={etapa.passo}
+              to={etapa.to}
+              className={`group flex items-center gap-2.5 rounded-xl border p-3 transition-all ${
+                etapa.concluido
+                  ? 'border-emerald-200 bg-emerald-50/60 hover:bg-emerald-50'
+                  : 'border-slate-200 bg-slate-50/70 hover:border-[#0B192C]/40 hover:bg-white'
+              }`}
+            >
+              <span
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-black ${
+                  etapa.concluido
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-[#0B192C] text-white group-hover:bg-[#EA580C]'
+                }`}
+              >
+                {etapa.passo}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-extrabold text-[#0B192C]">{etapa.titulo}</p>
+                <p className="truncate text-[10px] font-medium text-slate-500">{etapa.detalhe}</p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Cartão 1: Oportunidades Abertas no Seu Segmento */}
         <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs flex flex-col justify-between">

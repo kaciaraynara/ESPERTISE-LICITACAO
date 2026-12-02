@@ -1,32 +1,42 @@
 import {
-  House,
-  Crosshair,
-  ListChecks as QuadroIcon,
-  Scales,
-  Trophy,
-  MagnifyingGlass,
-  WarningCircle,
-  ChartLineUp,
-  Gavel,
-  CheckSquare,
-  ShieldCheck,
-  Receipt,
-  GraduationCap,
-  FileText,
-  Eye,
-  CreditCard,
-  Gear,
   SignOut,
   CaretDown,
-  Calculator,
-  Tag,
-  Buildings,
-  Lightning,
-  Compass,
   X,
-  type Icon,
 } from '@phosphor-icons/react';
 import { Pin, PinOff } from 'lucide-react';
+import {
+  PainelIcon,
+  RadarIcon,
+  DispensaIcon,
+  PcaIcon,
+  ViabilidadeIcon,
+  LeitorIcon,
+  HabilitacaoIcon,
+  QuadroDisputasIcon,
+  PrecificacaoIcon,
+  EngenhariaIcon,
+  PropostaIcon,
+  SalaDisputaIcon,
+  ImpugnacaoIcon,
+  NulidadesIcon,
+  RecursosIcon,
+  ConcorrentesIcon,
+  PrazosIcon,
+  CatalogoIcon,
+  GarantiasIcon,
+  ContratosIcon,
+  FiscalIcon,
+  SrpIcon,
+  RelatoriosIcon,
+  AcademiaIcon,
+  EmpresaIcon,
+  ConfiguracoesIcon,
+  PlanosIcon,
+  type ExpertiseIconProps,
+} from '@components/icons/ExpertiseIcons';
+import type React from 'react';
+
+type SidebarIconComponent = React.ComponentType<ExpertiseIconProps>;
 import { Link, useLocation } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -230,7 +240,7 @@ export function hasUserPlanFeature(user: User | null | undefined, requiredFeatur
 export interface StrategicSubItem {
   path: string;
   label: string;
-  icon: Icon;
+  icon: SidebarIconComponent;
   exact?: boolean;
   requiredFeature?: string;
 }
@@ -239,7 +249,7 @@ export interface StrategicHubConfig {
   id: string;
   label: string;
   subtitle: string;
-  icon: Icon;
+  icon: SidebarIconComponent;
   items: StrategicSubItem[];
 }
 
@@ -248,55 +258,55 @@ export const STRATEGIC_HUBS: StrategicHubConfig[] = [
     id: 'radar',
     label: 'Radar & Oportunidades',
     subtitle: 'Captação & Inteligência',
-    icon: Crosshair,
+    icon: RadarIcon,
     items: [
-      { path: FORNECEDOR_ROUTES.radar, label: 'Radar de Licitações', icon: MagnifyingGlass, requiredFeature: 'radar_editais' },
-      { path: FORNECEDOR_ROUTES.habilitacao, label: 'Habilitação & Documentos', icon: CheckSquare, requiredFeature: 'habilitacao' },
-      { path: FORNECEDOR_ROUTES.dispensa_eletronica, label: 'Dispensa Eletrônica', icon: Lightning, requiredFeature: 'radar_editais' },
-      { path: '/fornecedor/pca', label: 'Planos de Contratações (PCA)', icon: Compass, requiredFeature: 'radar_editais' },
-      { path: FORNECEDOR_ROUTES.score_viabilidade, label: 'Análise de Viabilidade', icon: ChartLineUp, requiredFeature: 'score_oportunidade' },
-      { path: FORNECEDOR_ROUTES.historico_concorrentes, label: 'Histórico de Concorrentes', icon: Eye, requiredFeature: 'historico_concorrentes' },
-      { path: '/fornecedor/expertise-intelligence', label: 'Auditoria de Concorrentes', icon: ShieldCheck, requiredFeature: 'inteligencia_concorrentes' },
+      { path: FORNECEDOR_ROUTES.radar, label: 'Radar de Licitações', icon: RadarIcon, requiredFeature: 'radar_editais' },
+      { path: FORNECEDOR_ROUTES.habilitacao, label: 'Habilitação & Documentos', icon: HabilitacaoIcon, requiredFeature: 'habilitacao' },
+      { path: FORNECEDOR_ROUTES.dispensa_eletronica, label: 'Dispensa Eletrônica', icon: DispensaIcon, requiredFeature: 'radar_editais' },
+      { path: '/fornecedor/pca', label: 'Planos de Contratações', icon: PcaIcon, requiredFeature: 'radar_editais' },
+      { path: FORNECEDOR_ROUTES.score_viabilidade, label: 'Análise de Viabilidade', icon: ViabilidadeIcon, requiredFeature: 'score_oportunidade' },
+      { path: FORNECEDOR_ROUTES.historico_concorrentes, label: 'Histórico de Concorrentes', icon: ConcorrentesIcon, requiredFeature: 'historico_concorrentes' },
+      { path: '/fornecedor/expertise-intelligence', label: 'Auditoria de Concorrentes', icon: GarantiasIcon, requiredFeature: 'inteligencia_concorrentes' },
     ],
   },
   {
     id: 'disputas',
     label: 'Disputa ao Vivo',
     subtitle: 'Acompanhamento & Lances',
-    icon: QuadroIcon,
+    icon: QuadroDisputasIcon,
     items: [
-      { path: FORNECEDOR_ROUTES.robo_lances, label: 'Sala de Disputa & Mesa de Lances', icon: Gavel, requiredFeature: 'robo_lances' },
-      { path: FORNECEDOR_ROUTES.disputas, label: 'Quadro de Etapas das Disputas', icon: QuadroIcon, requiredFeature: 'crm_kanban' },
-      { path: FORNECEDOR_ROUTES.precificacao_estrategica, label: 'Precificação Estratégica', icon: Calculator },
-      { path: FORNECEDOR_ROUTES.engenharia_obras, label: 'Engenharia & Obras', icon: Calculator, requiredFeature: 'precificacao_estrategica' },
-      { path: FORNECEDOR_ROUTES.catalogo, label: 'Catálogo de Produtos & Preços', icon: Tag, requiredFeature: 'catalogo_produtos' },
-      { path: FORNECEDOR_ROUTES.propostas, label: 'Criar Proposta', icon: FileText, requiredFeature: 'fabrica_propostas' },
-      { path: FORNECEDOR_ROUTES.prazos_alertas, label: 'Prazos & Alertas Críticos', icon: WarningCircle, requiredFeature: 'prazos_alertas' },
+      { path: FORNECEDOR_ROUTES.robo_lances, label: 'Sala de Disputa & Lances', icon: SalaDisputaIcon, requiredFeature: 'robo_lances' },
+      { path: FORNECEDOR_ROUTES.disputas, label: 'Quadro de Etapas', icon: QuadroDisputasIcon, requiredFeature: 'crm_kanban' },
+      { path: FORNECEDOR_ROUTES.precificacao_estrategica, label: 'Precificação Estratégica', icon: PrecificacaoIcon },
+      { path: FORNECEDOR_ROUTES.engenharia_obras, label: 'Engenharia & Obras', icon: EngenhariaIcon, requiredFeature: 'precificacao_estrategica' },
+      { path: FORNECEDOR_ROUTES.catalogo, label: 'Catálogo de Produtos & Preços', icon: CatalogoIcon, requiredFeature: 'catalogo_produtos' },
+      { path: FORNECEDOR_ROUTES.propostas, label: 'Criar Proposta', icon: PropostaIcon, requiredFeature: 'fabrica_propostas' },
+      { path: FORNECEDOR_ROUTES.prazos_alertas, label: 'Prazos & Alertas Críticos', icon: PrazosIcon, requiredFeature: 'prazos_alertas' },
     ],
   },
   {
     id: 'defesas_recursos',
     label: 'Defesas e Recursos',
-    subtitle: 'Segurança e Recursos 14.133',
-    icon: Scales,
+    subtitle: 'Segurança Jurídica',
+    icon: ImpugnacaoIcon,
     items: [
-      { path: FORNECEDOR_ROUTES.impugnacao, label: 'Impugnação de Edital', icon: Scales, requiredFeature: 'impugnacao_edital' },
-      { path: FORNECEDOR_ROUTES.recursos, label: 'Recursos & Contrarrazões', icon: Gavel, requiredFeature: 'recursos_administrativos' },
-      { path: FORNECEDOR_ROUTES.radar_nulidades, label: 'Radar de Nulidades', icon: WarningCircle, requiredFeature: 'radar_erros_edital' },
-      { path: FORNECEDOR_ROUTES.leitor_editais, label: 'Leitor de Editais', icon: FileText },
+      { path: FORNECEDOR_ROUTES.leitor_editais, label: 'Leitor de Editais', icon: LeitorIcon },
+      { path: FORNECEDOR_ROUTES.impugnacao, label: 'Impugnação de Edital', icon: ImpugnacaoIcon, requiredFeature: 'impugnacao_edital' },
+      { path: FORNECEDOR_ROUTES.recursos, label: 'Recursos & Contrarrazões', icon: RecursosIcon, requiredFeature: 'recursos_administrativos' },
+      { path: FORNECEDOR_ROUTES.radar_nulidades, label: 'Radar de Nulidades', icon: NulidadesIcon, requiredFeature: 'radar_erros_edital' },
     ],
   },
   {
     id: 'pos_vitoria',
     label: 'Gestão Pós-Vitória & Garantias',
     subtitle: 'Execução & Conformidade',
-    icon: Trophy,
+    icon: ContratosIcon,
     items: [
-      { path: FORNECEDOR_ROUTES.gestao_pos_vitoria, label: 'Garantias & Cauções Retidas', icon: ShieldCheck, requiredFeature: 'gestao_contratual' },
-      { path: FORNECEDOR_ROUTES.gestao_contratual, label: 'Gestão Contratual & Aditivos', icon: Trophy, requiredFeature: 'gestao_contratual' },
-      { path: FORNECEDOR_ROUTES.expertise_fiscal, label: 'Notas Fiscais e Impostos', icon: Scales, requiredFeature: 'gestao_contratual' },
-      { path: FORNECEDOR_ROUTES.srp, label: 'Registro de Preços & Carona SRP', icon: Receipt, requiredFeature: 'srp_carona' },
-      { path: FORNECEDOR_ROUTES.relatorios_estrategicos, label: 'Relatórios e Resultados', icon: ChartLineUp, requiredFeature: 'relatorios_estrategicos' },
+      { path: FORNECEDOR_ROUTES.gestao_pos_vitoria, label: 'Garantias & Cauções Retidas', icon: GarantiasIcon, requiredFeature: 'gestao_contratual' },
+      { path: FORNECEDOR_ROUTES.gestao_contratual, label: 'Gestão Contratual & Aditivos', icon: ContratosIcon, requiredFeature: 'gestao_contratual' },
+      { path: FORNECEDOR_ROUTES.expertise_fiscal, label: 'Notas Fiscais e Impostos', icon: FiscalIcon, requiredFeature: 'gestao_contratual' },
+      { path: FORNECEDOR_ROUTES.srp, label: 'Registro de Preços', icon: SrpIcon, requiredFeature: 'srp_carona' },
+      { path: FORNECEDOR_ROUTES.relatorios_estrategicos, label: 'Relatórios e Resultados', icon: RelatoriosIcon, requiredFeature: 'relatorios_estrategicos' },
     ],
   },
 ];
@@ -541,12 +551,12 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
 
   const footerItems = useMemo(
     () => [
-      { path: FORNECEDOR_ROUTES.academia, label: 'Academia do Licitante', icon: GraduationCap, requiredFeature: 'academia_licitante' },
-      { path: FORNECEDOR_ROUTES.empresa, label: 'Dados da Empresa', icon: Buildings },
-      { path: FORNECEDOR_ROUTES.planos, label: 'Planos & Assinatura', icon: CreditCard },
-      { path: FORNECEDOR_ROUTES.configuracoes, label: 'Configurações', icon: Gear },
+      { path: FORNECEDOR_ROUTES.academia, label: 'Academia do Licitante', icon: AcademiaIcon, requiredFeature: 'academia_licitante' },
+      { path: FORNECEDOR_ROUTES.empresa, label: 'Dados da Empresa', icon: EmpresaIcon },
+      { path: FORNECEDOR_ROUTES.planos, label: 'Planos & Assinatura', icon: PlanosIcon },
+      { path: FORNECEDOR_ROUTES.configuracoes, label: 'Configurações', icon: ConfiguracoesIcon },
       ...(isSuperAdmin
-        ? [{ path: '/master-admin-vault', label: 'Painel Super Admin', icon: Compass }]
+        ? [{ path: '/master-admin-vault', label: 'Painel Super Admin', icon: ViabilidadeIcon }]
         : []),
     ],
     [isSuperAdmin],
@@ -648,7 +658,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
                   : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
                 }`}
             >
-              <House className="h-5 w-5 shrink-0" weight={isDashboardActive ? 'fill' : 'regular'} />
+              <PainelIcon className="h-5 w-5 shrink-0" />
               {!collapsedView && (
                 <div className="min-w-0 flex-1 transition-opacity duration-300">
                   <span className="block text-xs font-black tracking-tight">Página Inicial</span>
