@@ -398,7 +398,7 @@ export function evaluateNoticeViability(
 
   const temPendenciaDoc =
     docsStats.certidoesPendentes > 0 ||
-    (docsStats.carregado && docsStats.documentosCofre === 0 && docsStats.certidoesValidas === 0);
+    (docsStats.carregado && docsStats.certidoesValidas < 3);
 
   if (!docsStats.carregado) {
     pontuacao += 10;

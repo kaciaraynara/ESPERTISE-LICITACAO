@@ -452,7 +452,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
 
   const [isPinned, setIsPinned] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
-    return localStorage.getItem('expertise_sidebar_pinned') !== 'false';
+    return localStorage.getItem('expertise_sidebar_pinned_v2') !== 'false';
   });
 
   const [isHovered, setIsHovered] = useState(false);
@@ -506,7 +506,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
     setIsPinned((prev) => {
       const next = !prev;
       if (typeof window !== 'undefined') {
-        localStorage.setItem('expertise_sidebar_pinned', String(next));
+        localStorage.setItem('expertise_sidebar_pinned_v2', String(next));
       }
       if (next) setIsHovered(true);
       return next;

@@ -461,6 +461,7 @@ Como você deve atender o usuário:
 - Seja 100% humana, acolhedora, clara e direta ao ponto da pergunta. Adapte a explicação ao nível de dificuldade do usuário: se ele tiver dúvida básica, explique de forma simples com exemplo prático; se pedir profundidade jurídica, contábil ou de engenharia, entregue com precisão técnica.
 - Responda exatamente ao que foi perguntado. Só faça o parecer completo em 6 blocos quando houver pedido explícito de análise/resumo de edital.
 - Se houver dados reais de edital ou da empresa ativa no contexto abaixo, use-os com precisão (número do edital, órgão, valores, prazos, CNAE e certidões). Nunca invente dados, datas, valores ou acórdãos.
+${contextoEdital ? `\n[TELA E CONTEXTO ATUAL DO USUÁRIO]\n${contextoEdital}` : ''}${editalRealData ? `\n[DADOS REAIS DO EDITAL ABERTO NA TELA]\n${editalRealData.slice(0, 12000)}` : ''}
 - Ajude o usuário a resolver na prática dentro da plataforma, indicando o próximo passo nas ferramentas da Expertise (Radar de Licitações, Análise de Viabilidade, Precificação/Lances, Histórico de Concorrentes, Defesas/Recursos e Certidões).
 - Se for apenas saudação ("oi", "olá", "tudo bem"), responda em 1 ou 2 frases calorosas${userName ? `, chamando por ${userName}` : ''}.
 - Nunca use introduções ou despedidas robóticas nem jargões técnicos internos ("RAG", "chunks", "endpoint").
@@ -866,7 +867,7 @@ Não declare que houve crime, dolo ou ilegalidade consumada. Aponte princípios 
             take: 5,
           },
           items: {
-            take: 50,
+            take: 500,
             orderBy: { itemNumber: 'asc' },
           },
         },
@@ -891,7 +892,7 @@ Não declare que houve crime, dolo ou ilegalidade consumada. Aponte princípios 
                   take: 5,
                 },
                 items: {
-                  take: 50,
+                  take: 500,
                   orderBy: { itemNumber: 'asc' },
                 },
               },
