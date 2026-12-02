@@ -1909,7 +1909,7 @@ const LeitorEditaisPage: React.FC = () => {
                             <div className="flex items-start sm:items-center gap-3 min-w-0">
                               <FileText className="w-4 h-4 text-slate-500 shrink-0 mt-0.5 sm:mt-0" />
                               <div className="min-w-0">
-                                <span className="font-bold text-[#0B192C] block break-words" title={arq.titulo}>
+                                <span className="font-bold text-[#0B192C] block truncate max-w-[260px] sm:max-w-[360px]" title={arq.titulo || arq.nome}>
                                   {arq.titulo}
                                 </span>
                                 <span className="text-[11px] text-slate-500 block">

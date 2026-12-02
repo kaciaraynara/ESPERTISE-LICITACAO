@@ -532,7 +532,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                   <div key={m.nome} className="space-y-1">
                     <div className="flex justify-between text-xs font-semibold text-slate-700">
                       <span>{m.nome}</span>
-                      <span>{m.qtd} contrato(s)</span>
+                      <span>{m.qtd} {m.qtd === 1 ? "contrato" : "contratos"}</span>
                     </div>
                     <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
                       <div

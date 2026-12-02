@@ -756,7 +756,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
         style={{
           transition: 'width 380ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 380ms ease',
         }}
-        className={`fixed left-0 top-0 bottom-0 z-40 hidden md:flex h-screen flex-col border-r border-white/10 bg-brand-dark text-white select-none ${isOpen ? 'w-68 shadow-2xl shadow-black/50' : 'w-16 shadow-md'
+        className={`${isPinned ? 'md:sticky md:top-0 shrink-0' : 'fixed left-0 top-0 bottom-0'} z-40 hidden md:flex h-screen flex-col border-r border-white/10 bg-brand-dark text-white select-none ${isOpen ? 'w-68 shadow-2xl shadow-black/50' : 'w-16 shadow-md'
           }`}
       >
         {renderSidebarContent(isCollapsed, false)}

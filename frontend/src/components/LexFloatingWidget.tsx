@@ -30,11 +30,16 @@ function horaAtual(): string {
 }
 
 function contextoTela(pathname: string): string {
+  if (pathname.includes('leitor-editais')) return 'Leitor de Editais e Análise Documental';
+  if (pathname.includes('engenharia')) return 'Engenharia e Obras (BDI, Curva ABC e Cronograma)';
+  if (pathname.includes('precificacao')) return 'Precificação e Planilhas de Custos';
+  if (pathname.includes('pca')) return 'Plano de Contratações Anual (PCA)';
+  if (pathname.includes('concorrentes')) return 'Histórico e Auditoria de Concorrentes';
+  if (pathname.includes('recurso') || pathname.includes('impugnacao')) return 'Defesas, Impugnações e Recursos';
   if (pathname.includes('radar') || pathname.includes('licitacoes')) return 'Radar de Editais';
   if (pathname.includes('disputa') || pathname.includes('robo')) return 'Sala de Disputa & Robô de Lances';
   if (pathname.includes('proposta')) return 'Gerador de Propostas';
-  if (pathname.includes('fornecedor')) return 'Rede de Fornecedores';
-  if (pathname.includes('recurso') || pathname.includes('impugnacao')) return 'Defesas e Recursos';
+  if (pathname.includes('rede-fornecedores')) return 'Rede de Fornecedores';
   if (pathname.includes('certid') || pathname.includes('cofre') || pathname.includes('habilitacao')) {
     return 'Documentos de Habilitação';
   }
