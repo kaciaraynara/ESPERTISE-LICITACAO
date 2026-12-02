@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ShieldAlert, Gavel, Scale, Loader2, CheckCircle, Copy, Download, Pencil,
+import {
+  ShieldAlert, Gavel, Scale, Loader2, CheckCircle, Copy, Download, Pencil,
   FileText,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -184,7 +185,7 @@ export default function ImpugnacaoPage() {
   const tipoParamRaw = (searchParams.get('tipo') || 'IMPUGNACAO').toUpperCase() as TipoPecaJuridica;
   const tipoInicial: TipoPecaJuridica = tipoParamRaw in MAPA_TITULO_PECA ? tipoParamRaw : 'IMPUGNACAO';
   const [tipoPeca, setTipoPeca] = useState<TipoPecaJuridica>(tipoInicial);
-  
+
   const [modoEdicao, setModoEdicao] = useState(false);
 
   const [editalSelecionado, setEditalSelecionado] = useState<EditalOption | null>(null);
@@ -193,7 +194,7 @@ export default function ImpugnacaoPage() {
       const r = sessionStorage.getItem('expertise_impugnacao_consolidada');
       const p = r ? JSON.parse(r) : null;
       if (Array.isArray(p?.apontamentos) && p.apontamentos.length > 0) return p.apontamentos;
-    } catch {}
+    } catch { }
     return vicioParam ? [{ titulo: vicioParam, gravidade: 'ALTO' }] : [];
   });
   const recomendacaoJuridica = useMemo(
@@ -230,14 +231,14 @@ export default function ImpugnacaoPage() {
           apontamentosConsolidados = parsedSess.apontamentos;
         }
       }
-    } catch {}
+    } catch { }
 
     if (apontamentosConsolidados.length === 0 && !trechoParam && !vicioParam) {
       try {
         const deepRes = await noticesApi.deepRead(edital.id, false, selectedCompany?.id);
         const aps = deepRes?.data?.data?.auditoriaDeterministica?.apontamentos || deepRes?.data?.data?.specs?.auditoria?.apontamentos || [];
         if (Array.isArray(aps) && aps.length > 0) { apontamentosConsolidados = aps; setApontamentosAuditados(aps); }
-      } catch {}
+      } catch { }
     }
 
     let perguntaFinal = PROMPT_PADRAO_IMPUGNACAO_COMPLETA;
@@ -282,7 +283,7 @@ Estrutura Obrigatória:
     } else if (trechoParam || vicioParam) {
       const empNome = selectedCompany?.razaoSocial || selectedCompany?.nomeFantasia || 'Empresa Licitante';
       const rawCnpj = String(selectedCompany?.cnpj || '').replace(/\D/g, '');
-    const empCnpj = rawCnpj.length === 14 ? rawCnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : (selectedCompany?.cnpj || 'Conforme cadastro da empresa');
+      const empCnpj = rawCnpj.length === 14 ? rawCnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : (selectedCompany?.cnpj || 'Conforme cadastro da empresa');
       const empLocal = [selectedCompany?.municipio, selectedCompany?.uf].filter(Boolean).join('/') || 'Brasil';
       perguntaFinal = `Elabore uma PEÇA JURÍDICA FORMAL E COMPLETA DE ${tituloPeca} com fundamento no Art. 164 da Lei Federal nº 14.133/2021, pronta para protocolo, utilizando exclusivamente os dados reais abaixo (sem inventar dados faltantes):
 
@@ -516,7 +517,7 @@ Estrutura Obrigatória:
             <option value="IMPUGNACAO_SUSPENSIVA">Impugnação com Pedido de Suspensão e Republicação — Art. 55, § 1º</option>
             <option value="RECURSO_ADMINISTRATIVO">Recurso Administrativo — Art. 165, I</option>
             <option value="CONTRARRAZOES">Contrarrazões de Recurso — Art. 165, § 4º</option>
-                        <option value="REPRESENTACAO_TCU">Representação ao Tribunal de Contas — Art. 170, § 4º</option>
+            <option value="REPRESENTACAO_TCU">Representação ao Tribunal de Contas — Art. 170, § 4º</option>
           </select>
           <div className="mt-2 w-full basis-full max-w-full rounded-lg border border-amber-200 bg-amber-50/90 px-3 py-2 text-[11px] leading-relaxed text-amber-950 break-words whitespace-normal">
             <span className="font-extrabold">Recomendação Estratégica: {recomendacaoJuridica.tituloCurto}</span> — {recomendacaoJuridica.justificativa}

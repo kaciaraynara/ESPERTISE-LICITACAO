@@ -105,7 +105,7 @@ export const DashboardPage: React.FC = () => {
   const documentosAtencao: any[] = metrics?.documentosAtencao || [];
 
   // Filtragem multi-portal
-  
+
 
   const oportunidadesFiltradas = useMemo(() => {
     const vistos = new Set<string>();
@@ -320,7 +320,7 @@ export const DashboardPage: React.FC = () => {
             </div>
 
             {/* SELETOR DE PORTAIS DE DISPUTA UNIFICADOS */}
-                        <div className="rounded-xl border border-slate-200/80 bg-gradient-to-r from-slate-50 via-white to-slate-50 p-3.5 space-y-2">
+            <div className="rounded-xl border border-slate-200/80 bg-gradient-to-r from-slate-50 via-white to-slate-50 p-3.5 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-extrabold text-[#0B192C]">
                   Índice de Prontidão para Disputa

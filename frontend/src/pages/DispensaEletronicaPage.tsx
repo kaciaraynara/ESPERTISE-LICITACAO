@@ -384,6 +384,19 @@ export const DispensaEletronicaPage: React.FC = () => {
                     <span className="px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold flex items-center gap-1">
                       <Clock size={12} /> {formatarDataBR(disp.dataAbertura)}
                     </span>
+                    {disp.formatoConfirmado === 'REMOTO' ? (
+                      <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
+                        Remoto · Eletrônico
+                      </span>
+                    ) : disp.formatoConfirmado === 'PRESENCIAL' ? (
+                      <span className="px-2.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold">
+                        Presencial
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-bold">
+                        Não especificado
+                      </span>
+                    )}
                   </div>
 
                   <h3 className="text-sm font-black text-slate-900 leading-snug">{disp.objeto}</h3>

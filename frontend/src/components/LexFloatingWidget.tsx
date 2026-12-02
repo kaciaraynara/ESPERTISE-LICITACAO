@@ -63,7 +63,24 @@ export function LexFloatingWidget() {
 
   const [aberto, setAberto] = useState(false);
   const [expandido, setExpandido] = useState(false);
+  const [recolhido, setRecolhido] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('luli_recolhido') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [copiadoId, setCopiadoId] = useState<string | null>(null);
+
+  const alternarRecolhido = (valor: boolean) => {
+    setRecolhido(valor);
+    if (valor) setAberto(false);
+    try {
+      localStorage.setItem('luli_recolhido', valor ? '1' : '0');
+    } catch {
+      // ignora erro de storage
+    }
+  };
   const [entrada, setEntrada] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [mensagens, setMensagens] = useState<Mensagem[]>([MENSAGEM_INICIAL]);
@@ -269,7 +286,24 @@ export function LexFloatingWidget() {
 
   return (
     <>
-      {/* ROBÔ FLUTUANTE REALISTA ARRASTÁVEL (LULI) */}
+      {/* PÍLULA COMPACTA QUANDO A LULI ESTÁ RECOLHIDA */}
+      {recolhido && !aberto ? (
+        <button
+          type="button"
+          onClick={() => alternarRecolhido(false)}
+          aria-label="Mostrar Assistente Luli"
+          title="Mostrar Assistente Luli"
+          className="fixed bottom-4 right-4 z-50 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-[#0B192C] px-3.5 py-2 text-xs font-bold text-white shadow-lg hover:bg-[#0D2444] transition-all cursor-pointer"
+        >
+          <span className="relative flex h-2.5 w-2.5">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+          </span>
+          <span>Luli</span>
+          <Maximize2 className="h-3.5 w-3.5 text-slate-300" />
+        </button>
+      ) : (
+      /* ROBÔ FLUTUANTE REALISTA ARRASTÁVEL (LULI) */
       <motion.div
         drag
         dragMomentum={false}
@@ -281,6 +315,20 @@ export function LexFloatingWidget() {
         className="fixed bottom-3 right-3 z-50 flex flex-col items-center select-none scale-75 origin-bottom-right opacity-90 hover:opacity-100 hover:scale-90 transition-transform"
         style={{ touchAction: 'none' }}
       >
+        {!aberto && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              alternarRecolhido(true);
+            }}
+            aria-label="Recolher Assistente Luli"
+            title="Recolher Luli"
+            className="absolute -top-1 -right-1 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-md hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
         <AnimatePresence>
           {hovered && !aberto && (
             <motion.div
@@ -351,6 +399,7 @@ export function LexFloatingWidget() {
 
         </button>
       </motion.div>
+      )}
 
       {/* JANELA DO CHAT DA LULI (ABERTA) */}
       <AnimatePresence>
