@@ -282,7 +282,8 @@ export class PrazosController {
     const limitePassado = Date.now() - 24 * 60 * 60 * 1000;
 
     for (const notice of noticesMap.values()) {
-      const rawDate = notice.openingAt || notice.closingAt;
+      // No PNCP, closingAt = data real da sessão/encerramento de propostas; openingAt = início de recebimento
+      const rawDate = notice.closingAt || notice.openingAt;
       if (!rawDate) {
         ignorados += 1;
         continue;

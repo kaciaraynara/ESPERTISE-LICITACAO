@@ -378,28 +378,38 @@ export function gerarRespostaLicitatoriaAutonoma(pergunta: string): string {
     return `Essa exigência do edital é manifestamente ilegal e restritiva. O Tribunal de Contas da União, por meio da Súmula 263 e do artigo 67 da Lei 14.133, veda a exigência de atestados com quantitativos superiores a 50% das parcelas de maior relevância, salvo situações excepcionalíssimas devidamente motivadas. Além disso, restringir o atestado a um estado ou local específico viola frontalmente o princípio da competitividade do artigo 9º da lei. Você não deve aceitar calado: protocole a impugnação ao edital em até três dias úteis antes da abertura para que essa cláusula seja retificada.`;
   }
 
+  const respostas: string[] = [];
+
+  if (/\b(iniciante|come[çc]ar|primeiro\s+passo|o\s+que\s+fazer\s+primeiro|nunca\s+participei)\b/i.test(p)) {
+    respostas.push(`Se você está começando agora em licitações, siga estes 5 passos simples aqui na plataforma: 1) Complete os dados e o porte da sua empresa em Minha Empresa; 2) Envie os 13 documentos básicos em Habilitação; 3) Escolha um edital aderente ao seu ramo no Radar de Oportunidades; 4) Leia o resumo no Leitor de Editais e monte seu preço mínimo em Precificação e Propostas; 5) No dia da sessão, acompanhe na Sala de Disputa sem nunca dar lance abaixo do seu piso mínimo.`);
+  }
+
+  if (p.includes('inexequ') || p.includes('75%') || p.includes('50%') || p.includes('art. 59') || p.includes('artigo 59')) {
+    respostas.push(`Sobre inexequibilidade na Lei nº 14.133/2021: o Art. 59, § 4º fixa presunção de inexequibilidade abaixo de 75% do valor orçado especificamente para obras e serviços de engenharia (e garantia adicional abaixo de 85% pelo § 5º). Para bens e serviços em geral, a IN SEGES/ME nº 73/2022 (Art. 34) aponta indício de inexequibilidade abaixo de 50% do valor orçado. Em ambos os casos, prevalece a Súmula nº 262 do TCU e o Art. 59, § 2º: a presunção é relativa e o pregoeiro é obrigado a abrir diligência antes de desclassificar, permitindo demonstrar a exequibilidade por planilha analítica de custos, notas fiscais ou contratos vigentes.`);
+  }
+
   if (p.includes('impugna') || p.includes('prazo de impugna')) {
-    return `Sobre a impugnação ao edital sob a Lei 14.133, qualquer licitante ou cidadão pode apresentar o pedido em até três dias úteis antes da data de abertura da sessão pública. O órgão é obrigado a responder também em até três dias úteis, antes da abertura. Caso o órgão não responda tempestivamente, a sessão não pode ser aberta sob pena de nulidade absoluta. Se a impugnação for acolhida e alterar a formulação das propostas, a administração deve reabrir o prazo original de divulgação.`;
+    respostas.push(`Sobre a impugnação ao edital sob a Lei 14.133, qualquer licitante ou cidadão pode apresentar o pedido em até três dias úteis antes da data de abertura da sessão pública (Art. 164). O órgão é obrigado a responder também em até três dias úteis, antes da abertura. Se a impugnação for acolhida e alterar a formulação das propostas, a administração deve reabrir o prazo original de divulgação (Art. 55, § 1º).`);
   }
 
   if (p.includes('recurso') || p.includes('contrarraz') || p.includes('prazo recursal')) {
-    return `Na Lei 14.133, a fase recursal é concentrada em momento único após a habilitação e o julgamento das propostas. Você deve manifestar imediatamente a sua intenção motivada de recorrer na sessão, sob pena de preclusão. O prazo para juntar as razões recursais completas é de três dias úteis, e os demais concorrentes terão outros três dias úteis para apresentar as contrarrazões. O recurso contra a decisão de julgamento ou habilitação tem efeito suspensivo automático.`;
+    respostas.push(`Na Lei 14.133 (Art. 165), a fase recursal é única após a habilitação e o julgamento das propostas. Você deve manifestar imediatamente a intenção motivada de recorrer na sessão, sob pena de preclusão. O prazo para juntar as razões recursais é de 3 dias úteis, seguido de 3 dias úteis para contrarrazões, com efeito suspensivo automático (Art. 168).`);
   }
 
   if (p.includes('habilita') || p.includes('documento') || p.includes('cnd') || p.includes('certid')) {
-    return `A habilitação na Lei 14.133 compreende quatro etapas claras: habilitação jurídica com comprovante de CNPJ e contrato social, regularidade fiscal e trabalhista com as certidões e o FGTS, qualificação econômico-financeira com balanço patrimonial e certidão de falência, e qualificação técnica com os atestados e declarações da lei. Lembre-se de que vigora a inversão de fases, ou seja, somente quem vencer a etapa de lances precisa apresentar a documentação complementar solicitada pelo pregoeiro.`;
-  }
-
-  if (/\b(iniciante|come[çc]ar|primeiro\s+passo|o\s+que\s+fazer\s+primeiro|nunca\s+participei)\b/i.test(p)) {
-    return `Se você está começando agora em licitações, siga estes 5 passos simples aqui na plataforma: 1) Complete os dados e o porte da sua empresa em Minha Empresa; 2) Envie os 13 documentos básicos em Habilitação (o sistema mostra exatamente onde tirar cada certidão); 3) Escolha um edital aderente ao seu ramo no Radar de Oportunidades; 4) Leia o resumo no Leitor de Editais e monte seu preço mínimo em Precificação e Propostas; 5) No dia da sessão, acompanhe na Sala de Disputa sem nunca dar lance abaixo do seu piso mínimo. Se estiver com um edital aberto, me diga qual ponto você quer conferir agora!`;
+    respostas.push(`A habilitação na Lei 14.133 compreende quatro etapas: jurídica (CNPJ e contrato social), fiscal e trabalhista (certidões e FGTS), econômico-financeira (balanço e falência) e técnica (atestados). Pela inversão de fases, apenas o vencedor da disputa precisa apresentar a documentação complementar solicitada pelo pregoeiro.`);
   }
 
   if (/\b(me|epp|mei|123|microempresa|porte)\b/i.test(p)) {
-    return `Para microempresas e empresas de pequeno porte regidas pela Lei Complementar 123, os principais benefícios são o empate ficto, em que propostas com até cinco por cento de diferença no pregão podem cobrir a melhor oferta em até cinco minutos, a regularização fiscal tardia com prazo de cinco dias úteis para sanar restrições de certidões após ser declarada vencedora, e a cota exclusiva para contratações de até oitenta mil reais.`;
+    respostas.push(`Para ME/EPP sob a LC nº 123/2006, destacam-se o empate ficto (até 5% no pregão para cobrir em até 5 minutos), a regularização fiscal tardia (5 dias úteis prorrogáveis após vencer) e a licitação exclusiva para itens de até R$ 80 mil.`);
   }
 
   if (p.includes('disputa') || p.includes('lance') || p.includes('aberto') || p.includes('pregoeiro')) {
-    return `A disputa de lances pode ocorrer no modo aberto, com duração inicial de dez minutos prorrogados de dois em dois minutos a cada nova oferta, ou no modo aberto e fechado, que dura quinze minutos abertos seguidos de uma etapa de lances finais sigilosos. Observe sempre o intervalo mínimo entre os lances fixado no edital e nunca opere abaixo do seu preço de custo calculado na planilha da plataforma.`;
+    respostas.push(`A disputa ocorre no modo aberto (10 min + prorrogações de 2 em 2 min) ou aberto-fechado (15 min abertos + lance fechado). Observe o intervalo mínimo de lances e nunca opere abaixo do seu piso mínimo calculado na Precificação.`);
+  }
+
+  if (respostas.length > 0) {
+    return respostas.join('\n\n');
   }
 
   return `Como consultora sênior em licitações públicas com mais de 50 anos de vivência no setor, recomendo que você confira os pontos críticos da Lei 14.133 diretamente no texto do edital e nos anexos do certame. Preste especial atenção aos prazos fatais de impugnação em até três dias úteis antes da abertura e mantenha suas certidões e balanço sempre em dia no módulo de Documentos da plataforma. Se tiver uma dúvida específica sobre alguma cláusula ou decisão do pregoeiro, me envie os detalhes que analisamos a melhor tática para você.`;

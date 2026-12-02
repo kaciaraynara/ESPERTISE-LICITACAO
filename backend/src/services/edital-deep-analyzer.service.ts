@@ -640,7 +640,9 @@ export class EditalDeepAnalyzerService {
 
     const dataSessaoFonte = notice?.closingAt || notice?.openingAt;
     const dataSessaoObj = parseDataBrasileira(dataSessaoFonte);
-    const dataAberturaStr = dataSessaoObj ? dataSessaoObj.toLocaleString('pt-BR') : null;
+    const dataAberturaStr = dataSessaoObj
+      ? dataSessaoObj.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })
+      : null;
 
     const fallbackCampoTexto = emAndamento
       ? 'Em análise nos documentos oficiais...'

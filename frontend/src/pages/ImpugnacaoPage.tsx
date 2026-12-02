@@ -24,6 +24,7 @@ function resolverDataSessaoEdital(edital: any): string {
     edital.closingAt ||
     edital.dataEncerramento ||
     edital.dataEncerramentoProposta ||
+    edital.dataCertame ||
     edital.data_sessao ||
     edital.openingAt ||
     edital.dataAbertura;
@@ -168,7 +169,7 @@ Diante do exposto, requer a Vossa Senhoria:
 
 Nestes termos, pede deferimento.
 
-${params.empLocal}, data do protocolo eletrônico.
+${params.empLocal}, ${new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })}.
 
 _____________________________________________
 **${params.empNome}**

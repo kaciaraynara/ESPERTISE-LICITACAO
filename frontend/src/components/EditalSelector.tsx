@@ -123,7 +123,7 @@ export const EditalSelector: React.FC<EditalSelectorProps> = ({
                   orgao: org,
                   cnpjOrgao: ed.buyerDocument || ed.cnpjOrgao,
                   modalidade: ed.modality || ed.modalidade || 'Pregão Eletrônico',
-                  dataCertame: ed.openingAt ? ed.openingAt.slice(0, 10) : ed.dataAbertura ? ed.dataAbertura.slice(0, 10) : undefined,
+                  dataCertame: ed.closingAt ? ed.closingAt.slice(0, 10) : ed.openingAt ? ed.openingAt.slice(0, 10) : ed.dataAbertura ? ed.dataAbertura.slice(0, 10) : undefined,
                   objeto: ed.object || ed.objeto,
                   valorEstimado: ed.estimatedValue ? Number(ed.estimatedValue) : undefined,
                   fonte: 'salvo',

@@ -151,10 +151,10 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
         });
       }
 
-      // 1c. Vedacao imotivada a participacao de consorcios (Art. 15 da Lei 14.133/2021)
+      // 1c. Vedacao imotivada a participacao de consorcios (Art. 15 da Lei 14.133/2021 — exclui inciso IV sobre participação simultânea)
       if (
         /(?:n[aã]o\s+ser[aá]\s+(?:permitida|admitida)\s+(?:a\s+participa[cç][aã]o\s+de\s+)?[^.]{0,50}cons[oó]rcio|vedad[oa]\s+a\s+participa[cç][aã]o\s+de\s+[^.]{0,40}cons[oó]rcio|proibid[oa]\s+a\s+participa[cç][aã]o\s+em\s+cons[oó]rcio)/i.test(para) &&
-        !/(?:observar[aá]\s+o\s+disposto\s+no\s+termo\s+de\s+refer[eê]ncia|justificativa\s+do\s+estudo\s+t[eé]cnico|justifica-se\s+pela|devidamente\s+justificada\s+n[ao])/i.test(para)
+        !/(?:mais\s+de\s+um\s+cons[oó]rcio|de\s+forma\s+isolada|participa[cç][aã]o\s+simult[aâ]nea|integrar\s+mais\s+de\s+um|observar[aá]\s+o\s+disposto\s+no\s+termo\s+de\s+refer[eê]ncia|justificativa\s+do\s+estudo\s+t[eé]cnico|justifica-se\s+pela|devidamente\s+justificada\s+n[ao])/i.test(para)
       ) {
         registerOnce({
           id: 'vicio-vedacao-consorcio-imotivada',

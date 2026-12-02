@@ -367,7 +367,16 @@ export function RegisterPage() {
 
 
       if (dados.razao_social) setRazaoSocial(dados.razao_social);
-      if (dados.ddd_telefone_1) setTelefone(dados.ddd_telefone_1);
+      if (dados.ddd_telefone_1) {
+        const tel = String(dados.ddd_telefone_1).replace(/\D/g, '');
+        setTelefone(
+          tel.length === 11
+            ? tel.replace(/^(\d{2})(\d{5})(\d{4})$/, '($1) $2-$3')
+            : tel.length === 10
+              ? tel.replace(/^(\d{2})(\d{4})(\d{4})$/, '($1) $2-$3')
+              : dados.ddd_telefone_1,
+        );
+      }
       const situacao = String(dados.descricao_situacao_cadastral || '').toUpperCase();
       if (/INAPTA|BAIXADA|NULA|SUSPENSA/.test(situacao)) {
         setAlertaSituacaoCnpj(
