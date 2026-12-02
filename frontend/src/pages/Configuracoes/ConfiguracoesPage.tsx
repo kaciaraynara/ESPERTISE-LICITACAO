@@ -14,7 +14,11 @@ import { formatCnpjMask, isValidCnpj, sanitizeCnpj } from '@/utils/cnpj';
 import { useBrasilApiCnpj } from '@/hooks/useBrasilApiCnpj';
 
 export default function ConfiguracoesPage() {
-  const [abaAtiva, setAbaAtiva] = useState<'EMPRESA' | 'CERTIFICADO' | 'INTEGRACOES' | 'NOTIFICACOES'>('EMPRESA');
+  const [abaAtiva, setAbaAtiva] = useState<'EMPRESA' | 'CONTA' | 'INTEGRACOES' | 'NOTIFICACOES'>('EMPRESA');
+  const [nomePerfil, setNomePerfil] = useState<string>('');
+  const [novaSenha, setNovaSenha] = useState<string>('');
+  const [confirmarSenha, setConfirmarSenha] = useState<string>('');
+  const [salvandoConta, setSalvandoConta] = useState<boolean>(false);
   const [mostrarFormularioEmpresa, setMostrarFormularioEmpresa] = useState(false);
   const [consultarReceitaSobDemanda, setConsultarReceitaSobDemanda] = useState(false);
   const [novoCnpj, setNovoCnpj] = useState('');
@@ -256,6 +260,36 @@ export default function ConfiguracoesPage() {
     }
   };
 
+  useEffect(() => {
+    if (authUser?.nome && !nomePerfil) setNomePerfil(authUser.nome);
+  }, [authUser?.nome]);
+
+  const handleSalvarContaESenha = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (novaSenha && novaSenha.length < 8) {
+      toast.error('A nova senha deve ter pelo menos 8 caracteres.');
+      return;
+    }
+    if (novaSenha && novaSenha !== confirmarSenha) {
+      toast.error('A confirmação da senha não confere.');
+      return;
+    }
+    setSalvandoConta(true);
+    try {
+      await authApi.updateProfile({
+        nome: nomePerfil.trim() || undefined,
+        ...(novaSenha ? { senha: novaSenha } : {}),
+      });
+      toast.success(novaSenha ? 'Perfil e senha atualizados com sucesso!' : 'Dados da conta atualizados com sucesso!');
+      setNovaSenha('');
+      setConfirmarSenha('');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Não foi possível atualizar a conta agora.');
+    } finally {
+      setSalvandoConta(false);
+    }
+  };
+
   const handleSave = () => {
     const cleanFormCnpj = sanitizeCnpj(formData.cnpj);
     if (cleanFormCnpj.length > 0 && !isValidCnpj(cleanFormCnpj, { optional: false })) {
@@ -322,47 +356,72 @@ export default function ConfiguracoesPage() {
         </button>
       </header>
 
-      {/* NAVEGAÇÃO DE ABAS */}
-      <div className="flex border-b border-slate-200 mb-8 space-x-4">
-        <button 
-          onClick={() => setAbaAtiva('EMPRESA')}
-          className={`pb-3 text-xs font-black flex items-center gap-2 border-b-2 transition-all ${
-            abaAtiva === 'EMPRESA' ? 'border-[#0A2540] text-[#0A2540]' : 'border-transparent text-slate-400 hover:text-slate-600'
-          }`}
-        >
-          <Building size={16} /> Dados do Licitante
-        </button>
+            {/* LAYOUT CORPORATIVO EM 2 COLUNAS: MENU LATERAL + CONTEÚDO */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <aside className="lg:col-span-3 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm space-y-1">
+          <p className="px-3 pt-2 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+            Ajustes da Conta
+          </p>
+          <button
+            type="button"
+            onClick={() => setAbaAtiva('EMPRESA')}
+            className={`w-full px-3 py-2.5 rounded-xl text-left text-xs font-bold flex items-center gap-2.5 transition-all cursor-pointer ${
+              abaAtiva === 'EMPRESA'
+                ? 'bg-[#0A2540] text-white shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0A2540]'
+            }`}
+          >
+            <Building size={16} /> Dados da Empresa e CNPJs
+          </button>
 
-        <button 
-          onClick={() => setAbaAtiva('CERTIFICADO')}
-          className={`pb-3 text-xs font-black flex items-center gap-2 border-b-2 transition-all ${
-            abaAtiva === 'CERTIFICADO' ? 'border-[#0A2540] text-[#0A2540]' : 'border-transparent text-slate-400 hover:text-slate-600'
-          }`}
-        >
-          <ShieldCheck size={16} /> Certificado Digital (A1)
-        </button>
+          <button
+            type="button"
+            onClick={() => setAbaAtiva('CONTA')}
+            className={`w-full px-3 py-2.5 rounded-xl text-left text-xs font-bold flex items-center gap-2.5 transition-all cursor-pointer ${
+              abaAtiva === 'CONTA'
+                ? 'bg-[#0A2540] text-white shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0A2540]'
+            }`}
+          >
+            <ShieldCheck size={16} /> Minha Conta e Senha
+          </button>
 
-        <button 
-          onClick={() => setAbaAtiva('INTEGRACOES')}
-          className={`pb-3 text-xs font-black flex items-center gap-2 border-b-2 transition-all ${
-            abaAtiva === 'INTEGRACOES' ? 'border-[#0A2540] text-[#0A2540]' : 'border-transparent text-slate-400 hover:text-slate-600'
-          }`}
-        >
-          <Cpu size={16} /> Credenciais dos Portais
-        </button>
+          <button
+            type="button"
+            onClick={() => setAbaAtiva('NOTIFICACOES')}
+            className={`w-full px-3 py-2.5 rounded-xl text-left text-xs font-bold flex items-center gap-2.5 transition-all cursor-pointer ${
+              abaAtiva === 'NOTIFICACOES'
+                ? 'bg-[#0A2540] text-white shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0A2540]'
+            }`}
+          >
+            <Bell size={16} /> Alertas e Notificações
+          </button>
 
-        <button 
-          onClick={() => setAbaAtiva('NOTIFICACOES')}
-          className={`pb-3 text-xs font-black flex items-center gap-2 border-b-2 transition-all ${
-            abaAtiva === 'NOTIFICACOES' ? 'border-[#0A2540] text-[#0A2540]' : 'border-transparent text-slate-400 hover:text-slate-600'
-          }`}
-        >
-          <Bell size={16} /> Alertas & WhatsApp
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => setAbaAtiva('INTEGRACOES')}
+            className={`w-full px-3 py-2.5 rounded-xl text-left text-xs font-bold flex items-center gap-2.5 transition-all cursor-pointer ${
+              abaAtiva === 'INTEGRACOES'
+                ? 'bg-[#0A2540] text-white shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0A2540]'
+            }`}
+          >
+            <Cpu size={16} /> Portais e Integrações
+          </button>
 
-      {/* CONTEÚDO DA ABA SELECIONADA */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm max-w-4xl space-y-6">
+          <div className="pt-2 mt-2 border-t border-slate-100">
+            <Link
+              to="/fornecedor/planos"
+              className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-bold flex items-center gap-2.5 text-[#EA580C] hover:bg-orange-50 transition-all"
+            >
+              Plano e Faturamento →
+            </Link>
+          </div>
+        </aside>
+
+        {/* CONTEÚDO DA SEÇÃO SELECIONADA */}
+        <div className="lg:col-span-9 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
         
         {abaAtiva === 'EMPRESA' && (
           <div className="space-y-4">
@@ -697,40 +756,70 @@ export default function ConfiguracoesPage() {
           </div>
         )}
 
-        {abaAtiva === 'CERTIFICADO' && (
-          <div className="space-y-4">
-            <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">
-              Certificado Digital A1 (.PFX / .P12) e Assinatura Oficial
-            </h3>
+                {abaAtiva === 'CONTA' && (
+          <form onSubmit={handleSalvarContaESenha} className="space-y-5">
+            <div className="border-b border-slate-100 pb-3">
+              <h3 className="text-sm font-extrabold text-[#0A2540]">Minha Conta e Segurança</h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Atualize seu nome de exibição ou redefina sua senha de acesso à plataforma.
+              </p>
+            </div>
 
-            <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <ShieldCheck className="text-amber-600 mt-0.5 shrink-0" size={20} />
-                <div>
-                  <strong className="text-xs font-bold text-amber-950 block">
-                    Nenhum certificado digital A1 configurado na plataforma
-                  </strong>
-                  <span className="text-[11px] text-amber-800 block mt-1">
-                    O envio de lances e assinaturas com certificado ICP-Brasil (A1/A3) ocorre diretamente nos portais oficiais (Compras.gov.br / PNCP). Armazene sua documentação societária e certidões no Cofre de Documentos.
-                  </span>
-                </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Nome completo</label>
+                <input
+                  type="text"
+                  value={nomePerfil}
+                  onChange={(e) => setNomePerfil(e.target.value)}
+                  placeholder="Seu nome completo"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#0A2540]"
+                />
               </div>
-              <div className="flex flex-wrap gap-2 shrink-0">
-                <Link
-                  to="/fornecedor/cofre"
-                  className="px-3 py-1.5 bg-white border border-amber-300 text-amber-900 text-xs font-bold rounded-lg hover:bg-amber-100 transition-all"
-                >
-                  Abrir Cofre de Documentos
-                </Link>
-                <Link
-                  to="/fornecedor/sicaf-credenciamento"
-                  className="px-3 py-1.5 bg-[#0A2540] text-white text-xs font-bold rounded-lg hover:bg-slate-800 transition-all"
-                >
-                  Checklist SICAF
-                </Link>
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">E-mail de acesso</label>
+                <input
+                  type="email"
+                  value={authUser?.email || ''}
+                  disabled
+                  className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-500 cursor-not-allowed"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Nova senha (mínimo 8 caracteres)</label>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={novaSenha}
+                  onChange={(e) => setNovaSenha(e.target.value)}
+                  placeholder="Deixe em branco para manter a atual"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#0A2540]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Confirmar nova senha</label>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmarSenha}
+                  onChange={(e) => setConfirmarSenha(e.target.value)}
+                  placeholder="Repita a nova senha"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#0A2540]"
+                />
               </div>
             </div>
-          </div>
+
+            <div className="pt-2 flex justify-end">
+              <button
+                type="submit"
+                disabled={salvandoConta}
+                className="px-5 py-2.5 bg-[#0A2540] hover:bg-slate-800 text-white font-bold text-xs rounded-xl flex items-center gap-2 transition disabled:opacity-50 cursor-pointer"
+              >
+                {salvandoConta ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+                Atualizar Conta e Senha
+              </button>
+            </div>
+          </form>
         )}
 
         {abaAtiva === 'INTEGRACOES' && (
@@ -838,6 +927,7 @@ export default function ConfiguracoesPage() {
         message={`Você possui ${empresas.length} empresa(s) e atingiu o limite de ${companyLimit ?? empresas.length} do seu plano atual. Faça upgrade para cadastrar novos CNPJs.`}
         upgradeButtonLabel={nextPlanLabel}
       />
+    </div>
     </div>
   );
 }
