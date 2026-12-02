@@ -222,13 +222,13 @@ export default function EmpresaPage() {
           </div>
           Minha Empresa
         </h1>
-        <p className="text-brand-blue/70 text-sm mt-1">Configure sua empresa e valide o nível de acesso Gov.br para licitações</p>
+        <p className="text-brand-blue/70 text-sm mt-1">Configure os dados cadastrais, porte, regime tributário e atividade principal da sua empresa para licitações</p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="space-y-5">
 
         {/* COLUNA PRINCIPAL */}
-        <div className="lg:col-span-2 space-y-5">
+        <div className="space-y-5">
 
           {/* BUSCA POR CNPJ */}
           <div className="bg-white border border-gray-100 rounded-lg p-6 shadow-sm">
@@ -506,7 +506,7 @@ export default function EmpresaPage() {
                 <div className="bg-white border border-dashed border-gray-100 rounded-lg p-4 text-center">
                   <User className="w-8 h-8 text-brand-blue/70 mx-auto mb-2" />
                   <p className="text-sm text-brand-blue/70">Digite o CPF e clique em Verificar para consultar o Gov.br</p>
-                  <p className="text-xs text-brand-blue/70 mt-1">Consulta feita pelo serviço oficial do Serpro (ConectaGov)</p>
+                  <p className="text-xs text-brand-blue/70 mt-1">Consulta direta na base oficial do Serpro</p>
                 </div>
               )}
             </div>
@@ -526,43 +526,6 @@ export default function EmpresaPage() {
                 ? 'Salvar Alterações e Atualizar Radar'
                 : 'Salvar Empresa e Ativar Análise Expertise'}
           </button>
-        </div>
-
-        {/* PAINEL LATERAL — GUIA GOV.BR */}
-        <div className="space-y-4">
-          <div className="bg-white border border-brand-blue/20 rounded-lg p-4">
-            <h3 className="font-bold text-brand-blue text-sm mb-3 flex items-center gap-2">
-              <Shield className="w-4 h-4" /> Níveis Gov.br
-            </h3>
-            <div className="space-y-2.5 text-xs">
-              {[
-                {
-                  nivel: '🥇 Ouro', cor: 'text-brand-blue', bg: 'bg-brand-orange/10 border-brand-orange/50',
-                  desc: 'Verificação biométrica facial ou via certificado digital A3'
-                },
-                {
-                  nivel: '🥈 Prata', cor: 'text-brand-blue/70', bg: 'bg-white border-gray-100',
-                  desc: 'Validação via Internet Banking (BB, CEF) ou balcão presencial'
-                },
-                {
-                  nivel: '🥉 Bronze', cor: 'text-brand-blue', bg: 'bg-brand-orange/10 border-brand-orange/50',
-                  desc: 'Conta criada apenas com validação de e-mail — acesso limitado'
-                },
-              ].map(({ nivel, cor, bg, desc }) => (
-                <div key={nivel} className={`p-2.5 rounded-lg border ${bg}`}>
-                  <p className={`font-bold ${cor} mb-0.5`}>{nivel}</p>
-                  <p className="text-brand-blue/70 leading-snug">{desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="bg-white border border-gray-100 rounded-lg p-4 shadow-sm">
-            <h3 className="font-bold text-brand-blue text-sm mb-2">ℹ️ Por que validar?</h3>
-            <p className="text-xs text-brand-blue/70 leading-relaxed">
-              Órgãos federais, estaduais e municípios cada vez mais exigem representantes com conta Gov.br nível Prata ou Ouro para assinar contratos digitalmente e participar de certames eletrônicos.
-            </p>
-          </div>
         </div>
       </div>
     </div>
