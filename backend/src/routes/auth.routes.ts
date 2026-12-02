@@ -1,11 +1,13 @@
 import { Router, RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { AuthController } from '../controllers/auth.controller';
+import { EmpresasController } from '../controllers/empresas.controller';
 import { authMiddleware } from '../shared/middlewares/auth.middleware';
 import { extractTrustedClientIp } from '../middlewares/security';
 
 const router = Router();
 const controller = new AuthController();
+const empresasController = new EmpresasController();
 
 function buildAuthRouteRateLimit(max: number, code: string, message: string, windowMs = 15 * 60 * 1000) {
   return rateLimit({
@@ -49,6 +51,7 @@ const handle = (handler: RequestHandler): RequestHandler => (req, res, next) => 
 // Rate limit estritamente isolado em endpoints públicos sensíveis (/register, /login, recuperação/reset)
 // Rotas internas, sessões, /me e /refresh não possuem rate limit global.
 router.post('/register', registerRateLimit, handle(controller.register.bind(controller) as RequestHandler));
+router.get('/consulta-cnpj/:cnpj', registerRateLimit, handle(empresasController.consultarCnpjPublico.bind(empresasController) as RequestHandler));
 router.post('/login', authRateLimit, handle(controller.login.bind(controller) as RequestHandler));
 router.post('/refresh', handle(controller.refresh.bind(controller) as RequestHandler));
 router.post('/logout', handle(controller.logout.bind(controller) as RequestHandler));

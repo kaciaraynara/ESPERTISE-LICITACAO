@@ -247,13 +247,13 @@ export class PipelineController {
           const deadlinesToCreate: any[] = [];
           const raw = (notice.rawPayload as any) || {};
 
-          // Extração da data de sessão (data_sessao / abertura / encerramento)
-          const sessionRaw = notice.openingAt
+          // Extração da data real da sessão (encerramento de propostas / data da disputa; nunca data de início de recebimento antes do encerramento)
+          const sessionRaw = notice.closingAt
+            || raw.dataEncerramentoProposta
             || (notice as any).data_sessao
             || raw.data_sessao
+            || notice.openingAt
             || raw.dataAberturaProposta
-            || raw.dataEncerramentoProposta
-            || notice.closingAt
             || notice.publishedAt;
 
           const sessionDateParsed = sessionRaw ? new Date(sessionRaw) : null;
@@ -283,28 +283,33 @@ export class PipelineController {
               companyId: company.id,
               procurementNoticeId: notice.id,
               responsibleUserId: userId,
+              userId,
               title: `Prazo Limite de Impugnação — ${notice.noticeNumber || notice.externalId || 'Edital'}`.slice(0, 150),
               description: `Prazo fatal para protocolar impugnação ao edital perante o órgão (Art. 164 da Lei 14.133/2021).`,
               type: DeadlineType.IMPUGNATION,
+              status: DeadlineStatus.PENDENTE,
               dueAt: impugnacaoDate,
+              date: impugnacaoDate,
               source: 'crm_pipeline_auto',
             });
           }
 
-          if (notice.closingAt && notice.closingAt.getTime() !== validSessionDate.getTime()) {
-            const closing = new Date(notice.closingAt);
-            if (!isNaN(closing.getTime())) {
-              deadlinesToCreate.push({
-                companyId: company.id,
-                procurementNoticeId: notice.id,
-                responsibleUserId: userId,
-                title: `Envio de Proposta Comercial — ${notice.noticeNumber || notice.externalId || 'Edital'}`.slice(0, 150),
-                description: `Limite final para inserção da proposta comercial no sistema oficial.`,
-                type: DeadlineType.PROPOSAL_SUBMISSION,
-                dueAt: closing,
-                source: 'crm_pipeline_auto',
-              });
-            }
+          // Envio de Proposta Comercial (1 dia antes da sessão quando houver folga)
+          const propostaLimitDate = new Date(validSessionDate.getTime() - 24 * 60 * 60 * 1000);
+          if (propostaLimitDate.getTime() > Date.now()) {
+            deadlinesToCreate.push({
+              companyId: company.id,
+              procurementNoticeId: notice.id,
+              responsibleUserId: userId,
+              userId,
+              title: `Envio de Proposta Comercial — ${notice.noticeNumber || notice.externalId || 'Edital'}`.slice(0, 150),
+              description: `Limite recomendado para cadastrar a proposta comercial no portal oficial antes da sessão.`,
+              type: DeadlineType.PROPOSAL_SUBMISSION,
+              status: DeadlineStatus.PENDENTE,
+              dueAt: propostaLimitDate,
+              date: propostaLimitDate,
+              source: 'crm_pipeline_auto',
+            });
           }
 
           for (const deadlineData of deadlinesToCreate) {

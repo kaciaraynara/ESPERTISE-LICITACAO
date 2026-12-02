@@ -21,7 +21,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { useCompany } from '../contexts/CompanyContext';
-import { marketplaceApi } from '../services/api';
+import api, { marketplaceApi } from '../services/api';
 import toast from 'react-hot-toast';
 
 interface NotaFiscalAnexo {
@@ -257,9 +257,11 @@ export default function RedeFornecedoresPage() {
     setBuscandoCnpj(true);
     setAvisoCnpj(null);
     try {
-      const resp = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${digitos}`);
-      if (!resp.ok) throw new Error('Não encontrado');
-      const dados = await resp.json();
+      const resp = await api.get(`/empresas/consulta-cnpj/${digitos}`);
+      const dados = resp.data?.data || resp.data;
+      if (!dados || (!dados.razao_social && !dados.cnpj)) throw new Error('Não encontrado');
+
+
       const cidadeUf = [dados.municipio, dados.uf].filter(Boolean).join(' - ');
       const cnaeDesc = dados.cnae_fiscal_descricao || '';
 

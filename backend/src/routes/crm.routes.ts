@@ -142,8 +142,17 @@ router.get('/metricas', async (req, res, next) => {
       'ARQUIVADO',
     ];
 
+    const normalizarStageFunil = (rawStage: string): string => {
+      const s = String(rawStage || '').toUpperCase().trim();
+      if (s === 'ANALISE' || s === 'TRIAGEM' || s === 'NOVO') return 'OPORTUNIDADE';
+      if (s === 'SESSAO' || s === 'EM_DISPUTA' || s === 'LANCES') return 'DISPUTA';
+      if (s === 'RECURSAL' || s === 'RECURSO') return 'HABILITACAO';
+      if (s === 'ADJUDICACAO' || s === 'HOMOLOGACAO' || s === 'VENCIDO') return 'GANHO';
+      return s;
+    };
+
     const porEtapa = etapasChaves.map((stageKey) => {
-      const itensEtapa = pipelines.filter((p) => p.stage === stageKey);
+      const itensEtapa = pipelines.filter((p) => normalizarStageFunil(p.stage) === stageKey);
       const valorTotalEtapa = itensEtapa.reduce((acc, p) => {
         return acc + (p.notice?.estimatedValue ? Number(p.notice.estimatedValue) : 0);
       }, 0);

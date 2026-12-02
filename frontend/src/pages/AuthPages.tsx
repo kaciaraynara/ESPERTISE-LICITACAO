@@ -360,9 +360,12 @@ export function RegisterPage() {
     setAlertaSituacaoCnpj('');
     setBuscandoCnpj(true);
     try {
-      const resp = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${digitos}`);
-      if (!resp.ok) throw new Error('CNPJ não encontrado');
-      const dados = await resp.json();
+      const resp = await api.get(`/auth/consulta-cnpj/${digitos}`);
+      const dados = resp.data?.data || resp.data;
+      if (!dados || (!dados.razao_social && !dados.cnpj)) throw new Error('CNPJ não encontrado');
+      setCnpj(digitos.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5'));
+
+
       if (dados.razao_social) setRazaoSocial(dados.razao_social);
       if (dados.ddd_telefone_1) setTelefone(dados.ddd_telefone_1);
       const situacao = String(dados.descricao_situacao_cadastral || '').toUpperCase();

@@ -422,7 +422,7 @@ export const DispensaEletronicaPage: React.FC = () => {
                       <Gavel size={14} className="text-[#0A2540]" /> Lances
                     </Link>
                     <Link
-                      to={`${FORNECEDOR_ROUTES.propostas}?edital=${disp.id}`}
+                      to={`/fornecedor/propostas/criar?edital=${disp.id}`}
                       className="px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-orange-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-md transition-all"
                     >
                       <FileCheck2 size={14} /> Elaborar Proposta

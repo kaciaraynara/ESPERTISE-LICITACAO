@@ -621,38 +621,24 @@ export const PropostaDetalhePage: React.FC = () => {
                   disabled={gerandoDocumento}
                   className="px-4 py-3 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-[#0B192C] font-bold text-xs flex items-center gap-2 transition-all shadow-sm cursor-pointer disabled:opacity-50"
                 >
-                  <span>📄 Baixar Proposta em Word (.docx)</span>
+                  <FileText size={15} />
+                  <span>Baixar Proposta em Word</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={handleExportarPdfOficial}
-                  disabled={gerandoDocumento}
-                  className="px-4 py-3 rounded-xl bg-[#EA580C] hover:bg-orange-600 text-white font-black text-xs flex items-center gap-2 transition-all shadow-md cursor-pointer disabled:opacity-50"
-                >
-                  <span>📑 Baixar Proposta em PDF</span>
-                </button>
-
-                {/* 3. BOTÃO PRINCIPAL "GERAR PROPOSTA PDF" (DISABLED SE ITEM <= CUSTO) */}
                 <button
                   type="button"
                   id="btn-gerar-pdf-proposta"
-                  onClick={handleGerarPdfProposta}
-                  disabled={botaoPdfDesabilitado}
+                  onClick={handleExportarPdfOficial}
+                  disabled={gerandoDocumento}
                   title={
                     existeItemAbaixoOuIgualAoCusto
-                      ? 'Proposta bloqueada: margem negativa detectada (preço inexequível - Art. 59, III da Lei 14.133/21).'
-                      : itens.length === 0
-                        ? 'Adicione itens na tabela para gerar o PDF da proposta.'
-                        : 'Gerar Proposta PDF Oficial sob a Lei 14.133/21'
+                      ? 'Atenção: verifique itens com margem negativa antes de enviar ao órgão.'
+                      : 'Baixar Proposta Oficial em PDF'
                   }
-                  className={`px-5 py-3 rounded-xl font-black text-xs flex items-center gap-2 transition-all shadow-lg ${botaoPdfDesabilitado
-                    ? 'bg-slate-300 text-slate-500 cursor-not-allowed border border-slate-300 shadow-none'
-                    : 'bg-[#EA580C] hover:bg-orange-600 text-white cursor-pointer hover:shadow-xl'
-                    }`}
+                  className="px-5 py-3 rounded-xl bg-[#EA580C] hover:bg-orange-600 text-white font-black text-xs flex items-center gap-2 transition-all shadow-md cursor-pointer disabled:opacity-50"
                 >
                   <Printer size={16} />
-                  {gerandoDocumento ? 'Processando PDF...' : 'Gerar Proposta PDF'}
+                  <span>{gerandoDocumento ? 'Processando PDF...' : 'Baixar Proposta em PDF'}</span>
                 </button>
               </div>
             </div>

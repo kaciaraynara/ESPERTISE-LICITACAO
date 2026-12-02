@@ -372,7 +372,13 @@ export const DashboardPage: React.FC = () => {
                             {ed.localizacao}
                           </span>
                           <a
-                            href={ed.portalDisputa?.link}
+                            href={
+                              ed.portalDisputa?.link
+                                ? (/^https?:\/\//i.test(String(ed.portalDisputa.link))
+                                    ? String(ed.portalDisputa.link)
+                                    : `https://${String(ed.portalDisputa.link).replace(/^\/+/, '')}`)
+                                : undefined
+                            }
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-[#0070C0] hover:underline"
