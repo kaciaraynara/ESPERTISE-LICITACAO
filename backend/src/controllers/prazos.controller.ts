@@ -70,6 +70,7 @@ function resolveDeadlineStatus(input?: string): any {
 
 export class PrazosController {
   public async listar(req: AuthRequest, res: Response) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     const userId = req.user?.id;
     if (!userId) throw new ApiError('Não autenticado', 401);
 

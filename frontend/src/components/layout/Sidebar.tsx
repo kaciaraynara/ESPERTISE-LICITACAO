@@ -92,7 +92,7 @@ const ROUTE_PREFETCH_MAP: Record<string, () => Promise<unknown>> = {
 export function prefetchRoute(path: string) {
   const loader = ROUTE_PREFETCH_MAP[path];
   if (loader) {
-    loader().catch(() => {});
+    loader().catch(() => { });
   }
 }
 
@@ -255,57 +255,66 @@ export interface StrategicHubConfig {
 
 export const STRATEGIC_HUBS: StrategicHubConfig[] = [
   {
+    id: 'empresa_habilitacao',
+    label: 'Empresa & Habilitação',
+    subtitle: 'Cadastro & 13 Certidões',
+    icon: HabilitacaoIcon,
+    items: [
+      { path: FORNECEDOR_ROUTES.habilitacao, label: 'Habilitação & Documentos', icon: HabilitacaoIcon, requiredFeature: 'habilitacao' },
+      { path: FORNECEDOR_ROUTES.empresa, label: 'Dados da Empresa', icon: EmpresaIcon },
+    ],
+  },
+  {
     id: 'radar',
-    label: 'Radar & Oportunidades',
-    subtitle: 'Captação & Inteligência',
+    label: 'Captação & Leitura',
+    subtitle: 'Editais & Análise Documental',
     icon: RadarIcon,
     items: [
       { path: FORNECEDOR_ROUTES.radar, label: 'Radar de Licitações', icon: RadarIcon, requiredFeature: 'radar_editais' },
-      { path: FORNECEDOR_ROUTES.habilitacao, label: 'Habilitação & Documentos', icon: HabilitacaoIcon, requiredFeature: 'habilitacao' },
+      { path: FORNECEDOR_ROUTES.leitor_editais, label: 'Leitor de Editais', icon: LeitorIcon },
       { path: FORNECEDOR_ROUTES.dispensa_eletronica, label: 'Dispensa Eletrônica', icon: DispensaIcon, requiredFeature: 'radar_editais' },
       { path: '/fornecedor/pca', label: 'Planos de Contratações', icon: PcaIcon, requiredFeature: 'radar_editais' },
       { path: FORNECEDOR_ROUTES.score_viabilidade, label: 'Análise de Viabilidade', icon: ViabilidadeIcon, requiredFeature: 'score_oportunidade' },
+    ],
+  },
+  {
+    id: 'defesas_recursos',
+    label: 'Jurídico & Concorrentes',
+    subtitle: 'Defesas & Inteligência',
+    icon: ImpugnacaoIcon,
+    items: [
+      { path: FORNECEDOR_ROUTES.impugnacao, label: 'Impugnação de Edital', icon: ImpugnacaoIcon, requiredFeature: 'impugnacao_edital' },
+      { path: FORNECEDOR_ROUTES.recursos, label: 'Recursos & Contrarrazões', icon: RecursosIcon, requiredFeature: 'recursos_administrativos' },
+      { path: FORNECEDOR_ROUTES.radar_nulidades, label: 'Radar de Nulidades', icon: NulidadesIcon, requiredFeature: 'radar_erros_edital' },
       { path: FORNECEDOR_ROUTES.historico_concorrentes, label: 'Histórico de Concorrentes', icon: ConcorrentesIcon, requiredFeature: 'historico_concorrentes' },
       { path: '/fornecedor/expertise-intelligence', label: 'Auditoria de Concorrentes', icon: GarantiasIcon, requiredFeature: 'inteligencia_concorrentes' },
     ],
   },
   {
     id: 'disputas',
-    label: 'Disputa ao Vivo',
-    subtitle: 'Acompanhamento & Lances',
+    label: 'Preço, Proposta & Disputa',
+    subtitle: 'Custos, Propostas & Lances',
     icon: QuadroDisputasIcon,
     items: [
-      { path: FORNECEDOR_ROUTES.robo_lances, label: 'Sala de Disputa & Lances', icon: SalaDisputaIcon, requiredFeature: 'robo_lances' },
-      { path: FORNECEDOR_ROUTES.disputas, label: 'Quadro de Etapas', icon: QuadroDisputasIcon, requiredFeature: 'crm_kanban' },
       { path: FORNECEDOR_ROUTES.precificacao_estrategica, label: 'Precificação Estratégica', icon: PrecificacaoIcon },
       { path: FORNECEDOR_ROUTES.engenharia_obras, label: 'Engenharia & Obras', icon: EngenhariaIcon, requiredFeature: 'precificacao_estrategica' },
-      { path: FORNECEDOR_ROUTES.catalogo, label: 'Catálogo de Produtos & Preços', icon: CatalogoIcon, requiredFeature: 'catalogo_produtos' },
       { path: FORNECEDOR_ROUTES.propostas, label: 'Criar Proposta', icon: PropostaIcon, requiredFeature: 'fabrica_propostas' },
+      { path: FORNECEDOR_ROUTES.catalogo, label: 'Catálogo de Produtos & Preços', icon: CatalogoIcon, requiredFeature: 'catalogo_produtos' },
+      { path: FORNECEDOR_ROUTES.disputas, label: 'Quadro de Etapas', icon: QuadroDisputasIcon, requiredFeature: 'crm_kanban' },
       { path: FORNECEDOR_ROUTES.prazos_alertas, label: 'Prazos & Alertas Críticos', icon: PrazosIcon, requiredFeature: 'prazos_alertas' },
-    ],
-  },
-  {
-    id: 'defesas_recursos',
-    label: 'Defesas e Recursos',
-    subtitle: 'Segurança Jurídica',
-    icon: ImpugnacaoIcon,
-    items: [
-      { path: FORNECEDOR_ROUTES.leitor_editais, label: 'Leitor de Editais', icon: LeitorIcon },
-      { path: FORNECEDOR_ROUTES.impugnacao, label: 'Impugnação de Edital', icon: ImpugnacaoIcon, requiredFeature: 'impugnacao_edital' },
-      { path: FORNECEDOR_ROUTES.recursos, label: 'Recursos & Contrarrazões', icon: RecursosIcon, requiredFeature: 'recursos_administrativos' },
-      { path: FORNECEDOR_ROUTES.radar_nulidades, label: 'Radar de Nulidades', icon: NulidadesIcon, requiredFeature: 'radar_erros_edital' },
+      { path: FORNECEDOR_ROUTES.robo_lances, label: 'Sala de Disputa & Lances', icon: SalaDisputaIcon, requiredFeature: 'robo_lances' },
     ],
   },
   {
     id: 'pos_vitoria',
-    label: 'Gestão Pós-Vitória & Garantias',
-    subtitle: 'Execução & Conformidade',
+    label: 'Pós-Vitória & Fiscal',
+    subtitle: 'Contratos, Tributos & Resultados',
     icon: ContratosIcon,
     items: [
-      { path: FORNECEDOR_ROUTES.gestao_pos_vitoria, label: 'Garantias & Cauções Retidas', icon: GarantiasIcon, requiredFeature: 'gestao_contratual' },
       { path: FORNECEDOR_ROUTES.gestao_contratual, label: 'Gestão Contratual & Aditivos', icon: ContratosIcon, requiredFeature: 'gestao_contratual' },
-      { path: FORNECEDOR_ROUTES.expertise_fiscal, label: 'Notas Fiscais e Impostos', icon: FiscalIcon, requiredFeature: 'gestao_contratual' },
+      { path: FORNECEDOR_ROUTES.gestao_pos_vitoria, label: 'Garantias & Cauções Retidas', icon: GarantiasIcon, requiredFeature: 'gestao_contratual' },
       { path: FORNECEDOR_ROUTES.srp, label: 'Registro de Preços', icon: SrpIcon, requiredFeature: 'srp_carona' },
+      { path: FORNECEDOR_ROUTES.expertise_fiscal, label: 'Notas Fiscais e Impostos', icon: FiscalIcon, requiredFeature: 'gestao_contratual' },
       { path: FORNECEDOR_ROUTES.relatorios_estrategicos, label: 'Relatórios e Resultados', icon: RelatoriosIcon, requiredFeature: 'relatorios_estrategicos' },
     ],
   },
@@ -391,8 +400,8 @@ function StrategicHubNode({ hub, isCollapsed, isExpanded, onToggle, onNavigate }
 
         <div
           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-transform group-hover:scale-105 ${isAnyChildActive
-              ? 'bg-brand-orange text-white shadow-md shadow-brand-orange/20'
-              : 'bg-white/5 text-slate-400 group-hover:bg-white/10 group-hover:text-white'
+            ? 'bg-brand-orange text-white shadow-md shadow-brand-orange/20'
+            : 'bg-white/5 text-slate-400 group-hover:bg-white/10 group-hover:text-white'
             }`}
         >
           <Icon className="h-4.5 w-4.5" weight={isAnyChildActive ? 'bold' : 'regular'} />
@@ -552,7 +561,6 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
   const footerItems = useMemo(
     () => [
       { path: FORNECEDOR_ROUTES.academia, label: 'Academia do Licitante', icon: AcademiaIcon, requiredFeature: 'academia_licitante' },
-      { path: FORNECEDOR_ROUTES.empresa, label: 'Dados da Empresa', icon: EmpresaIcon },
       { path: FORNECEDOR_ROUTES.planos, label: 'Planos & Assinatura', icon: PlanosIcon },
       { path: FORNECEDOR_ROUTES.configuracoes, label: 'Configurações', icon: ConfiguracoesIcon },
       ...(isSuperAdmin
@@ -604,8 +612,8 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
                   type="button"
                   onClick={togglePin}
                   className={`p-1.5 rounded-lg transition-colors cursor-pointer ${isPinned
-                      ? 'bg-brand-orange text-white shadow-xs'
-                      : 'text-slate-400 hover:text-white hover:bg-white/10'
+                    ? 'bg-brand-orange text-white shadow-xs'
+                    : 'text-slate-400 hover:text-white hover:bg-white/10'
                     }`}
                   title={isPinned ? 'Desafixar menu (recolher automaticamente)' : 'Fixar menu aberto'}
                   aria-label={isPinned ? 'Desafixar menu' : 'Fixar menu'}

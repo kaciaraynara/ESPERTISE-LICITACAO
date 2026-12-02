@@ -1075,11 +1075,8 @@ export default function ExpertiseFiscalPage() {
             {/* Parâmetros Opcionais de Auditoria */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
               <div className="md:col-span-1">
-                <label className="block font-bold text-slate-700 mb-1">
-                  Vincular Edital para Cruzamento com CATMAT:
-                </label>
                 <EditalSelector
-                  label="Vincular Edital para Cruzamento com CATMAT:"
+                  label="Vincular Edital para Cruzamento:"
                   selectedId={selectedAuditEdital?.id}
                   onSelectEdital={(ed: EditalOption) => {
                     setSelectedAuditEdital(ed);
@@ -1115,29 +1112,57 @@ export default function ExpertiseFiscalPage() {
               </div>
             </div>
 
-            {/* Banner da Declaração de Não Retenção (Anexo IV da IN RFB 1.234/2012) */}
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-900 text-[10px] font-black uppercase">
-                  <FileText className="w-3.5 h-3.5" weight="bold" /> Modelo Oficial RFB
-                </span>
-                <h4 className="text-sm font-black text-amber-950">
-                  Declaração de Não Retenção do Simples Nacional (Anexo IV da IN RFB 1.234/2012)
-                </h4>
-                <p className="text-xs text-amber-800 max-w-2xl">
-                  Anexe esta declaração preenchida a cada nota fiscal emitida para órgãos públicos para impedir a glosa contábil e retenção indevida de até 5,85% no pagamento do empenho.
-                </p>
-              </div>
+            {/* Banner da Declaração de Não Retenção (Anexo IV da IN RFB 1.234/2012) com trava de regime tributário */}
+            {(() => {
+              const regimeRaw = String(
+                (selectedCompany as any)?.regimeTributario || (selectedCompany as any)?.regime_tributario || '',
+              ).toUpperCase();
+              const ehSimplesNacional = regimeRaw.includes('SIMPLES') || regimeRaw === 'MEI';
+              const regimeDefinido = regimeRaw.length > 0;
+              const bloqueadoNaoSimples = regimeDefinido && !ehSimplesNacional;
+              return (
+                <div
+                  className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                    bloqueadoNaoSimples
+                      ? 'bg-rose-50 border-rose-200'
+                      : 'bg-gradient-to-r from-amber-50 to-orange-50 border-amber-200'
+                  }`}
+                >
+                  <div className="space-y-1">
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                        bloqueadoNaoSimples ? 'bg-rose-200 text-rose-900' : 'bg-amber-200 text-amber-900'
+                      }`}
+                    >
+                      <FileText className="w-3.5 h-3.5" weight="bold" />
+                      {bloqueadoNaoSimples ? 'Bloqueio de Segurança Tributária' : 'Modelo Oficial RFB'}
+                    </span>
+                    <h4 className={`text-sm font-black ${bloqueadoNaoSimples ? 'text-rose-950' : 'text-amber-950'}`}>
+                      Declaração de Não Retenção do Simples Nacional (Anexo IV da IN RFB 1.234/2012)
+                    </h4>
+                    <p className={`text-xs max-w-2xl ${bloqueadoNaoSimples ? 'text-rose-800' : 'text-amber-800'}`}>
+                      {bloqueadoNaoSimples
+                        ? 'A empresa ativa está enquadrada fora do Simples Nacional (Lucro Presumido ou Lucro Real). Assinar o Anexo IV sem ser optante pelo Simples configura infração tributária (Art. 1º da Lei 8.137/90). Para órgãos municipais e estaduais, aplica-se apenas a retenção de IRRF (IN RFB 2.145/2023 e Tema 1.130 do STF), salvo convênio expresso.'
+                        : 'Exclusiva para empresas optantes pelo Simples Nacional: anexe esta declaração a cada nota fiscal emitida para órgãos públicos para impedir a retenção indevida de tributos federais na fonte.'}
+                    </p>
+                  </div>
 
-              <button
-                type="button"
-                onClick={() => setModalAnexoIvOpen(true)}
-                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-sm shrink-0"
-              >
-                <FileText className="w-4 h-4" />
-                <span>Visualizar & Copiar Anexo IV</span>
-              </button>
-            </div>
+                  <button
+                    type="button"
+                    disabled={bloqueadoNaoSimples}
+                    onClick={() => setModalAnexoIvOpen(true)}
+                    className={`px-4 py-2 rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-sm shrink-0 ${
+                      bloqueadoNaoSimples
+                        ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                        : 'bg-amber-600 hover:bg-amber-700 text-white cursor-pointer'
+                    }`}
+                  >
+                    <FileText className="w-4 h-4" />
+                    <span>{bloqueadoNaoSimples ? 'Exclusivo Simples Nacional' : 'Visualizar & Copiar Anexo IV'}</span>
+                  </button>
+                </div>
+              );
+            })()}
 
             {/* Resultados da Auditoria */}
             {executandoAuditoria ? (
@@ -1714,7 +1739,7 @@ export default function ExpertiseFiscalPage() {
       {/* =====================================================================
           ABA 4: ENCARGOS & MARGEM COM TRAVA DE 5 ETAPAS (MÓDULO 04 - CRUZAMENTO TRIBUTAÇÃO X LICITAÇÃO)
           ===================================================================== */}
-      {activeTab === 'bdi_proposta' && (
+      {activeTab === 'Custos e Impostos' && (
         <div className="space-y-6 animate-in fade-in duration-200">
           <div className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-7 shadow-xs">
             <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
@@ -2154,7 +2179,7 @@ export default function ExpertiseFiscalPage() {
                   className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer shadow-sm"
                 >
                   {consultandoAssistente ? <Spinner className="w-4 h-4 animate-spin" /> : <Sparkle className="w-4 h-4" weight="fill" />}
-                  <span>Consultar Base Grounded</span>
+                  <span>Consultar Base Tributária</span>
                 </button>
                 <button
                   type="button"
@@ -2194,7 +2219,7 @@ export default function ExpertiseFiscalPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                   <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-2">
-                    <span className="font-black text-slate-900 uppercase block">Regras Aplicadas (TaxRuleVersion)</span>
+                    <span className="font-black text-slate-900 uppercase block">Regras Tributárias Aplicadas</span>
                     {assistenteResult.regrasAplicadas?.map((r: any, idx: number) => (
                       <div key={idx} className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
                         <span className="font-bold text-indigo-700">{r.ruleCode} (v{r.versionNumber})</span> — Alíquota: <strong>{r.ratePercent}%</strong>

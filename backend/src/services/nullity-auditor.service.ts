@@ -548,8 +548,11 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
 
       // 12. Capital social + patrimônio líquido cumulativos ou acima de 10%
       if (
-        /(?:capital\s+social|patrim[oô]nio\s+l[ií]quido)[^.]{0,140}(?:1[1-9]|[2-9]\d)\s*%/i.test(para) ||
-        (/capital\s+social/i.test(para) && /patrim[oô]nio\s+l[ií]quido/i.test(para) && /cumulativ/i.test(para))
+        (
+          /(?:capital\s+social|patrim[oô]nio\s+l[ií]quido)[^.]{0,140}(?:1[1-9]|[2-9]\d)\s*%/i.test(para) ||
+          (/capital\s+social/i.test(para) && /patrim[oô]nio\s+l[ií]quido/i.test(para) && /cumulativ/i.test(para) && !/n[aã]o\s+cumulativ|vedad[oa]\s+a\s+cumula/i.test(para))
+        ) &&
+        !/(?:capital\s+social\s+ou\s+patrim[oô]nio\s+l[ií]quido[^.]{0,80}\b(?:at[eé]\s+)?10\s*%)/i.test(para)
       ) {
         registerOnce({
           id: 'vicio-economico-financeiro',
@@ -637,7 +640,8 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
 
       // 23. Exigencia desproporcional de Balanco Patrimonial em Dispensa ou entrega imediata (Art. 70, III)
       if (
-        /(?:aviso\s+de\s+)?dispensa\s+(?:de\s+licita[çc][ãa]o|eletr[ôo]nica)/i.test(textoCompleto.slice(0, 2000)) && !/\b(?:concorr[êe]ncia|preg[ãa]o\s+eletr[ôo]nico)\b/i.test(textoCompleto.slice(0, 1500)) &&
+        /(?:aviso\s+de\s+)?dispensa\s+(?:de\s+licita[çc][ãa]o|eletr[ôo]nica)/i.test(textoCompleto.slice(0, 2000)) &&
+        !/\b(?:concorr[êe]ncia|preg[ãa]o)\b/i.test(textoCompleto.slice(0, 3000)) &&
         /(?:balan[cç]o\s+patrimonial|demonstra[cç][oõ]es\s+cont[aá]beis)[^.]{0,180}(?:2\s*\(?dois\)?\s*(?:[uú]ltimos\s*)?exerc[ií]cios|[ií]ndices?\s+(?:de\s+)?(?:LG|LC|SG|liquidez)|capital\s+(?:social\s+)?m[ií]nimo)/i.test(para)
       ) {
         registerOnce({

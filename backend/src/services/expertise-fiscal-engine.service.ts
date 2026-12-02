@@ -883,7 +883,9 @@ export class ExpertiseFiscalEngineService {
                   originCategory: 'RETENCAO_IN1234',
                   status: 'POTENTIAL',
                   principalAmount: new Prisma.Decimal(excessRetention),
-                  selicUpdatedAmount: new Prisma.Decimal(excessRetention * 1.085),
+                  selicUpdatedAmount: new Prisma.Decimal(
+                    Number((excessRetention * (1 + Math.max(0, Math.min(0.6, ((new Date().getFullYear() - docIssueDate.getFullYear()) * 12 + (new Date().getMonth() - docIssueDate.getMonth())) * 0.0092)))).toFixed(2)),
+                  ),
                   legalBasis: `Art. 2º e Anexo I da Instrução Normativa RFB nº 1.234/2012 (Retenção em vendas para órgãos públicos acima da alíquota legal de ${legalRatePercent.toFixed(2)}%).`,
                   calculationMemoryJson: {
                     descricao: `Retenção na fonte acima do limite legal do Anexo I da IN RFB 1.234/2012 (${legalRatePercent.toFixed(2)}%).`,

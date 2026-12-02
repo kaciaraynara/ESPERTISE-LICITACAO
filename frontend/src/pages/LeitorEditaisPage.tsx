@@ -1364,8 +1364,8 @@ const LeitorEditaisPage: React.FC = () => {
                         <p className="text-sm font-bold text-[#0B192C]">
                           {(() => {
                             const aber =
-                              fichaSpecs?.prazosECondicoes?.aberturaSessao ||
                               selectedEditalData?.closingAt ||
+                              fichaSpecs?.prazosECondicoes?.aberturaSessao ||
                               crono?.aberturaSessaoPublica ||
                               selectedEditalData?.openingAt;
                             if (!aber) return 'Não informada no registro';
@@ -1387,8 +1387,8 @@ const LeitorEditaisPage: React.FC = () => {
                         <p className="text-sm font-bold text-[#0B192C]">
                           {(() => {
                             const dataSessaoReal =
-                              fichaSpecs?.prazosECondicoes?.aberturaSessao ||
                               selectedEditalData?.closingAt ||
+                              fichaSpecs?.prazosECondicoes?.aberturaSessao ||
                               crono?.aberturaSessaoPublica ||
                               selectedEditalData?.openingAt;
                             const rawImp = calcularPrazoImpugnacaoArt164(dataSessaoReal) || crono?.prazoLimiteImpugnacao;

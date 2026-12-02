@@ -29,8 +29,13 @@ function resolverDataSessaoEdital(edital: any): string {
     edital.openingAt ||
     edital.dataAbertura;
   if (!raw) return 'Conforme edital oficial';
-  const dt = new Date(raw);
-  return Number.isNaN(dt.getTime()) ? String(raw) : dt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  const rawStr = String(raw).trim();
+  const mDateOnly = rawStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (mDateOnly) {
+    return `${mDateOnly[3]}/${mDateOnly[2]}/${mDateOnly[1]}`;
+  }
+  const dt = new Date(rawStr);
+  return Number.isNaN(dt.getTime()) ? rawStr : dt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 }
 
 function limparSaudacaoIa(texto: string): string {
