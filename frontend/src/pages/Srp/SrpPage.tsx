@@ -27,19 +27,30 @@ export const SrpPage: React.FC = () => {
   const [apenasVigentes, setApenasVigentes] = useState(true);
   const [carregando, setCarregando] = useState(false);
   const [registros, setRegistros] = useState<any[]>([]);
+  const [pagina, setPagina] = useState(1);
+  const [totalRegistros, setTotalRegistros] = useState(0);
+  const [totalPaginas, setTotalPaginas] = useState(1);
   const [qtdRegistradaAta, setQtdRegistradaAta] = useState<number>(1000);
 
-  const buscarAtas = async () => {
+  const buscarAtas = async (paginaAlvo = 1) => {
     setCarregando(true);
     try {
       const resp = await licitacoesApi.listar({
         local: true,
         srp: true,
+        page: paginaAlvo,
+        pageSize: 50,
+        limit: 50,
         q: termo.trim() || undefined,
         uf: uf.trim().toUpperCase() || undefined,
       } as any);
       const lista = resp.data?.items || resp.data?.data || [];
-      setRegistros(Array.isArray(lista) ? lista : []);
+      const arr = Array.isArray(lista) ? lista : [];
+      const tot = Number(resp.data?.total ?? resp.data?.meta?.total ?? arr.length);
+      setRegistros(arr);
+      setTotalRegistros(tot);
+      setTotalPaginas(Math.max(1, Math.ceil(tot / 50)));
+      setPagina(paginaAlvo);
     } catch {
       setRegistros([]);
     } finally {
@@ -142,18 +153,21 @@ export const SrpPage: React.FC = () => {
             placeholder="Objeto ou item (ex: software, material escolar)..."
             className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#081C3A] md:col-span-2"
           />
-          <input
-            type="text"
-            maxLength={2}
+          <select
             value={uf}
-            onChange={(e) => setUf(e.target.value.toUpperCase())}
-            placeholder="UF (ex: CE, SP)"
-            className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#081C3A]"
-          />
+            onChange={(e) => setUf(e.target.value)}
+            aria-label="Filtrar por Estado (UF)"
+            className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-[#081C3A]"
+          >
+            <option value="">Todas as UFs (Brasil)</option>
+            {['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'].map((sigla) => (
+              <option key={sigla} value={sigla}>{sigla}</option>
+            ))}
+          </select>
           <button
             type="button"
             disabled={carregando}
-            onClick={buscarAtas}
+            onClick={() => void buscarAtas(1)}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0070C0] px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700"
           >
             {carregando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
@@ -250,6 +264,32 @@ export const SrpPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+
+      {totalPaginas > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs">
+          <span className="font-semibold text-slate-600">
+            Exibindo {registros.length} de {totalRegistros.toLocaleString('pt-BR')} atas SRP — Página {pagina} de {totalPaginas}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={pagina <= 1 || carregando}
+              onClick={() => void buscarAtas(pagina - 1)}
+              className="rounded-lg border border-slate-300 px-3 py-1.5 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+            >
+              Anterior
+            </button>
+            <button
+              type="button"
+              disabled={pagina >= totalPaginas || carregando}
+              onClick={() => void buscarAtas(pagina + 1)}
+              className="rounded-lg bg-[#081C3A] px-3 py-1.5 font-bold text-white hover:bg-[#0B2A55] disabled:opacity-40 cursor-pointer"
+            >
+              Próxima
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

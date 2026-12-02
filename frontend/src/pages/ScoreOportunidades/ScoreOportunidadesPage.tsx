@@ -271,7 +271,7 @@ export const ScoreOportunidadesPage: React.FC = () => {
       const resp = await licitacoesApi.avaliarViabilidade({
         companyId,
         uf: ufParam,
-        limit: 400,
+        limit: 2000,
         ...(cnaePrincipal ? { cnaePrincipal } : {}),
         ...(secundarios.length > 0 ? { cnaesSecundarios: secundarios } : {}),
         ...(perfilEmpresa.termosBusca.length > 0 ? { palavrasChave: perfilEmpresa.termosBusca } : {}),

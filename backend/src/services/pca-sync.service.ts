@@ -406,7 +406,7 @@ export async function queryPcaFromDb(filtros: {
   }
 
   const page = Math.max(1, Number(filtros.pagina || 1));
-  const size = Math.max(10, Math.min(100, Number(filtros.tamanhoPagina || 20)));
+  const size = Math.max(10, Math.min(200, Number(filtros.tamanhoPagina || 30)));
   const and: any[] = [];
 
   if (filtros.anoPca) {
