@@ -115,8 +115,15 @@ export const DashboardPage: React.FC = () => {
   ];
 
   const oportunidadesFiltradas = useMemo(() => {
-    if (portalFiltro === 'TODOS') return oportunidadesDestaque.slice(0, 4);
-    return oportunidadesDestaque.filter((ed) => {
+    const vistos = new Set<string>();
+    const unicas = oportunidadesDestaque.filter((ed) => {
+      const chave = `${String(ed.orgao || ed.buyerName || '').toLowerCase().trim()}|${Number(ed.valorEstimado || ed.estimatedValue || 0).toFixed(2)}|${String(ed.objeto || ed.object || '').toLowerCase().slice(0, 50).trim()}`;
+      if (vistos.has(chave)) return false;
+      vistos.add(chave);
+      return true;
+    });
+    if (portalFiltro === 'TODOS') return unicas.slice(0, 4);
+    return unicas.filter((ed) => {
       const nomeP = ed.portalDisputa?.nome || '';
       return nomeP.toLowerCase().includes(portalFiltro.toLowerCase());
     }).slice(0, 4);
@@ -253,7 +260,7 @@ export const DashboardPage: React.FC = () => {
                     {kpis.documentosPendentes} pendente(s) de atualização
                   </span>
                 ) : (
-                  <span className="text-[#14532D]">Regularidade fiscal confirmada</span>
+                  <span className="text-[#14532D]">{!metrics ? "Verificando documentação..." : "Regularidade fiscal confirmada"}</span>
                 )}
               </span>
             </div>

@@ -145,6 +145,8 @@ const STOPWORDS = new Set([
   'outras', 'atividade', 'atividades', 'empresa', 'ltda', 'eireli', 'cnpj',
   'artigos', 'produtos', 'materiais', 'equipamentos', 'fornecimento', 'aquisicao',
   'especificadas', 'especificado', 'anteriormente', 'multiplos', 'carteira',
+  'sistema', 'sistemas', 'solucao', 'solucoes', 'gestao', 'controle', 'apoio',
+  'prestacao', 'contratacao', 'especializada', 'acessorios', 'acessorio', 'diversos', 'diversas', 'pecas', 'itens', 'unidades',
   'comercial', 'gerais', 'nacional', 'brasil',
 ]);
 

@@ -18,7 +18,7 @@ export class CertidoesController {
       return res.status(503).json({
         success: false,
         code: 'INFOSIMPLES_TOKEN_NOT_CONFIGURED',
-        message: 'Integração pendente: API Key da Infosimples não configurada.',
+        message: 'A emissão automática de certidões está em fase de ativação para sua conta. Enquanto isso, anexe seus PDFs diretamente no Cofre de Documentos.',
       });
     }
 
