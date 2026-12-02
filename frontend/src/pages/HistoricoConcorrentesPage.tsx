@@ -331,7 +331,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
             type="text"
             value={orgaoBusca}
             onChange={(e) => setOrgaoBusca(e.target.value)}
-            placeholder="Nome ou CNPJ do órgão comprador (ex: Prefeitura de Fortaleza)"
+            autoComplete="off" placeholder="Nome ou CNPJ do órgão comprador (ex: Prefeitura de Fortaleza)"
             className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-[#081C3A]"
           />
           <input

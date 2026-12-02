@@ -326,7 +326,7 @@ export const PropostaDiagnosticoPanel: React.FC<PropostaDiagnosticoPanelProps> =
                   type="text"
                   value={answers.encarregadoCpf}
                   onChange={(e) => onChange({ encarregadoCpf: e.target.value })}
-                  placeholder="000.000.000-00"
+                  placeholder="Informe o CPF do representante legal"
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#081C3A]"
                 />
               </div>

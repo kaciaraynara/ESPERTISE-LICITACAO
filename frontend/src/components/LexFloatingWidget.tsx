@@ -278,7 +278,7 @@ export function LexFloatingWidget() {
         onDragEnd={handleDragEnd}
         animate={{ x: posicao.x, y: posicao.y }}
         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-        className="fixed bottom-6 right-6 z-50 flex flex-col items-center select-none"
+        className="fixed bottom-3 right-3 z-50 flex flex-col items-center select-none scale-75 origin-bottom-right opacity-90 hover:opacity-100 hover:scale-90 transition-transform"
         style={{ touchAction: 'none' }}
       >
         <AnimatePresence>
