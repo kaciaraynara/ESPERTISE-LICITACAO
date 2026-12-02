@@ -3,11 +3,73 @@ import { prisma } from '../database/prisma';
 import { expandirTermosCnae } from './cnae-dictionary.service';
 
 const PNCP_BASE = (process.env.PNCP_CONSULTA_BASE_URL || 'https://pncp.gov.br/api/consulta/v1').replace(/\/+$/, '');
+const PNCP_SEARCH_URL = 'https://pncp.gov.br/api/search/';
 const PCA_PAGE_SIZE = 50;
-const UPSERT_CHUNK_SIZE = 100;
-const MAX_PERSIST_PER_CYCLE = 2500;
+const UPSERT_CHUNK_SIZE = 50;
+const MAX_PERSIST_PER_CYCLE = 5000;
 // Todas as grandes classes oficiais do catalogo PCA no PNCP (Materiais, Servicos, Obras/Engenharia, TIC, Locacao, Saude, Alimentacao, Vestuario, etc.)
 const DEFAULT_PCA_CLASSES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+interface PcaCheckpointState {
+  cursorPage: number;
+  totalPncp: number;
+  lastSyncAt: string | null;
+}
+
+let inMemoryCheckpoint: PcaCheckpointState = {
+  cursorPage: 1,
+  totalPncp: 0,
+  lastSyncAt: null,
+};
+
+async function readPcaCheckpoint(): Promise<PcaCheckpointState> {
+  try {
+    if (typeof (prisma as any).$executeRawUnsafe !== 'function' || typeof (prisma as any).$queryRawUnsafe !== 'function') {
+      return inMemoryCheckpoint;
+    }
+    await (prisma as any).$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS pca_sync_checkpoints (
+        key TEXT PRIMARY KEY,
+        cursor_page INT NOT NULL DEFAULT 1,
+        total_pncp INT NOT NULL DEFAULT 0,
+        last_sync_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    const rows: any[] = await (prisma as any).$queryRawUnsafe(
+      `SELECT cursor_page, total_pncp, last_sync_at FROM pca_sync_checkpoints WHERE key = 'pncp_search_pca' LIMIT 1`,
+    );
+    if (Array.isArray(rows) && rows.length > 0) {
+      inMemoryCheckpoint = {
+        cursorPage: Math.max(1, Number(rows[0].cursor_page || 1)),
+        totalPncp: Math.max(0, Number(rows[0].total_pncp || 0)),
+        lastSyncAt: rows[0].last_sync_at ? new Date(rows[0].last_sync_at).toISOString() : null,
+      };
+    }
+  } catch {
+    // Fallback silencioso para memória em ambientes de teste sem raw SQL
+  }
+  return inMemoryCheckpoint;
+}
+
+async function writePcaCheckpoint(next: Partial<PcaCheckpointState>): Promise<void> {
+  inMemoryCheckpoint = {
+    cursorPage: next.cursorPage ?? inMemoryCheckpoint.cursorPage,
+    totalPncp: next.totalPncp ?? inMemoryCheckpoint.totalPncp,
+    lastSyncAt: next.lastSyncAt ?? new Date().toISOString(),
+  };
+  try {
+    if (typeof (prisma as any).$executeRawUnsafe !== 'function') return;
+    await (prisma as any).$executeRawUnsafe(
+      `INSERT INTO pca_sync_checkpoints (key, cursor_page, total_pncp, last_sync_at)
+       VALUES ('pncp_search_pca', $1, $2, NOW())
+       ON CONFLICT (key) DO UPDATE SET cursor_page = $1, total_pncp = GREATEST(pca_sync_checkpoints.total_pncp, $2), last_sync_at = NOW()`,
+      inMemoryCheckpoint.cursorPage,
+      inMemoryCheckpoint.totalPncp,
+    );
+  } catch {
+    // Segue com checkpoint em memória
+  }
+}
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -294,6 +356,81 @@ export async function syncPcaRecentDays(options: {
       }
     }
 
+    // 1b. Varredura contínua na API oficial /api/search/?tipos_documento=pca (a mesma que lista os 12.201+ PCAs no portal PNCP)
+    // Usa cursor persistido no PostgreSQL para nunca reiniciar da página 1 após deploy/restart
+    try {
+      const checkpoint = await readPcaCheckpoint();
+      const searchPagesPerCycle = Math.max(1, Math.min(25, options.maxCatalogPagesPerClass === 0 ? 0 : 10));
+      let nextCursorPage = checkpoint.cursorPage;
+      let totalOficialPncp = checkpoint.totalPncp;
+
+      for (let i = 0; i < searchPagesPerCycle; i++) {
+        if (persisted >= MAX_PERSIST_PER_CYCLE) break;
+        const pageToFetch = nextCursorPage;
+        const respSearch = await axios.get(PNCP_SEARCH_URL, {
+          params: {
+            tipos_documento: 'pca',
+            ordenacao: '-data',
+            pagina: pageToFetch,
+            tam_pagina: 100,
+          },
+          timeout: 25000,
+          headers: { Accept: 'application/json', 'User-Agent': 'EXPERTISE-SaaS/1.0' },
+          validateStatus: (s) => s === 200 || s === 204,
+        });
+        const itemsSearch = Array.isArray(respSearch.data?.items) ? respSearch.data.items : [];
+        if (typeof respSearch.data?.total === 'number' && respSearch.data.total > 0) {
+          totalOficialPncp = respSearch.data.total;
+        }
+        if (respSearch.status !== 200 || itemsSearch.length === 0) {
+          nextCursorPage = 1;
+          break;
+        }
+
+        const registrosConvertidos = itemsSearch.map((doc: any) => {
+          const anoDoc = Number(doc.ano || new Date().getFullYear());
+          const cnpjDoc = String(doc.orgao_cnpj || '').replace(/\D/g, '');
+          const seqDoc = Number(doc.numero_sequencial || 1);
+          const pncpIdDoc = String(doc.numero_controle_pncp || (cnpjDoc ? `${cnpjDoc}-0-${String(seqDoc).padStart(6, '0')}/${anoDoc}` : doc.id || '')).trim();
+          return {
+            idPcaPncp: pncpIdDoc,
+            anoPca: anoDoc,
+            orgaoEntidadeCnpj: cnpjDoc,
+            orgaoEntidadeRazaoSocial: doc.orgao_nome || doc.unidade_nome || 'Órgão Público',
+            ufSigla: doc.uf || null,
+            municipioNome: doc.municipio_nome || null,
+            objeto: doc.description || doc.title || `Plano de Contratações Anual ${anoDoc} — ${doc.orgao_nome || 'Órgão Público'}`,
+            dataDesejada: doc.data_publicacao_pncp || doc.data_atualizacao_pncp || `${anoDoc}-06-30`,
+            valorTotalEstimado: doc.valor_global != null ? Number(doc.valor_global) : null,
+            itens: [
+              {
+                numeroItem: 1,
+                descricaoItem: doc.description || doc.title || `Plano de Contratações Anual ${anoDoc}`,
+                categoriaItemPcaNome: doc.tipo_nome || 'Plano de Contratações Anual',
+                dataDesejada: doc.data_publicacao_pncp || `${anoDoc}-06-30`,
+                valorTotal: doc.valor_global != null ? Number(doc.valor_global) : null,
+              },
+            ],
+          };
+        });
+
+        fetched += registrosConvertidos.length;
+        await persistRegistros(registrosConvertidos);
+
+        const maxSearchPage = totalOficialPncp > 0 ? Math.ceil(totalOficialPncp / 100) : 200;
+        nextCursorPage = pageToFetch >= maxSearchPage ? 1 : pageToFetch + 1;
+        await sleep(180);
+      }
+
+      await writePcaCheckpoint({
+        cursorPage: nextCursorPage,
+        totalPncp: totalOficialPncp,
+        lastSyncAt: new Date().toISOString(),
+      });
+    } catch {
+      // Falha pontual no /api/search não interrompe o catálogo /pca/ abaixo
+    }
+
     // 2. Popula via catálogo oficial /pca/ multi-classificação (rotacionando todas as classes e anos 2026/2027)
     const anoAtual = Math.max(2026, new Date().getFullYear());
     const currentTotal = await (prisma as any).annualProcurementPlanItem.count({ where: { year: { gte: anoAtual } } }).catch(() => 0);
@@ -436,22 +573,48 @@ export async function queryPcaFromDb(filtros: {
   }
 
   const where = and.length > 0 ? { AND: and } : {};
-  const [total, rows] = await Promise.all([
+  // Prioriza demandas vigentes futuras (desiredDate >= hoje) no topo; itens já vencidos (ex: 31/12/2025) só aparecem se não houver vigentes ou nas páginas finais
+  const hojeInicio = new Date();
+  hojeInicio.setHours(0, 0, 0, 0);
+  const whereVigente = {
+    AND: [
+      ...and,
+      { OR: [{ desiredDate: { gte: hojeInicio } }, { desiredDate: null }] },
+    ],
+  };
+
+  const [total, totalVigentes, totalPlanosDb, checkpointAtual] = await Promise.all([
     repo.count({ where }),
-    repo.findMany({
-      where,
-      orderBy: [{ desiredDate: { sort: 'asc', nulls: 'last' } }, { updatedAt: 'desc' }],
-      skip: (page - 1) * size,
-      take: size,
-    }),
+    repo.count({ where: whereVigente }).catch(() => 0),
+    prisma.annualProcurementPlan?.count ? prisma.annualProcurementPlan.count().catch(() => 0) : Promise.resolve(0),
+    readPcaCheckpoint(),
   ]);
 
+  const usarFiltroVigente = totalVigentes > 0;
+  const whereConsulta = usarFiltroVigente ? whereVigente : where;
+  const totalConsulta = usarFiltroVigente ? totalVigentes : total;
+
+  const rows = await repo.findMany({
+    where: whereConsulta,
+    orderBy: [{ desiredDate: { sort: 'asc', nulls: 'last' } }, { updatedAt: 'desc' }],
+    skip: (page - 1) * size,
+    take: size,
+  });
+
   // Se filtro específico (UF/palavra/CNAE) trouxe poucos resultados locais, dispara sync complementar não-bloqueante
-  if (!filtros.forceRefresh && total < 5 && (filtros.uf || filtros.palavraChave || filtros.cnae)) {
+  if (!filtros.forceRefresh && totalConsulta < 5 && (filtros.uf || filtros.palavraChave || filtros.cnae)) {
     void syncPcaRecentDays({ daysBack: 14, maxPagesPerDay: 20, maxCatalogPagesPerClass: 20 }).catch(() => undefined);
   }
 
-  let resumo: { total: number; imediatos: number; estrategicos: number; valorTotal: number } | undefined;
+  let resumo: {
+    total: number;
+    totalPlanos: number;
+    totalOficialPncp: number;
+    ultimaSincronizacaoAt: string | null;
+    imediatos: number;
+    estrategicos: number;
+    valorTotal: number;
+  } | undefined;
   if (typeof repo.aggregate === 'function') {
     const agora = new Date();
     const em30Dias = new Date(agora.getTime() + 30 * 86400000);
@@ -459,10 +622,13 @@ export async function queryPcaFromDb(filtros: {
     const [imediatosDb, estrategicosDb, agg] = await Promise.all([
       repo.count({ where: { AND: [...and, { desiredDate: { gte: agora, lte: em30Dias } }] } }).catch(() => 0),
       repo.count({ where: { AND: [...and, { desiredDate: { gt: em30Dias, lte: em90Dias } }] } }).catch(() => 0),
-      repo.aggregate({ where, _sum: { estimatedValue: true } }).catch(() => null),
+      repo.aggregate({ where: whereConsulta, _sum: { estimatedValue: true } }).catch(() => null),
     ]);
     resumo = {
-      total,
+      total: totalConsulta,
+      totalPlanos: Number(totalPlanosDb || 0),
+      totalOficialPncp: Math.max(Number(checkpointAtual.totalPncp || 0), Number(totalPlanosDb || 0)),
+      ultimaSincronizacaoAt: checkpointAtual.lastSyncAt,
       imediatos: Number(imediatosDb || 0),
       estrategicos: Number(estrategicosDb || 0),
       valorTotal: Number(agg?._sum?.estimatedValue || 0),
@@ -500,10 +666,14 @@ export async function queryPcaFromDb(filtros: {
 
   return {
     items,
-    total,
+    total: totalConsulta,
+    totalItensGeral: total,
+    totalPlanos: Number(totalPlanosDb || 0),
+    totalOficialPncp: Math.max(Number(checkpointAtual.totalPncp || 0), Number(totalPlanosDb || 0)),
+    ultimaSincronizacaoAt: checkpointAtual.lastSyncAt,
     pagina: page,
     tamanhoPagina: size,
-    totalPaginas: Math.max(1, Math.ceil(total / size)),
+    totalPaginas: Math.max(1, Math.ceil(totalConsulta / size)),
     ...(resumo ? { resumo } : {}),
   };
 }

@@ -43,8 +43,19 @@ export const PcaPage: React.FC = () => {
   const [pagina, setPagina] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPaginas, setTotalPaginas] = useState(1);
-  const [resumoGlobal, setResumoGlobal] = useState<{ imediatos: number; estrategicos: number; valorTotal: number } | null>(null);
+  const [resumoGlobal, setResumoGlobal] = useState<{
+    imediatos: number;
+    estrategicos: number;
+    valorTotal: number;
+    totalPlanos?: number;
+    totalOficialPncp?: number;
+    ultimaSincronizacaoAt?: string | null;
+  } | null>(null);
   const [cnaeFiltroAtivo, setCnaeFiltroAtivo] = useState('');
+
+  useEffect(() => {
+    document.title = 'Planos de Contratações Anuais | Expertise Licitatória';
+  }, []);
 
   useEffect(() => {
     setCnaeFiltroAtivo('');
@@ -288,8 +299,18 @@ export const PcaPage: React.FC = () => {
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <span className="text-xs font-semibold text-slate-500">Itens de PCA Mapeados</span>
-          <div className="mt-1 text-xl sm:text-2xl font-extrabold text-[#081C3A]">{total.toLocaleString('pt-BR')}</div>
+          <span className="text-xs font-semibold text-slate-500">Planos (PCAs) &amp; Itens Vigentes</span>
+          <div className="mt-1 text-xl sm:text-2xl font-extrabold text-[#081C3A]">
+            {total.toLocaleString('pt-BR')} <span className="text-xs font-bold text-slate-400">itens</span>
+          </div>
+          {resumoGlobal?.totalPlanos ? (
+            <p className="mt-1 text-[11px] font-semibold text-emerald-700">
+              {resumoGlobal.totalPlanos.toLocaleString('pt-BR')} planos mapeados
+              {resumoGlobal.totalOficialPncp && resumoGlobal.totalOficialPncp > resumoGlobal.totalPlanos
+                ? ` · base PNCP ${resumoGlobal.totalOficialPncp.toLocaleString('pt-BR')} (sincronização contínua)`
+                : ' · sincronizado em tempo real'}
+            </p>
+          ) : null}
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <span className="text-xs font-semibold text-slate-500">Janela Imediata (&le;30 dias)</span>

@@ -965,6 +965,34 @@ export function setupCertificateAlertsCron(): cron.ScheduledTask {
   );
 }
 
+export function setupPcaRealtimeCron(): cron.ScheduledTask | null {
+  const schedule = process.env.PCA_CRON_SCHEDULE || '*/15 * * * *';
+  const validSchedule = cron.validate(schedule) ? schedule : '*/15 * * * *';
+
+  console.info(`[PCA Realtime Cron] Sincronização contínua do PCA agendada: "${validSchedule}" (Fuso: ${TIMEZONE}).`);
+
+  const runCycle = async (origem: string) => {
+    try {
+      const res = await syncPcaRecentDays({ daysBack: 3, maxPagesPerDay: 20, maxCatalogPagesPerClass: 10 });
+      console.info(`[PCA Realtime Cron][${origem}] Ciclo concluído: fetched=${res.fetched}, persisted=${res.persisted}`);
+    } catch (err: any) {
+      console.error(`[PCA Realtime Cron][${origem}] Falha no ciclo:`, err?.message || err);
+    }
+  };
+
+  setTimeout(() => {
+    void runCycle('boot-warmup');
+  }, 25000).unref();
+
+  return cron.schedule(
+    validSchedule,
+    () => {
+      void runCycle('cron-15m');
+    },
+    { timezone: TIMEZONE },
+  );
+}
+
 /**
  * Inicializa todos os Cron Jobs de produção e automação exclusivamente no Worker.
  */
@@ -986,6 +1014,7 @@ export function setupCronJobs(): void {
   }));
 
   setupPncpDailyCron();
+  setupPcaRealtimeCron();
   setupDeadlineAlertsCron();
   setupCertificateAlertsCron();
   setupCndRenewalCron();
