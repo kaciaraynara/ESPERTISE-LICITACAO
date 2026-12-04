@@ -453,10 +453,21 @@ export async function obterBufferArquivoOficial(
 
   let arquivoAlvo = arquivos[0];
 
+  const getSeqDocumento = (a: any): number =>
+    Number(a?.sequencialDocumento ?? a?.sequencialArquivo ?? a?.sequencial ?? 0);
+
   if (sequencialArquivoAlvo && sequencialArquivoAlvo !== 'principal' && sequencialArquivoAlvo !== 'edital') {
     const seqNum = Number(sequencialArquivoAlvo);
-    const encontrado = arquivos.find((a: any) => (a.sequencialArquivo || a.sequencial) === seqNum);
-    if (encontrado) arquivoAlvo = encontrado;
+    const encontrado = arquivos.find((a: any) => getSeqDocumento(a) === seqNum);
+    if (encontrado) {
+      arquivoAlvo = encontrado;
+    } else if (Number.isFinite(seqNum) && seqNum > 0) {
+      // Fallback direto para o sequencial solicitado na API oficial do PNCP
+      arquivoAlvo = {
+        sequencialDocumento: seqNum,
+        titulo: `anexo_${seqNum}.pdf`,
+      };
+    }
   } else {
     // Seleciona o principal (Edital ou Termo de Referência)
     const scoreArquivo = (a: any) => {
@@ -470,7 +481,7 @@ export async function obterBufferArquivoOficial(
     arquivoAlvo = arquivos[0];
   }
 
-  const seqArq = arquivoAlvo.sequencialArquivo || arquivoAlvo.sequencial || 1;
+  const seqArq = getSeqDocumento(arquivoAlvo) || 1;
   const urlDownload = `${PNCP_BASE}/orgaos/${cnpj}/compras/${ano}/${sequencial}/arquivos/${seqArq}`;
 
   try {
@@ -696,7 +707,8 @@ export async function preencherTextoEditalAutomaticamente(
       }
 
       try {
-        const reqTimeout = fastOnly ? 4000 : 45000;
+        const remainingBudget = maxWaitMs > 0 ? Math.max(4500, maxWaitMs - (Date.now() - startedAt)) : 45000;
+        const reqTimeout = fastOnly ? Math.min(11500, remainingBudget) : 45000;
         const docRes = await axios.get(urlArq, {
           responseType: 'arraybuffer',
           timeout: reqTimeout,

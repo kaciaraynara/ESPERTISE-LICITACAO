@@ -14,12 +14,22 @@ import {
   Calculator,
   AlertCircle,
   Store,
+  Copy,
+  HelpCircle,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { licitacoesApi, propostasApi, crmApi } from '@/services/api';
 import { useCompany } from '@/contexts/CompanyContext';
 import { buildOfficialPncpPortalUrl } from '@/utils/pncp';
 import { InfoTooltip } from '@/components/common/InfoTooltip';
+import {
+  ordenarItensPorNumero,
+  resolverPerfilTributarioEmpresa,
+  estimarFreteAutomatico,
+  calcularPrecificacaoPorDentro,
+} from '@/utils/propostaPrecificacao';
+import { montarGuiaFornecedoresParaItem } from '@/utils/fornecedoresRevendaHub';
+import { EntrevistaPropostaInteligente } from '@/components/propostas/EntrevistaPropostaInteligente';
 
 export interface SavedEditalItem {
   id?: string;
@@ -39,119 +49,21 @@ export interface ResultadoPrecificacao {
   precoCompetitivo: number;
   precoTeto: number;
   statusExequibilidade: 'Exequível (Sinal Verde)' | 'Risco de Inexequibilidade (Sinal Vermelho)';
-}
-
-interface CanalFornecedorSugerido {
-  nome: string;
-  tipo: string;
-  url: string;
-  instrucao: string;
-}
-
-function sugerirCanaisFornecedorPorItem(descricao: string): CanalFornecedorSugerido[] {
-  const txt = String(descricao || '').toLowerCase();
-  const lista: CanalFornecedorSugerido[] = [];
-
-  if (/\bcanva\b/i.test(txt)) {
-    lista.push({
-      nome: 'Canva — Equipes e Corporativo',
-      tipo: 'Licença / SaaS',
-      url: 'https://www.canva.com/pt_br/equipes/',
-      instrucao: 'Solicite plano corporativo/governamental ou contato comercial para revenda autorizada.',
-    });
-  }
-  if (/\b(microsoft|office|windows|azure|365)\b/i.test(txt)) {
-    lista.push({
-      nome: 'Microsoft Partner Center (CSP)',
-      tipo: 'Revenda Oficial',
-      url: 'https://partner.microsoft.com/pt-br/partnership',
-      instrucao: 'Cadastre seu CNPJ como parceiro CSP para comprar licenças com margem de revenda B2G.',
-    });
-  }
-  if (/\b(adobe|acrobat|photoshop|creative cloud)\b/i.test(txt)) {
-    lista.push({
-      nome: 'Adobe Partner Connection',
-      tipo: 'Revenda Oficial',
-      url: 'https://www.adobe.com/br/partners.html',
-      instrucao: 'Credencie sua empresa para revender licenças Adobe para órgãos públicos.',
-    });
-  }
-  if (/\b(google|workspace|gcp)\b/i.test(txt)) {
-    lista.push({
-      nome: 'Google Cloud / Workspace Partner',
-      tipo: 'Revenda Oficial',
-      url: 'https://cloud.google.com/partners/become-a-partner?hl=pt-br',
-      instrucao: 'Solicite credenciamento de revenda corporativa/governo.',
-    });
-  }
-  if (/\b(software|licen[çc]a|subscri[çc][ãa]o|biometr|equipamento|dispositivo|leitor|computador|notebook|impressora|servidor|rede|switch|c[âa]mera)\b/i.test(txt)) {
-    lista.push(
-      {
-        nome: 'Ingram Micro Brasil (Distribuidor TI & Licenças)',
-        tipo: 'Distribuidor B2B',
-        url: 'https://br.ingrammicro.com/seja-uma-revenda',
-        instrucao: 'Distribuidora oficial de Microsoft, Adobe, Dell, Lenovo, HP e equipamentos para revendedores com CNPJ.',
-      },
-      {
-        nome: 'TD SYNNEX Brasil (Distribuidor Corporativo)',
-        tipo: 'Distribuidor B2B',
-        url: 'https://lac.tdsynnex.com/br/seja-um-parceiro/',
-        instrucao: 'Cadastro rápido de revenda para cotação de softwares, licenças e hardware em licitações.',
-      },
-      {
-        nome: 'Agis Distribuição (Equipamentos & TI)',
-        tipo: 'Distribuidor B2B',
-        url: 'https://www.agis.com.br/cadastro-revenda',
-        instrucao: 'Atacado autorizado para revendedores de tecnologia e automação.',
-      }
-    );
-  }
-
-  // Sempre inclui pesquisa real de fornecedores/precos praticados no PNCP e cotacao B2B
-  const termoLimpo = encodeURIComponent(String(descricao || '').split(/\s+/).slice(0, 5).join(' '));
-  lista.push({
-    nome: 'Pesquisar Preços e Vencedores no PNCP',
-    tipo: 'Referência Oficial',
-    url: `https://pncp.gov.br/app/contratos?q=${termoLimpo}`,
-    instrucao: 'Veja quais empresas já forneceram este item para o governo e por qual valor.',
-  });
-  return lista;
+  valorCustoFornecedor?: number;
+  valorFrete?: number;
+  valorImpostos?: number;
+  lucroLiquidoReais?: number;
+  margemLiquidaPercentual?: number;
 }
 
 export function calcularPrecificacaoProposta(input: {
   custoDireto: number;
+  fretePercentual?: number;
   tributosPercentual: number;
   valorReferenciaEdital: number;
   precoOfertado?: number;
 }): ResultadoPrecificacao {
-  const custoDireto = Math.max(0, Number(input.custoDireto ?? 0) || 0);
-  const tributosPercentual = Math.max(0, Number(input.tributosPercentual ?? 0) || 0);
-  const valorReferenciaEdital = Math.max(0, Number(input.valorReferenciaEdital ?? 0) || 0);
-
-  const custoBase = Number((custoDireto * (1 + tributosPercentual / 100)).toFixed(2));
-  const precoMinimo = Number((custoBase * 1.10).toFixed(2));
-  const precoCompetitivo = Number((custoBase * 1.25).toFixed(2));
-  const precoTeto = Number(valorReferenciaEdital.toFixed(2));
-
-  const precoOfertado =
-    input.precoOfertado !== undefined && input.precoOfertado !== null && !Number.isNaN(Number(input.precoOfertado))
-      ? Number(input.precoOfertado)
-      : valorReferenciaEdital > 0
-        ? valorReferenciaEdital
-        : precoMinimo;
-
-  const statusExequibilidade =
-    precoOfertado >= custoBase
-      ? 'Exequível (Sinal Verde)'
-      : 'Risco de Inexequibilidade (Sinal Vermelho)';
-
-  return {
-    custoBase,
-    precoMinimo,
-    precoCompetitivo,
-    precoTeto,
-    statusExequibilidade,
-  };
+  return calcularPrecificacaoPorDentro(input);
 }
 
 export interface SavedEditalRecord {
@@ -194,20 +106,20 @@ export const CriarPropostaPage: React.FC = () => {
   const [prazoEntregaDias, setPrazoEntregaDias] = useState<number>(15);
   const [criterioJulgamento] = useState<string>('menor_preco');
 
-  // Parâmetros de Precificação Automatizada e Formação de Custos
-  const [tributosPercentual, setTributosPercentual] = useState<number>(12);
+  // Parâmetros de Precificação Automatizada e Formação de Custos (Único por Empresa)
+  const perfilTributario = useMemo(
+    () => resolverPerfilTributarioEmpresa(selectedCompany, objetoContratacao),
+    [selectedCompany, objetoContratacao]
+  );
+  const [tributosPercentual, setTributosPercentual] = useState<number>(8.5);
+  const [fretePercentual, setFretePercentual] = useState<number>(0);
+  const [freteEditadoManualmente, setFreteEditadoManualmente] = useState<boolean>(false);
+  const [condicoesEntrevista, setCondicoesEntrevista] = useState<string[]>([]);
 
   useEffect(() => {
-    const reg = String((selectedCompany as any)?.regimeTributario || '').toUpperCase();
-    if (!reg) return;
-    const aliq =
-      reg.includes('PRESUMIDO') ? 13.33
-      : reg.includes('REAL') ? 18
-      : reg.includes('MEI') ? 6
-      : reg.includes('SIMPLES') ? 8.5
-      : null;
-    if (aliq !== null) setTributosPercentual(aliq);
-  }, [selectedCompany?.id, (selectedCompany as any)?.regimeTributario]);
+    setTributosPercentual(perfilTributario.aliquotaPercentual);
+  }, [perfilTributario.aliquotaPercentual]);
+
   const [margemAplicada, setMargemAplicada] = useState<'minimo' | 'competitivo' | 'teto' | null>(null);
   const [itemFornecedorAberto, setItemFornecedorAberto] = useState<SavedEditalItem | null>(null);
 
@@ -335,21 +247,23 @@ export const CriarPropostaPage: React.FC = () => {
           for (const item of data) {
             if (item && item.id && !registros.some((r) => r.id === item.id)) {
               const mappedItens: SavedEditalItem[] = Array.isArray(item.itens)
-                ? item.itens.map((it: any, idx: number) => {
-                    const est = Number(it.valorUnitarioEstimado ?? it.estimatedUnitPrice ?? 0);
-                    const custoDir = Number(it.custoDiretoUnitario ?? (est > 0 ? Number((est * 0.65).toFixed(2)) : 0));
-                    return {
-                      id: it.id,
-                      numeroItem: Number(it.numeroItem ?? it.itemNumber ?? idx + 1),
-                      descricao: String(it.descricao || it.description || `Item ${idx + 1}`),
-                      unidadeMedida: String(it.unidadeMedida || it.unit || 'UN'),
-                      quantidade: Number(it.quantidade ?? it.quantity ?? 1),
-                      custoDiretoUnitario: custoDir,
-                      valorUnitarioEstimado: est,
-                      valorUnitarioProposto: est > 0 ? Number((est * 0.95).toFixed(2)) : 0,
-                      marcaModelo: '',
-                    };
-                  })
+                ? ordenarItensPorNumero(
+                    item.itens.map((it: any, idx: number) => {
+                      const est = Number(it.valorUnitarioEstimado ?? it.estimatedUnitPrice ?? 0);
+                      const custoDir = Number(it.custoDiretoUnitario ?? (est > 0 ? Number((est * 0.65).toFixed(2)) : 0));
+                      return {
+                        id: it.id,
+                        numeroItem: Number(it.numeroItem ?? it.itemNumber ?? idx + 1),
+                        descricao: String(it.descricao || it.description || `Item ${idx + 1}`),
+                        unidadeMedida: String(it.unidadeMedida || it.unit || 'UN'),
+                        quantidade: Number(it.quantidade ?? it.quantity ?? 1),
+                        custoDiretoUnitario: custoDir,
+                        valorUnitarioEstimado: est,
+                        valorUnitarioProposto: est > 0 ? Number((est * 0.95).toFixed(2)) : 0,
+                        marcaModelo: '',
+                      };
+                    })
+                  )
                 : [];
 
               registros.push({
@@ -497,7 +411,7 @@ export const CriarPropostaPage: React.FC = () => {
     setErroIa(null);
 
     if (edital.itens && edital.itens.length > 0) {
-      setItensTabela(edital.itens);
+      setItensTabela(ordenarItensPorNumero(edital.itens));
       return;
     }
 
@@ -507,26 +421,28 @@ export const CriarPropostaPage: React.FC = () => {
       const resItens = await licitacoesApi.obterItens(edital.id);
       const rawItens = resItens.data?.data || resItens.data?.items || [];
       if (Array.isArray(rawItens) && rawItens.length > 0) {
-        const normalizados: SavedEditalItem[] = rawItens.map((it: any, idx: number) => {
-          const est = Number(
-            it.valorUnitarioEstimado ??
-              it.estimatedUnitPrice ??
-              it.valorUnitario ??
-              0
-          );
-          const custoDir = Number(it.custoDiretoUnitario ?? (est > 0 ? Number((est * 0.65).toFixed(2)) : 0));
-          return {
-            id: it.id,
-            numeroItem: Number(it.numeroItem ?? it.itemNumber ?? idx + 1),
-            descricao: String(it.descricao || it.description || it.materialOuServicoNome || `Item ${idx + 1}`),
-            unidadeMedida: String(it.unidadeMedida || it.unit || 'UN'),
-            quantidade: Number(it.quantidade ?? it.quantity ?? 1),
-            custoDiretoUnitario: custoDir,
-            valorUnitarioEstimado: est,
-            valorUnitarioProposto: est > 0 ? Number((est * 0.95).toFixed(2)) : 0,
-            marcaModelo: '',
-          };
-        });
+        const normalizados: SavedEditalItem[] = ordenarItensPorNumero(
+          rawItens.map((it: any, idx: number) => {
+            const est = Number(
+              it.valorUnitarioEstimado ??
+                it.estimatedUnitPrice ??
+                it.valorUnitario ??
+                0
+            );
+            const custoDir = Number(it.custoDiretoUnitario ?? (est > 0 ? Number((est * 0.65).toFixed(2)) : 0));
+            return {
+              id: it.id,
+              numeroItem: Number(it.numeroItem ?? it.itemNumber ?? idx + 1),
+              descricao: String(it.descricao || it.description || it.materialOuServicoNome || `Item ${idx + 1}`),
+              unidadeMedida: String(it.unidadeMedida || it.unit || 'UN'),
+              quantidade: Number(it.quantidade ?? it.quantity ?? 1),
+              custoDiretoUnitario: custoDir,
+              valorUnitarioEstimado: est,
+              valorUnitarioProposto: est > 0 ? Number((est * 0.95).toFixed(2)) : 0,
+              marcaModelo: '',
+            };
+          })
+        );
         setItensTabela(normalizados);
       } else {
         const valorRef = Number(edital.valorEstimado || 0);
@@ -571,10 +487,28 @@ export const CriarPropostaPage: React.FC = () => {
     }
   };
 
+  const estimativaFreteAuto = useMemo(
+    () =>
+      estimarFreteAutomatico(
+        objetoContratacao,
+        itensTabela,
+        selectedCompany?.ufSede || selectedCompany?.uf,
+        null
+      ),
+    [objetoContratacao, itensTabela, selectedCompany?.ufSede, selectedCompany?.uf]
+  );
+
+  useEffect(() => {
+    if (!freteEditadoManualmente) {
+      setFretePercentual(estimativaFreteAuto.fretePercentual);
+    }
+  }, [estimativaFreteAuto.fretePercentual, freteEditadoManualmente]);
+
   const calcularPrecoUnitarioPorMargem = (
     item: SavedEditalItem,
     tipoMargem: 'minimo' | 'competitivo' | 'teto',
-    aliquotaTributos: number
+    aliquotaTributos: number,
+    aliquotaFrete: number = fretePercentual
   ): number => {
     const ref = Number(item.valorUnitarioEstimado || 0);
     const custoDireto = Number(
@@ -586,6 +520,7 @@ export const CriarPropostaPage: React.FC = () => {
     );
     const resultado = calcularPrecificacaoProposta({
       custoDireto,
+      fretePercentual: aliquotaFrete,
       tributosPercentual: aliquotaTributos,
       valorReferenciaEdital: ref,
     });
@@ -597,24 +532,27 @@ export const CriarPropostaPage: React.FC = () => {
   const handleAplicarMargemRapida = (tipoMargem: 'minimo' | 'competitivo' | 'teto') => {
     setMargemAplicada(tipoMargem);
     setItensTabela((prev) => {
-      const atualizados = prev.map((item) => {
-        const ref = Number(item.valorUnitarioEstimado || 0);
-        const custoDireto =
-          item.custoDiretoUnitario !== undefined && Number(item.custoDiretoUnitario) > 0
-            ? Number(item.custoDiretoUnitario)
-            : ref > 0
-              ? Number((ref * 0.65).toFixed(2))
-              : 100;
-        const itemComCusto = { ...item, custoDiretoUnitario: custoDireto };
-        return {
-          ...itemComCusto,
-          valorUnitarioProposto: calcularPrecoUnitarioPorMargem(
-            itemComCusto,
-            tipoMargem,
-            tributosPercentual
-          ),
-        };
-      });
+      const atualizados = ordenarItensPorNumero(
+        prev.map((item) => {
+          const ref = Number(item.valorUnitarioEstimado || 0);
+          const custoDireto =
+            item.custoDiretoUnitario !== undefined && Number(item.custoDiretoUnitario) > 0
+              ? Number(item.custoDiretoUnitario)
+              : ref > 0
+                ? Number((ref * 0.65).toFixed(2))
+                : 100;
+          const itemComCusto = { ...item, custoDiretoUnitario: custoDireto };
+          return {
+            ...itemComCusto,
+            valorUnitarioProposto: calcularPrecoUnitarioPorMargem(
+              itemComCusto,
+              tipoMargem,
+              tributosPercentual,
+              fretePercentual
+            ),
+          };
+        })
+      );
 
       const custoTotal = atualizados.reduce(
         (acc, it) => acc + Number(it.quantidade || 0) * Number(it.custoDiretoUnitario || 0),
@@ -645,7 +583,7 @@ export const CriarPropostaPage: React.FC = () => {
   };
 
   const handleAlterarAliquotaTributos = (novaAliquota: number) => {
-    const aliquotaSegura = Math.max(0, Number(novaAliquota) || 0);
+    const aliquotaSegura = Math.max(0, Math.min(60, Number(novaAliquota) || 0));
     setTributosPercentual(aliquotaSegura);
     if (margemAplicada === 'minimo' || margemAplicada === 'competitivo') {
       setItensTabela((prev) =>
@@ -654,11 +592,50 @@ export const CriarPropostaPage: React.FC = () => {
           valorUnitarioProposto: calcularPrecoUnitarioPorMargem(
             item,
             margemAplicada,
-            aliquotaSegura
+            aliquotaSegura,
+            fretePercentual
           ),
         }))
       );
     }
+  };
+
+  const handleAlterarFrete = (novoFrete: number, manual = true) => {
+    const freteSeguro = Math.max(0, Math.min(60, Number(novoFrete) || 0));
+    if (manual) setFreteEditadoManualmente(true);
+    setFretePercentual(freteSeguro);
+    if (margemAplicada === 'minimo' || margemAplicada === 'competitivo') {
+      setItensTabela((prev) =>
+        prev.map((item) => ({
+          ...item,
+          valorUnitarioProposto: calcularPrecoUnitarioPorMargem(
+            item,
+            margemAplicada,
+            tributosPercentual,
+            freteSeguro
+          ),
+        }))
+      );
+    }
+  };
+
+  const handleAplicarEstrategiaEntrevista = (estrategia: 'teto_95' | 'competitivo' | 'minimo') => {
+    if (estrategia === 'teto_95') {
+      setMargemAplicada(null);
+      setItensTabela((prev) =>
+        ordenarItensPorNumero(
+          prev.map((item) => {
+            const ref = Number(item.valorUnitarioEstimado || 0);
+            return {
+              ...item,
+              valorUnitarioProposto: ref > 0 ? Number((ref * 0.95).toFixed(2)) : item.valorUnitarioProposto,
+            };
+          })
+        )
+      );
+      return;
+    }
+    handleAplicarMargemRapida(estrategia);
   };
 
   const handleAtualizarItem = (index: number, field: keyof SavedEditalItem, value: string | number) => {
@@ -741,24 +718,31 @@ export const CriarPropostaPage: React.FC = () => {
 
   const precificacaoGlobal = useMemo(
     () =>
-      calcularPrecificacaoProposta({
+      calcularPrecificacaoPorDentro({
         custoDireto: custoDiretoTotal,
+        fretePercentual,
         tributosPercentual,
         valorReferenciaEdital: valorTotalEstimado,
         precoOfertado: valorTotalProposto,
       }),
-    [custoDiretoTotal, tributosPercentual, valorTotalEstimado, valorTotalProposto]
+    [custoDiretoTotal, fretePercentual, tributosPercentual, valorTotalEstimado, valorTotalProposto]
   );
 
   const possuiItemInexequivel = useMemo(
     () =>
       itensTabela.some((it) => {
         const custoUnit = Number(it.custoDiretoUnitario || 0);
-        const custoBaseUnit = Number((custoUnit * (1 + tributosPercentual / 100)).toFixed(2));
-        const propostoUnit = Number(it.valorUnitarioProposto || 0);
-        return (custoUnit > 0 && propostoUnit < custoBaseUnit) || (custoUnit > 0 && propostoUnit < custoUnit);
+        if (custoUnit <= 0) return false;
+        const calcItem = calcularPrecificacaoPorDentro({
+          custoDireto: custoUnit,
+          fretePercentual,
+          tributosPercentual,
+          valorReferenciaEdital: Number(it.valorUnitarioEstimado || 0),
+          precoOfertado: Number(it.valorUnitarioProposto || 0),
+        });
+        return calcItem.statusExequibilidade === 'Risco de Inexequibilidade (Sinal Vermelho)';
       }),
-    [itensTabela, tributosPercentual]
+    [itensTabela, fretePercentual, tributosPercentual]
   );
 
   const statusExequibilidade = useMemo<
@@ -773,10 +757,7 @@ export const CriarPropostaPage: React.FC = () => {
     return 'Exequível (Sinal Verde)';
   }, [possuiItemInexequivel, precificacaoGlobal.statusExequibilidade]);
 
-  const margemLiquidaRealPercentual = useMemo(() => {
-    if (precificacaoGlobal.custoBase <= 0 || valorTotalProposto <= 0) return 0;
-    return ((valorTotalProposto - precificacaoGlobal.custoBase) / precificacaoGlobal.custoBase) * 100;
-  }, [precificacaoGlobal.custoBase, valorTotalProposto]);
+  const margemLiquidaRealPercentual = precificacaoGlobal.margemLiquidaPercentual;
 
   const descontoPercentual = useMemo(() => {
     if (valorTotalEstimado <= 0 || valorTotalProposto <= 0) return 0;
@@ -1150,6 +1131,22 @@ export const CriarPropostaPage: React.FC = () => {
             )}
           </div>
 
+          {/* ENTREVISTA GUIADA INTELIGENTE POR CNAE + EDITAL */}
+          <EntrevistaPropostaInteligente
+            company={selectedCompany}
+            objetoEdital={objetoContratacao}
+            itensDescricoes={itensTabela.map((i) => i.descricao)}
+            onAplicarPrazoEntrega={(dias) => setPrazoEntregaDias(dias)}
+            onAplicarValidade={(dias) => setValidadeDias(dias)}
+            onAplicarFrete={(pct) => handleAlterarFrete(pct, true)}
+            onAplicarEstrategiaPreco={handleAplicarEstrategiaEntrevista}
+            onAbrirFornecedoresPrimeiroItem={() => {
+              const primeiro = ordenarItensPorNumero(itensTabela)[0];
+              if (primeiro) setItemFornecedorAberto(primeiro);
+            }}
+            onAtualizarResumoCondicoes={setCondicoesEntrevista}
+          />
+
           {/* SEÇÃO 3: TABELA OFICIAL DE ITENS E FORMAÇÃO DE PREÇOS */}
           <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
@@ -1157,12 +1154,12 @@ export const CriarPropostaPage: React.FC = () => {
                 <Calculator className="w-5 h-5 text-[#F97316]" />
                 <div>
                   <h2 className="text-base font-bold text-[#0B192C]">
-                    3. Tabela Oficial de Itens da Proposta
+                    3. Tabela Oficial de Itens e Formação Inteligente de Preços
                   </h2>
                   <p className="text-xs text-slate-500">
                     {loadingItens
                       ? 'Extraindo itens oficiais do Termo de Referência...'
-                      : 'Revise quantidades, valores unitários estimados e defina seu preço proposto.'}
+                      : 'Itens ordenados (#1 em diante), impostos pelo regime da sua empresa e frete automático.'}
                   </p>
                 </div>
               </div>
@@ -1177,33 +1174,72 @@ export const CriarPropostaPage: React.FC = () => {
               </button>
             </div>
 
-            {/* BARRA DE PRECIFICAÇÃO AUTOMATIZADA E APLICAÇÃO DE MARGEM EM 1 CLIQUE */}
+            {/* BARRA DE PRECIFICAÇÃO AUTOMATIZADA (IMPOSTOS POR REGIME + FRETE + MARGEM EM 1 CLIQUE) */}
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-200 font-bold text-[#0B192C]">
+                    Regime detectado: <span className="text-[#0070C0]">{perfilTributario.regimeLabel}</span>
+                    <InfoTooltip text={perfilTributario.explicacaoDidatica} />
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-200 font-bold text-[#0B192C]">
+                    Frete automático: <span className="text-[#F97316]">{fretePercentual}%</span>
+                    <InfoTooltip text={estimativaFreteAuto.justificativa} />
+                  </span>
+                </div>
+                {condicoesEntrevista.length > 0 && (
+                  <span className="text-[11px] font-bold text-emerald-700">
+                    ✓ {condicoesEntrevista.length} condição(ões) da entrevista aplicada(s)
+                  </span>
+                )}
+              </div>
+
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-end gap-3">
                   <div>
                     <label
                       htmlFor="aliquota-tributos-input"
-                      className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1"
+                      className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1"
                     >
-                      Alíquota de Tributos (%)
+                      <span>Impostos (%)</span>
+                      <InfoTooltip text={`${perfilTributario.explicacaoDidatica} Calculado "por dentro" sobre o valor final da nota fiscal.`} />
                     </label>
                     <input
                       id="aliquota-tributos-input"
                       type="number"
                       min={0}
-                      max={100}
+                      max={60}
                       step="0.01"
                       value={tributosPercentual}
                       onChange={(e) => handleAlterarAliquotaTributos(Number(e.target.value))}
-                      className="w-32 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-[#0B192C] focus:outline-none focus:border-[#0B192C]"
+                      className="w-28 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-[#0B192C] focus:outline-none focus:border-[#0B192C]"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="aliquota-frete-input"
+                      className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1"
+                    >
+                      <span>Frete (%)</span>
+                      <InfoTooltip text="Percentual estimado de frete, entrega e seguro sobre o custo do produto. Para softwares, licenças e serviços remotos fica automaticamente em 0%." />
+                    </label>
+                    <input
+                      id="aliquota-frete-input"
+                      type="number"
+                      min={0}
+                      max={60}
+                      step="0.5"
+                      value={fretePercentual}
+                      onChange={(e) => handleAlterarFrete(Number(e.target.value), true)}
+                      className="w-24 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-[#0B192C] focus:outline-none focus:border-[#0B192C]"
                     />
                   </div>
 
                   <div className="space-y-1">
                     <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                      <span>Aplicação Rápida de Margem em 1 Clique</span>
-                      <InfoTooltip text="Percentual líquido que sobra para a empresa após deduzir custos diretos e tributos." />
+                      <span>Aplicar Lucro Líquido em 1 Clique</span>
+                      <InfoTooltip text="Calcula automaticamente o preço final já embutindo custo do fornecedor, frete e impostos por dentro para garantir o lucro líquido escolhido no seu bolso." />
                     </span>
                     <div className="flex flex-wrap items-center gap-2">
                       <button
@@ -1215,7 +1251,7 @@ export const CriarPropostaPage: React.FC = () => {
                             : 'bg-white text-[#0B192C] border-slate-300 hover:border-[#0B192C]'
                         }`}
                       >
-                        10% Mínimo Seguro
+                        10% Lucro Mínimo
                       </button>
                       <button
                         type="button"
@@ -1226,7 +1262,7 @@ export const CriarPropostaPage: React.FC = () => {
                             : 'bg-white text-[#0B192C] border-slate-300 hover:border-[#F97316]'
                         }`}
                       >
-                        25% Competitivo
+                        20% Lucro Competitivo
                       </button>
                       <button
                         type="button"
@@ -1237,7 +1273,7 @@ export const CriarPropostaPage: React.FC = () => {
                             : 'bg-white text-[#0B192C] border-slate-300 hover:border-[#0B192C]'
                         }`}
                       >
-                        Preço Máximo de Referência
+                        Preço Máximo (Teto)
                       </button>
                     </div>
                   </div>
@@ -1245,32 +1281,36 @@ export const CriarPropostaPage: React.FC = () => {
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-white border border-slate-200 rounded-xl p-3">
                   <div>
-                    <span className="block text-[10px] font-bold uppercase text-slate-400">
-                      Custo Base (+Tributos)
+                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">
+                      <span>Piso Zero Prejuízo</span>
+                      <InfoTooltip text="Menor valor possível para pagar fornecedor + frete + impostos sem perder dinheiro (lucro R$ 0,00)." />
                     </span>
                     <span className="font-bold text-[#0B192C]">
                       {formatMoeda(precificacaoGlobal.custoBase)}
                     </span>
                   </div>
                   <div>
-                    <span className="block text-[10px] font-bold uppercase text-slate-400">
-                      Mínimo Seguro (+10%)
+                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">
+                      <span>Mínimo (+10% Líq.)</span>
+                      <InfoTooltip text="Preço que garante 10% de lucro líquido real após pagar fornecedor, frete e impostos." />
                     </span>
                     <span className="font-bold text-slate-700">
                       {formatMoeda(precificacaoGlobal.precoMinimo)}
                     </span>
                   </div>
                   <div>
-                    <span className="block text-[10px] font-bold uppercase text-slate-400">
-                      Competitivo (+25%)
+                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">
+                      <span>Competitivo (+20%)</span>
+                      <InfoTooltip text="Preço recomendado para disputar com segurança e sobrar 20% limpo no caixa." />
                     </span>
                     <span className="font-bold text-[#F97316]">
                       {formatMoeda(precificacaoGlobal.precoCompetitivo)}
                     </span>
                   </div>
                   <div>
-                    <span className="block text-[10px] font-bold uppercase text-slate-400">
-                      Preço Teto (Edital)
+                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">
+                      <span>Teto do Edital</span>
+                      <InfoTooltip text="Valor máximo que o órgão aceita pagar pela soma de todos os itens." />
                     </span>
                     <span className="font-bold text-slate-700">
                       {formatMoeda(precificacaoGlobal.precoTeto)}
@@ -1307,57 +1347,63 @@ export const CriarPropostaPage: React.FC = () => {
               )}
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full min-w-[1060px] text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
                     <th className="py-3 px-2.5 w-14">Item</th>
-                    <th className="py-3 px-3 min-w-[230px]">Descrição / Especificação</th>
-                    <th className="py-3 px-2 w-20">Unid.</th>
-                    <th className="py-3 px-2.5 min-w-[92px] text-right">
+                    <th className="py-3 px-3 min-w-[240px]">Descrição / Especificação</th>
+                    <th className="py-3 px-2 w-20 text-center">Unid.</th>
+                    <th className="py-3 px-2.5 min-w-[88px] text-right">
                       <span className="inline-flex items-center justify-end gap-1">
                         Qtd. <InfoTooltip text="Quantidade total exigida pelo edital para este item." />
                       </span>
                     </th>
-                    <th className="py-3 px-2.5 min-w-[136px] text-right">
+                    <th className="py-3 px-2.5 min-w-[138px] text-right">
                       <span className="inline-flex items-center justify-end gap-1">
-                        Custo Direto <InfoTooltip text="Quanto custa para você comprar ou executar 1 unidade (sem impostos). O sistema inicia com uma estimativa de 65% do teto — substitua pelo custo real do seu fornecedor." />
+                        Custo Direto <InfoTooltip text="Quanto custa comprar ou executar 1 unidade (sem impostos e sem frete). O sistema inicia com uma estimativa de 65% do teto — substitua pelo custo real do seu fornecedor." />
                       </span>
                     </th>
-                    <th className="py-3 px-2.5 min-w-[136px] text-right">
+                    <th className="py-3 px-2.5 min-w-[138px] text-right">
                       <span className="inline-flex items-center justify-end gap-1">
                         Vlr. Unit. Ref <InfoTooltip text="Preço máximo por unidade aceito pelo órgão no edital. Ofertas acima deste teto costumam ser desclassificadas." />
                       </span>
                     </th>
-                    <th className="py-3 px-2.5 min-w-[140px] text-right">
+                    <th className="py-3 px-2.5 min-w-[148px] text-right">
                       <span className="inline-flex items-center justify-end gap-1">
-                        Vlr. Unit. Proposto <InfoTooltip text="Preço unitário que você vai enviar na proposta. O sistema sugere iniciar 5% abaixo do teto, respeitando seu custo e tributos." />
+                        Vlr. Unit. Proposto <InfoTooltip text="Preço unitário que você vai enviar na proposta (já incluindo custo, frete, impostos por dentro e seu lucro líquido)." />
                       </span>
                     </th>
-                    <th className="py-3 px-2.5 min-w-[130px] text-right">
+                    <th className="py-3 px-2.5 min-w-[138px] text-right">
                       <span className="inline-flex items-center justify-end gap-1">
                         Subtotal <InfoTooltip text="Multiplicação automática: Quantidade × Valor Unitário Proposto." />
                       </span>
                     </th>
-                    <th className="py-3 px-2.5 w-24 text-center">Fornecedor / Ação</th>
+                    <th className="py-3 px-2.5 w-28 text-center">Fornecedor / Ação</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {itensTabela.map((it, idx) => {
                     const subtotal = Number(it.quantidade || 0) * Number(it.valorUnitarioProposto || 0);
                     const custoUnit = Number(it.custoDiretoUnitario || 0);
-                    const custoBaseUnit = Number((custoUnit * (1 + tributosPercentual / 100)).toFixed(2));
+                    const calcItem = calcularPrecificacaoPorDentro({
+                      custoDireto: custoUnit,
+                      fretePercentual,
+                      tributosPercentual,
+                      valorReferenciaEdital: Number(it.valorUnitarioEstimado || 0),
+                      precoOfertado: Number(it.valorUnitarioProposto || 0),
+                    });
                     const itemAbaixoDoCusto =
-                      custoUnit > 0 && Number(it.valorUnitarioProposto || 0) < custoBaseUnit;
+                      custoUnit > 0 && calcItem.statusExequibilidade === 'Risco de Inexequibilidade (Sinal Vermelho)';
                     return (
                       <tr
-                        key={idx}
+                        key={`${it.id || it.numeroItem}-${idx}`}
                         className={itemAbaixoDoCusto ? 'bg-rose-50/60 hover:bg-rose-50' : 'hover:bg-slate-50/70'}
                       >
-                        <td className="py-3 px-3 font-mono font-bold text-[#0B192C]">
+                        <td className="py-3 px-2.5 font-mono font-extrabold text-[#0B192C] align-top pt-4">
                           #{it.numeroItem}
                         </td>
-                        <td className="py-3 px-3">
+                        <td className="py-3 px-3 align-top">
                           <input
                             type="text"
                             value={it.descricao}
@@ -1365,26 +1411,32 @@ export const CriarPropostaPage: React.FC = () => {
                             placeholder="Descrição do item ou serviço..."
                             className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-[#0B192C] focus:outline-none focus:border-[#0B192C]"
                           />
+                          {it.descricao && (
+                            <p className="text-[10px] text-slate-400 mt-1 line-clamp-1" title={it.descricao}>
+                              {it.descricao}
+                            </p>
+                          )}
                         </td>
-                        <td className="py-3 px-3">
+                        <td className="py-3 px-2 align-top">
                           <input
                             type="text"
                             value={it.unidadeMedida}
                             onChange={(e) => handleAtualizarItem(idx, 'unidadeMedida', e.target.value)}
-                            className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-center text-[#0B192C]"
+                            className="w-full min-w-[60px] px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-center text-[#0B192C]"
                           />
                         </td>
-                        <td className="py-3 px-3">
+                        <td className="py-3 px-2.5 align-top">
                           <input
                             type="number"
                             min={0.01}
                             step="any"
+                            aria-label={`Quantidade do item ${it.numeroItem}`}
                             value={it.quantidade}
                             onChange={(e) => handleAtualizarItem(idx, 'quantidade', Number(e.target.value))}
-                            className="w-full min-w-[76px] px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-right text-[#0B192C] tabular-nums"
+                            className="w-full min-w-[72px] px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-right text-[#0B192C] tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           />
                         </td>
-                        <td className="py-3 px-3">
+                        <td className="py-3 px-2.5 align-top">
                           <input
                             type="number"
                             min={0}
@@ -1394,47 +1446,62 @@ export const CriarPropostaPage: React.FC = () => {
                             onChange={(e) =>
                               handleAtualizarItem(idx, 'custoDiretoUnitario', Number(e.target.value))
                             }
-                            className="w-full min-w-[116px] px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-right text-[#0B192C] focus:outline-none focus:border-[#0B192C] tabular-nums"
+                            className="w-full min-w-[118px] px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-right text-[#0B192C] focus:outline-none focus:border-[#0B192C] tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           />
+                          <span className="block text-[10px] text-right text-slate-400 mt-0.5 tabular-nums">
+                            {formatMoeda(custoUnit)}
+                          </span>
                         </td>
-                        <td className="py-3 px-3">
+                        <td className="py-3 px-2.5 align-top">
                           <input
                             type="number"
                             min={0}
                             step="0.01"
+                            aria-label={`Valor de referência do item ${it.numeroItem}`}
                             value={it.valorUnitarioEstimado}
                             onChange={(e) =>
                               handleAtualizarItem(idx, 'valorUnitarioEstimado', Number(e.target.value))
                             }
-                            className="w-full min-w-[116px] px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-right text-slate-600 tabular-nums"
+                            className="w-full min-w-[118px] px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-right text-slate-700 tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           />
+                          <span className="block text-[10px] text-right text-slate-500 mt-0.5 tabular-nums font-medium">
+                            Teto: {formatMoeda(it.valorUnitarioEstimado)}
+                          </span>
                         </td>
-                        <td className="py-3 px-3">
+                        <td className="py-3 px-2.5 align-top">
                           <input
                             type="number"
                             min={0}
                             step="0.01"
+                            aria-label={`Valor proposto do item ${it.numeroItem}`}
                             value={it.valorUnitarioProposto}
                             onChange={(e) => {
                               setMargemAplicada(null);
                               handleAtualizarItem(idx, 'valorUnitarioProposto', Number(e.target.value));
                             }}
-                            className={`w-full px-2.5 py-1.5 bg-white border rounded-lg text-xs font-bold text-right focus:outline-none ${
+                            className={`w-full min-w-[126px] px-2 py-1.5 bg-white border rounded-lg text-xs font-bold text-right focus:outline-none tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
                               itemAbaixoDoCusto
                                 ? 'border-rose-400 text-rose-700 focus:border-rose-600'
                                 : 'border-emerald-300 text-emerald-700 focus:border-emerald-600'
                             }`}
                           />
+                          <span
+                            className={`block text-[10px] text-right mt-0.5 tabular-nums font-semibold ${
+                              calcItem.lucroLiquidoReais >= 0 ? 'text-emerald-700' : 'text-rose-600'
+                            }`}
+                          >
+                            {formatMoeda(it.valorUnitarioProposto)} · {calcItem.margemLiquidaPercentual >= 0 ? `+${calcItem.margemLiquidaPercentual.toFixed(1)}%` : `${calcItem.margemLiquidaPercentual.toFixed(1)}%`} líq.
+                          </span>
                         </td>
-                        <td className="py-3 px-3 text-right font-bold text-[#0B192C]">
+                        <td className="py-3 px-2.5 text-right font-bold text-[#0B192C] align-top pt-4 tabular-nums whitespace-nowrap">
                           {formatMoeda(subtotal)}
                         </td>
-                        <td className="py-3 px-2.5 text-center">
+                        <td className="py-3 px-2.5 text-center align-top pt-3">
                           <div className="inline-flex items-center justify-center gap-1">
                             <button
                               type="button"
                               onClick={() => setItemFornecedorAberto(it)}
-                              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-blue-50 text-[#0070C0] hover:bg-blue-100 text-[11px] font-bold transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 text-[#0070C0] hover:bg-blue-100 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
                               title="Onde comprar, cotar ou credenciar revenda para este item"
                             >
                               <Store className="w-3.5 h-3.5" />
@@ -1455,6 +1522,78 @@ export const CriarPropostaPage: React.FC = () => {
                   })}
                 </tbody>
               </table>
+            </div>
+
+            {/* RAIO-X DIDÁTICO DO PREÇO (DE ONDE SAIU CADA REAL) */}
+            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <HelpCircle className="w-4 h-4 text-[#0070C0]" />
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0B192C]">
+                    Entenda a sua conta — Raio-X de cada real da proposta
+                  </h3>
+                  <InfoTooltip text="Mostra de forma transparente quanto vai para pagar o fornecedor, frete, impostos (pelo regime da sua empresa) e quanto sobra de lucro líquido limpo no seu caixa." />
+                </div>
+                <span className="text-[11px] text-slate-500">
+                  Fórmula oficial B2G: Preço = (Custo + Frete) ÷ (1 − Impostos − Margem)
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                  <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
+                    <span>1. Custo Fornecedor</span>
+                    <InfoTooltip text="Soma da coluna Custo Direto × Quantidade. Substitua pelo valor real cotado com seu fornecedor." />
+                  </span>
+                  <p className="text-sm font-extrabold text-[#0B192C] mt-1 tabular-nums">
+                    {formatMoeda(precificacaoGlobal.valorCustoFornecedor)}
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                  <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
+                    <span>2. Frete ({fretePercentual}%)</span>
+                    <InfoTooltip text="Custo estimado de entrega/logística CIF até o órgão público." />
+                  </span>
+                  <p className="text-sm font-extrabold text-[#0B192C] mt-1 tabular-nums">
+                    {formatMoeda(precificacaoGlobal.valorFrete)}
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                  <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
+                    <span>3. Impostos ({tributosPercentual}%)</span>
+                    <InfoTooltip text={`Tributos calculados "por dentro" sobre o valor total da nota fiscal (${perfilTributario.regimeLabel}).`} />
+                  </span>
+                  <p className="text-sm font-extrabold text-amber-700 mt-1 tabular-nums">
+                    {formatMoeda(precificacaoGlobal.valorImpostos)}
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3">
+                  <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-emerald-800">
+                    <span>4. Lucro Líquido Real</span>
+                    <InfoTooltip text="Dinheiro limpo que sobra para sua empresa depois de pagar fornecedor, frete e impostos." />
+                  </span>
+                  <p
+                    className={`text-sm font-extrabold mt-1 tabular-nums ${
+                      precificacaoGlobal.lucroLiquidoReais >= 0 ? 'text-emerald-700' : 'text-rose-600'
+                    }`}
+                  >
+                    {formatMoeda(precificacaoGlobal.lucroLiquidoReais)}
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-[#0B192C] text-white p-3">
+                  <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-300">
+                    <span>5. Total da Proposta</span>
+                    <InfoTooltip text="Valor total final que será enviado ao órgão público (soma de todos os itens)." />
+                  </span>
+                  <p className="text-sm font-extrabold text-[#F97316] mt-1 tabular-nums">
+                    {formatMoeda(valorTotalProposto)}
+                  </p>
+                </div>
+              </div>
             </div>
 
             {/* RESUMO FINANCEIRO DA PROPOSTA */}
@@ -1544,59 +1683,114 @@ export const CriarPropostaPage: React.FC = () => {
         </form>
       </div>
 
-      {itemFornecedorAberto && (
-        <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4"
-          onClick={() => setItemFornecedorAberto(null)}
-        >
+      {itemFornecedorAberto && (() => {
+        const guia = montarGuiaFornecedoresParaItem({
+          descricao: itemFornecedorAberto.descricao,
+          quantidade: itemFornecedorAberto.quantidade,
+          unidadeMedida: itemFornecedorAberto.unidadeMedida,
+          numeroCertame,
+          orgaoLicitante,
+          empresaNome: selectedCompany?.razaoSocial,
+          empresaCnpj: selectedCompany?.cnpj,
+        });
+        return (
           <div
-            className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4"
+            onClick={() => setItemFornecedorAberto(null)}
           >
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
-              <div>
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0070C0]">
-                  Central Inteligente de Fornecedores e Revenda
-                </span>
-                <h3 className="text-sm font-black text-[#0B192C] mt-0.5">
-                  Item #{itemFornecedorAberto.numeroItem} — {itemFornecedorAberto.descricao}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setItemFornecedorAberto(null)}
-                className="rounded-lg px-2.5 py-1 text-xs font-bold text-slate-500 hover:bg-slate-100 cursor-pointer"
-              >
-                Fechar
-              </button>
-            </div>
-
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Use os canais oficiais abaixo para solicitar cotação B2G, credenciar seu CNPJ como revenda autorizada ou conferir quem já forneceu este item ao governo — e depois preencha o valor obtido no campo <strong>Custo Direto</strong>.
-            </p>
-
-            <div className="space-y-2.5 max-h-[55vh] overflow-y-auto pr-1">
-              {sugerirCanaisFornecedorPorItem(itemFornecedorAberto.descricao).map((canal, cIdx) => (
-                <a
-                  key={cIdx}
-                  href={canal.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 hover:border-[#0070C0] hover:bg-blue-50/40 transition"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold text-[#0B192C]">{canal.nome}</span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-[#0070C0]">
-                      {canal.tipo} <ExternalLink className="w-3 h-3" />
+            <div
+              className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0070C0]">
+                      Facilitador de Fornecedores, Revenda & Licenças
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-orange-50 border border-orange-200 text-[10px] font-bold text-[#F97316]">
+                      {guia.categoriaDetectada}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-600 mt-1">{canal.instrucao}</p>
-                </a>
-              ))}
+                  <h3 className="text-sm font-black text-[#0B192C] mt-1">
+                    Item #{itemFornecedorAberto.numeroItem} — {itemFornecedorAberto.descricao}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setItemFornecedorAberto(null)}
+                  className="rounded-lg px-2.5 py-1 text-xs font-bold text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0"
+                >
+                  Fechar
+                </button>
+              </div>
+
+              {/* Passo a passo rápido sem burocracia */}
+              <div className="rounded-xl bg-blue-50/60 border border-blue-200 p-3.5 space-y-1.5">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B192C]">
+                  Como conseguir preço de revenda sem burocracia:
+                </p>
+                {guia.passosRapidos.map((passo, pIdx) => (
+                  <p key={pIdx} className="text-xs text-slate-700 leading-relaxed">
+                    {passo}
+                  </p>
+                ))}
+              </div>
+
+              {/* Links oficiais de fornecedores, fabricantes e distribuidores */}
+              <div className="space-y-2.5">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                  Links oficiais recomendados para este item ({guia.canais.length})
+                </p>
+                {guia.canais.map((canal, cIdx) => (
+                  <a
+                    key={cIdx}
+                    href={canal.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`block rounded-xl border p-3.5 transition ${
+                      canal.destaque
+                        ? 'border-blue-300 bg-blue-50/40 hover:border-[#0070C0] hover:bg-blue-50'
+                        : 'border-slate-200 bg-slate-50/70 hover:border-[#0070C0] hover:bg-blue-50/40'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-[#0B192C]">{canal.nome}</span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-[10px] font-bold text-[#0070C0] shrink-0">
+                        {canal.tipo} <ExternalLink className="w-3 h-3" />
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 mt-1">{canal.instrucao}</p>
+                  </a>
+                ))}
+              </div>
+
+              {/* Mensagem pronta de cotação para WhatsApp / E-mail */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B192C]">
+                    Mensagem pronta para pedir cotação (WhatsApp / E-mail)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(guia.mensagemCotacaoPronta);
+                      toast.success('Mensagem de cotação copiada! Cole no WhatsApp ou e-mail do fornecedor.');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B192C] hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer transition"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    Copiar Mensagem
+                  </button>
+                </div>
+                <pre className="whitespace-pre-wrap font-sans text-[11px] text-slate-700 bg-white border border-slate-200 rounded-lg p-3 leading-relaxed">
+                  {guia.mensagemCotacaoPronta}
+                </pre>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 };

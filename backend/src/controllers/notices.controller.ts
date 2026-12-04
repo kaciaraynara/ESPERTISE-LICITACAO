@@ -618,15 +618,23 @@ export class NoticesController {
         });
       }
 
-      // 1. Verifica se o texto dos anexos já existe no banco antes de disparar download rápido
+      // 1. Verifica se o texto REAL dos anexos (não apenas fallback estruturado) já existe no banco
       const chunkSourceIds = [notice.id, notice.externalId, notice.numeroControlePncp].filter(Boolean) as string[];
-      let chunksDisponiveis = typeof prisma.documentChunk?.count === 'function'
-        ? await prisma.documentChunk.count({
+      const contarChunksReais = async (): Promise<number> => {
+        if (typeof prisma.documentChunk?.findMany !== 'function') return 0;
+        const rows = await prisma.documentChunk
+          .findMany({
             where: { sourceType: 'procurement_notice', sourceId: { in: chunkSourceIds } },
-          }).catch(() => 0)
-        : 0;
+            select: { metadata: true },
+            take: 50,
+          })
+          .catch(() => []);
+        return rows.filter((r: any) => !r?.metadata?.structuredFallback).length;
+      };
 
-      if (chunksDisponiveis === 0) {
+      let chunksReaisDisponiveis = await contarChunksReais();
+
+      if (chunksReaisDisponiveis === 0 || force) {
         // Etapa Rápida (síncrona, até ~14s): baixa e extrai Edital + TR + anexos digitais já na 1ª abertura
         await preencherTextoEditalAutomaticamente(notice.id, {
           fastOnly: true,
@@ -634,17 +642,14 @@ export class NoticesController {
           maxWaitMs: 14000,
         });
 
-        chunksDisponiveis = typeof prisma.documentChunk?.count === 'function'
-          ? await prisma.documentChunk.count({
-              where: { sourceType: 'procurement_notice', sourceId: { in: chunkSourceIds } },
-            }).catch(() => 0)
-          : 0;
+        chunksReaisDisponiveis = await contarChunksReais();
       }
 
       const currentRss = process.memoryUsage().rss;
-      const vaiRodarSegundoPlano = !inFlightDeepReads.has(notice.id) && currentRss <= MAX_RSS_BYTES_FOR_BACKGROUND_OCR;
+      const permitirOcrVisual = currentRss <= MAX_RSS_BYTES_FOR_BACKGROUND_OCR;
+      const vaiRodarSegundoPlano = !inFlightDeepReads.has(notice.id);
 
-      const temTextoPronto = chunksDisponiveis > 0;
+      const temTextoPronto = chunksReaisDisponiveis > 0;
       const fichaRapida = await EditalDeepAnalyzerService.processarEditalPorId(notice.id, true, {
         skipAi: true,
         emAndamento: !temTextoPronto && vaiRodarSegundoPlano,
@@ -665,30 +670,30 @@ export class NoticesController {
         fichaRapida?.possuiArquivosReaisLidos ? 'PDF_ANEXO_REAL' : 'APENAS_METADADOS_PNCP',
       ).catch(() => null);
 
-      // Registra horario de inicio para evitar PROCESSING preso (ou marca DONE se memoria alta mas ja ha texto lido)
+      // Registra horario de inicio para evitar PROCESSING preso (nunca marca DONE sem texto real)
       await prisma.procurementNotice.update({
         where: { id: notice.id },
         data: {
           metadata: {
             ...metaAtualizada,
             deepReadStartedAt: new Date().toISOString(),
-            deepReadStatus: vaiRodarSegundoPlano ? 'PROCESSING' : (temTextoPronto ? 'DONE' : 'ERROR'),
+            deepReadStatus: vaiRodarSegundoPlano ? 'PROCESSING' : (temTextoPronto ? 'DONE' : 'PENDING'),
           } as any,
         },
       }).catch(() => null);
 
-      // 2. Etapa Profunda (assíncrona em segundo plano): leitura integral de 100% dos anexos + leitura visual + auditoria definitiva
-      if (inFlightDeepReads.has(notice.id)) {
-        // Já existe uma leitura profunda em execução para este edital neste processo
-      } else if (currentRss > MAX_RSS_BYTES_FOR_BACKGROUND_OCR) {
-        console.warn(`[NoticesController] RSS elevado (${Math.round(currentRss / 1024 / 1024)}MB); mantendo ficha deterministica completa para ${notice.id}.`);
-      } else {
+      // 2. Etapa Profunda (assíncrona em segundo plano): leitura integral de 100% dos anexos + auditoria definitiva
+      // Mesmo com RSS elevado, executa extração digital leve (skipVisualOcr: true) sem derrubar a instância
+      if (!inFlightDeepReads.has(notice.id)) {
+        if (!permitirOcrVisual) {
+          console.warn(`[NoticesController] RSS elevado (${Math.round(currentRss / 1024 / 1024)}MB); executando leitura integral em modo texto leve (sem OCR visual) para ${notice.id}.`);
+        }
         inFlightDeepReads.add(notice.id);
         void (async () => {
           try {
             await preencherTextoEditalAutomaticamente(notice.id, {
               fastOnly: false,
-              skipVisualOcr: false,
+              skipVisualOcr: !permitirOcrVisual,
             });
             await EditalDeepAnalyzerService.processarEditalPorId(notice.id, true, {
               skipAi: false,

@@ -1,8 +1,8 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 
 export interface InfoTooltipProps {
   text: string;
-  position?: 'top' | 'bottom' | 'right';
+  position?: 'top' | 'bottom' | 'right' | 'left';
   className?: string;
 }
 
@@ -13,15 +13,33 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const tooltipId = useId();
+  const containerRef = useRef<HTMLSpanElement | null>(null);
 
-  const positionClasses: Record<'top' | 'bottom' | 'right', string> = {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleOutside = (ev: MouseEvent | TouchEvent) => {
+      if (containerRef.current && !containerRef.current.contains(ev.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside, { passive: true });
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+    };
+  }, [isOpen]);
+
+  const positionClasses: Record<'top' | 'bottom' | 'right' | 'left', string> = {
     top: 'bottom-full left-1/2 -translate-x-1/2 mb-2',
     bottom: 'top-full left-1/2 -translate-x-1/2 mt-2',
     right: 'left-full top-1/2 -translate-y-1/2 ml-2',
+    left: 'right-full top-1/2 -translate-y-1/2 mr-2',
   };
 
   return (
     <span
+      ref={containerRef}
       className={`relative inline-flex items-center align-middle ${className}`}
       onMouseEnter={() => setIsOpen(true)}
       onMouseLeave={() => setIsOpen(false)}
@@ -40,6 +58,7 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({
           }
         }}
         onClick={(e) => {
+          e.preventDefault();
           e.stopPropagation();
           setIsOpen((prev) => !prev);
         }}
@@ -68,10 +87,10 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({
           id={tooltipId}
           role="tooltip"
           style={{
-            backgroundColor: '#FFFFFF',
-            borderColor: '#E2E8F0',
+            backgroundColor: '#0B192C',
+            borderColor: '#1E293B',
           }}
-          className={`pointer-events-none absolute z-50 w-64 max-w-xs rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-2 text-left text-[11px] font-medium normal-case tracking-normal leading-relaxed text-[#334155] shadow-lg ${positionClasses[position]}`}
+          className={`pointer-events-none absolute z-[90] w-64 max-w-[80vw] rounded-xl border px-3 py-2.5 text-left text-[11px] font-medium normal-case tracking-normal leading-relaxed text-white shadow-xl ${positionClasses[position]}`}
         >
           {text}
         </span>

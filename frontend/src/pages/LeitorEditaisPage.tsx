@@ -171,11 +171,14 @@ const LeitorEditaisPage: React.FC = () => {
   const [sourceMode, setSourceMode] = useState<'PDF_ANEXO_REAL' | 'PDF_ESCANEADO_SEM_TEXTO' | 'APENAS_METADADOS_PNCP' | null>(null);
   const [arquivosOficiais, setArquivosOficiais] = useState<ArquivoOficial[]>([]);
   const [arquivosInventario, setArquivosInventario] = useState<Array<{ nome: string; tipo: string; status: string; observacao?: string }>>([]);
-  const getUrlConferencia = (a: any, idx: number) =>
-    a?.urlDownloadInterno ||
-    (a?.sequencial && selectedEditalId
-      ? `/notices/${encodeURIComponent(selectedEditalId)}/download-arquivo/${a.sequencial}`
-      : a?.urlDownload || a?.url || (selectedEditalId ? `/notices/${encodeURIComponent(selectedEditalId)}/download-arquivo/${idx + 1}` : ''));
+  const getUrlConferencia = (a: any, idx: number) => {
+    const seq = a?.sequencialDocumento ?? a?.sequencial ?? a?.sequencialArquivo;
+    if (a?.urlDownloadInterno) return a.urlDownloadInterno;
+    if (seq && selectedEditalId) {
+      return `/notices/${encodeURIComponent(selectedEditalId)}/download-arquivo/${seq}`;
+    }
+    return a?.urlDownload || a?.url || (selectedEditalId ? `/notices/${encodeURIComponent(selectedEditalId)}/download-arquivo/${idx + 1}` : '');
+  };
 
   const arquivosParaConferencia = (Array.isArray(arquivosOficiais) && arquivosOficiais.length > 0
     ? arquivosOficiais
@@ -2130,17 +2133,32 @@ const LeitorEditaisPage: React.FC = () => {
                         title="Conferência do Edital Oficial"
                         className="w-full h-[72vh] rounded-lg border border-slate-200 bg-white"
                       />
-                    ) : anexoBlobUrl ? (
-                      <div className="space-y-3">
-                        <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 flex items-center justify-between gap-2 text-xs text-slate-800">
-                          <span>Arquivo compactado (.zip) — os textos internos já foram lidos no resumo. Baixe o pacote completo se desejar abrir os originais no computador.</span>
-                          <a href={anexoBlobUrl} download={(arquivosOficiais || []).find((a: any) => (a.urlDownloadInterno && a.urlDownloadInterno === anexoLadoUrl) || (a.sequencial && anexoLadoUrl.endsWith('/' + String(a.sequencial))))?.titulo || 'anexos.zip'} className="shrink-0 px-3 py-1.5 rounded-lg bg-[#081C3A] text-white font-bold">Baixar .zip</a>
+                    ) : anexoBlobUrl ? (() => {
+                      const arqAtual = arquivosParaConferencia.find(
+                        (a: any, i: number) => getUrlConferencia(a, i) === anexoLadoUrl
+                      );
+                      const nomeDownload = String((arqAtual as any)?.titulo || (arqAtual as any)?.nome || 'documento_oficial');
+                      const extLabel = (nomeDownload.match(/\.([a-z0-9]{2,5})$/i)?.[1] || 'arquivo').toUpperCase();
+                      return (
+                        <div className="space-y-3">
+                          <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 flex items-center justify-between gap-2 text-xs text-slate-800">
+                            <span>
+                              Documento <strong>{nomeDownload}</strong> ({extLabel}) — o conteúdo textual já foi lido automaticamente pela Expertise. Baixe o arquivo original se desejar abrir no Word/Excel.
+                            </span>
+                            <a
+                              href={anexoBlobUrl}
+                              download={nomeDownload}
+                              className="shrink-0 px-3 py-1.5 rounded-lg bg-[#081C3A] text-white font-bold"
+                            >
+                              Baixar {extLabel}
+                            </a>
+                          </div>
+                          <div className="h-[62vh] overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 font-sans text-[13px] font-medium text-[#0F172A] whitespace-pre-wrap leading-relaxed">
+                            {editalTexto ? limparTextoExibicaoOriginal(textoLimpo(editalTexto)) : 'Texto integral extraído disponível nas abas de análise.'}
+                          </div>
                         </div>
-                        <div className="h-[62vh] overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 font-sans text-[13px] font-medium text-[#0F172A] whitespace-pre-wrap leading-relaxed">
-                          {editalTexto ? limparTextoExibicaoOriginal(textoLimpo(editalTexto)) : 'Texto integral extraído disponível nas abas de análise.'}
-                        </div>
-                      </div>
-                    ) : (
+                      );
+                    })() : (
                       <div className="h-[75vh] overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 font-sans text-[13px] font-medium text-[#0F172A] whitespace-pre-wrap leading-relaxed">
                         {editalTexto ? limparTextoExibicaoOriginal(textoLimpo(editalTexto)) : 'Selecione um anexo acima para conferir o documento oficial.'}
                       </div>
