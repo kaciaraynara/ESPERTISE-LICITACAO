@@ -550,7 +550,12 @@ export class NoticesController {
       const companyIdParam = String(req.query.companyId || req.body?.companyId || '').trim() || req.user?.companyId || null;
       const userIdParam = req.user?.id || null;
       const meta = (notice.metadata as Record<string, any>) || {};
-      if (!force && meta.extractedSpecsJson?.explicacaoProfessor && Number(meta.fichaVersion || 0) >= 8 && Number(meta.parserVersion || 0) >= 6 && (meta.deepReadStatus === 'DONE' || meta.deepReadStatus === 'COMPLETO')) {
+      const cacheTemPlaceholder = meta.extractedSpecsJson
+        ? /Em an[aá]lise nos documentos oficiais|Analisando os documentos oficiais/i.test(
+            JSON.stringify(meta.extractedSpecsJson),
+          )
+        : false;
+      if (!force && !cacheTemPlaceholder && meta.extractedSpecsJson?.explicacaoProfessor && Number(meta.fichaVersion || 0) >= 9 && Number(meta.parserVersion || 0) >= 6 && (meta.deepReadStatus === 'DONE' || meta.deepReadStatus === 'COMPLETO')) {
         const cruzamentoEmpresa = await Promise.race([
           cruzarEditalComEmpresa(
             notice,

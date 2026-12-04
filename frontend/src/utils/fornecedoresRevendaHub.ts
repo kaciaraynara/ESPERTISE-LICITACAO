@@ -251,8 +251,13 @@ export function montarGuiaFornecedoresParaItem(params: {
       ];
 
   const qtdTexto = `${params.quantidade || 1} ${params.unidadeMedida || 'UN'}`;
+  const cnpjDigits = String(params.empresaCnpj || '').replace(/\D/g, '');
+  const cnpjFormatado =
+    cnpjDigits.length === 14
+      ? cnpjDigits.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')
+      : params.empresaCnpj || '';
   const mensagemCotacaoPronta = [
-    `Olá! Sou da empresa ${params.empresaNome || '[Nome da sua empresa]'}${params.empresaCnpj ? ` (CNPJ ${params.empresaCnpj})` : ''}.`,
+    `Olá! Sou da empresa ${params.empresaNome || '[Nome da sua empresa]'}${cnpjFormatado ? ` (CNPJ ${cnpjFormatado})` : ''}.`,
     `Estamos participando de uma licitação pública${params.orgaoLicitante ? ` (${params.orgaoLicitante}${params.numeroCertame ? ` — Edital ${params.numeroCertame}` : ''})` : ''} e gostaríamos de solicitar cotação para revenda/fornecimento:`,
     `• Item: ${descricao}`,
     `• Quantidade: ${qtdTexto}`,

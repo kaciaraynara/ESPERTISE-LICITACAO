@@ -195,9 +195,9 @@ export class LicitacoesController {
           tempoBuscaMs: resultado.tempoBuscaMs ?? null,
           perfilRadar: resultado.perfilRadar
             ? {
-                cnaes: resultado.perfilRadar.cnaes,
-                palavras_chave: resultado.perfilRadar.palavras_chave,
-              }
+              cnaes: resultado.perfilRadar.cnaes,
+              palavras_chave: resultado.perfilRadar.palavras_chave,
+            }
             : null,
           aviso: resultado.aviso,
         },
@@ -423,12 +423,14 @@ export class LicitacoesController {
         });
         const now = new Date();
         const validos = docs.filter((d) => d.status === 'valido' && (!d.validade || new Date(d.validade) >= now));
-        const pendentes = docs.filter((d) => d.status !== 'valido' || (d.validade && new Date(d.validade) < now));
+        const vencidosOuInvalidos = docs.filter((d) => d.status !== 'valido' || (d.validade && new Date(d.validade) < now));
+        const totalObrigatorios = 13;
+        const faltantes = Math.max(0, totalObrigatorios - validos.length);
         docsStats = {
           carregado: true,
           documentosCofre: docs.length,
           certidoesValidas: validos.length,
-          certidoesPendentes: pendentes.length,
+          certidoesPendentes: Math.max(vencidosOuInvalidos.length, faltantes),
         };
       }
 
@@ -443,21 +445,21 @@ export class LicitacoesController {
 
       const matchedNotices = searchTerms.length > 0
         ? await prisma.procurementNotice.findMany({
-            where: {
-              ...baseWhere,
-              AND: [
-                {
-                  OR: searchTerms.flatMap((t) => [
-                    { object: { contains: t, mode: 'insensitive' as const } },
-                    { items: { some: { description: { contains: t, mode: 'insensitive' as const } } } },
-                  ]),
-                },
-              ],
-            },
-            include: { items: { select: { description: true }, take: 25 } },
-            orderBy: { publishedAt: 'desc' },
-            take: limit,
-          })
+          where: {
+            ...baseWhere,
+            AND: [
+              {
+                OR: searchTerms.flatMap((t) => [
+                  { object: { contains: t, mode: 'insensitive' as const } },
+                  { items: { some: { description: { contains: t, mode: 'insensitive' as const } } } },
+                ]),
+              },
+            ],
+          },
+          include: { items: { select: { description: true }, take: 25 } },
+          orderBy: { publishedAt: 'desc' },
+          take: limit,
+        })
         : [];
 
       const avaliacoes = matchedNotices
@@ -526,12 +528,12 @@ export class LicitacoesController {
         docsStatus: docsStats,
         empresa: company
           ? {
-              id: company.id,
-              razaoSocial: company.razaoSocial,
-              cnaePrincipal: company.cnaePrincipal,
-              uf: company.uf,
-              porte: company.porte,
-            }
+            id: company.id,
+            razaoSocial: company.razaoSocial,
+            cnaePrincipal: company.cnaePrincipal,
+            uf: company.uf,
+            porte: company.porte,
+          }
           : null,
       });
     } catch (error) {
@@ -615,7 +617,7 @@ export class LicitacoesController {
         try {
           const authCompany = await resolveAuthorizedCompany(req.user.id, tenantId);
           if (authCompany?.id) companyId = authCompany.id;
-        } catch {}
+        } catch { }
       }
 
       try {
@@ -666,7 +668,7 @@ export class LicitacoesController {
     try {
       const id = String(req.body.id ?? '');
       const userId = req.user?.id;
-      
+
       if (!id) return res.status(400).json({ success: false, message: 'ID (numeroControlePNCP) obrigatório' });
       if (!userId) return res.status(401).json({ success: false, message: 'Usuário não autenticado' });
 
@@ -676,7 +678,7 @@ export class LicitacoesController {
 
       // Search full details on PNCP
       const licitacao = await buscarLicitacaoPorNumeroControle(id);
-      
+
       // Upsert ProcurementNotice to local DB
       const notice = await prisma.procurementNotice.upsert({
         where: { dedupeKey: `pncp-${licitacao.numeroControlePNCP}` },
@@ -720,7 +722,7 @@ export class LicitacoesController {
       return res.json({ success: true, message: 'Edital monitorado com sucesso', data: monitor });
     } catch (error: any) {
       if (error?.code === 'P2002') {
-         return res.json({ success: true, message: 'Edital já está sendo monitorado' });
+        return res.json({ success: true, message: 'Edital já está sendo monitorado' });
       }
       return sendPncpError(res, error);
     }
@@ -895,12 +897,12 @@ export class LicitacoesController {
 
           const rawItens = Array.isArray(n.items) && n.items.length > 0
             ? n.items.map((it: any, idx: number) => ({
-                numeroItem: it.itemNumber ?? idx + 1,
-                descricao: it.description || '',
-                quantidade: it.quantity ? Number(it.quantity) : 1,
-                unidadeMedida: it.unit || 'UN',
-                valorUnitarioEstimado: it.estimatedUnitValue ? Number(it.estimatedUnitValue) : 0,
-              }))
+              numeroItem: it.itemNumber ?? idx + 1,
+              descricao: it.description || '',
+              quantidade: it.quantity ? Number(it.quantity) : 1,
+              unidadeMedida: it.unit || 'UN',
+              valorUnitarioEstimado: it.estimatedUnitValue ? Number(it.estimatedUnitValue) : 0,
+            }))
             : Array.isArray((n.rawPayload as any)?.itens)
               ? (n.rawPayload as any).itens
               : [];

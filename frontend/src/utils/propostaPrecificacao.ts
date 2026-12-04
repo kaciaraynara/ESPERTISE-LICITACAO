@@ -19,6 +19,17 @@ export interface PerfilTributarioCalculado {
   explicacaoDidatica: string;
 }
 
+function formatarNomeAnexo(anexoRaw?: string | null): string {
+  const s = String(anexoRaw || '').trim().toUpperCase();
+  if (!s) return 'Alíquota Efetiva';
+  if (s.includes('ANEXO_I_') || s === 'ANEXO_I' || s === 'ANEXO I') return 'Anexo I — Comércio';
+  if (s.includes('ANEXO_II') || s === 'ANEXO II') return 'Anexo II — Indústria';
+  if (s.includes('ANEXO_III') || s === 'ANEXO III') return 'Anexo III — Serviços';
+  if (s.includes('ANEXO_IV') || s === 'ANEXO IV') return 'Anexo IV — Serviços/Obras';
+  if (s.includes('ANEXO_V') || s === 'ANEXO V') return 'Anexo V — Serviços Técnicos';
+  return s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 export function resolverPerfilTributarioEmpresa(
   company: Company | null | undefined,
   objetoEdital = '',
@@ -35,7 +46,7 @@ export function resolverPerfilTributarioEmpresa(
   if (aliqEfetiva > 0 && aliqEfetiva <= 45) {
     return {
       aliquotaPercentual: Number(aliqEfetiva.toFixed(2)),
-      regimeLabel: `Simples Nacional (${anexo || 'Alíquota Efetiva'})`,
+      regimeLabel: `Simples Nacional (${formatarNomeAnexo(company?.anexoSimples)})`,
       explicacaoDidatica: `Usamos automaticamente a alíquota efetiva cadastrada da sua empresa (${aliqEfetiva.toFixed(2)}% sobre a nota fiscal).`,
     };
   }

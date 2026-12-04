@@ -1417,7 +1417,12 @@ ${blocoTexto}`;
     if (!notice) return null;
 
     const existingMeta = (typeof notice.metadata === 'object' && notice.metadata ? notice.metadata : {}) as Record<string, any>;
-    if (!force && existingMeta.deepReadStatus === 'DONE' && Number(existingMeta.fichaVersion || 0) >= 8 && existingMeta.extractedSpecsJson?.explicacaoProfessor && existingMeta.extractedSpecsJson?.analisePrincipiologica && existingMeta.extractedSpecsJson?.tipoEmpresaParticipacao && existingMeta.extractedSpecsJson?.montagemPlanilha && existingMeta.extractedSpecsJson?.secoes?.financeiroEContrato?.garantiaProposta !== undefined) {
+    const cacheEnvenenado = existingMeta.extractedSpecsJson
+      ? /Em an[aá]lise nos documentos oficiais|Analisando os documentos oficiais/i.test(
+          JSON.stringify(existingMeta.extractedSpecsJson),
+        )
+      : false;
+    if (!force && !cacheEnvenenado && existingMeta.deepReadStatus === 'DONE' && Number(existingMeta.fichaVersion || 0) >= 9 && existingMeta.extractedSpecsJson?.explicacaoProfessor && existingMeta.extractedSpecsJson?.analisePrincipiologica && existingMeta.extractedSpecsJson?.tipoEmpresaParticipacao && existingMeta.extractedSpecsJson?.montagemPlanilha && existingMeta.extractedSpecsJson?.secoes?.financeiroEContrato?.garantiaProposta !== undefined) {
       return existingMeta.extractedSpecsJson as ExtractedSpecsFicha;
     }
 
@@ -1431,7 +1436,8 @@ ${blocoTexto}`;
     });
 
     const textosChunks = chunks.map((c) => c.content);
-    const emAndamento = Boolean(options.emAndamento);
+    const temChunkReal = chunks.some((c: any) => !c?.metadata?.structuredFallback && String(c.content || '').trim().length >= 50);
+    const emAndamento = Boolean(options.emAndamento) && !temChunkReal;
     let ficha = this.analisarTextoIntegral(notice, textosChunks, notice.items || [], { emAndamento });
 
     // Refina extração sobre o texto real dos arquivos (caso haja texto real extraído e não seja modo rápido)
@@ -1461,7 +1467,7 @@ ${blocoTexto}`;
             : ficha.possuiArquivosReaisLidos
               ? 'CONCLUIDO'
               : 'SEM_ARQUIVO_LEGIVEL',
-          fichaVersion: 8,
+          fichaVersion: 9,
           deepReadAt: new Date().toISOString(),
           extractedSpecsJson: ficha as any,
           isRemoteDispute: strictExec.isRemoteDispute,

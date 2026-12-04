@@ -594,11 +594,11 @@ const LeitorEditaisPage: React.FC = () => {
           : [];
 
   const secoes = fichaSpecs?.secoes;
-  const textoLimpo = (v?: string | null, fallback = 'Não especificado nos arquivos analisados.') => {
+  const textoLimpo = (v?: string | null, fallback = 'Não especificado expressamente nos trechos analisados — confira no documento oficial ao lado.') => {
     const rawStr = String(v || '').trim();
-    const ehPlaceholderAnalise = /^Em an[aá]lise nos documentos oficiais/i.test(rawStr);
-    if (!rawStr || (ehPlaceholderAnalise && statusAprofundamento !== 'EM_ANDAMENTO')) {
-      return !fichaSpecs || statusAprofundamento === 'EM_ANDAMENTO'
+    const ehPlaceholderAnalise = /^(?:Em an[aá]lise|Analisando) os documentos oficiais/i.test(rawStr);
+    if (!rawStr || ehPlaceholderAnalise) {
+      return (!fichaSpecs || statusAprofundamento === 'EM_ANDAMENTO')
         ? 'Analisando os documentos oficiais do certame...'
         : fallback;
     }

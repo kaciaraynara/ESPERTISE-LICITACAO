@@ -13,73 +13,194 @@ function legacySha256(pwd: string): string {
 }
 
 async function ensureSeedCourses() {
-  const countRows: any[] = await prisma.$queryRawUnsafe(`SELECT COUNT(*)::int AS total FROM academy_courses`);
-  if ((countRows?.[0]?.total ?? 0) > 0) return;
-
   const seed = [
+    {
+      title: 'Do Zero à Primeira Vitória na Lei 14.133/21 (Trilha Iniciante)',
+      category: 'Trilha Iniciante',
+      level: 'Iniciante',
+      partnerName: 'Equipe Especialista Expertise Licitatória',
+      featured: true,
+      description: 'Passo a passo completo para empresas iniciantes (MEI, ME e EPP): CNPJ/CNAE, SICAF gratuito, 13 certidões, Dispensa Eletrônica, leitura de edital sem medo e precificação segura.',
+      lessons: [
+        {
+          title: 'Começando do Zero: CNPJ, CNAE e Cadastro Gratuito no Gov.br / SICAF',
+          description: 'Alinhe seu CNAE ao objeto dos editais e ative seu credenciamento gratuito no SICAF (Compras.gov.br) sem burocracia.',
+          lessonType: 'GUIA',
+          duration: 15,
+          activity: 'Verifique seus CNAEs e regime tributário em Dados da Empresa.',
+        },
+        {
+          title: 'As 13 Certidões Obrigatórias e o Cofre de Habilitação (Arts. 62 a 70)',
+          description: 'Entenda quais certidões são exigidas e como usar os benefícios da LC 123/2006 para ME/EPP não serem inabilitadas.',
+          lessonType: 'GUIA',
+          duration: 18,
+          activity: 'Atualize suas certidões no módulo Habilitação & Documentos.',
+        },
+        {
+          title: 'Dispensa Eletrônica na Prática: o caminho mais rápido para a primeira venda',
+          description: 'Domine o Art. 75 da Lei 14.133/2021 para vencer compras diretas rápidas com menor concorrência.',
+          lessonType: 'GUIA',
+          duration: 20,
+          activity: 'Filtre 3 oportunidades remotas na aba Dispensa Eletrônica.',
+        },
+        {
+          title: 'Como Ler um Edital e Termo de Referência em 5 Minutos sem Medo',
+          description: 'Método prático em 5 blocos para identificar exigências, riscos e prazos usando o Leitor de Editais Lado a Lado.',
+          lessonType: 'GUIA',
+          duration: 22,
+          activity: 'Abra um edital salvo no Leitor de Editais e confira o Termo de Referência.',
+        },
+        {
+          title: 'Formação de Preço B2G, Impostos por Dentro e Proposta Vencedora',
+          description: 'Aprenda a calcular custo direto, frete CIF, impostos sobre faturamento (Simples/Presumido) e proteger sua margem líquida.',
+          lessonType: 'GUIA',
+          duration: 25,
+          activity: 'Simule uma proposta completa com Raio-X do Preço em Criar Proposta.',
+        },
+      ],
+    },
     {
       title: 'Lei 14.133/21 — Aplicação Prática no Pregão',
       category: 'Cursos Online',
       level: 'Essencial',
-      partnerName: 'Prof. Ricardo Mendonça',
-      featured: true,
+      partnerName: 'Equipe Especialista Expertise Licitatória',
+      featured: false,
       description: 'Domine as fases do pregão eletrônico, habilitação jurídica/técnica, lances e julgamento sem cair em desclassificações.',
       lessons: [
-        { title: 'Visão geral da Nova Lei de Licitações e modalidades', lessonType: 'VIDEO', duration: 18, activity: 'Mapeie 3 editais do seu CNAE no Radar e identifique o critério de julgamento.' },
-        { title: 'Leitura estratégica do Edital e Termo de Referência', lessonType: 'VIDEO', duration: 24, activity: 'Extraia os requisitos de habilitação e prazos de entrega de um edital aberto.' },
-        { title: 'Habilitação jurídica, fiscal e qualificação técnica', lessonType: 'PDF', duration: 20, activity: 'Confira se todas as certidões no Cofre estão válidas para o certame.' },
+        {
+          title: 'Visão geral da Nova Lei de Licitações e modalidades',
+          description: 'Entenda o funcionamento do Pregão Eletrônico, modos de disputa aberto/fechado e critérios de julgamento.',
+          lessonType: 'GUIA',
+          duration: 18,
+          activity: 'Mapeie 3 editais do seu CNAE no Radar e identifique o critério de julgamento.',
+        },
+        {
+          title: 'Leitura estratégica do Edital e Termo de Referência',
+          description: 'Identifique exigências técnicas, amostras, garantias e prazos críticos antes de ofertar preço.',
+          lessonType: 'GUIA',
+          duration: 24,
+          activity: 'Extraia os requisitos de habilitação e prazos de entrega de um edital aberto.',
+        },
+        {
+          title: 'Habilitação jurídica, fiscal e qualificação técnica',
+          description: 'Prepare atestados de capacidade técnica e certidões sem risco de inabilitação após vencer o lance.',
+          lessonType: 'PDF',
+          duration: 20,
+          activity: 'Confira se todas as certidões no Cofre estão válidas para o certame.',
+        },
       ],
     },
     {
       title: 'Gestão e Fiscalização de Contratos Públicos',
       category: 'Cursos de Extensão',
       level: 'Avançado',
-      partnerName: 'Profa. Camila Tavares',
+      partnerName: 'Equipe Especialista Expertise Licitatória',
       featured: false,
       description: 'Execução contratual, aditivos, medições, recebimento provisório/definitivo e prevenção de glosas e sanções.',
       lessons: [
-        { title: 'Assinatura, garantia contratual e ordem de fornecimento', lessonType: 'VIDEO', duration: 22, activity: 'Cadastre uma garantia contratual simulada em Gestão Pós-Vitória.' },
-        { title: 'Aditivos de prazo e acréscimos de até 25% (Art. 124)', lessonType: 'VIDEO', duration: 19, activity: 'Calcule o limite legal de aditivo sobre um contrato de R$ 100.000.' },
+        {
+          title: 'Assinatura, garantia contratual e ordem de fornecimento',
+          description: 'Saiba quando iniciar a entrega, como escolher o Seguro-Garantia e garantir recebimento sem atrasos.',
+          lessonType: 'GUIA',
+          duration: 22,
+          activity: 'Cadastre uma garantia contratual simulada em Gestão Pós-Vitória.',
+        },
+        {
+          title: 'Aditivos de prazo e acréscimos de até 25% (Art. 124)',
+          description: 'Domine os limites legais do Art. 125 (25% / 50% reformas) e evite a perda de vigência contratual.',
+          lessonType: 'GUIA',
+          duration: 19,
+          activity: 'Calcule o limite legal de aditivo sobre um contrato de R$ 100.000.',
+        },
       ],
     },
     {
       title: 'Reequilíbrio, Reajuste e Repactuação de Preços',
       category: 'Aulas ao Vivo',
       level: 'Estratégico',
-      partnerName: 'Prof. Henrique Bastos',
+      partnerName: 'Equipe Especialista Expertise Licitatória',
       featured: false,
       description: 'Como preservar sua margem de lucro em contratos de longo prazo e atas de registro de preços.',
       lessons: [
-        { title: 'Diferença prática entre Reajuste (IPCA), Repactuação e Reequilíbrio', lessonType: 'LIVE', duration: 35, activity: 'Simule um pedido de reequilíbrio com notas fiscais comprobatórias.' },
-        { title: 'Como protocolar ofício de reequilíbrio sem indeferimento', lessonType: 'PDF', duration: 15, activity: 'Revise os documentos comprobatórios exigidos pelo TCU.' },
+        {
+          title: 'Diferença prática entre Reajuste (IPCA), Repactuação e Reequilíbrio',
+          description: 'Quando usar cada instrumento da Lei 14.133/2021 para proteger sua empresa contra inflação e altas de custos.',
+          lessonType: 'GUIA',
+          duration: 35,
+          activity: 'Simule um pedido de reequilíbrio com notas fiscais comprobatórias.',
+        },
+        {
+          title: 'Como protocolar ofício de reequilíbrio sem indeferimento',
+          description: 'Monte o dossiê documental exigido pelo TCU com notas fiscais antigas/novas e memória de cálculo.',
+          lessonType: 'PDF',
+          duration: 15,
+          activity: 'Revise os documentos comprobatórios exigidos pelo TCU.',
+        },
       ],
     },
     {
       title: 'Impugnações, Recursos e Malha Fina de Concorrentes',
       category: 'Biblioteca Digital',
       level: 'Especialista',
-      partnerName: 'Dra. Juliana Farias',
+      partnerName: 'Equipe Especialista Expertise Licitatória',
       featured: false,
       description: 'Identifique cláusulas restritivas, afaste empresas de fachada e proteja seu direito em fase recursal.',
       lessons: [
-        { title: 'Cláusulas nulas mais comuns e prazo decadencial (Art. 164)', lessonType: 'VIDEO', duration: 25, activity: 'Analise um edital buscando exigência abusiva de atestado > 50%.' },
-        { title: 'Contrarrazões recursais vencedoras na Lei 14.133/21', lessonType: 'VIDEO', duration: 28, activity: 'Estruture 3 tópicos objetivos para rebater recurso de concorrente.' },
+        {
+          title: 'Cláusulas nulas mais comuns e prazo decadencial (Art. 164)',
+          description: 'Detecte direcionamento de marca, atestados abusivos > 50% e protocole impugnação em até 3 dias úteis.',
+          lessonType: 'GUIA',
+          duration: 25,
+          activity: 'Analise um edital buscando exigência abusiva de atestado > 50%.',
+        },
+        {
+          title: 'Contrarrazões recursais vencedoras na Lei 14.133/21',
+          description: 'Como manifestar intenção no chat e redigir razões/contrarrazões técnicas no prazo do Art. 165.',
+          lessonType: 'GUIA',
+          duration: 28,
+          activity: 'Estruture 3 tópicos objetivos para rebater recurso de concorrente.',
+        },
       ],
     },
   ];
 
+  // Garante de forma idempotente que todas as trilhas essenciais existam e que aulas antigas sem descrição sejam atualizadas
+  const existingCourses: any[] = await prisma.$queryRawUnsafe(
+    `SELECT id, title FROM academy_courses`
+  );
+  const existingByTitle = new Map(
+    existingCourses.map((c) => [String(c.title || '').trim().toLowerCase(), String(c.id)])
+  );
+
   for (const c of seed) {
-    const inserted: any[] = await prisma.$queryRawUnsafe(
-      `INSERT INTO academy_courses (title, category, level, partner_name, featured, description) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-      c.title, c.category, c.level, c.partnerName, c.featured, c.description
-    );
-    const courseId = inserted[0].id;
-    for (let i = 0; i < c.lessons.length; i++) {
-      const l = c.lessons[i];
-      await prisma.$queryRawUnsafe(
-        `INSERT INTO academy_lessons (course_id, title, lesson_type, duration_minutes, activity_prompt, sort_order) VALUES ($1::uuid, $2, $3, $4, $5, $6)`,
-        courseId, l.title, l.lessonType, l.duration, l.activity, i + 1
+    const key = c.title.trim().toLowerCase();
+    let courseId = existingByTitle.get(key);
+
+    if (!courseId) {
+      const inserted: any[] = await prisma.$queryRawUnsafe(
+        `INSERT INTO academy_courses (title, category, level, partner_name, featured, description) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+        c.title, c.category, c.level, c.partnerName, c.featured, c.description
       );
+      courseId = inserted[0].id;
+      for (let i = 0; i < c.lessons.length; i++) {
+        const l = c.lessons[i];
+        await prisma.$queryRawUnsafe(
+          `INSERT INTO academy_lessons (course_id, title, description, lesson_type, duration_minutes, activity_prompt, sort_order) VALUES ($1::uuid, $2, $3, $4, $5, $6, $7)`,
+          courseId, l.title, l.description, l.lessonType, l.duration, l.activity, i + 1
+        );
+      }
+    } else {
+      // Atualiza nome institucional em cursos sem parceiro externo e preenche descrições nulas em aulas antigas
+      await prisma.$queryRawUnsafe(
+        `UPDATE academy_courses SET partner_name = $1 WHERE id = $2::uuid AND partner_id IS NULL`,
+        c.partnerName, courseId
+      ).catch(() => null);
+      for (const l of c.lessons) {
+        await prisma.$queryRawUnsafe(
+          `UPDATE academy_lessons SET description = COALESCE(NULLIF(description, ''), $1) WHERE course_id = $2::uuid AND LOWER(title) = LOWER($3)`,
+          l.description, courseId, l.title
+        ).catch(() => null);
+      }
     }
   }
 }

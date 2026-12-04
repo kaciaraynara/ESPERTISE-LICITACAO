@@ -47,6 +47,7 @@ const SEGMENT_RULES: SegmentRule[] = [
     ],
     negativeBlockers: [
       'lavadora de roupa', 'lavadora de roupas', 'maquina de lavar', 'maquina de lavar roupas', 'centrifuga de roupa', 'centrifuga de roupas', 'tanquinho', 'secadora de roupa', 'secadora de roupas', 'secadora industrial', 'calandra', 'passadeira', 'eletrodomestico',
+      'papel toalha', 'papel higienico', 'dispenser de papel', 'dispensador de papel', 'dispensadores de papel', 'sabonete liquido', 'suporte para papel',
       'insumo hospitalar', 'insumos hospitalares', 'medicamento', 'medicamentos',
       'seringa', 'cateter', 'cirurgico', 'cirurgica', 'odontologico', 'laboratorial',
       'pavimentacao', 'asfalto', 'rede de esgoto', 'esgotamento sanitario', 'terraplenagem',
@@ -405,7 +406,9 @@ export function evaluateNoticeViability(
   if (!docsStats.carregado) {
     pontuacao += 10;
   } else if (docsStats.certidoesPendentes > 0) {
-    alertas.push(`${docsStats.certidoesPendentes} certidão(ões) pendente(s)`);
+    const bonusParcial = Math.min(15, Math.round((docsStats.certidoesValidas / 13) * 20));
+    pontuacao += bonusParcial;
+    alertas.push(`${docsStats.certidoesPendentes} de 13 certidão(ões) pendente(s) no Cofre`);
   } else if (docsStats.documentosCofre === 0 && docsStats.certidoesValidas === 0) {
     pontuacao += 5;
     alertas.push('Anexe documentos no Cofre para confirmar habilitação');

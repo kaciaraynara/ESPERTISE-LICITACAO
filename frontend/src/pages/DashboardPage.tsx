@@ -410,7 +410,7 @@ export const DashboardPage: React.FC = () => {
                   Índice de Prontidão para Disputa
                 </span>
                 <span className="font-bold text-slate-600">
-                  {metrics?.documentosEmDia ?? 0} de {metrics?.totalDocumentos ?? 13} documentos prontos · {oportunidadesFiltradas.length} destaque(s) aderentes ao CNAE
+                  {kpis.documentosValidos} de {kpis.documentosTotal || 13} documentos prontos · {oportunidadesFiltradas.length} destaque(s) aderentes ao CNAE
                 </span>
               </div>
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200/80">
@@ -422,7 +422,7 @@ export const DashboardPage: React.FC = () => {
                       Math.max(
                         6,
                         Math.round(
-                          ((Number(metrics?.documentosEmDia ?? 0) / Math.max(1, Number(metrics?.totalDocumentos ?? 13))) * 100),
+                          ((Number(kpis.documentosValidos ?? 0) / Math.max(1, Number(kpis.documentosTotal || 13))) * 100),
                         ),
                       ),
                     )}%`,

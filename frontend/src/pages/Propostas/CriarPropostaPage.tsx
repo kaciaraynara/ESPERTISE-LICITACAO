@@ -249,8 +249,8 @@ export const CriarPropostaPage: React.FC = () => {
               const mappedItens: SavedEditalItem[] = Array.isArray(item.itens)
                 ? ordenarItensPorNumero(
                     item.itens.map((it: any, idx: number) => {
-                      const est = Number(it.valorUnitarioEstimado ?? it.estimatedUnitPrice ?? 0);
-                      const custoDir = Number(it.custoDiretoUnitario ?? (est > 0 ? Number((est * 0.65).toFixed(2)) : 0));
+                      const est = Number((Number(it.valorUnitarioEstimado ?? it.estimatedUnitPrice ?? 0) || 0).toFixed(2));
+                      const custoDir = Number((Number(it.custoDiretoUnitario ?? (est > 0 ? est * 0.65 : 0)) || 0).toFixed(2));
                       return {
                         id: it.id,
                         numeroItem: Number(it.numeroItem ?? it.itemNumber ?? idx + 1),
@@ -424,12 +424,16 @@ export const CriarPropostaPage: React.FC = () => {
         const normalizados: SavedEditalItem[] = ordenarItensPorNumero(
           rawItens.map((it: any, idx: number) => {
             const est = Number(
-              it.valorUnitarioEstimado ??
-                it.estimatedUnitPrice ??
-                it.valorUnitario ??
-                0
+              (
+                Number(
+                  it.valorUnitarioEstimado ??
+                    it.estimatedUnitPrice ??
+                    it.valorUnitario ??
+                    0
+                ) || 0
+              ).toFixed(2)
             );
-            const custoDir = Number(it.custoDiretoUnitario ?? (est > 0 ? Number((est * 0.65).toFixed(2)) : 0));
+            const custoDir = Number((Number(it.custoDiretoUnitario ?? (est > 0 ? est * 0.65 : 0)) || 0).toFixed(2));
             return {
               id: it.id,
               numeroItem: Number(it.numeroItem ?? it.itemNumber ?? idx + 1),
