@@ -13,6 +13,7 @@ import {
   ExternalLink,
   Calculator,
   AlertCircle,
+  Store,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { licitacoesApi, propostasApi, crmApi } from '@/services/api';
@@ -38,6 +39,83 @@ export interface ResultadoPrecificacao {
   precoCompetitivo: number;
   precoTeto: number;
   statusExequibilidade: 'Exequível (Sinal Verde)' | 'Risco de Inexequibilidade (Sinal Vermelho)';
+}
+
+interface CanalFornecedorSugerido {
+  nome: string;
+  tipo: string;
+  url: string;
+  instrucao: string;
+}
+
+function sugerirCanaisFornecedorPorItem(descricao: string): CanalFornecedorSugerido[] {
+  const txt = String(descricao || '').toLowerCase();
+  const lista: CanalFornecedorSugerido[] = [];
+
+  if (/\bcanva\b/i.test(txt)) {
+    lista.push({
+      nome: 'Canva — Equipes e Corporativo',
+      tipo: 'Licença / SaaS',
+      url: 'https://www.canva.com/pt_br/equipes/',
+      instrucao: 'Solicite plano corporativo/governamental ou contato comercial para revenda autorizada.',
+    });
+  }
+  if (/\b(microsoft|office|windows|azure|365)\b/i.test(txt)) {
+    lista.push({
+      nome: 'Microsoft Partner Center (CSP)',
+      tipo: 'Revenda Oficial',
+      url: 'https://partner.microsoft.com/pt-br/partnership',
+      instrucao: 'Cadastre seu CNPJ como parceiro CSP para comprar licenças com margem de revenda B2G.',
+    });
+  }
+  if (/\b(adobe|acrobat|photoshop|creative cloud)\b/i.test(txt)) {
+    lista.push({
+      nome: 'Adobe Partner Connection',
+      tipo: 'Revenda Oficial',
+      url: 'https://www.adobe.com/br/partners.html',
+      instrucao: 'Credencie sua empresa para revender licenças Adobe para órgãos públicos.',
+    });
+  }
+  if (/\b(google|workspace|gcp)\b/i.test(txt)) {
+    lista.push({
+      nome: 'Google Cloud / Workspace Partner',
+      tipo: 'Revenda Oficial',
+      url: 'https://cloud.google.com/partners/become-a-partner?hl=pt-br',
+      instrucao: 'Solicite credenciamento de revenda corporativa/governo.',
+    });
+  }
+  if (/\b(software|licen[çc]a|subscri[çc][ãa]o|biometr|equipamento|dispositivo|leitor|computador|notebook|impressora|servidor|rede|switch|c[âa]mera)\b/i.test(txt)) {
+    lista.push(
+      {
+        nome: 'Ingram Micro Brasil (Distribuidor TI & Licenças)',
+        tipo: 'Distribuidor B2B',
+        url: 'https://br.ingrammicro.com/seja-uma-revenda',
+        instrucao: 'Distribuidora oficial de Microsoft, Adobe, Dell, Lenovo, HP e equipamentos para revendedores com CNPJ.',
+      },
+      {
+        nome: 'TD SYNNEX Brasil (Distribuidor Corporativo)',
+        tipo: 'Distribuidor B2B',
+        url: 'https://lac.tdsynnex.com/br/seja-um-parceiro/',
+        instrucao: 'Cadastro rápido de revenda para cotação de softwares, licenças e hardware em licitações.',
+      },
+      {
+        nome: 'Agis Distribuição (Equipamentos & TI)',
+        tipo: 'Distribuidor B2B',
+        url: 'https://www.agis.com.br/cadastro-revenda',
+        instrucao: 'Atacado autorizado para revendedores de tecnologia e automação.',
+      }
+    );
+  }
+
+  // Sempre inclui pesquisa real de fornecedores/precos praticados no PNCP e cotacao B2B
+  const termoLimpo = encodeURIComponent(String(descricao || '').split(/\s+/).slice(0, 5).join(' '));
+  lista.push({
+    nome: 'Pesquisar Preços e Vencedores no PNCP',
+    tipo: 'Referência Oficial',
+    url: `https://pncp.gov.br/app/contratos?q=${termoLimpo}`,
+    instrucao: 'Veja quais empresas já forneceram este item para o governo e por qual valor.',
+  });
+  return lista;
 }
 
 export function calcularPrecificacaoProposta(input: {
@@ -131,6 +209,7 @@ export const CriarPropostaPage: React.FC = () => {
     if (aliq !== null) setTributosPercentual(aliq);
   }, [selectedCompany?.id, (selectedCompany as any)?.regimeTributario]);
   const [margemAplicada, setMargemAplicada] = useState<'minimo' | 'competitivo' | 'teto' | null>(null);
+  const [itemFornecedorAberto, setItemFornecedorAberto] = useState<SavedEditalItem | null>(null);
 
   // Tabela Oficial de Itens
   const [itensTabela, setItensTabela] = useState<SavedEditalItem[]>([
@@ -1232,15 +1311,35 @@ export const CriarPropostaPage: React.FC = () => {
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                    <th className="py-3 px-3 w-14">Item</th>
-                    <th className="py-3 px-3 min-w-[220px]">Descrição / Especificação</th>
-                    <th className="py-3 px-3 w-20">Unid.</th>
-                    <th className="py-3 px-3 w-24 text-right">Qtd.</th>
-                    <th className="py-3 px-3 w-36 text-right">Custo Direto (R$)</th>
-                    <th className="py-3 px-3 w-36 text-right">Vlr. Unit. Ref (R$)</th>
-                    <th className="py-3 px-3 w-36 text-right">Vlr. Unit. Proposto (R$)</th>
-                    <th className="py-3 px-3 w-36 text-right">Subtotal Proposto</th>
-                    <th className="py-3 px-3 w-16 text-center">Ação</th>
+                    <th className="py-3 px-2.5 w-14">Item</th>
+                    <th className="py-3 px-3 min-w-[230px]">Descrição / Especificação</th>
+                    <th className="py-3 px-2 w-20">Unid.</th>
+                    <th className="py-3 px-2.5 min-w-[92px] text-right">
+                      <span className="inline-flex items-center justify-end gap-1">
+                        Qtd. <InfoTooltip text="Quantidade total exigida pelo edital para este item." />
+                      </span>
+                    </th>
+                    <th className="py-3 px-2.5 min-w-[136px] text-right">
+                      <span className="inline-flex items-center justify-end gap-1">
+                        Custo Direto <InfoTooltip text="Quanto custa para você comprar ou executar 1 unidade (sem impostos). O sistema inicia com uma estimativa de 65% do teto — substitua pelo custo real do seu fornecedor." />
+                      </span>
+                    </th>
+                    <th className="py-3 px-2.5 min-w-[136px] text-right">
+                      <span className="inline-flex items-center justify-end gap-1">
+                        Vlr. Unit. Ref <InfoTooltip text="Preço máximo por unidade aceito pelo órgão no edital. Ofertas acima deste teto costumam ser desclassificadas." />
+                      </span>
+                    </th>
+                    <th className="py-3 px-2.5 min-w-[140px] text-right">
+                      <span className="inline-flex items-center justify-end gap-1">
+                        Vlr. Unit. Proposto <InfoTooltip text="Preço unitário que você vai enviar na proposta. O sistema sugere iniciar 5% abaixo do teto, respeitando seu custo e tributos." />
+                      </span>
+                    </th>
+                    <th className="py-3 px-2.5 min-w-[130px] text-right">
+                      <span className="inline-flex items-center justify-end gap-1">
+                        Subtotal <InfoTooltip text="Multiplicação automática: Quantidade × Valor Unitário Proposto." />
+                      </span>
+                    </th>
+                    <th className="py-3 px-2.5 w-24 text-center">Fornecedor / Ação</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1282,7 +1381,7 @@ export const CriarPropostaPage: React.FC = () => {
                             step="any"
                             value={it.quantidade}
                             onChange={(e) => handleAtualizarItem(idx, 'quantidade', Number(e.target.value))}
-                            className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-right text-[#0B192C]"
+                            className="w-full min-w-[76px] px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-right text-[#0B192C] tabular-nums"
                           />
                         </td>
                         <td className="py-3 px-3">
@@ -1295,7 +1394,7 @@ export const CriarPropostaPage: React.FC = () => {
                             onChange={(e) =>
                               handleAtualizarItem(idx, 'custoDiretoUnitario', Number(e.target.value))
                             }
-                            className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-right text-[#0B192C] focus:outline-none focus:border-[#0B192C]"
+                            className="w-full min-w-[116px] px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-right text-[#0B192C] focus:outline-none focus:border-[#0B192C] tabular-nums"
                           />
                         </td>
                         <td className="py-3 px-3">
@@ -1307,7 +1406,7 @@ export const CriarPropostaPage: React.FC = () => {
                             onChange={(e) =>
                               handleAtualizarItem(idx, 'valorUnitarioEstimado', Number(e.target.value))
                             }
-                            className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-right text-slate-600"
+                            className="w-full min-w-[116px] px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-right text-slate-600 tabular-nums"
                           />
                         </td>
                         <td className="py-3 px-3">
@@ -1330,15 +1429,26 @@ export const CriarPropostaPage: React.FC = () => {
                         <td className="py-3 px-3 text-right font-bold text-[#0B192C]">
                           {formatMoeda(subtotal)}
                         </td>
-                        <td className="py-3 px-3 text-center">
-                          <button
-                            type="button"
-                            onClick={() => handleRemoverItem(idx)}
-                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                            title="Remover item"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                        <td className="py-3 px-2.5 text-center">
+                          <div className="inline-flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setItemFornecedorAberto(it)}
+                              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-blue-50 text-[#0070C0] hover:bg-blue-100 text-[11px] font-bold transition-colors cursor-pointer"
+                              title="Onde comprar, cotar ou credenciar revenda para este item"
+                            >
+                              <Store className="w-3.5 h-3.5" />
+                              Cotar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoverItem(idx)}
+                              className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                              title="Remover item"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -1433,6 +1543,60 @@ export const CriarPropostaPage: React.FC = () => {
           </div>
         </form>
       </div>
+
+      {itemFornecedorAberto && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4"
+          onClick={() => setItemFornecedorAberto(null)}
+        >
+          <div
+            className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0070C0]">
+                  Central Inteligente de Fornecedores e Revenda
+                </span>
+                <h3 className="text-sm font-black text-[#0B192C] mt-0.5">
+                  Item #{itemFornecedorAberto.numeroItem} — {itemFornecedorAberto.descricao}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setItemFornecedorAberto(null)}
+                className="rounded-lg px-2.5 py-1 text-xs font-bold text-slate-500 hover:bg-slate-100 cursor-pointer"
+              >
+                Fechar
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Use os canais oficiais abaixo para solicitar cotação B2G, credenciar seu CNPJ como revenda autorizada ou conferir quem já forneceu este item ao governo — e depois preencha o valor obtido no campo <strong>Custo Direto</strong>.
+            </p>
+
+            <div className="space-y-2.5 max-h-[55vh] overflow-y-auto pr-1">
+              {sugerirCanaisFornecedorPorItem(itemFornecedorAberto.descricao).map((canal, cIdx) => (
+                <a
+                  key={cIdx}
+                  href={canal.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 hover:border-[#0070C0] hover:bg-blue-50/40 transition"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-[#0B192C]">{canal.nome}</span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-[#0070C0]">
+                      {canal.tipo} <ExternalLink className="w-3 h-3" />
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 mt-1">{canal.instrucao}</p>
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
