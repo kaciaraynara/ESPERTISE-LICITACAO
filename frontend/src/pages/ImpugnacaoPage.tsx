@@ -46,6 +46,18 @@ function limparSaudacaoIa(texto: string): string {
   const hojeAssinatura = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
   return semSaudacao
     .replace(/\bIMPURGNANTE\b/g, 'IMPUGNANTE')
+    .replace(/\bSao Paulo\b/gi, 'São Paulo')
+    .replace(/\bBrasilia\b/gi, 'Brasília')
+    .replace(/\bGoiania\b/gi, 'Goiânia')
+    .replace(/\bBelem\b/gi, 'Belém')
+    .replace(/\bSao Luis\b/gi, 'São Luís')
+    .replace(/\bMaceio\b/gi, 'Maceió')
+    .replace(/\bFlorianopolis\b/gi, 'Florianópolis')
+    .replace(/\bVitoria\b/gi, 'Vitória')
+    .replace(/\bJoao Pessoa\b/gi, 'João Pessoa')
+    .replace(/\bCuiaba\b/gi, 'Cuiabá')
+    .replace(/\bMacapa\b/gi, 'Macapá')
+    .replace(/^\s*[-–—]\s*[-–—]\s*$/gm, '')
     .replace(/,\s*(?:na\s+)?data\s+do\s+protocolo(?:\s+eletr[oô]nico)?\.?/gi, `, ${hojeAssinatura}.`)
     .replace(/,\s*\d{1,2}\s+de\s+[a-zç]+\s+de\s+20\d{2}\./gi, `, ${hojeAssinatura}.`)
     .replace(/\s*;\s*([b-f]\)\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/g, ';\n\n$1')
@@ -167,10 +179,19 @@ Nos termos do Art. 164 da Lei Federal nº 14.133/2021, qualquer pessoa é parte 
 ${topicos || 'Solicita-se a revisão das cláusulas restritivas identificadas no instrumento convocatório em conformidade com os Arts. 5º e 9º da Lei nº 14.133/2021.'}
 
 ### III. DOS PEDIDOS
-Diante do exposto, requer a Vossa Senhoria:
-1. O recebimento e processamento tempestivo da presente peça, nos termos do Art. 164 da Lei nº 14.133/2021;
-2. O acolhimento integral das razões expostas, com a retificação/supressão das exigências restritivas apontadas;
-3. A republicação do edital retificado com a devida reabertura do prazo legal para apresentação de propostas, conforme determina o Art. 55, § 1º da Lei Federal nº 14.133/2021.
+Diante do exposto, requer respeitosamente a Vossa Senhoria:
+
+**1. DO PEDIDO CAUTELAR (TUTELA DE URGÊNCIA):**
+A imediata **suspensão cautelar da sessão pública** (${params.dataSessao}) e do andamento do certame até o julgamento definitivo de mérito da presente peça, a fim de evitar a consolidação de ato administrativo eivado de nulidade e prejuízo irreparável à competitividade.
+
+**2. DO PEDIDO PRINCIPAL:**
+O conhecimento e o **integral acolhimento** da presente impugnação, por ser plenamente tempestiva (Art. 164 da Lei nº 14.133/2021), determinando-se a **retificação ou exclusão imediata** de todas as cláusulas restritivas e ilegais apontadas, com divulgação da decisão fundamentada em sítio eletrônico oficial (Art. 164, parágrafo único).
+
+**3. DO PEDIDO SUBSIDIÁRIO:**
+Caso Vossa Senhoria, por eventualidade, não acolha integralmente o pedido principal, requer-se **subsidiariamente**: (a) a emissão de esclarecimento formal e vinculante que mitigue o rigor restritivo das cláusulas impugnadas; (b) a **submissão imediata da presente impugnação à Autoridade Superior** competente para revisão antes da abertura da sessão; e (c) a juntada integral desta peça aos autos do processo administrativo, ficando desde já ressalvado o direito de **Representação ao Tribunal de Contas competente**, nos termos do **Art. 170, § 4º, da Lei Federal nº 14.133/2021**.
+
+**4. DO PEDIDO DE REPUBLICAÇÃO E REABERTURA INTEGRAL DO PRAZO (Art. 55, § 1º):**
+Acolhida a presente impugnação e promovida a retificação do Edital, requer-se a sua **imediata republicação** pelos mesmos meios oficiais de divulgação, com a **reabertura integral do prazo legal** para formulação e envio das propostas, em estrito cumprimento ao **Art. 55, § 1º, da Lei Federal nº 14.133/2021**.
 
 Nestes termos, pede deferimento.
 
@@ -295,7 +316,12 @@ Estrutura Obrigatória:
 2. Qualificação da Requerente (${empNome}, CNPJ ${empCnpj}) e identificação do certame.
 3. DA TEMPESTIVIDADE (prazo de até 3 dias úteis antes da abertura nos termos do Art. 164 da Lei nº 14.133/2021).
 4. SÍNTESE FÁTICA E TÓPICOS NUMERADOS (um capítulo para cada tópico listado acima, transcrevendo o trecho literal, arquivo/página e aplicando os princípios do Art. 5º e dispositivos da Lei 14.133/2021 e súmulas do TCU).
-5. DOS PEDIDOS OBJETIVOS (acolhimento integral, retificação/esclarecimento de cada cláusula apontada e, se aplicável, republicação com reabertura de prazo nos termos do Art. 55, § 1º da Lei 14.133/2021).`;
+5. DOS PEDIDOS (OBRIGATÓRIO estruturar EXATAMENTE nestes 4 subtópicos numerados e separados, sem omitir nenhum):
+   - **I — DO PEDIDO CAUTELAR (TUTELA DE URGÊNCIA):** suspensão imediata da sessão pública até o julgamento definitivo da impugnação;
+   - **II — DO PEDIDO PRINCIPAL:** conhecimento tempestivo, integral provimento e retificação/exclusão de cada cláusula ilegal apontada;
+   - **III — DO PEDIDO SUBSIDIÁRIO:** caso não acolha integralmente, requer esclarecimento vinculante mitigando o rigor restritivo, remessa imediata à Autoridade Superior e ressalva expressa de Representação ao Tribunal de Contas competente (Art. 170, § 4º da Lei 14.133/2021);
+   - **IV — DO PEDIDO DE REPUBLICAÇÃO E REABERTURA INTEGRAL DO PRAZO:** republicação do Edital retificado com reabertura integral do prazo legal nos termos do Art. 55, § 1º da Lei Federal nº 14.133/2021.
+NÃO use marcadores soltos como "- -" ou "---" antes dos títulos. Preserve a acentuação correta dos municípios brasileiros (ex.: São Paulo/SP).`;
     } else if (trechoParam || vicioParam) {
       const empNome = selectedCompany?.razaoSocial || selectedCompany?.nomeFantasia || 'Empresa Licitante';
       const rawCnpj = String(selectedCompany?.cnpj || '').replace(/\D/g, '');
@@ -328,7 +354,12 @@ Estrutura Obrigatória:
 3. DA TEMPESTIVIDADE: demonstrar o prazo de até 3 dias úteis anteriores à sessão pública nos termos do Art. 164 da Lei nº 14.133/2021.
 4. DOS FATOS: transcrever literalmente o trecho, arquivo, página e cláusula impugnada.
 5. DO DIREITO: argumentação jurídica aprofundada (princípios do Art. 5º, vedações da Lei 14.133/2021 e jurisprudência do TCU conectadas diretamente ao trecho).
-6. DOS PEDIDOS: recebimento tempestivo, acolhimento integral com retificação/exclusão da cláusula viciada e republicação do edital com reabertura do prazo legal nos termos do Art. 55, § 1º da Lei nº 14.133/2021.`;
+6. DOS PEDIDOS (OBRIGATÓRIO estruturar EXATAMENTE nestes 4 subtópicos numerados e separados, sem omitir nenhum):
+   - **I — DO PEDIDO CAUTELAR (TUTELA DE URGÊNCIA):** suspensão imediata da sessão pública até o julgamento definitivo da impugnação;
+   - **II — DO PEDIDO PRINCIPAL:** recebimento tempestivo, acolhimento integral e retificação/exclusão da cláusula viciada;
+   - **III — DO PEDIDO SUBSIDIÁRIO:** caso não acolha integralmente, esclarecimento vinculante, remessa à Autoridade Superior e ressalva de Representação ao Tribunal de Contas (Art. 170, § 4º da Lei 14.133/2021);
+   - **IV — DO PEDIDO DE REPUBLICAÇÃO E REABERTURA INTEGRAL DO PRAZO:** republicação do edital retificado com reabertura integral do prazo legal nos termos do Art. 55, § 1º da Lei nº 14.133/2021.
+NÃO use marcadores soltos como "- -" ou "---" antes dos títulos. Preserve a acentuação correta dos municípios brasileiros (ex.: São Paulo/SP).`;
     }
 
     try {

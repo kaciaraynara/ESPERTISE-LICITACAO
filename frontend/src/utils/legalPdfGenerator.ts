@@ -12,7 +12,7 @@ Elabore uma peça formal completa de IMPUGNAÇÃO AO EDITAL E PEDIDO DE ESCLAREC
 - IV. PEDIDOS DE ESCLARECIMENTO TÉCNICO E OPERACIONAL
 - V. DO MÉRITO E DA IMPUGNAÇÃO ITEM A ITEM (Fundamentação expressa nos Arts. 5º, 9º, 11, 40, 59, 63, 64, 67 e 69 da Lei 14.133/2021 e Jurisprudência consolidada do TCU: Súmula 247/TCU sobre adjudicação por item, Súmula 262/TCU sobre exequibilidade relativa, Súmula 263/TCU sobre limite de 50% para atestados de capacidade técnica, Súmula 270/TCU sobre vedação de marca específica sem justificativa técnica e Acórdão 1211/2021-TCU-Plenário sobre formalismo moderado e diligência)
 - VI. DO PODER-DEVER DE AUTOTUTELA ADMINISTRATIVA (Súmulas 346 e 473 do Supremo Tribunal Federal - STF)
-- VII. DOS PEDIDOS, REPUBLICAÇÃO DO EDITAL (Art. 55, § 1º da Lei 14.133/2021) E FECHO COM ASSINATURA`;
+- VII. DOS PEDIDOS (OBRIGATÓRIO estruturar nos 4 blocos numerados: I — DO PEDIDO CAUTELAR DE SUSPENSÃO DA SESSÃO; II — DO PEDIDO PRINCIPAL DE ACOLHIMENTO E RETIFICAÇÃO DO EDITAL; III — DO PEDIDO SUBSIDIÁRIO DE MITIGAÇÃO/ESCLARECIMENTO, REMESSA À AUTORIDADE SUPERIOR E RESSALVA DE REPRESENTAÇÃO AO TRIBUNAL DE CONTAS — ART. 170, § 4º; IV — DO PEDIDO DE REPUBLICAÇÃO E REABERTURA INTEGRAL DO PRAZO — ART. 55, § 1º DA LEI 14.133/2021) E FECHO COM ASSINATURA`;
 
 export const PROMPT_PADRAO_CONTRARRAZOES_RECURSO = `Você é a Luli, especialista jurídica sênior em licitações públicas sob a Lei Federal nº 14.133/2021 e jurisprudência do TCU.
 Elabore uma peça formal completa de RECURSO ADMINISTRATIVO OU CONTRARRAZÕES RECURSAIS (Art. 165 da Lei Federal nº 14.133/2021) estruturada rigorosamente nas 4 seções abaixo, com linguagem humana, direta e técnica, sem asteriscos soltos (*) e sem placeholders vazios:

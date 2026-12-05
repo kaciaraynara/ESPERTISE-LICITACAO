@@ -16,16 +16,39 @@ import {
 } from 'lucide-react';
 import { useCompany } from '../contexts/CompanyContext';
 import { lexApi } from '../services/api';
+import { EditalSelector, type EditalOption } from '@components/EditalSelector';
 import {
   exportarPecaJuridicaPdf,
   PROMPT_PADRAO_CONTRARRAZOES_RECURSO,
 } from '../utils/legalPdfGenerator';
+
+type TipoPecaRecurso = 'RECURSO' | 'CONTRARRAZOES' | 'RECONSIDERACAO';
+
+const ROTULO_TIPO_RECURSO: Record<TipoPecaRecurso, { titulo: string; subtitulo: string; fundamento: string }> = {
+  RECURSO: {
+    titulo: 'RECURSO ADMINISTRATIVO',
+    subtitulo: '(COM PEDIDO DE EFEITO SUSPENSIVO — ART. 168 DA LEI 14.133/2021)',
+    fundamento: 'Artigo 165, inciso I, da Lei Federal nº 14.133/2021',
+  },
+  CONTRARRAZOES: {
+    titulo: 'CONTRARRAZÕES AO RECURSO ADMINISTRATIVO',
+    subtitulo: '(DEFESA DA HABILITAÇÃO / PROPOSTA VENCEDORA — ART. 165, § 4º)',
+    fundamento: 'Artigo 165, § 4º, da Lei Federal nº 14.133/2021',
+  },
+  RECONSIDERACAO: {
+    titulo: 'PEDIDO DE RECONSIDERAÇÃO',
+    subtitulo: '(ART. 165, INCISO II, DA LEI FEDERAL Nº 14.133/2021)',
+    fundamento: 'Artigo 165, inciso II, da Lei Federal nº 14.133/2021',
+  },
+};
 
 export default function RecursosPage() {
   const location = useLocation();
   const { selectedCompany } = useCompany();
   const fileRef = useRef<HTMLInputElement | null>(null);
 
+  const [tipoPecaRecurso, setTipoPecaRecurso] = useState<TipoPecaRecurso>('RECURSO');
+  const [editalSelecionadoId, setEditalSelecionadoId] = useState<string>('');
   const [arquivoNome, setArquivoNome] = useState('');
   const [orgao, setOrgao] = useState('');
   const [modalidade, setModalidade] = useState('Pregão Eletrônico');
@@ -144,16 +167,17 @@ export default function RecursosPage() {
         'c) Princípio da Razoabilidade e Seleção da Proposta Mais Vantajosa: A jurisprudência do TCU (Acórdãos 1.211/2021-Plenário e 2.443/2021-Plenário) condena o formalismo exacerbado em desfavor da proposta mais vantajosa para o erário público.',
       ].join('\n');
 
+    const metaTipo = ROTULO_TIPO_RECURSO[tipoPecaRecurso];
     const texto = [
       `ILUSTRÍSSIMO(A) SENHOR(A) PREGOEIRO(A) / AGENTE DE CONTRATAÇÃO DA COMISSÃO DE CONTRATAÇÃO`,
       `ÓRGÃO LICITANTE: ${orgao.toUpperCase() || 'ADMINISTRAÇÃO PÚBLICA LICITANTE'}`,
       `PROCESSO LICITATÓRIO: ${modalidade.toUpperCase()} Nº ${numeroProcesso || 'S/N'}`,
       `OBJETO: ${objeto || 'Conforme especificado no instrumento convocatório'}`,
       '',
-      `RECORRENTE: ${empresa.toUpperCase()}, pessoa jurídica de direito privado, inscrita no CNPJ/MF sob o nº ${cnpj}, com sede em ${endereco}, por intermédio de seu representante legal infra-assinado, vem, respeitosamente, à presença de Vossa Senhoria, com fundamento no Artigo 165, inciso I, da Lei Federal nº 14.133/2021 c/c Artigo 5º, inciso LV da Constituição Federal de 1988, interpor o presente`,
+      `REQUERENTE: ${empresa.toUpperCase()}, pessoa jurídica de direito privado, inscrita no CNPJ/MF sob o nº ${cnpj}, com sede em ${endereco}, por intermédio de seu representante legal infra-assinado, vem, respeitosamente, à presença de Vossa Senhoria, com fundamento no ${metaTipo.fundamento} c/c Artigo 5º, inciso LV da Constituição Federal de 1988, apresentar tempestivamente o presente`,
       '',
-      '                       RECURSO ADMINISTRATIVO',
-      '        (COM PEDIDO DE EFEITO SUSPENSIVO - ART. 168 DA LEI 14.133/2021)',
+      `                       ${metaTipo.titulo}`,
+      `        ${metaTipo.subtitulo}`,
       '',
       'em face da decisão proferida na fase de propostas/habilitação no certame em epígrafe, pelas razões fáticas e jurídicas a seguir expostas:',
       '',
@@ -261,6 +285,41 @@ export default function RecursosPage() {
               <p className="text-xs text-slate-500">Art. 165, § 2º — Julgamento final</p>
             </div>
             <CheckCircle2 className="h-6 w-6 text-emerald-600" />
+          </div>
+        </div>
+
+        {/* SELETOR DE EDITAL SALVO NO RADAR + TIPO DE PEÇA RECURSAL */}
+        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm grid grid-cols-1 lg:grid-cols-3 gap-4 items-end">
+          <div className="lg:col-span-2">
+            <EditalSelector
+              value={editalSelecionadoId}
+              label="Puxar automaticamente de um Edital Salvo no Radar"
+              onSelectEdital={(edital: EditalOption) => {
+                setEditalSelecionadoId(edital?.id || '');
+                if (edital) {
+                  setOrgao(edital.orgao || '');
+                  setModalidade(edital.modalidade || 'Pregão Eletrônico');
+                  setNumeroProcesso(edital.numeroEdital || edital.numeroControlePNCP || '');
+                  setObjeto(edital.objeto || '');
+                  setEtapaAnalise(2);
+                  toast.success(`Dados do edital ${edital.numeroEdital || ''} preenchidos automaticamente!`);
+                }
+              }}
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
+              Tipo de Peça (Art. 165 da Lei 14.133/21)
+            </label>
+            <select
+              value={tipoPecaRecurso}
+              onChange={(e) => setTipoPecaRecurso(e.target.value as TipoPecaRecurso)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-bold text-[#081C3A] outline-none focus:border-[#0070C0]"
+            >
+              <option value="RECURSO">Recurso Administrativo — Art. 165, I</option>
+              <option value="CONTRARRAZOES">Contrarrazões de Recurso — Art. 165, § 4º</option>
+              <option value="RECONSIDERACAO">Pedido de Reconsideração — Art. 165, II</option>
+            </select>
           </div>
         </div>
 

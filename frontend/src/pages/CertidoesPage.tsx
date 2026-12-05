@@ -185,8 +185,12 @@ export const CertidoesPage: React.FC = () => {
             </div>
             <div>
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Empresa Ativa</p>
-              <p className="text-sm font-black text-slate-900 truncate max-w-[150px]">
-                {empresa?.cnpj || 'Nenhuma empresa'}
+              <p className="text-sm font-black text-slate-900 truncate max-w-[165px]">
+                {(() => {
+                  const d = String(empresa?.cnpj || '').replace(/\D/g, '');
+                  if (d.length === 14) return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+                  return empresa?.cnpj || 'Nenhuma empresa';
+                })()}
               </p>
               <p className="text-[11px] text-slate-400 truncate max-w-[160px]">{empresa?.razaoSocial || 'Selecione uma empresa'}</p>
             </div>
@@ -283,7 +287,7 @@ export const CertidoesPage: React.FC = () => {
                       {getRegularityBadge(c.regularidade)}
                     </td>
                     <td className="py-4 px-4 text-center">
-                      {c.arquivoUrl || c.temArquivo ? (
+                      {c.status !== 'SEM_VALIDADE' && (c.arquivoUrl || c.temArquivo) ? (
                         <button
                           type="button"
                           onClick={() =>
@@ -298,7 +302,12 @@ export const CertidoesPage: React.FC = () => {
                           <span>Visualizar</span>
                         </button>
                       ) : (
-                        <span className="text-slate-400 text-xs">—</span>
+                        <a
+                          href="/fornecedor/habilitacao"
+                          className="inline-flex items-center gap-1 rounded-lg bg-slate-100 hover:bg-slate-200 px-2.5 py-1 text-[11px] font-bold text-[#081c3a] transition"
+                        >
+                          Anexar
+                        </a>
                       )}
                     </td>
                   </tr>

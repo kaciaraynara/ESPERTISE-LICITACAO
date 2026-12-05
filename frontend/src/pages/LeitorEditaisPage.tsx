@@ -597,7 +597,11 @@ const LeitorEditaisPage: React.FC = () => {
   const textoLimpo = (v?: string | null, fallback = 'Não especificado expressamente nos trechos analisados — confira no documento oficial ao lado.') => {
     const rawStr = String(v || '').trim();
     const ehPlaceholderAnalise = /^(?:Em an[aá]lise|Analisando) os documentos oficiais/i.test(rawStr);
-    if (!rawStr || ehPlaceholderAnalise) {
+    const ehFragmentoPrompt =
+      /^cat[aá]logo ou vistoria\s*\(/i.test(rawStr) ||
+      /^ou instrumento equivalente(?:\s+e\s+atesto)?\.?$/i.test(rawStr) ||
+      /se presencial\/remota,\s*prazos,\s*itens eliminat[oó]rios/i.test(rawStr);
+    if (!rawStr || ehPlaceholderAnalise || ehFragmentoPrompt) {
       return (!fichaSpecs || statusAprofundamento === 'EM_ANDAMENTO')
         ? 'Analisando os documentos oficiais do certame...'
         : fallback;

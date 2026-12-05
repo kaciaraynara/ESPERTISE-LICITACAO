@@ -547,6 +547,25 @@ export const HabilitacaoPage: React.FC = () => {
                             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                               {item.descricao}
                             </p>
+                            {item.codigo === 2 && (
+                              <p className="mt-2 rounded-lg bg-blue-50/80 border border-blue-200 px-2.5 py-1.5 text-[11px] text-blue-950 leading-relaxed">
+                                <strong>Dica MEI:</strong> Microempreendedor Individual apresenta o <strong>CCMEI</strong> (Certificado da Condição de MEI) no lugar do Contrato Social.
+                              </p>
+                            )}
+                            {item.codigo === 7 && (
+                              <p className="mt-2 rounded-lg bg-amber-50/80 border border-amber-200 px-2.5 py-1.5 text-[11px] text-amber-950 leading-relaxed">
+                                <strong>Atenção por UF/Ramo:</strong>{' '}
+                                {String(selectedCompany?.uf || '').toUpperCase() === 'SP'
+                                  ? 'Em São Paulo (SP), exige-se 2 certidões: Débitos Não Inscritos (SEFAZ/SP) + Dívida Ativa (PGE/SP). '
+                                  : ''}
+                                Prestadores de serviço puro (sem Inscrição Estadual/ICMS) podem anexar <strong>Declaração de Não Contribuinte de ICMS</strong>.
+                              </p>
+                            )}
+                            {item.codigo === 10 && (
+                              <p className="mt-2 rounded-lg bg-emerald-50/80 border border-emerald-200 px-2.5 py-1.5 text-[11px] text-emerald-950 leading-relaxed">
+                                <strong>Benefício ME / EPP / MEI:</strong> Pode haver dispensa de Balanço Patrimonial em compras para pronta entrega ou locação de materiais (Art. 70, III da Lei 14.133/21 e Decreto 8.538/2015).
+                              </p>
+                            )}
                           </div>
 
                           <div className="text-[11px] font-semibold text-slate-500 pt-1 border-t border-slate-100">

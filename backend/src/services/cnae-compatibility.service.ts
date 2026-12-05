@@ -48,6 +48,7 @@ const SEGMENT_RULES: SegmentRule[] = [
     negativeBlockers: [
       'lavadora de roupa', 'lavadora de roupas', 'maquina de lavar', 'maquina de lavar roupas', 'centrifuga de roupa', 'centrifuga de roupas', 'tanquinho', 'secadora de roupa', 'secadora de roupas', 'secadora industrial', 'calandra', 'passadeira', 'eletrodomestico',
       'papel toalha', 'papel higienico', 'dispenser de papel', 'dispensador de papel', 'dispensadores de papel', 'sabonete liquido', 'suporte para papel',
+      'confeccao de placa', 'confeccao de placas', 'placa de honra', 'placas de honra', 'placa de homenagem', 'trofeu', 'trofeus', 'medalha', 'medalhas', 'carimbo', 'carimbos', 'banner', 'faixa', 'adesivo', 'impressao grafica', 'servicos graficos',
       'insumo hospitalar', 'insumos hospitalares', 'medicamento', 'medicamentos',
       'seringa', 'cateter', 'cirurgico', 'cirurgica', 'odontologico', 'laboratorial',
       'pavimentacao', 'asfalto', 'rede de esgoto', 'esgotamento sanitario', 'terraplenagem',
