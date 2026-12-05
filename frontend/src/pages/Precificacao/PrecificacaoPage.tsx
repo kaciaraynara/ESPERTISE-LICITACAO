@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { PlanilhaCompletaUniversalCard } from '@/components/PlanilhaCompletaUniversalCard';
 import { precificacaoApi, licitacoesApi, propostasApi, catalogoApi } from '@services/api';
 import { useCompany } from '@/contexts/CompanyContext';
+import { resolverPerfilTributarioEmpresa } from '@/utils/propostaPrecificacao';
 
 export const PrecificacaoPage: React.FC = () => {
   const [custos, setCustos] = useState({
@@ -41,18 +42,15 @@ export const PrecificacaoPage: React.FC = () => {
   const { selectedCompany } = useCompany();
 
   useEffect(() => {
-    const reg = String((selectedCompany as any)?.regimeTributario || '').toUpperCase();
-    if (!reg) return;
-    const aliquota =
-      reg.includes('PRESUMIDO') ? 13.33
-      : reg.includes('REAL') ? 18
-      : reg.includes('MEI') ? 6
-      : reg.includes('SIMPLES') ? 8.5
-      : null;
-    if (aliquota !== null) {
-      setCustos((prev) => ({ ...prev, impostosPercentual: aliquota }));
-    }
-  }, [selectedCompany?.id, (selectedCompany as any)?.regimeTributario]);
+    if (!selectedCompany) return;
+    const perfil = resolverPerfilTributarioEmpresa(selectedCompany);
+    setCustos((prev) => ({ ...prev, impostosPercentual: perfil.aliquotaPercentual }));
+  }, [
+    selectedCompany?.id,
+    selectedCompany?.regimeTributario,
+    selectedCompany?.anexoSimples,
+    selectedCompany?.aliquotaEfetivaSimples,
+  ]);
   const [gerandoProposta, setGerandoProposta] = useState(false);
   const [termoRef, setTermoRef] = useState(() => searchParams.get('refNome') || '');
   const [codigoRef, setCodigoRef] = useState(() => searchParams.get('refCodigo') || '');

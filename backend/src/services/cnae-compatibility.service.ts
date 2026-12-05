@@ -139,6 +139,22 @@ const SEGMENT_RULES: SegmentRule[] = [
       'mudas', 'plantas ornamentais', 'refeicoes', 'self-service',
     ],
   },
+  {
+    id: 'eletrico_eletrodomesticos',
+    cnaePrefixes: /^(4649|4753|4754)/,
+    cnaeTextTriggers: ['equipamentos eletricos', 'eletrodomestico', 'eletrodomesticos', 'material eletrico', 'materiais eletricos'],
+    positiveTerms: [
+      'material eletrico', 'materiais eletricos', 'equipamento eletrico', 'equipamentos eletricos',
+      'eletrodomestico', 'eletrodomesticos', 'luminaria', 'lampada', 'cabo eletrico', 'disjuntor',
+      'quadro eletrico', 'ventilador', 'ar condicionado', 'geladeira', 'fogao', 'microondas',
+      'bebedouro', 'freezer', 'tomada', 'interruptor',
+    ],
+    negativeBlockers: [
+      'leiloeiro', 'leilao de bens', 'alienacao de bens moveis', 'bens inserviveis',
+      'medicamento', 'medicamentos', 'merenda escolar', 'genero alimenticio',
+      'pavimentacao', 'asfalto', 'show pirotecnico', 'controle de pragas',
+    ],
+  },
 ];
 
 const STOPWORDS = new Set([

@@ -151,8 +151,13 @@ export default function RecursosPage() {
             ? 'Esta peça é um PEDIDO DE RECONSIDERAÇÃO (Art. 165, II da Lei 14.133/2021).'
             : 'Esta peça é um RECURSO ADMINISTRATIVO (Art. 165, I da Lei 14.133/2021).';
 
+      const promptBaseTipo =
+        tipoPecaRecurso === 'CONTRARRAZOES'
+          ? 'Você é especialista jurídico sênior em licitações sob a Lei 14.133/2021. Elabore CONTRARRAZÕES AO RECURSO ADMINISTRATIVO (Art. 165, § 4º) defendendo a empresa VENCEDORA/RECORRIDA e pedindo o TOTAL IMPROVIMENTO do recurso rival e a MANUTENÇÃO INTEGRAL da decisão de habilitação/classificação. NUNCA peça reforma da decisão nem juízo de retratação contra a própria vencedora.'
+          : PROMPT_PADRAO_CONTRARRAZOES_RECURSO;
+
       const contextoCompleto = [
-        PROMPT_PADRAO_CONTRARRAZOES_RECURSO,
+        promptBaseTipo,
         instrucaoTipo,
         `Tipo da Peça: ${metaTipoIa.titulo}`,
         `Empresa: ${empresa} (CNPJ: ${cnpj})`,

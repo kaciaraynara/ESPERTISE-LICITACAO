@@ -5,6 +5,15 @@ import { IconContext } from '@phosphor-icons/react';
 import App from './App';
 import './styles/index.css';
 
+// Recarrega automaticamente de forma graciosa quando um novo deploy invalida chunks antigos no navegador
+window.addEventListener('vite:preloadError', () => {
+  const key = 'expertise_chunk_reload_once';
+  if (!sessionStorage.getItem(key)) {
+    sessionStorage.setItem(key, '1');
+    window.location.reload();
+  }
+});
+
 if (import.meta.env.DEV) {
   void Promise.all([import('@axe-core/react'), import('react-dom')]).then(([axeModule, reactDomModule]) => {
     axeModule.default(React, reactDomModule, 1000);

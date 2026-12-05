@@ -23,7 +23,7 @@ import {
 import toast from 'react-hot-toast';
 import Decimal from 'decimal.js';
 import { EditalSelector, EditalOption } from '@/components/EditalSelector';
-import { propostasApi, licitacoesApi, certidoesApi, documentosApi } from '@/services/api';
+import { propostasApi, licitacoesApi, habilitacaoApi, documentosApi } from '@/services/api';
 import { buildOfficialPncpPortalUrl } from '@/utils/pncp';
 import { useCompany } from '@/contexts/CompanyContext';
 
@@ -323,17 +323,21 @@ export const TradingTerminal: React.FC = () => {
       setCarregandoChecklist(true);
       try {
         const empresaId = selectedCompany?.id;
-        const [respCert, respProp, respDocs] = await Promise.all([
-          certidoesApi.listar(empresaId ? { empresa_id: empresaId } : undefined).catch(() => null),
+        const [respHab, respProp, respDocs] = await Promise.all([
+          habilitacaoApi.obterStatus(empresaId && empresaId !== 'default' ? empresaId : undefined).catch(() => null),
           propostasApi.listar().catch(() => null),
           documentosApi.listar(empresaId ? { empresa_id: empresaId } : undefined).catch(() => null),
         ]);
 
         if (!active) return;
 
-        const certs: any[] = respCert?.data?.data || (Array.isArray(respCert?.data) ? respCert.data : []);
-        const certidoesValidas = certs.filter((c) => /regular|valida|válida|emitida|ok/i.test(String(c.status || ''))).length;
-        const certidoesVencidas = certs.filter((c) => /vencid|pendent|irregular/i.test(String(c.status || ''))).length;
+        const habData = respHab?.data?.data || null;
+        const totalCertidoes = Number(habData?.totalDocumentos ?? 13);
+        const certidoesValidas = Number(habData?.documentosProntos ?? 0);
+        const certidoesVencidas = Math.max(
+          0,
+          Number(habData?.documentosPendentes ?? 0) + Number(habData?.documentosVencidos ?? 0),
+        );
 
         const docs: any[] = respDocs?.data?.data || (Array.isArray(respDocs?.data) ? respDocs.data : []);
         const propsList: any[] = respProp?.data?.data || (respProp?.data as any)?.items || [];
@@ -343,7 +347,7 @@ export const TradingTerminal: React.FC = () => {
         setChecklistReal({
           certidoesValidas,
           certidoesVencidas,
-          totalCertidoes: certs.length,
+          totalCertidoes,
           totalDocumentos: docs.length,
           propostaCadastrada,
           nomeProposta,
@@ -1449,19 +1453,19 @@ export const TradingTerminal: React.FC = () => {
                   )}
                   <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
                     <div>
-                      <strong className="text-xs text-slate-800 block">Certidões Fiscais (CNDs)</strong>
+                      <strong className="text-xs text-slate-800 block">Certidões Obrigatórias</strong>
                       <span className="text-[10px] text-slate-500">
                         {checklistReal.totalCertidoes > 0
-                          ? `${checklistReal.certidoesValidas} válidas de ${checklistReal.totalCertidoes}`
+                          ? `${checklistReal.certidoesValidas} em dia de ${checklistReal.totalCertidoes}`
                           : 'Nenhuma certidão cadastrada'}
                       </span>
                     </div>
                     {checklistReal.certidoesVencidas > 0 ? (
                       <Link
-                        to="/fornecedor/certidoes"
+                        to="/fornecedor/habilitacao"
                         className="px-2 py-0.5 bg-amber-100 text-amber-900 rounded font-bold text-[10px]"
                       >
-                        {checklistReal.certidoesVencidas} pendente(s)
+                        {checklistReal.certidoesVencidas} {checklistReal.certidoesVencidas === 1 ? 'pendente' : 'pendentes'}
                       </Link>
                     ) : (
                       <span className="font-bold text-emerald-700 text-[11px]">Em dia</span>
@@ -1470,13 +1474,13 @@ export const TradingTerminal: React.FC = () => {
 
                   <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
                     <div>
-                      <strong className="text-xs text-slate-800 block">Documentos no Cofre</strong>
+                      <strong className="text-xs text-slate-800 block">Documentos de Habilitação</strong>
                       <span className="text-[10px] text-slate-500">
-                        {checklistReal.totalDocumentos} arquivo(s) de habilitação pronto(s)
+                        {checklistReal.totalDocumentos} {checklistReal.totalDocumentos === 1 ? 'arquivo pronto' : 'arquivos prontos'}
                       </span>
                     </div>
-                    <Link to="/fornecedor/cofre" className="font-bold text-[#0070C0] text-[11px] hover:underline">
-                      Ver Cofre
+                    <Link to="/fornecedor/habilitacao" className="font-bold text-[#0070C0] text-[11px] hover:underline">
+                      Ver Documentos
                     </Link>
                   </div>
 
@@ -1529,42 +1533,38 @@ export const TradingTerminal: React.FC = () => {
       {/* MODAL DE CONEXÃO COM O PORTAL DE COMPRAS */}
       {modalExtensaoAberta && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 space-y-3 text-xs">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 space-y-3.5 text-xs">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="font-black text-sm text-[#081C3A]">Conexão com o Portal de Compras</h3>
+              <h3 className="font-black text-sm text-[#081C3A]">Operação Ao Vivo com o Portal de Compras</h3>
               <button
                 type="button"
                 onClick={() => setModalExtensaoAberta(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <p className="text-slate-600 leading-relaxed">
-              Com o conector oficial instalado no navegador Chrome, esta sala acompanha os melhores lances diretamente da sessão pública no portal do governo e habilita o Lance Automático dentro do seu Piso Mínimo.
+              Use a <strong>Sala de Disputa</strong> em tela dividida ao lado do Compras.gov.br, BLL, BNC ou Portal de Compras Públicas para disputar com segurança máxima e nunca dar lance abaixo do seu Piso Mínimo.
             </p>
-            <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 space-y-1 text-[11px]">
-              <strong>Como ativar no navegador:</strong>
-              <ol className="list-decimal pl-4 space-y-0.5">
-                <li>
-                  Acesse <code className="bg-white px-1 rounded">chrome://extensions</code> no Google Chrome.
-                </li>
-                <li>
-                  Ative a opção <strong>Modo do desenvolvedor</strong> no canto superior direito.
-                </li>
-                <li>
-                  Clique em <strong>Carregar sem compactação</strong> e selecione a pasta{' '}
-                  <code className="bg-white px-1 rounded">EXPERTISE/chrome-extension</code>.
-                </li>
+            <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-950 space-y-2 text-[11px]">
+              <strong className="block text-[#081C3A]">Como operar na prática durante o pregão:</strong>
+              <ol className="list-decimal pl-4 space-y-1 leading-relaxed">
+                <li>Defina seu <strong>Piso Mínimo</strong> e sua <strong>Meta de Lucro</strong> em cada item antes da abertura.</li>
+                <li>Informe o menor valor atual do concorrente — a Expertise calcula o lance ideal em 1 clique e trava automaticamente qualquer lance que dê prejuízo.</li>
+                <li>Clique em <strong>Copiar lance ótimo</strong> e cole no portal do governo, usando os modelos prontos de chat do pregoeiro sempre que precisar.</li>
               </ol>
             </div>
-            <div className="flex justify-end pt-2">
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-[11px] leading-relaxed">
+              <strong>Extensão Chrome Oficial:</strong> nosso conector de leitura automática para a Chrome Web Store está em fase final de homologação pelo Google e será liberado com instalação em 1 clique para todos os assinantes.
+            </div>
+            <div className="flex justify-end pt-1">
               <button
                 type="button"
                 onClick={() => setModalExtensaoAberta(false)}
-                className="px-4 py-1.5 bg-[#081C3A] text-white font-bold rounded-lg text-xs"
+                className="px-4 py-2 bg-[#081C3A] hover:bg-slate-800 text-white font-bold rounded-lg text-xs cursor-pointer"
               >
-                Fechar
+                Entendi, operar agora
               </button>
             </div>
           </div>

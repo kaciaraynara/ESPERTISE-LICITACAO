@@ -176,7 +176,8 @@ export class LicitacoesController {
       // sync movido para cron em background
       const filtros = buildFiltros(req.query as Record<string, unknown>);
       const userId = req.user?.id;
-      const cacheKey = `radar:list:${userId || 'anon'}:${req.user?.tenantId || 'global'}:${JSON.stringify(filtros)}`;
+      const activeCompanyId = String(req.headers['x-company-id'] || req.query.companyId || '').trim();
+      const cacheKey = `radar:list:${userId || 'anon'}:${req.user?.tenantId || 'global'}:${activeCompanyId || 'default'}:${JSON.stringify(filtros)}`;
       const resultado = await scaleSingleflight(cacheKey, 20, () =>
         listarLicitacoes(filtros, userId, req.user?.tenantId),
       );

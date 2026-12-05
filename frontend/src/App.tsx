@@ -406,8 +406,8 @@ export default function App() {
               <Route path={FORNECEDOR_ROUTES.recursos} element={protectFeature('recursos_administrativos', 'Recursos Administrativos', <RecursosPage />)} />
               <Route path={FORNECEDOR_ROUTES.defesas_recursos} element={<Navigate to={FORNECEDOR_ROUTES.recursos} replace />} />
               <Route path={FORNECEDOR_ROUTES.habilitacao} element={protectFeature('habilitacao', 'Habilitação', <HabilitacaoPage />)} />
-              <Route path={FORNECEDOR_ROUTES.cofre} element={protectFeature('cofre_documentos', 'Meus Documentos', <CofrePage />)} />
-              <Route path={FORNECEDOR_ROUTES.certidoes} element={<Navigate to={FORNECEDOR_ROUTES.cofre} replace />} />
+              <Route path={FORNECEDOR_ROUTES.cofre} element={<Navigate to={FORNECEDOR_ROUTES.habilitacao} replace />} />
+              <Route path={FORNECEDOR_ROUTES.certidoes} element={<Navigate to={`${FORNECEDOR_ROUTES.habilitacao}?aba=certidoes`} replace />} />
               <Route path="/fornecedores" element={protectFeature('fornecedores', 'Rede de Fornecedores', <RedeFornecedoresPage />)} />
               <Route path="/fornecedor/fornecedores" element={protectFeature('fornecedores', 'Rede de Fornecedores', <RedeFornecedoresPage />)} />
               <Route path="/fornecedor/pca" element={<PcaPage />} />
