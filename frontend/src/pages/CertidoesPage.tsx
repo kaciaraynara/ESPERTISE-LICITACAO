@@ -173,7 +173,7 @@ export const CertidoesPage: React.FC = () => {
             <div>
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Atenção Renovação</p>
               <p className="text-xl font-black text-orange-600">
-                {certidoes.filter((c) => c.status === 'VENCENDO').length} certidão(ões)
+                {certidoes.filter((c) => c.status === 'VENCENDO').length} {certidoes.filter((c) => c.status === 'VENCENDO').length === 1 ? 'certidão' : 'certidões'}
               </p>
               <p className="text-[11px] text-slate-400">Vence em menos de 15 dias</p>
             </div>
@@ -203,7 +203,7 @@ export const CertidoesPage: React.FC = () => {
             <div>
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Vencidas</p>
               <p className="text-xl font-black text-red-700">
-                {certidoes.filter((c) => c.status === 'VENCIDA').length} certidão(ões)
+                {certidoes.filter((c) => c.status === 'VENCIDA').length} {certidoes.filter((c) => c.status === 'VENCIDA').length === 1 ? 'certidão' : 'certidões'}
               </p>
               <p className="text-[11px] text-slate-400">Precisam de renovação</p>
             </div>
@@ -222,7 +222,7 @@ export const CertidoesPage: React.FC = () => {
             <div>
               <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
                 <ShieldCheck size={18} className="text-[#081c3a]" />
-                Situação das Certidões ({certidoes.length})
+                Situação das Certidões · {certidoes.length}
               </h3>
               <p className="text-xs text-slate-500">
                 Verde: em dia · Laranja: perto do vencimento · Vermelho: vencida

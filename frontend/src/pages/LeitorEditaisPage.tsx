@@ -369,6 +369,10 @@ const LeitorEditaisPage: React.FC = () => {
                 if (rd.specs?.possuiArquivosReaisLidos || rd.sourceMode === 'PDF_ANEXO_REAL') {
                   setSourceMode('PDF_ANEXO_REAL');
                 }
+                if (rd.status === 'COMPLETO' || rd.statusAprofundamento !== 'EM_ANDAMENTO' || rd.specs?.possuiArquivosReaisLidos) {
+                  setStatusAprofundamento('CONCLUIDO');
+                  setMensagemAprofundamento('');
+                }
               } catch {
                 // Tenta novamente na proxima janela
               }
@@ -397,7 +401,7 @@ const LeitorEditaisPage: React.FC = () => {
           if (Array.isArray(dd.arquivosInventario)) {
             setArquivosInventario(dd.arquivosInventario);
           }
-          if (dd.statusAprofundamento === 'EM_ANDAMENTO') {
+          if (dd.statusAprofundamento === 'EM_ANDAMENTO' && dd.status !== 'COMPLETO' && !dd.specs?.possuiArquivosReaisLidos) {
             setStatusAprofundamento('EM_ANDAMENTO');
             setMensagemAprofundamento(
               dd.mensagemUsuario ||
@@ -620,18 +624,18 @@ const LeitorEditaisPage: React.FC = () => {
     {
       id: 'auditoria',
       label: auditoria?.totalVicios
-        ? `Auditoria Investigativa (${auditoria.totalVicios})`
-        : 'Auditoria Investigativa e Nulidades',
+        ? `Auditoria de Cláusulas · ${auditoria.totalVicios}`
+        : 'Auditoria de Cláusulas',
       icon: <Scale className="w-4 h-4 shrink-0" />,
     },
     { id: 'disputa', label: 'Disputa e Prazos', icon: <Calendar className="w-4 h-4 shrink-0" /> },
-    { id: 'itens', label: `Itens e Quantidades (${itens.length})`, icon: <Package className="w-4 h-4 shrink-0" /> },
+    { id: 'itens', label: `Itens e Quantidades · ${itens.length}`, icon: <Package className="w-4 h-4 shrink-0" /> },
     { id: 'entrega', label: 'Entrega e Execução', icon: <Truck className="w-4 h-4 shrink-0" /> },
-    { id: 'habilitacao', label: 'Habilitação Exigida', icon: <FileCheck className="w-4 h-4 shrink-0" /> },
+    { id: 'habilitacao', label: 'Documentos Exigidos', icon: <FileCheck className="w-4 h-4 shrink-0" /> },
     { id: 'contrato', label: 'Pagamento e Contrato', icon: <CreditCard className="w-4 h-4 shrink-0" /> },
     {
       id: 'arquivos',
-      label: arquivosParaConferencia.length ? `Anexos Oficiais (${arquivosParaConferencia.length})` : 'Anexos Oficiais',
+      label: arquivosParaConferencia.length ? `Anexos Oficiais · ${arquivosParaConferencia.length}` : 'Anexos Oficiais',
       icon: <Download className="w-4 h-4 shrink-0" />,
     },
   ];
@@ -1690,7 +1694,7 @@ const LeitorEditaisPage: React.FC = () => {
 
                     <div className="pb-4 space-y-1.5">
                       <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Habilitação Jurídica (Art. 66)
+                        Documentos da Empresa
                       </h3>
                       <ul className="list-disc list-inside text-slate-800 space-y-1">
                         {(secoes?.documentosExigidosHabilitacao?.juridica || [
@@ -1705,7 +1709,7 @@ const LeitorEditaisPage: React.FC = () => {
 
                     <div className="pb-4 space-y-1.5">
                       <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Regularidade Fiscal, Social e Trabalhista (Art. 68)
+                        Regularidade Fiscal e Trabalhista
                       </h3>
                       <ul className="list-disc list-inside text-slate-800 space-y-1">
                         {(secoes?.documentosExigidosHabilitacao?.fiscalTrabalhista || [
@@ -1720,7 +1724,7 @@ const LeitorEditaisPage: React.FC = () => {
 
                     <div className="pb-4 space-y-1">
                       <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Qualificação Econômico-Financeira (Art. 69)
+                        Saúde Financeira
                       </h3>
                       <p className="text-slate-800">
                         <strong>Balanço Patrimonial:</strong>{' '}

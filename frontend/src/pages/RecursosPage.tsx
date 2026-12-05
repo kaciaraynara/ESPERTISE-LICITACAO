@@ -115,22 +115,46 @@ export default function RecursosPage() {
     setGerandoIa(true);
 
     const empresa = selectedCompany?.razaoSocial || 'Empresa Licitante Proponente';
-    const cnpj = selectedCompany?.cnpj || 'CNPJ conforme cadastro oficial';
+    const rawCnpj = String(selectedCompany?.cnpj || '').replace(/\D/g, '');
+    const cnpj =
+      rawCnpj.length === 14
+        ? rawCnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')
+        : selectedCompany?.cnpj || 'CNPJ conforme cadastro oficial';
     const compAny = selectedCompany as any;
+    const cidadeUf =
+      [compAny?.municipio || compAny?.cidade, compAny?.uf || compAny?.estado]
+        .filter(Boolean)
+        .join('/')
+        .replace(/\bSao Paulo\b/gi, 'São Paulo')
+        .replace(/\bBrasilia\b/gi, 'Brasília')
+        .replace(/\bGoiania\b/gi, 'Goiânia')
+        .replace(/\bBelem\b/gi, 'Belém') || 'Brasil';
     const endereco =
       compAny?.endereco ||
-      [compAny?.logradouro, compAny?.bairro, compAny?.municipio || compAny?.cidade, compAny?.uf || compAny?.estado]
-        .filter(Boolean)
-        .join(', ') ||
+      [compAny?.logradouro, compAny?.bairro, cidadeUf].filter(Boolean).join(', ') ||
       'endereço registrado no Contrato Social e no SICAF';
-    const representante = compAny?.nome || compAny?.representanteLegal || 'Representante Legal Constituído';
+    const representante =
+      compAny?.qsa?.[0]?.nome ||
+      compAny?.qsa?.[0]?.nome_rep_legal ||
+      compAny?.representanteLegal ||
+      compAny?.nome ||
+      empresa;
 
     let analiseIaPersonalizada = '';
 
     try {
-      // Chama inteligência jurídica conectada ao backend com jurisprudência da Lei 14.133/2021
+      const metaTipoIa = ROTULO_TIPO_RECURSO[tipoPecaRecurso];
+      const instrucaoTipo =
+        tipoPecaRecurso === 'CONTRARRAZOES'
+          ? 'ATENÇÃO: Esta peça é de CONTRARRAZÕES DE RECURSO (Art. 165, § 4º). A empresa cliente É A VENCEDORA/RECORRIDA e quer DEFENDER a decisão do Pregoeiro, pedindo o TOTAL IMPROVIMENTO do recurso do concorrente e a MANUTENÇÃO da habilitação/classificação vencedora. NUNCA peça reforma da decisão nem juízo de retratação contra a própria empresa!'
+          : tipoPecaRecurso === 'RECONSIDERACAO'
+            ? 'Esta peça é um PEDIDO DE RECONSIDERAÇÃO (Art. 165, II da Lei 14.133/2021).'
+            : 'Esta peça é um RECURSO ADMINISTRATIVO (Art. 165, I da Lei 14.133/2021).';
+
       const contextoCompleto = [
         PROMPT_PADRAO_CONTRARRAZOES_RECURSO,
+        instrucaoTipo,
+        `Tipo da Peça: ${metaTipoIa.titulo}`,
         `Empresa: ${empresa} (CNPJ: ${cnpj})`,
         `Órgão: ${orgao || 'Administração Licitante'}`,
         `Processo: ${numeroProcesso || 'Edital Oficial'}`,
@@ -141,7 +165,11 @@ export default function RecursosPage() {
       ].filter(Boolean).join('\n');
 
       const resp = await lexApi.recurso({
-        motivoDesclassificacao: motivos || 'Inabilitação indevida ou desclassificação desproporcional da proposta',
+        motivoDesclassificacao:
+          motivos ||
+          (tipoPecaRecurso === 'CONTRARRAZOES'
+            ? 'Defesa da habilitação e da proposta vencedora contra recurso meramente protelatório de concorrente'
+            : 'Inabilitação indevida ou desclassificação desproporcional da proposta'),
         contextoAdicional: contextoCompleto,
       });
 
@@ -149,8 +177,15 @@ export default function RecursosPage() {
       if (data?.status === 'insufficient_evidence') {
         toast(data?.resposta || 'Adicione mais detalhes nos fatos/motivos para fundamentar a peça jurídica.', { icon: '⚠️' });
       } else if (data?.resposta || data?.content || data?.texto_recurso) {
-        analiseIaPersonalizada = String(data?.resposta || data?.content || data?.texto_recurso).trim();
-        toast.success('Fundamentação jurídica técnica elaborada com sucesso!');
+        const respTxt = String(data?.resposta || data?.content || data?.texto_recurso).trim();
+        // Proteção extra: em Contrarrazões, nunca aceitar texto de IA que peça reforma da decisão contra a própria vencedora
+        const contradizContrarrazoes =
+          tipoPecaRecurso === 'CONTRARRAZOES' &&
+          /reforma integral da decis[aã]o|ju[ií]zo de retrata[cç][aã]o.*reconsiderando/i.test(respTxt);
+        if (!contradizContrarrazoes) {
+          analiseIaPersonalizada = respTxt;
+          toast.success('Fundamentação jurídica técnica elaborada com sucesso!');
+        }
       }
     } catch {
       toast.error('Falha ao processar a fundamentação; minuta montada com modelo-base.');
@@ -158,52 +193,105 @@ export default function RecursosPage() {
       setGerandoIa(false);
     }
 
+    const fundamentosPadraoContrarrazoes = [
+      'A decisão proferida pelo(a) Pregoeiro(a) / Agente de Contratação encontra-se em absoluta conformidade com o Edital, com a Lei Federal nº 14.133/2021 e com a jurisprudência consolidada do Tribunal de Contas da União (TCU):',
+      'a) Cumprimento Integral dos Requisitos Editalícios e Princípio da Vinculação ao Instrumento Convocatório (Art. 5º da Lei 14.133/2021): A Recorrida atendeu rigorosamente a todas as exigências de proposta e habilitação, não havendo qualquer vício capaz de invalidar sua vitória;',
+      'b) Seleção da Proposta Mais Vantajosa e Formalismo Moderado (Art. 11, I e Art. 64 da Lei 14.133/2021; Acórdão 1.211/2021-TCU-Plenário): A Administração Pública não pode afastar a proposta mais vantajosa com base em alegações protelatórias ou formalismo exacerbado desprovido de prejuízo ao interesse público;',
+      'c) Presunção de Legitimidade do Ato Administrativo e Exequibilidade Comprovada (Art. 59, § 2º da Lei 14.133/2021; Súmula 262/TCU): O recurso interposto carece de lastro probatório mínimo, devendo ser integralmente rejeitado para preservar a economicidade e a celeridade da contratação.',
+    ].join('\n');
+
+    const fundamentosPadraoRecurso = [
+      'A decisão combatida diverge da jurisprudência pacífica e consolidada do Tribunal de Contas da União (TCU) e da doutrina administrativista especializada:',
+      'a) Atestados de Qualificação Técnica: Conforme estabelece a Súmula nº 263 do TCU e o Artigo 67, § 2º da Lei 14.133/2021, é expressamente vedada a exigência de atestados com quantitativos superiores a 50% da parcela de maior relevância, configurando restrição indevida à ampla concorrência;',
+      'b) Demonstrações Contábeis e Índices de Liquidez: Na esteira da Súmula nº 289 do TCU e do Artigo 69, § 5º da Lei 14.133/2021, a comprovação da saúde financeira da licitante deve ater-se a índices usuais e justificados no processo, sendo vedada a fixação de valores desproporcionais ou não usualmente adotados;',
+      'c) Princípio da Razoabilidade e Seleção da Proposta Mais Vantajosa: A jurisprudência do TCU (Acórdãos 1.211/2021-Plenário e 2.443/2021-Plenário) condena o formalismo exacerbado em desfavor da proposta mais vantajosa para o erário público.',
+    ].join('\n');
+
     const fundamentosJuridicos = analiseIaPersonalizada
       ? analiseIaPersonalizada
-      : [
-        'A decisão combatida diverge da jurisprudência pacífica e consolidada do Tribunal de Contas da União (TCU) e da doutrina administrativista especializada:',
-        'a) Atestados de Qualificação Técnica: Conforme estabelece a Súmula nº 263 do TCU e o Artigo 67, § 2º da Lei 14.133/2021, é expressamente vedada a exigência de atestados com quantitativos superiores a 50% da parcela de maior relevância, configurando restrição indevida à ampla concorrência;',
-        'b) Demonstrações Contábeis e Índices de Liquidez: Na esteira da Súmula nº 289 do TCU e do Artigo 69, § 5º da Lei 14.133/2021, a comprovação da saúde financeira da licitante deve ater-se a índices usuais e justificados no processo, sendo vedada a fixação de valores desproporcionais ou não usualmente adotados;',
-        'c) Princípio da Razoabilidade e Seleção da Proposta Mais Vantajosa: A jurisprudência do TCU (Acórdãos 1.211/2021-Plenário e 2.443/2021-Plenário) condena o formalismo exacerbado em desfavor da proposta mais vantajosa para o erário público.',
-      ].join('\n');
+      : tipoPecaRecurso === 'CONTRARRAZOES'
+        ? fundamentosPadraoContrarrazoes
+        : fundamentosPadraoRecurso;
 
     const metaTipo = ROTULO_TIPO_RECURSO[tipoPecaRecurso];
+    const dataExtenso = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+    const artigoPeca =
+      tipoPecaRecurso === 'CONTRARRAZOES'
+        ? 'as presentes'
+        : 'o presente';
+    const qualificacaoPolo = tipoPecaRecurso === 'CONTRARRAZOES' ? 'RECORRIDA' : 'RECORRENTE';
+    const blocoTempestividade =
+      tipoPecaRecurso === 'CONTRARRAZOES'
+        ? 'As presentes Contrarrazões são plenamente tempestivas, uma vez que protocoladas rigorosamente dentro do prazo legal de 3 (três) dias úteis previsto no Artigo 165, § 4º da Lei nº 14.133/2021, contado da intimação / divulgação da interposição do recurso, observada a regra de contagem em dias úteis do Artigo 183 da mesma Lei.'
+        : tipoPecaRecurso === 'RECONSIDERACAO'
+          ? 'O presente Pedido de Reconsideração é plenamente tempestivo, interposto no prazo legal de 3 (três) dias úteis previsto no Artigo 165, inciso II da Lei nº 14.133/2021, nos termos do Artigo 183 da Lei Geral de Licitações.'
+          : 'O presente Recurso Administrativo é plenamente tempestivo, interposto no prazo legal de 3 (três) dias úteis previsto no Artigo 165, inciso I da Lei nº 14.133/2021, observada a regra de contagem em dias úteis do Artigo 183 da Lei Geral de Licitações.';
+
+    const blocoFatosPadrao =
+      tipoPecaRecurso === 'CONTRARRAZOES'
+        ? 'A Recorrida sagrou-se legitimamente vencedora e habilitada no certame após cumprir integralmente todas as exigências técnicas, fiscais e comerciais do Edital. Inconformada, empresa concorrente interpôs recurso desprovido de fundamento jurídico sólido, buscando tumultuar o certame e afastar a proposta mais vantajosa para a Administração.'
+        : 'Durante a condução do certame, verificou-se manifesto descompasso entre a decisão proferida e as regras objetivas e cogentes estabelecidas no Edital e no Termo de Referência, resultando em afronta direta ao princípio do julgamento objetivo (Art. 5º da Lei 14.133/2021).';
+
+    const blocoPedidos =
+      tipoPecaRecurso === 'CONTRARRAZOES'
+        ? [
+            'Ante todo o exposto, requer respeitosamente a Vossa Senhoria:',
+            'a) O recebimento e conhecimento das presentes Contrarrazões, por serem plenamente tempestivas (Art. 165, § 4º da Lei nº 14.133/2021);',
+            'b) O TOTAL IMPROVIMENTO (não provimento) do Recurso Administrativo interposto pela empresa Recorrente, por absoluta falta de amparo fático e jurídico;',
+            'c) A MANUTENÇÃO INTEGRAL da acertada decisão que declarou a Recorrida classificada e habilitada no certame;',
+            'd) O regular prosseguimento do processo licitatório, com a consequente ADJUDICAÇÃO do objeto e HOMOLOGAÇÃO do certame em favor da Recorrida.',
+          ]
+        : tipoPecaRecurso === 'RECONSIDERACAO'
+          ? [
+              'Ante todo o exposto, requer respeitosamente a Vossa Senhoria:',
+              'a) O conhecimento tempestivo do presente Pedido de Reconsideração (Art. 165, inciso II da Lei nº 14.133/2021);',
+              'b) A reconsideração integral do ato impugnado, restaurando a plena legalidade e os direitos da Requerente;',
+              'c) A atribuição de efeito suspensivo até decisão definitiva, nos termos do Art. 168 da Lei nº 14.133/2021.',
+            ]
+          : [
+              'Ante todo o exposto, pugna-se pelo conhecimento e provimento do presente Recurso Administrativo para que:',
+              'a) Seja atribuído Efeito Suspensivo ao certame, nos termos do Artigo 168 da Lei Federal nº 14.133/2021, até decisão terminativa;',
+              'b) Seja exercido o Juízo de Retratação por este(a) Douto(a) Pregoeiro(a) / Agente de Contratação, reconsiderando-se a decisão recorrida;',
+              'c) Caso não seja esse o entendimento de Vossa Senhoria, sejam os presentes autos encaminhados, com as razões recursais e eventuais contrarrazões, à Autoridade Superior competente para que promova a reforma integral da decisão (Art. 165, § 2º).',
+            ];
+
     const texto = [
       `ILUSTRÍSSIMO(A) SENHOR(A) PREGOEIRO(A) / AGENTE DE CONTRATAÇÃO DA COMISSÃO DE CONTRATAÇÃO`,
       `ÓRGÃO LICITANTE: ${orgao.toUpperCase() || 'ADMINISTRAÇÃO PÚBLICA LICITANTE'}`,
       `PROCESSO LICITATÓRIO: ${modalidade.toUpperCase()} Nº ${numeroProcesso || 'S/N'}`,
       `OBJETO: ${objeto || 'Conforme especificado no instrumento convocatório'}`,
       '',
-      `REQUERENTE: ${empresa.toUpperCase()}, pessoa jurídica de direito privado, inscrita no CNPJ/MF sob o nº ${cnpj}, com sede em ${endereco}, por intermédio de seu representante legal infra-assinado, vem, respeitosamente, à presença de Vossa Senhoria, com fundamento no ${metaTipo.fundamento} c/c Artigo 5º, inciso LV da Constituição Federal de 1988, apresentar tempestivamente o presente`,
+      `${qualificacaoPolo}: ${empresa.toUpperCase()}, pessoa jurídica de direito privado, inscrita no CNPJ/MF sob o nº ${cnpj}, com sede em ${endereco}, por intermédio de seu representante legal infra-assinado, vem, respeitosamente, à presença de Vossa Senhoria, com fundamento no ${metaTipo.fundamento} c/c Artigo 5º, inciso LV da Constituição Federal de 1988, apresentar tempestivamente ${artigoPeca}`,
       '',
       `                       ${metaTipo.titulo}`,
       `        ${metaTipo.subtitulo}`,
       '',
-      'em face da decisão proferida na fase de propostas/habilitação no certame em epígrafe, pelas razões fáticas e jurídicas a seguir expostas:',
+      tipoPecaRecurso === 'CONTRARRAZOES'
+        ? 'em defesa da decisão proferida no certame em epígrafe e em resposta ao recurso interposto, pelas razões fáticas e jurídicas a seguir expostas:'
+        : 'em face da decisão proferida na fase de propostas/habilitação no certame em epígrafe, pelas razões fáticas e jurídicas a seguir expostas:',
       '',
       '1. DA TEMPESTIVIDADE E DO CABIMENTO (ART. 165 E ART. 183 DA LEI 14.133/2021)',
-      'O presente recurso é tempestivo, uma vez que interposto estritamente no prazo legal de 3 (três) dias úteis previsto no Artigo 165, inciso I da Lei nº 14.133/2021. Cumpre destacar que, nos termos do Artigo 183 da referida Lei Geral de Licitações, a contagem dos prazos processuais exclui o dia do começo e inclui o do vencimento, considerando-se exclusivamente os dias úteis, estando preenchidos todos os pressupostos de admissibilidade.',
+      blocoTempestividade,
       '',
-      '2. DOS FATOS E DA VIOLAÇÃO AOS PRINCÍPIOS DA VINCULAÇÃO E DA ISONOMIA',
-      motivos || 'Durante a condução do certame, verificou-se manifesto descompasso entre a decisão proferida e as regras objetivas e cogentes estabelecidas no Edital e no Termo de Referência, resultando em afronta direta ao princípio do julgamento objetivo (Art. 5º da Lei 14.133/2021).',
+      tipoPecaRecurso === 'CONTRARRAZOES'
+        ? '2. SÍNTESE DOS FATOS E DA CORREÇÃO DA DECISÃO ADMINISTRATIVA'
+        : '2. DOS FATOS E DA VIOLAÇÃO AOS PRINCÍPIOS DA VINCULAÇÃO E DA ISONOMIA',
+      motivos || blocoFatosPadrao,
       '',
       '3. DO DIREITO E DA JURISPRUDÊNCIA DO TRIBUNAL DE CONTAS DA UNIÃO (TCU)',
       fundamentosJuridicos,
       '',
       '4. DOS PEDIDOS',
-      'Ante todo o exposto, pugna-se pelo conhecimento e provimento do presente Recurso Administrativo para que:',
-      'a) Seja atribuído Efeito Suspensivo ao certame, nos termos do Artigo 168 da Lei Federal nº 14.133/2021, até decisão terminativa;',
-      'b) Seja exercido o Juízo de Retratação por este(a) Douto(a) Pregoeiro(a) / Agente de Contratação, reconsiderando-se a decisão recorrida;',
-      'c) Caso não seja esse o entendimento de Vossa Senhoria, sejam os presentes autos encaminhados, com as razões recursais e eventuais contrarrazões, à Autoridade Superior competente para que promova a reforma integral da decisão.',
+      ...blocoPedidos,
       '',
       `Nestes termos, pede e espera deferimento.`,
       '',
-      `Local e Data: ${new Date().toLocaleDateString('pt-BR')}`,
+      `${cidadeUf}, ${dataExtenso}.`,
       '',
       `_________________________________________________`,
       `${empresa.toUpperCase()}`,
-      `Representante Legal: ${representante}`,
       `CNPJ: ${cnpj}`,
+      `Representante: ${representante}`,
     ].join('\n');
 
     setMinutaGerada(texto);
@@ -309,16 +397,16 @@ export default function RecursosPage() {
           </div>
           <div>
             <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
-              Tipo de Peça (Art. 165 da Lei 14.133/21)
+              Tipo de Documento Jurídico
             </label>
             <select
               value={tipoPecaRecurso}
               onChange={(e) => setTipoPecaRecurso(e.target.value as TipoPecaRecurso)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-bold text-[#081C3A] outline-none focus:border-[#0070C0]"
             >
-              <option value="RECURSO">Recurso Administrativo — Art. 165, I</option>
-              <option value="CONTRARRAZOES">Contrarrazões de Recurso — Art. 165, § 4º</option>
-              <option value="RECONSIDERACAO">Pedido de Reconsideração — Art. 165, II</option>
+              <option value="RECURSO">Recurso Administrativo — Contestar decisão</option>
+              <option value="CONTRARRAZOES">Contrarrazões — Defender sua vitória</option>
+              <option value="RECONSIDERACAO">Pedido de Reconsideração</option>
             </select>
           </div>
         </div>

@@ -332,7 +332,7 @@ export const AcademiaPage: React.FC = () => {
                 className="inline-flex items-center gap-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 px-4 py-2.5 text-xs font-bold text-white transition cursor-pointer"
               >
                 <HelpCircle className="h-4 w-4 text-amber-300" />
-                Abrir Glossário ({GLOSSARIO_LICITANTE.length} termos)
+                Abrir Glossário · {GLOSSARIO_LICITANTE.length} termos
               </button>
             </div>
           </div>

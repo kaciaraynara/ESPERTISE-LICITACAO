@@ -1102,7 +1102,7 @@ export const CriarPropostaPage: React.FC = () => {
 
               <div>
                 <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  <span>Validade da Proposta (Dias)</span>
+                  <span>Validade da Proposta · dias</span>
                   <InfoTooltip text="Prazo oficial durante o qual seus preços permanecem congelados para o órgão público." />
                 </label>
                 <input
@@ -1116,7 +1116,7 @@ export const CriarPropostaPage: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  Prazo de Entrega (Dias)
+                  Prazo de Entrega · dias
                 </label>
                 <input
                   type="number"
@@ -1130,7 +1130,13 @@ export const CriarPropostaPage: React.FC = () => {
 
             {cnpjOrgao && (
               <p className="text-[11px] font-mono text-slate-500">
-                CNPJ do Órgão: {cnpjOrgao}
+                CNPJ do Órgão:{' '}
+                {(() => {
+                  const d = String(cnpjOrgao).replace(/\D/g, '');
+                  return d.length === 14
+                    ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')
+                    : cnpjOrgao;
+                })()}
               </p>
             )}
           </div>
@@ -1205,8 +1211,8 @@ export const CriarPropostaPage: React.FC = () => {
                       htmlFor="aliquota-tributos-input"
                       className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1"
                     >
-                      <span>Impostos (%)</span>
-                      <InfoTooltip text={`${perfilTributario.explicacaoDidatica} Calculado "por dentro" sobre o valor final da nota fiscal.`} />
+                      <span>Impostos em %</span>
+                      <InfoTooltip text={`${perfilTributario.explicacaoDidatica} Calculado sobre o valor final da nota fiscal.`} />
                     </label>
                     <input
                       id="aliquota-tributos-input"
@@ -1225,7 +1231,7 @@ export const CriarPropostaPage: React.FC = () => {
                       htmlFor="aliquota-frete-input"
                       className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1"
                     >
-                      <span>Frete (%)</span>
+                      <span>Frete em %</span>
                       <InfoTooltip text="Percentual estimado de frete, entrega e seguro sobre o custo do produto. Para softwares, licenças e serviços remotos fica automaticamente em 0%." />
                     </label>
                     <input
@@ -1243,7 +1249,7 @@ export const CriarPropostaPage: React.FC = () => {
                   <div className="space-y-1">
                     <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">
                       <span>Aplicar Lucro Líquido em 1 Clique</span>
-                      <InfoTooltip text="Calcula automaticamente o preço final já embutindo custo do fornecedor, frete e impostos por dentro para garantir o lucro líquido escolhido no seu bolso." />
+                      <InfoTooltip text="Calcula automaticamente o preço final já embutindo custo do fornecedor, frete e impostos para garantir o lucro líquido escolhido no seu bolso." />
                     </span>
                     <div className="flex flex-wrap items-center gap-2">
                       <button
@@ -1277,7 +1283,7 @@ export const CriarPropostaPage: React.FC = () => {
                             : 'bg-white text-[#0B192C] border-slate-300 hover:border-[#0B192C]'
                         }`}
                       >
-                        Preço Máximo (Teto)
+                        Preço Máximo do Edital
                       </button>
                     </div>
                   </div>
@@ -1287,7 +1293,7 @@ export const CriarPropostaPage: React.FC = () => {
                   <div>
                     <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">
                       <span>Piso Zero Prejuízo</span>
-                      <InfoTooltip text="Menor valor possível para pagar fornecedor + frete + impostos sem perder dinheiro (lucro R$ 0,00)." />
+                      <InfoTooltip text="Menor valor possível para pagar fornecedor, frete e impostos sem perder dinheiro." />
                     </span>
                     <span className="font-bold text-[#0B192C]">
                       {formatMoeda(precificacaoGlobal.custoBase)}
@@ -1295,7 +1301,7 @@ export const CriarPropostaPage: React.FC = () => {
                   </div>
                   <div>
                     <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">
-                      <span>Mínimo (+10% Líq.)</span>
+                      <span>Lucro Mínimo 10%</span>
                       <InfoTooltip text="Preço que garante 10% de lucro líquido real após pagar fornecedor, frete e impostos." />
                     </span>
                     <span className="font-bold text-slate-700">
@@ -1304,7 +1310,7 @@ export const CriarPropostaPage: React.FC = () => {
                   </div>
                   <div>
                     <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">
-                      <span>Competitivo (+20%)</span>
+                      <span>Competitivo 20%</span>
                       <InfoTooltip text="Preço recomendado para disputar com segurança e sobrar 20% limpo no caixa." />
                     </span>
                     <span className="font-bold text-[#F97316]">
@@ -1538,41 +1544,41 @@ export const CriarPropostaPage: React.FC = () => {
                   </h3>
                   <InfoTooltip text="Mostra de forma transparente quanto vai para pagar o fornecedor, frete, impostos (pelo regime da sua empresa) e quanto sobra de lucro líquido limpo no seu caixa." />
                 </div>
-                <span className="text-[11px] text-slate-500">
-                  Fórmula oficial B2G: Preço = (Custo + Frete) ÷ (1 − Impostos − Margem)
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
-                    <span>1. Custo Fornecedor</span>
-                    <InfoTooltip text="Soma da coluna Custo Direto × Quantidade. Substitua pelo valor real cotado com seu fornecedor." />
+                  <span className="text-[11px] text-slate-500">
+                    Cálculo oficial de licitação · já embute custo, frete e impostos sobre a nota fiscal
                   </span>
-                  <p className="text-sm font-extrabold text-[#0B192C] mt-1 tabular-nums">
-                    {formatMoeda(precificacaoGlobal.valorCustoFornecedor)}
-                  </p>
                 </div>
 
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
-                    <span>2. Frete ({fretePercentual}%)</span>
-                    <InfoTooltip text="Custo estimado de entrega/logística CIF até o órgão público." />
-                  </span>
-                  <p className="text-sm font-extrabold text-[#0B192C] mt-1 tabular-nums">
-                    {formatMoeda(precificacaoGlobal.valorFrete)}
-                  </p>
-                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
+                      <span>1. Custo Fornecedor</span>
+                      <InfoTooltip text="Soma da coluna Custo Direto multiplicada pela quantidade. Substitua pelo valor real cotado com seu fornecedor." />
+                    </span>
+                    <p className="text-sm font-extrabold text-[#0B192C] mt-1 tabular-nums">
+                      {formatMoeda(precificacaoGlobal.valorCustoFornecedor)}
+                    </p>
+                  </div>
 
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
-                    <span>3. Impostos ({tributosPercentual}%)</span>
-                    <InfoTooltip text={`Tributos calculados "por dentro" sobre o valor total da nota fiscal (${perfilTributario.regimeLabel}).`} />
-                  </span>
-                  <p className="text-sm font-extrabold text-amber-700 mt-1 tabular-nums">
-                    {formatMoeda(precificacaoGlobal.valorImpostos)}
-                  </p>
-                </div>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
+                      <span>2. Frete · {fretePercentual}%</span>
+                      <InfoTooltip text="Custo estimado de entrega até o órgão público." />
+                    </span>
+                    <p className="text-sm font-extrabold text-[#0B192C] mt-1 tabular-nums">
+                      {formatMoeda(precificacaoGlobal.valorFrete)}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
+                      <span>3. Impostos · {tributosPercentual}%</span>
+                      <InfoTooltip text={`Tributos calculados sobre o valor total da nota fiscal · ${perfilTributario.regimeLabel}.`} />
+                    </span>
+                    <p className="text-sm font-extrabold text-amber-700 mt-1 tabular-nums">
+                      {formatMoeda(precificacaoGlobal.valorImpostos)}
+                    </p>
+                  </div>
 
                 <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3">
                   <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-emerald-800">
@@ -1621,19 +1627,19 @@ export const CriarPropostaPage: React.FC = () => {
                 </div>
                 <div>
                   <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-slate-500">
-                    <span>Margem de Lucro Sugerida</span>
-                    <InfoTooltip text="Percentual líquido que sobra para a empresa após deduzir custos diretos e tributos." />
+                    <span>Margem de Lucro Líquida</span>
+                    <InfoTooltip text="Percentual limpo que sobra para sua empresa após pagar fornecedor, frete e impostos." />
                   </span>
                   <span className="text-xs font-bold text-[#0B192C]">
                     {margemLiquidaRealPercentual >= 0
-                      ? `+${margemLiquidaRealPercentual.toFixed(1)}% líquida (${descontoPercentual.toFixed(1)}% abaixo do teto)`
-                      : `${margemLiquidaRealPercentual.toFixed(1)}% (abaixo do Custo Base)`}
+                      ? `+${margemLiquidaRealPercentual.toFixed(1)}% líquida · ${descontoPercentual.toFixed(1)}% abaixo do teto`
+                      : `${margemLiquidaRealPercentual.toFixed(1)}% · abaixo do custo`}
                   </span>
                 </div>
                 <div>
                   <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-slate-500">
-                    <span>Exequibilidade (Art. 59, III)</span>
-                    <InfoTooltip text="Garante que o seu valor cobre os custos diretos para evitar desclassificação por preço irrisório." />
+                    <span>Segurança do Preço</span>
+                    <InfoTooltip text="Garante que o seu valor cobre os custos diretos, frete e impostos para evitar desclassificação por preço irrisório." />
                   </span>
                   <span
                     className={`text-xs font-bold ${
@@ -1642,7 +1648,9 @@ export const CriarPropostaPage: React.FC = () => {
                         : 'text-rose-600'
                     }`}
                   >
-                    {statusExequibilidade}
+                    {statusExequibilidade === 'Exequível (Sinal Verde)'
+                      ? 'Preço Seguro'
+                      : 'Atenção · Abaixo do Custo'}
                   </span>
                 </div>
                 <div>

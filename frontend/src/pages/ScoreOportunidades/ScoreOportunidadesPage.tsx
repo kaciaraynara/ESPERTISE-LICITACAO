@@ -211,9 +211,9 @@ function formatarMoeda(valor: number | null): string {
 }
 
 function formatarMoedaCompacta(valor: number): string {
-  if (valor >= 1_000_000_000) return `R$ ${(valor / 1_000_000_000).toFixed(1)}B`;
-  if (valor >= 1_000_000) return `R$ ${(valor / 1_000_000).toFixed(1)}M`;
-  if (valor >= 1_000) return `R$ ${(valor / 1_000).toFixed(0)}k`;
+  if (valor >= 1_000_000_000) return `R$ ${(valor / 1_000_000_000).toFixed(1).replace('.', ',')} bi`;
+  if (valor >= 1_000_000) return `R$ ${(valor / 1_000_000).toFixed(1).replace('.', ',')} mi`;
+  if (valor >= 1_000) return `R$ ${(valor / 1_000).toFixed(0)} mil`;
   return `R$ ${valor.toFixed(0)}`;
 }
 

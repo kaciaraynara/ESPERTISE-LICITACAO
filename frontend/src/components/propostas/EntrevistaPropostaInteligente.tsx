@@ -154,19 +154,19 @@ export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligen
         opcoes: [
           {
             valor: 'digital_zero',
-            rotulo: 'Entrega digital / licença / serviço remoto (Frete 0%)',
+            rotulo: 'Entrega digital ou serviço remoto · Frete 0%',
             detalhe: 'Zera o frete automaticamente no cálculo do preço.',
             aplicar: () => onAplicarFrete(0),
           },
           {
             valor: 'cif_local',
-            rotulo: 'Entrega física no mesmo estado (Frete 3%)',
+            rotulo: 'Entrega física no mesmo estado · Frete 3%',
             detalhe: 'Inclui 3% de logística sobre o custo direto.',
             aplicar: () => onAplicarFrete(3),
           },
           {
             valor: 'cif_interestadual',
-            rotulo: 'Entrega física em outro estado (Frete 6%)',
+            rotulo: 'Entrega física em outro estado · Frete 6%',
             detalhe: 'Protege sua margem contra frete interestadual e seguro.',
             aplicar: () => onAplicarFrete(6),
           },
@@ -262,14 +262,14 @@ export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligen
         opcoes: [
           {
             valor: '60',
-            rotulo: '60 dias (Padrão Lei 14.133/2021)',
+            rotulo: '60 dias · Padrão oficial',
             detalhe: 'Aceito na grande maioria das licitações.',
             aplicar: () => onAplicarValidade(60),
           },
           {
             valor: '90',
-            rotulo: '90 dias (Segurança ampliada)',
-            detalhe: 'Ideal para órgãos estaduais/federais com tramitação longa.',
+            rotulo: '90 dias · Segurança ampliada',
+            detalhe: 'Ideal para órgãos estaduais e federais com tramitação longa.',
             aplicar: () => onAplicarValidade(90),
           },
         ],
@@ -338,7 +338,7 @@ export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligen
                 Consultor Especialista · {perfil.rotulo}
               </span>
               <span className="text-[11px] font-bold text-emerald-300">
-                {totalRespondidas} de {totalPerguntas} respondidas ({progressoPct}%)
+                {totalRespondidas} de {totalPerguntas} respondidas · {progressoPct}%
               </span>
             </div>
             <h2 className="text-sm sm:text-base font-bold mt-1">

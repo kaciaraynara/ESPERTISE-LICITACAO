@@ -377,7 +377,7 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
           fundamentoLegal: 'Art. 67, inciso II da Lei nº 14.133/2021 e Jurisprudencia Consolidada do TCU',
           explicacaoSimples:
             'A cláusula restringe a comprovacao de capacidade tecnica a atestados emitidos exclusivamente por órgãos ou entidades públicas, vedando atestados de pessoas juridicas de direito privado. A Lei nº 14.133/2021 admite expressamente atestados fornecidos por pessoas juridicas de direito público ou privado. Essa restrição elimina empresas tecnicamente aptas que atuam no setor privado e fere a isonomia. Cabe impugnação direta do subitem.',
-          acaoRecomendada: 'Protocolar Impugnação requerendo a aceitacao expressa de atestados emitidos por pessoas juridicas de direito privado.',
+          acaoRecomendada: 'Protocolar Impugnação requerendo a aceitação expressa de atestados emitidos por pessoas juridicas de direito privado.',
         });
       }
 
@@ -611,7 +611,7 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
           explicacaoSimples:
             'A cláusula exige que o responsável técnico já possua vínculo empregatício prévio (como CTPS assinada, ficha de registro ou quadro permanente consolidado) na data da sessão ou da habilitação, sem aceitar alternativas legais. Pela Lei nº 14.133/2021 e jurisprudência do TCU, é ilegal obrigar o licitante a manter profissional contratado antes mesmo de vencer o certame, pois basta comprovar a disponibilidade por contrato de prestação de serviços ou declaração de contratação futura. Essa exigência impõe ônus trabalhista e previdenciário antecipado e restringe a competição.',
           acaoRecomendada:
-            'Protocolar Impugnação ao Edital exigindo a aceitacao de contrato de prestação de serviços ou declaração formal de disponibilidade futura do profissional.',
+            'Protocolar Impugnação ao Edital exigindo a aceitação de contrato de prestação de serviços ou declaração formal de disponibilidade futura do profissional.',
         });
       }
 

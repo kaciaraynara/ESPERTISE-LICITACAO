@@ -298,7 +298,7 @@ export const STRATEGIC_HUBS: StrategicHubConfig[] = [
     items: [
       { path: FORNECEDOR_ROUTES.precificacao_estrategica, label: 'Precificação Estratégica', icon: PrecificacaoIcon },
       { path: FORNECEDOR_ROUTES.engenharia_obras, label: 'Engenharia & Obras', icon: EngenhariaIcon, requiredFeature: 'precificacao_estrategica' },
-      { path: FORNECEDOR_ROUTES.propostas, label: 'Criar Proposta', icon: PropostaIcon, requiredFeature: 'fabrica_propostas' },
+      { path: '/fornecedor/propostas/criar', label: 'Criar Proposta', icon: PropostaIcon, requiredFeature: 'fabrica_propostas' },
       { path: FORNECEDOR_ROUTES.catalogo, label: 'Catálogo de Produtos & Preços', icon: CatalogoIcon, requiredFeature: 'catalogo_produtos' },
       { path: FORNECEDOR_ROUTES.disputas, label: 'Quadro de Etapas', icon: QuadroDisputasIcon, requiredFeature: 'crm_kanban' },
       { path: FORNECEDOR_ROUTES.prazos_alertas, label: 'Prazos & Alertas Críticos', icon: PrazosIcon, requiredFeature: 'prazos_alertas' },
@@ -615,7 +615,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
                     ? 'bg-brand-orange text-white shadow-xs'
                     : 'text-slate-400 hover:text-white hover:bg-white/10'
                     }`}
-                  title={isPinned ? 'Desafixar menu (recolher automaticamente)' : 'Fixar menu aberto'}
+                  title={isPinned ? 'Desafixar menu' : 'Fixar menu aberto'}
                   aria-label={isPinned ? 'Desafixar menu' : 'Fixar menu'}
                 >
                   {isPinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
@@ -641,7 +641,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
                 <p className="truncate text-xs font-black text-white">{displayName}</p>
                 <p className="truncate text-[10px] font-bold text-brand-orange">
                   {isTrialActive
-                    ? `Teste Gratuito (${trialDaysLeft}d)`
+                    ? `Teste Gratuito · ${trialDaysLeft} dias`
                     : currentPlanLabel}
                 </p>
               </div>

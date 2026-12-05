@@ -163,12 +163,19 @@ ${ap.explicacaoSimples || 'A disposição editalícia impõe restrição desprop
 **Requerimento Específico:** ${ap.acaoRecomendada || 'Retificação ou esclarecimento formal da cláusula editalícia.'}
 `).join('\n');
 
+  const artigoPeca =
+    params.tipoPeca === 'IMPUGNACAO' || params.tipoPeca === 'IMPUGNACAO_SUSPENSIVA' || params.tipoPeca === 'REPRESENTACAO_TCU'
+      ? 'a presente'
+      : params.tipoPeca === 'CONTRARRAZOES'
+        ? 'as presentes'
+        : 'o presente';
+
   return `AO ILMO(A). SR(A). PREGOEIRO(A) / AGENTE DE CONTRATAÇÃO DO(A) ${params.orgao.toUpperCase()}
 
 **Ref.: ${params.numeroEdital}**
 **Sessão Pública:** ${params.dataSessao}
 
-**${params.empNome}**, pessoa jurídica de direito privado inscrita no CNPJ sob o nº **${params.empCnpj}**, com sede em ${params.empLocal}, vem, respeitosamente, perante Vossa Senhoria, com fundamento no **Art. 164 da Lei Federal nº 14.133/2021**, apresentar tempestivamente o presente
+**${params.empNome}**, pessoa jurídica de direito privado inscrita no CNPJ sob o nº **${params.empCnpj}**, com sede em ${params.empLocal}, vem, respeitosamente, perante Vossa Senhoria, com fundamento no **Art. 164 da Lei Federal nº 14.133/2021**, apresentar tempestivamente ${artigoPeca}
 
 ## ${titulo}
 
