@@ -170,13 +170,14 @@ export default function RecursosPage() {
       ].filter(Boolean).join('\n');
 
       const resp = await lexApi.recurso({
+        noticeId: editalSelecionadoId || undefined,
         motivoDesclassificacao:
           motivos ||
           (tipoPecaRecurso === 'CONTRARRAZOES'
             ? 'Defesa da habilitação e da proposta vencedora contra recurso meramente protelatório de concorrente'
             : 'Inabilitação indevida ou desclassificação desproporcional da proposta'),
         contextoAdicional: contextoCompleto,
-      });
+      } as any);
 
       const data = resp?.data as any;
       if (data?.status === 'insufficient_evidence') {

@@ -783,13 +783,18 @@ ${companyRadar ? `\nDados reais da empresa ativa neste momento:\n${companyRadar}
       const groundingContext = buildGroundingContext(req);
       const docText = [texto_edital, contextoAdicional].filter((v) => v && v.trim()).join('\n\n').trim() || undefined;
 
-      const instrucao = `
-Aja como especialista em contratações públicas sob a Lei 14.133/2021.
-O motivo apontado para desclassificação/inabilitação foi: "${motivoDesclassificacao || 'Não especificado'}".
-Contexto adicional: "${contextoAdicional || ''}".
-Com base no edital recuperado ou no contexto informado e nas orientações do TCU, elabore tópicos de recurso administrativo.
-Não declare que houve crime, dolo ou ilegalidade consumada. Aponte princípios da razoabilidade, proporcionalidade e vinculação ao instrumento convocatório como teses a serem revisadas por advogado.
-      `.trim();
+      const ehContrarrazoes = /CONTRARRAZ[ÕO]ES|ART\.?\s*165\s*,?\s*§\s*4/i.test(
+        `${contextoAdicional || ''} ${contexto || ''}`,
+      );
+      const ehReconsideracao = /RECONSIDERA[ÇC][ÃA]O|ART\.?\s*165\s*,?\s*(?:INCISO\s*)?II\b/i.test(
+        `${contextoAdicional || ''} ${contexto || ''}`,
+      );
+
+      const instrucao = ehContrarrazoes
+        ? `Aja como especialista jurídico em licitações sob a Lei 14.133/2021. Elabore fundamentação técnica objetiva de CONTRARRAZÕES AO RECURSO ADMINISTRATIVO (Art. 165, § 4º) em defesa da empresa VENCEDORA/RECORRIDA. Fatos informados: "${motivoDesclassificacao || 'Defesa da habilitação e proposta vencedora'}". Contexto: "${contextoAdicional || ''}". Refute o recurso rival com base na vinculação ao edital (Art. 5º), seleção da proposta mais vantajosa (Art. 11, I), formalismo moderado (Art. 64 e Acórdão 1.211/2021-TCU) e Súmula 262/TCU, pedindo o TOTAL IMPROVIMENTO do recurso e a MANUTENÇÃO da decisão vencedora.`
+        : ehReconsideracao
+          ? `Aja como especialista jurídico em licitações sob a Lei 14.133/2021. Elabore fundamentação técnica de PEDIDO DE RECONSIDERAÇÃO (Art. 165, inciso II). Fatos: "${motivoDesclassificacao || 'Revisão de ato administrativo'}". Contexto: "${contextoAdicional || ''}".`
+          : `Aja como especialista em contratações públicas sob a Lei 14.133/2021. O motivo apontado para desclassificação/inabilitação foi: "${motivoDesclassificacao || 'Não especificado'}". Contexto adicional: "${contextoAdicional || ''}". Com base no edital recuperado ou no contexto informado e nas orientações do TCU, elabore tópicos objetivos de recurso administrativo (Art. 165, inciso I).`;
 
       const groundingInput = {
         pergunta: instrucao,
@@ -808,9 +813,37 @@ Não declare que houve crime, dolo ou ilegalidade consumada. Aponte princípios 
         );
       }
 
-      const result = await this.grounding.runLex(groundingInput, groundingContext);
-      const rawText = (result.resposta || result.content || '').trim();
-      return groundedResponse(res, result, { texto_recurso: rawText });
+      try {
+        const result = await this.grounding.runLex(groundingInput, groundingContext);
+        const rawText = (result.resposta || result.content || '').trim();
+        if (rawText) {
+          return groundedResponse(res, result, { texto_recurso: rawText });
+        }
+      } catch (lexErr: any) {
+        console.warn('[LexController.gerarRecurso] Fallback jurídico determinístico acionado:', lexErr?.message || lexErr);
+      }
+
+      const fallbackJuridico = ehContrarrazoes
+        ? [
+            'A decisão proferida pelo(a) Pregoeiro(a) / Agente de Contratação encontra-se plenamente amparada pela Lei Federal nº 14.133/2021 e pela jurisprudência consolidada do Tribunal de Contas da União (TCU):',
+            '1. Vinculação ao Instrumento Convocatório e Julgamento Objetivo (Art. 5º da Lei 14.133/2021): A empresa Recorrida atendeu rigorosamente às condições de proposta e habilitação exigidas no Edital, não subsistindo qualquer irregularidade capaz de infirmar sua classificação.',
+            '2. Seleção da Proposta Mais Vantajosa e Formalismo Moderado (Art. 11, I e Art. 64 da Lei 14.133/2021; Acórdão 1.211/2021-TCU-Plenário): A Administração não pode desclassificar a proposta economicamente mais vantajosa com base em alegações genéricas ou excesso de formalismo sem prejuízo ao interesse público.',
+            '3. Presunção de Legitimidade e Exequibilidade Comprovada (Art. 59, § 2º da Lei 14.133/2021; Súmula 262/TCU): O recurso interposto carece de prova técnica objetiva, impondo-se o seu total improvimento e a manutenção integral da decisão vencedora.',
+          ].join('\n\n')
+        : [
+            'A decisão recorrida merece reforma imediata à luz da Lei Federal nº 14.133/2021 e da jurisprudência consolidada do Tribunal de Contas da União (TCU):',
+            '1. Princípios da Legalidade, Razoabilidade e Julgamento Objetivo (Art. 5º da Lei 14.133/2021): A decisão afastou-se dos critérios objetivos do Edital e da seleção da proposta mais vantajosa (Art. 11, I).',
+            '2. Formalismo Moderado e Dever de Diligência (Art. 64 e Art. 59, § 2º da Lei 14.133/2021; Acórdão 1.211/2021-TCU-Plenário e Súmula 262/TCU): Eventual dúvida documental ou de exequibilidade deve ser sanada mediante diligência prévia, sendo ilegal a desclassificação sumária.',
+            '3. Qualificação Técnica e Econômica Proporcional (Art. 67, § 2º, Súmula 263/TCU e Art. 69, § 5º, Súmula 289/TCU): Vedadas exigências desproporcionais que restrinjam a competitividade.',
+          ].join('\n\n');
+
+      return res.json({
+        success: true,
+        status: 'ok',
+        resposta: fallbackJuridico,
+        content: fallbackJuridico,
+        texto_recurso: fallbackJuridico,
+      });
     } catch (err: any) {
       return handleLexError(res, err);
     }

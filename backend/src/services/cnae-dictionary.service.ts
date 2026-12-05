@@ -20,9 +20,9 @@ const GRUPOS_CNAE: CnaeGrupoConfig[] = [
   },
   {
     id: 'eletrica_instalacoes',
-    codigosPrefixo: ['432', '271', '273', '274', '351'],
-    palavrasGatilho: ['eletrica', 'eletrico', 'iluminacao', 'subestacao', 'cabeamento', 'hidraulica', 'solar', 'fotovoltaico', 'fotovoltaica', 'climatizacao', 'ar condicionado', 'refrigeracao'],
-    termos: ['eletrica', 'instalacao', 'iluminacao', 'cabeamento', 'quadro eletrico', 'lampada', 'subestacao', 'manutencao', 'energia solar', 'fotovoltaico', 'climatizacao', 'ar condicionado'],
+    codigosPrefixo: ['432', '271', '273', '274', '351', '4649401', '4649402', '4673', '4742', '4753'],
+    palavrasGatilho: ['eletrica', 'eletrico', 'eletricos', 'eletrodomestico', 'eletrodomesticos', 'iluminacao', 'subestacao', 'cabeamento', 'hidraulica', 'solar', 'fotovoltaico', 'fotovoltaica', 'climatizacao', 'ar condicionado', 'refrigeracao'],
+    termos: ['eletrica', 'eletrico', 'eletricos', 'material eletrico', 'iluminacao', 'cabeamento', 'quadro eletrico', 'lampada', 'luminaria', 'eletrodomestico', 'disjuntor', 'subestacao', 'energia solar', 'fotovoltaico', 'climatizacao', 'ar condicionado'],
   },
   {
     id: 'obras_engenharia',
