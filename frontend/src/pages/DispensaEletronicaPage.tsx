@@ -47,7 +47,9 @@ const STOPWORDS_ATIVIDADE = new Set([
   'comercio', 'varejista', 'atacadista', 'servicos', 'servico', 'atividades',
   'outros', 'outras', 'artigos', 'produtos', 'materiais', 'material',
   'equipamentos', 'equipamento', 'nao', 'especificados', 'anteriormente',
-  'exceto', 'para', 'uso', 'pessoal', 'domestico', 'geral', 'ltda', 'eireli',
+  'exceto', 'para', 'uso', 'pessoal', 'domestico', 'domesticos', 'geral',
+  'ltda', 'eireli', 'empresa', 'comercial', 'venda', 'vendas', 'compra',
+  'compras', 'fornecimento', 'prestacao', 'manutencao', 'instalacao',
 ]);
 
 function extrairTagsEmpresaAtiva(company: any): { cnaeCodigo: string; tags: string[] } {

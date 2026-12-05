@@ -299,8 +299,8 @@ const LeitorEditaisPage: React.FC = () => {
     Promise.allSettled([
       noticesApi.getBasicSummary(selectedEditalId),
       noticesApi.getById(selectedEditalId),
-      api.get('/notices/' + encodeURIComponent(selectedEditalId) + '/chunks?limit=1' + companyQuery, { timeout: 5000 }).catch(() => null),
-      noticesApi.deepRead(selectedEditalId, false, selectedCompany?.id).catch(() => null),
+      api.get('/notices/' + encodeURIComponent(selectedEditalId) + '/chunks?limit=1' + companyQuery, { timeout: 6000 }),
+      noticesApi.deepRead(selectedEditalId, false, selectedCompany?.id),
     ])
       .then(([basicRes, detailRes, chunksRes, deepRes]) => {
         if (!active) return;
@@ -326,9 +326,11 @@ const LeitorEditaisPage: React.FC = () => {
         let fetchedSpecs: any = null;
         let textoRealExtraido = '';
 
+        const deepPayload = deepRes.status === 'fulfilled' ? deepRes.value?.data?.data : null;
+
         if (chunksRes.status === 'fulfilled' && chunksRes.value?.data) {
           const cd = chunksRes.value.data;
-          if (deepRes.status !== 'fulfilled' || !deepRes.value?.data?.data?.specs) {
+          if (!deepPayload?.specs) {
             fetchedSourceMode = cd.sourceMode || 'APENAS_METADADOS_PNCP';
             if (cd.fichaSpecs) fetchedSpecs = cd.fichaSpecs;
             if (cd.cruzamentoEmpresa) setCruzamentoEmpresa(cd.cruzamentoEmpresa);
@@ -350,17 +352,19 @@ const LeitorEditaisPage: React.FC = () => {
           }
         }
 
-        if (deepRes.status !== 'fulfilled' && active) {
+        if (!deepPayload?.specs && active) {
           let jaRecuperou = false;
-          [2000, 5000, 9000].forEach((delay) => {
+          [1500, 4500, 9000, 15000].forEach((delay) => {
             setTimeout(async () => {
               if (!active || jaRecuperou) return;
               try {
                 const retryResp = await noticesApi.deepRead(selectedEditalId, false, selectedCompany?.id);
                 const rd = retryResp?.data?.data;
                 if (!active || !rd) return;
-                jaRecuperou = true;
-                if (rd.specs) setFichaSpecs(rd.specs);
+                if (rd.specs) {
+                  jaRecuperou = true;
+                  setFichaSpecs(rd.specs);
+                }
                 if (rd.auditoriaDeterministica || rd.specs?.auditoria) {
                   atualizarAuditoriaPreservando(rd.auditoriaDeterministica || rd.specs?.auditoria);
                 }
@@ -380,8 +384,8 @@ const LeitorEditaisPage: React.FC = () => {
           });
         }
 
-        if (deepRes.status === 'fulfilled' && deepRes.value?.data?.data) {
-          const dd = deepRes.value.data.data;
+        if (deepPayload) {
+          const dd = deepPayload;
           if (dd.specs) {
             fetchedSpecs = dd.specs;
             if (dd.auditoriaDeterministica) {
@@ -1745,7 +1749,7 @@ const LeitorEditaisPage: React.FC = () => {
 
                     <div className="space-y-1">
                       <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Qualificação Técnica (Art. 67)
+                        Experiência Técnica
                       </h3>
                       <p className="text-slate-800">
                         <strong>Atestado de Capacidade Técnica:</strong>{' '}
@@ -1756,13 +1760,29 @@ const LeitorEditaisPage: React.FC = () => {
                         {textoLimpo(secoes?.documentosExigidosHabilitacao?.limiteAtestadoPercentual)}
                       </p>
                       <p className="text-slate-800">
-                        <strong>Prazo Mínimo em Anos/Meses no Atestado:</strong>{' '}
-                        {(() => { const v = textoLimpo(secoes?.documentosExigidosHabilitacao?.tempoMinimoExperiencia, 'Sem prazo mínimo em anos/meses'); return /n[ãa]o exige tempo m[íi]nimo/i.test(v) ? 'Sem prazo mínimo em anos/meses (exige experiência prévia compatível nos atestados)' : v; })()}
+                        <strong>Prazo Mínimo no Atestado:</strong>{' '}
+                        {(() => { const v = textoLimpo(secoes?.documentosExigidosHabilitacao?.tempoMinimoExperiencia, 'Sem prazo mínimo em anos ou meses'); return /n[ãa]o exige tempo m[íi]nimo/i.test(v) ? 'Sem prazo mínimo fixo · basta apresentar experiência compatível' : v; })()}
                       </p>
                       <p className="text-slate-800">
-                        <strong>Registro em Conselho / Alvará:</strong>{' '}
+                        <strong>Registro em Conselho ou Alvará:</strong>{' '}
                         {textoLimpo(secoes?.documentosExigidosHabilitacao?.registroConselhoOuAlvara, 'Não exigido nos arquivos analisados')}
                       </p>
+                      <div className="pt-3 flex flex-wrap gap-2">
+                        <Link
+                          to="/fornecedor/habilitacao"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B192C] hover:bg-slate-800 px-3.5 py-2 text-xs font-bold text-white transition"
+                        >
+                          Conferir Minhas 13 Certidões agora
+                        </Link>
+                        {selectedEditalId && (
+                          <Link
+                            to={`/fornecedor/propostas/criar?edital=${encodeURIComponent(selectedEditalId)}`}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] hover:bg-orange-600 px-3.5 py-2 text-xs font-bold text-white transition"
+                          >
+                            Elaborar Proposta em 1 Clique
+                          </Link>
+                        )}
+                      </div>
                       {fichaSpecs?.qualificacaoTecnicaDetalhada && (
                         <div className="mt-3 space-y-2">
                           <p className="text-slate-700">

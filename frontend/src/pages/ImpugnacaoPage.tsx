@@ -316,7 +316,7 @@ CERTAME:
 PONTOS AUDITADOS PARA INCLUSÃO NA PEÇA (${apontamentosConsolidados.length} tópico(s)):
 ${listaTopicos}
 
-REGRAS DE REDAÇÃO FORENSE: Atue exclusivamente como Advogado(a) Especialista em Licitações Públicas. É PROIBIDO iniciar com saudações de IA ('Olá!', 'Que alegria...', 'Preparei a peça...'). Comece DIRETAMENTE pelo endereçamento formal ('AO ILMO. SR. PREGOEIRO...').
+REGRAS DE REDAÇÃO FORENSE: Atue exclusivamente como Advogado(a) Especialista em Licitações Públicas. É PROIBIDO iniciar com saudações de IA ('Olá!', 'Que alegria...', 'Preparei a peça...'). Comece DIRETAMENTE pelo endereçamento formal ('AO ILMO. SR. PREGOEIRO...'). ATENÇÃO CRÍTICA: A ÚNICA empresa requerente/impugnante é **${empNome}** (CNPJ **${empCnpj}**, sede em **${empLocal}**). NUNCA use o nome ou CNPJ de nenhuma outra empresa.
 
 Estrutura Obrigatória:
 1. Endereçamento formal ao Ilmo. Sr. Pregoeiro / Agente de Contratação do órgão (${edital.orgao || 'Órgão Licitante'}).
@@ -353,7 +353,7 @@ CLÁUSULA E VÍCIO AUDITADO:
 "${trechoParam}"
 - Fundamentação Legal: ${fundamentoParam || 'Artigos 5º, 9º, 40, 41, 63 e 67 da Lei Federal nº 14.133/2021 e Súmulas vinculantes do TCU'}
 
-REGRAS DE REDAÇÃO FORENSE: Atue exclusivamente como Advogado(a) Especialista em Licitações Públicas. É PROIBIDO iniciar com saudações de IA ('Olá!', 'Que alegria...', 'Preparei a peça...'). Comece DIRETAMENTE pelo endereçamento formal ('AO ILMO. SR. PREGOEIRO...').
+REGRAS DE REDAÇÃO FORENSE: Atue exclusivamente como Advogado(a) Especialista em Licitações Públicas. É PROIBIDO iniciar com saudações de IA ('Olá!', 'Que alegria...', 'Preparei a peça...'). Comece DIRETAMENTE pelo endereçamento formal ('AO ILMO. SR. PREGOEIRO...'). ATENÇÃO CRÍTICA: A ÚNICA empresa requerente/impugnante é **${empNome}** (CNPJ **${empCnpj}**, sede em **${empLocal}**). NUNCA use o nome ou CNPJ de nenhuma outra empresa.
 
 Estrutura Obrigatória:
 1. Endereçamento ao Ilmo. Sr. Pregoeiro / Agente de Contratação do órgão licitante (${edital.orgao || 'Órgão Licitante'}).
@@ -378,8 +378,41 @@ NÃO use marcadores soltos como "- -" ou "---" antes dos títulos. Preserve a ac
           setStreamingAuditText(limparSaudacaoIa(accumulated));
         },
         onDone: (fullText) => {
-          const limpo = limparSaudacaoIa(fullText);
+          let limpo = limparSaudacaoIa(fullText);
           if (limpo.trim().length >= 80) {
+            // Garantia anti-truncamento: se o stream cortar antes dos 4 Pedidos ou da assinatura, completa automaticamente
+            const faltaSubsidiario = !/PEDIDO SUBSIDI[ÁA]RIO/i.test(limpo);
+            const faltaRepublicacao = !/REPUBLICA[ÇC][ÃA]O/i.test(limpo);
+            const faltaFecho = !/Nestes termos|pede deferimento/i.test(limpo);
+            if (faltaSubsidiario || faltaRepublicacao || faltaFecho) {
+              const dataSessaoStr = resolverDataSessaoEdital(edital);
+              const hojeStr = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+              const complementoPedidos = [
+                '',
+                '### DOS PEDIDOS COMPLEMENTARES E FECHO',
+                ...(!/PEDIDO CAUTELAR/i.test(limpo)
+                  ? [`**1. DO PEDIDO CAUTELAR (TUTELA DE URGÊNCIA):** A imediata suspensão cautelar da sessão pública (${dataSessaoStr}) até o julgamento definitivo desta impugnação.`]
+                  : []),
+                ...(!/PEDIDO PRINCIPAL/i.test(limpo)
+                  ? ['**2. DO PEDIDO PRINCIPAL:** O conhecimento tempestivo e o integral acolhimento da presente impugnação, com retificação/exclusão das cláusulas restritivas apontadas (Art. 164 da Lei nº 14.133/2021).']
+                  : []),
+                ...(faltaSubsidiario
+                  ? ['**3. DO PEDIDO SUBSIDIÁRIO:** Caso não acolhida integralmente, requer-se esclarecimento vinculante mitigando o rigor restritivo, remessa imediata à Autoridade Superior e juntada aos autos, ressalvando-se Representação ao Tribunal de Contas competente (Art. 170, § 4º da Lei nº 14.133/2021).']
+                  : []),
+                ...(faltaRepublicacao
+                  ? ['**4. DO PEDIDO DE REPUBLICAÇÃO E REABERTURA INTEGRAL DO PRAZO:** Acolhida a retificação do Edital, requer-se sua republicação oficial com reabertura integral do prazo para propostas (Art. 55, § 1º da Lei nº 14.133/2021).']
+                  : []),
+                '',
+                'Nestes termos, pede deferimento.',
+                '',
+                `${empLocal}, ${hojeStr}.`,
+                '',
+                '_____________________________________________',
+                `**${empNome}**`,
+                `CNPJ: ${empCnpj}`,
+              ].join('\n');
+              limpo = `${limpo.trimEnd()}\n${complementoPedidos}`;
+            }
             setStreamingAuditText(limpo);
             toast.success('Peça jurídica elaborada com sucesso!');
           } else {

@@ -795,8 +795,8 @@ export const TradingTerminal: React.FC = () => {
                   <span><strong>Automático:</strong> cobre lances até o piso. <strong>Assistido:</strong> sugere e aguarda seu clique. <strong>Manual:</strong> controle total.</span>
                 </div>
                 <div className="bg-white/5 rounded-xl p-2.5 border border-white/10">
-                  <strong className="text-white block">3. Conecte no Portal Oficial</strong>
-                  <span>Abra o pregão no portal (Compras.gov, BLL, BNC ou PCP) com a extensão do navegador ativa para enviar em tempo real.</span>
+                  <strong className="text-white block">3. Opere em Tela Dividida</strong>
+                  <span>Abra o pregão no portal oficial ao lado desta sala, informe o menor lance e copie seu lance ótimo protegido em 1 clique.</span>
                 </div>
               </div>
             </div>

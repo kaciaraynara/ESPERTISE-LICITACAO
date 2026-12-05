@@ -549,7 +549,7 @@ export const DashboardPage: React.FC = () => {
                 </h3>
               </div>
               <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
-                {proximosPrazos.length} agendado(s)
+                {proximosPrazos.length} {proximosPrazos.length === 1 ? 'agendado' : 'agendados'}
               </span>
             </div>
 
