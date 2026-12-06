@@ -388,7 +388,7 @@ const LeitorEditaisPage: React.FC = () => {
                 sessao: mergedData.closingAt || mergedData.openingAt || '',
               }),
             );
-          } catch {}
+          } catch { }
         }
       })
       .catch((err) => {
@@ -879,1155 +879,1218 @@ const LeitorEditaisPage: React.FC = () => {
             <main className="lg:col-span-8 xl:col-span-9 bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
               <div className={ladoALado ? 'grid grid-cols-1 xl:grid-cols-2 divide-y xl:divide-y-0 xl:divide-x divide-slate-200' : ''}>
                 <div className="min-w-0">
-              {/* CABEÇALHO LIMPO DO EDITAL + VEREDITO PRÁTICO */}
-              <div className="p-4 sm:p-6 border-b border-slate-200 space-y-4 break-words">
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 font-semibold">
-                      <span>Edital nº {ficha?.numeroEdital || selectedEditalData?.noticeNumber || selectedEditalId}</span>
-                      <span>·</span>
-                      <span>{ficha?.municipioUf || selectedEditalData?.municipality || 'Âmbito Nacional'}</span>
-                      <span>·</span>
-                      <span className="font-mono">
-                        CNPJ {ficha?.cnpjFormatado || formatCnpj(selectedEditalData?.buyerDocument)}
-                      </span>
-                    </div>
-                    <h1 className="text-lg sm:text-xl font-black text-[#0B192C] leading-snug">
-                      {ficha?.razaoSocial || selectedEditalData?.buyerName || 'Órgão Licitante'}
-                    </h1>
-                  </div>
-
-                  <div className="sm:text-right shrink-0">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                      Valor Estimado
-                    </span>
-                    <span className="text-base sm:text-lg font-black text-[#0B192C]">
-                      {ficha?.valorGlobalFormatado || formatBRL(selectedEditalData?.estimatedValue)}
-                    </span>
-                  </div>
-                </div>
-
-                {/* VEREDITO PRÁTICO OBJETIVO EM 3 LINHAS */}
-                {cruzamentoEmpresa && Array.isArray(cruzamentoEmpresa.veredito3Linhas) && (
-                  <div className="pt-3 border-t border-slate-100 space-y-1.5">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                      Veredito Prático — {cruzamentoEmpresa.razaoSocial} ({cruzamentoEmpresa.porte})
-                    </p>
-                    <div className="space-y-1 text-xs text-slate-700 leading-relaxed">
-                      {cruzamentoEmpresa.veredito3Linhas.map((linha: string, idx: number) => {
-                        const limpa = String(linha || '').replace(/^[\s⚠️✅❌🔍📌🛡️]+/gu, '').trim();
-                        const ehAlerta = /aten[çc][ãa]o|pendente|alerta|restritiv/i.test(limpa);
-                        const ehErro = /impedid|inapto|vedad/i.test(limpa);
-                        return (
-                          <div key={idx} className="flex items-start gap-2 font-medium text-[#0F172A]">
-                            {ehErro ? (
-                              <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                            ) : ehAlerta ? (
-                              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                            ) : (
-                              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                            )}
-                            <span>{limpa}</span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* CONTEÚDO DA SEÇÃO SELECIONADA */}
-              <div className="p-4 sm:p-6 text-sm text-slate-700 leading-relaxed break-words">
-                {/* 1. VISÃO GERAL E OBJETO */}
-                {abaDossie === 'visao' && (
-                  <div className="space-y-6">
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                      <div className="font-bold text-[#0B192C]">Resumo Prático desta Etapa</div>
-                      <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
-                        {textoLimpo(
-                          fichaSpecs?.explicacaoProfessor?.bloco1ObjetoPratico?.resumoDidatico ||
-                          'Aqui você confere exatamente o que o órgão público quer comprar ou contratar, o valor estimado e o resumo prático de todos os documentos oficiais do certame.'
-                        )}
-                      </p>
-                    </div>
-                    <div className="space-y-1.5">
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Objeto da Contratação
-                      </h2>
-                      <p className="text-sm text-[#0B192C] font-medium whitespace-pre-line leading-relaxed">
-                        {secoes?.objetoContratacao?.oQueOrgaoQuer ||
-                          dossier?.descricaoExplicativaObjeto?.objetoIntegral ||
-                          selectedEditalData?.object ||
-                          'Objeto oficial conforme registro do certame.'}
-                      </p>
-                      {fichaSpecs?.explicacaoProfessor ? (
-                        <div className="mt-5 pt-5 border-t border-slate-200 space-y-4">
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <div>
-                              <h3 className="text-sm font-black uppercase tracking-wider text-[#0B192C]">
-                                Explicação Completa do Edital (Aula Prática do Certame)
-                              </h3>
-                              <p className="text-xs text-slate-500 mt-0.5">
-                                Tradução didática de todas as regras do certame baseada exclusivamente nos documentos oficiais lidos.
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-1 gap-3">
-                            {[
-                              fichaSpecs.explicacaoProfessor.bloco1ObjetoPratico,
-                              fichaSpecs.explicacaoProfessor.bloco2DisputaEPrazos,
-                              fichaSpecs.explicacaoProfessor.bloco3HabilitacaoCompleta,
-                              fichaSpecs.explicacaoProfessor.bloco4GarantiasECustosOcultos,
-                              fichaSpecs.explicacaoProfessor.bloco5EntregaPagamentoVigenciaPenalidades,
-                              fichaSpecs.explicacaoProfessor.bloco6BeneficiosMeEppEstrategia,
-                              fichaSpecs.explicacaoProfessor.bloco7PontosCriticosEFormalismo,
-                            ]
-                              .filter(Boolean)
-                              .map((bloco: any, idx: number) => (
-                                <div
-                                  key={idx}
-                                  className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2"
-                                >
-                                  <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <h4 className="text-xs sm:text-sm font-extrabold text-[#0B192C]">
-                                      {bloco.titulo}
-                                    </h4>
-                                    {bloco.referenciaFonte && (
-                                      <span className="text-[11px] font-semibold text-slate-600 bg-white border border-slate-200 px-2.5 py-0.5 rounded-full">
-                                        {bloco.referenciaFonte}
-                                      </span>
-                                    )}
-                                  </div>
-                                  <p className="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed">
-                                    {bloco.resumoDidatico}
-                                  </p>
-                                </div>
-                              ))}
-                          </div>
-                        </div>
-                      ) : fichaSpecs?.resumoExplicado ? (
-                        <div className="mt-4 pt-4 border-t border-slate-100">
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                            Parecer Executivo & Leitura Prática do Edital
-                          </h3>
-                          <p className="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed bg-slate-50 border border-slate-200 rounded-xl p-4">
-                            {fichaSpecs.resumoExplicado}
-                          </p>
-                        </div>
-                      ) : null}
-
-                      {/* CARD DEDICADO: ESTRATÉGIA PRÁTICA PARA A EMPRESA ATIVA */}
-                      {cruzamentoEmpresa?.estrategiaPratica && (
-                        <div className="mt-5 rounded-xl border border-[#0B192C]/20 bg-[#0B192C]/[0.02] p-4 space-y-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
-                            <h3 className="text-xs sm:text-sm font-black text-[#0B192C]">
-                              Estratégia Prática para {cruzamentoEmpresa.razaoSocial}
-                            </h3>
-                            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
-                              Porte: {cruzamentoEmpresa.porte}
-                            </span>
-                          </div>
-
-                          <p className="text-xs sm:text-sm text-slate-800 font-medium leading-relaxed">
-                            {cruzamentoEmpresa.estrategiaPratica.resumoExecutivo}
-                          </p>
-
-                          {Array.isArray(cruzamentoEmpresa.estrategiaPratica.beneficiosLc123) &&
-                            cruzamentoEmpresa.estrategiaPratica.beneficiosLc123.length > 0 && (
-                              <div className="space-y-1">
-                                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 block">
-                                  Benefícios e Regras de Porte (LC 123/2006)
-                                </span>
-                                <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
-                                  {cruzamentoEmpresa.estrategiaPratica.beneficiosLc123.map((b: string, i: number) => (
-                                    <li key={i}>{b}</li>
-                                  ))}
-                                </ul>
-                              </div>
-                            )}
-
-                          {Array.isArray(cruzamentoEmpresa.estrategiaPratica.impactosCaixaEHabilitacao) &&
-                            cruzamentoEmpresa.estrategiaPratica.impactosCaixaEHabilitacao.length > 0 && (
-                              <div className="space-y-1">
-                                <span className="text-[11px] font-bold uppercase tracking-wider text-[#0B192C] block">
-                                  Impactos na Habilitação e no Caixa
-                                </span>
-                                <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
-                                  {cruzamentoEmpresa.estrategiaPratica.impactosCaixaEHabilitacao.map((imp: string, i: number) => (
-                                    <li key={i}>{imp}</li>
-                                  ))}
-                                </ul>
-                              </div>
-                            )}
-
-                          {Array.isArray(cruzamentoEmpresa.estrategiaPratica.itensForaDoPerfil) &&
-                            cruzamentoEmpresa.estrategiaPratica.itensForaDoPerfil.length > 0 && (
-                              <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-xs text-amber-900">
-                                {cruzamentoEmpresa.estrategiaPratica.itensForaDoPerfil.map((al: string, i: number) => (
-                                  <p key={i}>{al}</p>
-                                ))}
-                              </div>
-                            )}
-                        </div>
-                      )}
-
-                      {/* PONTOS CRÍTICOS ENCONTRADOS NOS ANEXOS */}
-                      {auditoria && Array.isArray(auditoria.apontamentos) && auditoria.apontamentos.length > 0 && (
-                        <div className="mt-5 space-y-3">
-                          <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-rose-800">
-                            Pontos Críticos Encontrados nos Anexos ({auditoria.apontamentos.length})
-                          </h3>
-                          <div className="space-y-2.5">
-                            {auditoria.apontamentos.map((ap, idx) => (
-                              <div key={idx} className="rounded-xl border border-rose-200 bg-rose-50/40 p-3.5 space-y-1.5 text-xs">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <strong className="text-[#0B192C]">{ap.titulo}</strong>
-                                  <span className="text-[11px] font-semibold text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-full">
-                                    {ap.arquivoOrigem || 'Documento oficial'} · Pág. {ap.pagina || '1'} · {ap.clausula || 'Cláusula'}
-                                  </span>
-                                </div>
-                                <p className="text-slate-700 italic bg-white/80 border border-rose-100 rounded-lg p-2">
-                                  &ldquo;{textoLimpo(ap.trechoLiteral)}&rdquo;
-                                </p>
-                                <p className="text-slate-700">{ap.explicacaoSimples}</p>
-                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
-                                  <span className="font-bold text-[#0070C0]">{ap.fundamentoLegal}</span>
-                                  <span className="font-bold text-rose-800">Ação recomendada: {ap.acaoRecomendada}</span>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-slate-100">
-                      <div>
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                          Modalidade
-                        </span>
-                        <span className="text-xs font-bold text-[#0B192C]">
-                          {ficha?.modalidade || selectedEditalData?.modality || 'Não informada'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                          Modo de Disputa
-                        </span>
-                        <span className="text-xs font-bold text-[#0B192C]">
-                          {ficha?.modoDisputa || selectedEditalData?.modoDisputa || 'Não informado'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                          Critério de Julgamento
-                        </span>
-                        <span className="text-xs font-bold text-[#0B192C]">
-                          {ficha?.criterioJulgamento || selectedEditalData?.judgmentCriterion || 'Menor Preço'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                          Regime Jurídico
-                        </span>
-                        <span className="text-xs font-bold text-[#14532D]">Lei Federal nº 14.133/2021</span>
-                      </div>
-                    </div>
-
-                    {fichaSpecs?.tipoEmpresaParticipacao && (
-                      <div className="pt-4 border-t border-slate-200 space-y-3">
-                        <h3 className="text-xs font-black uppercase tracking-wider text-[#0B192C]">
-                          Quem Pode Participar (Tipo de Empresa)
-                        </h3>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                              Regime de Participação / Porte
-                            </span>
-                            <p className="font-bold text-[#0B192C]">{textoLimpo(fichaSpecs.tipoEmpresaParticipacao.regimePorte)}</p>
-                            <ul className="list-disc list-inside text-slate-600 space-y-1">
-                              {(fichaSpecs.tipoEmpresaParticipacao.regrasMeEpp || []).map((regra: string, idx: number) => (
-                                <li key={idx}>{textoLimpo(regra)}</li>
-                              ))}
-                            </ul>
-                          </div>
-
-                          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                              Ramo de Atividade Compatível
-                            </span>
-                            <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">{textoLimpo(fichaSpecs.tipoEmpresaParticipacao.ramoAtividadeCompativel)}</p>
-                          </div>
-
-                          <div className={`p-3.5 rounded-xl border space-y-1.5 ${fichaSpecs.tipoEmpresaParticipacao.consorcio?.alertaSemJustificativa ? 'bg-amber-50/70 border-amber-200' : 'bg-slate-50 border-slate-200'}`}>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                                Consórcios ({fichaSpecs.tipoEmpresaParticipacao.consorcio?.status === 'PERMITIDO' ? 'Permitido' : fichaSpecs.tipoEmpresaParticipacao.consorcio?.status === 'VEDADO' ? 'Vedado' : 'Não especificado no edital'})
-                              </span>
-                              <span className="text-[10px] font-mono text-slate-500">{fichaSpecs.tipoEmpresaParticipacao.consorcio?.referencia}</span>
-                            </div>
-                            <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">{textoLimpo(fichaSpecs.tipoEmpresaParticipacao.consorcio?.detalhe)}</p>
-                            {fichaSpecs.tipoEmpresaParticipacao.consorcio?.alertaSemJustificativa && (
-                              <p className="text-[11px] font-bold text-amber-800">
-                                Atenção: vedação a consórcio sem justificativa técnica expressa pode violar o Art. 15 da Lei nº 14.133/2021.
-                              </p>
-                            )}
-                          </div>
-
-                          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                                Cooperativas, OSCIP e Estrangeiras
-                              </span>
-                              <span className="text-[10px] font-mono text-slate-500">{fichaSpecs.tipoEmpresaParticipacao.cooperativasOscip?.referencia}</span>
-                            </div>
-                            <p className="text-slate-700"><strong>Cooperativas/OSCIP:</strong> {textoLimpo(fichaSpecs.tipoEmpresaParticipacao.cooperativasOscip?.detalhe)}</p>
-                            <p className="text-slate-700"><strong>Estrangeiras:</strong> {textoLimpo(fichaSpecs.tipoEmpresaParticipacao.empresasEstrangeiras?.detalhe)}</p>
-                          </div>
-                        </div>
-                        <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                            Impedimentos Legais Obrigatórios
+                  {/* CABEÇALHO LIMPO DO EDITAL + VEREDITO PRÁTICO */}
+                  <div className="p-4 sm:p-6 border-b border-slate-200 space-y-4 break-words">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 font-semibold">
+                          <span>Edital nº {ficha?.numeroEdital || selectedEditalData?.noticeNumber || selectedEditalId}</span>
+                          <span>·</span>
+                          <span>{ficha?.municipioUf || selectedEditalData?.municipality || 'Âmbito Nacional'}</span>
+                          <span>·</span>
+                          <span className="font-mono">
+                            CNPJ {ficha?.cnpjFormatado || formatCnpj(selectedEditalData?.buyerDocument)}
                           </span>
-                          <ul className="list-disc list-inside text-slate-600 space-y-0.5">
-                            {(fichaSpecs.tipoEmpresaParticipacao.impedimentosLegais || []).map((imp: string, idx: number) => (
-                              <li key={idx}>{textoLimpo(imp)}</li>
-                            ))}
-                          </ul>
                         </div>
+                        <h1 className="text-lg sm:text-xl font-black text-[#0B192C] leading-snug">
+                          {ficha?.razaoSocial || selectedEditalData?.buyerName || 'Órgão Licitante'}
+                        </h1>
                       </div>
-                    )}
-                  </div>
-                )}
 
-                {/* 1B. AUDITORIA INVESTIGATIVA E NULIDADES */}
-                {abaDossie === 'auditoria' && (
-                  <div className="space-y-4 text-xs sm:text-sm">
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                      <div className="font-bold text-[#0B192C]">Resumo Prático desta Etapa</div>
-                      <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
-                        {auditoria?.totalVicios
-                          ? `Encontramos ${auditoria.totalVicios} ponto(s) que merecem sua atenção antes da disputa. Você pode usar as provas literais abaixo para pedir esclarecimento ou impugnar exigências abusivas dentro do prazo legal.`
-                          : 'Analisamos todas as regras do edital à luz da Lei nº 14.133/2021 para identificar exigências exageradas, restrições à concorrência ou falhas formais que possam ser questionadas.'}
-                      </p>
+                      <div className="sm:text-right shrink-0">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                          Valor Estimado
+                        </span>
+                        <span className="text-base sm:text-lg font-black text-[#0B192C]">
+                          {ficha?.valorGlobalFormatado || formatBRL(selectedEditalData?.estimatedValue)}
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                      <div>
-                        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                          Auditoria Investigativa de Cláusulas e Nulidades (Lei 14.133/2021)
-                        </h2>
-                        <p className="text-xs text-slate-600 mt-1">
-                          {auditoria?.mensagem || 'Verificando cláusulas restritivas, exigências ilegais e contradições nos documentos oficiais.'}
+
+                    {/* VEREDITO PRÁTICO OBJETIVO EM 3 LINHAS */}
+                    {cruzamentoEmpresa && Array.isArray(cruzamentoEmpresa.veredito3Linhas) && (
+                      <div className="pt-3 border-t border-slate-100 space-y-1.5">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                          Veredito Prático — {cruzamentoEmpresa.razaoSocial} ({cruzamentoEmpresa.porte})
                         </p>
-                      </div>
-                      <Link
-                        to={`/fornecedor/radar-nulidades?edital=${encodeURIComponent(selectedEditalId)}`}
-                        className="px-3 py-1.5 rounded-lg bg-[#0B192C] hover:bg-slate-800 text-white font-bold text-xs transition shrink-0"
-                      >
-                        Abrir no Radar de Nulidades
-                      </Link>
-                    </div>
-
-                    {fichaSpecs?.analisePrincipiologica && (
-                      <div className="space-y-2.5">
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                          Fluxograma Investigativo Obrigatório (Lei nº 14.133/2021)
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          {(['atestadoCapacidadeTecnica', 'garantiaCaucao', 'formalismoERestricoes', 'crivoPrincipios14133'] as const).map((chave) => {
-                            const bloco = (fichaSpecs as any).analisePrincipiologica?.[chave];
-                            if (!bloco) return null;
-                            const cor = bloco.statusConformidade === 'IRREGULAR'
-                              ? 'border-rose-200 bg-rose-50/50'
-                              : bloco.statusConformidade === 'ALERTA'
-                                ? 'border-amber-200 bg-amber-50/50'
-                                : 'border-emerald-200 bg-emerald-50/40';
-                            const badge = bloco.statusConformidade === 'IRREGULAR'
-                              ? 'bg-rose-100 text-rose-800'
-                              : bloco.statusConformidade === 'ALERTA'
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-emerald-100 text-emerald-800';
+                        <div className="space-y-1 text-xs text-slate-700 leading-relaxed">
+                          {cruzamentoEmpresa.veredito3Linhas.map((linha: string, idx: number) => {
+                            const limpa = String(linha || '').replace(/^[\s⚠️✅❌🔍📌🛡️]+/gu, '').trim();
+                            const ehAlerta = /aten[çc][ãa]o|pendente|alerta|restritiv/i.test(limpa);
+                            const ehErro = /impedid|inapto|vedad/i.test(limpa);
                             return (
-                              <div key={chave} className={`rounded-xl border p-3.5 space-y-2 text-xs ${cor}`}>
-                                <div className="flex items-start justify-between gap-2">
-                                  <strong className="text-[#0B192C] leading-snug">{bloco.titulo}</strong>
-                                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 ${badge}`}>
-                                    {bloco.statusConformidade}
-                                  </span>
-                                </div>
-                                <div>
-                                  <span className="font-semibold text-slate-700">O que exige: </span>
-                                  <span className="text-slate-800">{bloco.oQueExige}</span>
-                                </div>
-                                <div>
-                                  <span className="font-semibold text-slate-700">Valor / Limite: </span>
-                                  <span className="text-slate-800">{bloco.valorOuLimite}</span>
-                                </div>
-                                <div>
-                                  <span className="font-semibold text-slate-700">Por quê (Justificativa): </span>
-                                  <span className="text-slate-800">{bloco.porQueJustificativa}</span>
-                                </div>
-                                {Array.isArray(bloco.principiosAfetados) && bloco.principiosAfetados.length > 0 && (
-                                  <div className="flex flex-wrap gap-1">
-                                    {bloco.principiosAfetados.map((p: string, i: number) => (
-                                      <span key={i} className="rounded bg-white/80 border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-700">
-                                        {p}
-                                      </span>
-                                    ))}
-                                  </div>
+                              <div key={idx} className="flex items-start gap-2 font-medium text-[#0F172A]">
+                                {ehErro ? (
+                                  <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                                ) : ehAlerta ? (
+                                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                                ) : (
+                                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                                 )}
-                                <blockquote className="rounded-lg border border-slate-200 bg-white p-3.5 font-sans text-[14px] font-semibold text-[#0F172A] leading-relaxed break-words">
-                                  "{textoLimpo(bloco.trechoLiteral)}"
-                                </blockquote>
-                                <div className="text-[11px] text-slate-500">Fonte: {bloco.referenciaFonte}</div>
+                                <span>{limpa}</span>
                               </div>
                             );
                           })}
                         </div>
                       </div>
                     )}
+                  </div>
 
-                    {auditoria && Array.isArray(auditoria.apontamentos) && auditoria.apontamentos.length > 0 ? (
-                      <div className="space-y-3">
-                        {auditoria.apontamentos.map((ap, idx) => (
-                          <div key={ap.id || idx} className="rounded-xl border border-rose-200 bg-rose-50/40 p-4 space-y-2 text-xs">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <strong className="text-sm text-[#0B192C]">{ap.titulo}</strong>
-                              <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-800">
-                                {ap.gravidade} · {ap.arquivoOrigem || 'Documento oficial'} · Pág. {ap.pagina || '1'}
-                                {ap.clausula ? ` · ${ap.clausula}` : ''}
-                              </span>
-                            </div>
-                            <blockquote className="rounded-lg border border-rose-100 bg-white p-3.5 font-sans text-[14px] font-semibold text-[#0F172A] leading-relaxed break-words">
-                              &ldquo;{textoLimpo(ap.trechoLiteral)}&rdquo;
-                            </blockquote>
-                            {ap.explicacaoSimples && (
-                              <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">{ap.explicacaoSimples}</p>
+                  {/* CONTEÚDO DA SEÇÃO SELECIONADA */}
+                  <div className="p-4 sm:p-6 text-sm text-slate-700 leading-relaxed break-words">
+                    {/* 1. VISÃO GERAL E OBJETO */}
+                    {abaDossie === 'visao' && (
+                      <div className="space-y-6">
+                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                          <div className="font-bold text-[#0B192C]">Resumo Prático desta Etapa</div>
+                          <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
+                            {textoLimpo(
+                              fichaSpecs?.explicacaoProfessor?.bloco1ObjetoPratico?.resumoDidatico ||
+                              'Aqui você confere exatamente o que o órgão público quer comprar ou contratar, o valor estimado e o resumo prático de todos os documentos oficiais do certame.'
                             )}
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-rose-100">
-                              <span className="font-bold text-[#0070C0]">{ap.fundamentoLegal}</span>
-                              <Link
-                                to={`/fornecedor/impugnacao?${new URLSearchParams({
-                                  edital: selectedEditalId,
-                                  vicio: ap.titulo,
-                                  trecho: ap.trechoLiteral,
-                                  fundamento: ap.fundamentoLegal,
-                                  arquivo: ap.arquivoOrigem || '',
-                                  pagina: String(ap.pagina || ''),
-                                }).toString()}`}
-                                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#EA580C] hover:bg-orange-600 px-3 py-1.5 text-xs font-bold text-white transition shrink-0"
-                              >
-                                <Scale className="w-3.5 h-3.5" />
-                                Gerar Impugnação / Esclarecimento
-                              </Link>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : statusAprofundamento === 'EM_ANDAMENTO' ? (
-                      <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-xs text-blue-950 font-semibold">
-                        Lendo todos os documentos oficiais do certame para concluir a auditoria investigativa de cláusulas...
-                      </div>
-                    ) : !temPdfReal ? (
-                      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
-                        Os anexos publicados estão digitalizados ou indisponíveis para leitura automática. Anexe o documento pesquisável acima para auditar cláusula por cláusula.
-                      </div>
-                    ) : (
-                      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900 font-semibold">
-                        Nenhuma cláusula restritiva ou vício detectado nos documentos analisados até o momento.
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 2. DISPUTA E PRAZOS */}
-                {abaDossie === 'disputa' && (
-                  <div className="space-y-6">
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                      <div className="font-bold text-[#0B192C]">Resumo Prático desta Etapa</div>
-                      <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
-                        {textoLimpo(
-                          fichaSpecs?.explicacaoProfessor?.bloco2DisputaEPrazos?.resumoDidatico ||
-                          'Fique atento ao portal onde ocorrerá o pregão, ao horário de abertura da sessão pública (sempre no horário de Brasília) e à data-limite para protocolar dúvidas ou impugnações (até 3 dias úteis antes da sessão).'
-                        )}
-                      </p>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
-                      <div className="space-y-1">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                          Portal da Disputa
-                        </span>
-                        <p className="text-sm font-bold text-[#0B192C]">
-                          {(() => {
-                            const p = secoes?.disputaEPrazos?.portalDisputa;
-                            if (p && !/^PNCP$/i.test(p.trim())) return p;
-                            const txtBusca = `${fichaSpecs?.explicacaoProfessor?.bloco2DisputaEPrazos?.resumoDidatico || ''} ${fichaSpecs?.trechosLiterais?.disputaEPrazos || ''}`;
-                            const dom = txtBusca.match(/([a-z0-9.-]+\.(?:com\.br|gov\.br|org\.br|net\.br))/i);
-                            return dom ? dom[1].toLowerCase() : (p || selectedEditalData?.source || 'Portal Oficial de Compras');
-                          })()}
-                        </p>
-                        <span className="text-xs text-slate-500 block">
-                          {fichaSpecs?.disputaEExecucao?.modoDisputaTexto || 'Disputa Eletrônica'}
-                        </span>
-                      </div>
-
-                      <div className="space-y-1">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                          {/concorr/i.test(String(selectedEditalData?.modality || '')) ? 'Data e Hora da Sessão (Disputa)' : 'Data e Hora do Pregão (Disputa)'}
-                        </span>
-                        <p className="text-sm font-bold text-[#0B192C]">
-                          {(() => {
-                            const aber =
-                              selectedEditalData?.closingAt ||
-                              fichaSpecs?.prazosECondicoes?.aberturaSessao ||
-                              crono?.aberturaSessaoPublica ||
-                              selectedEditalData?.openingAt;
-                            if (!aber) return 'Não informada no registro';
-                            const mIso = String(aber).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
-                            if (mIso && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(String(aber))) {
-                              return `${mIso[3]}/${mIso[2]}/${mIso[1]}, ${mIso[4]}:${mIso[5]}`;
-                            }
-                            const dAber = parseDataBrOuIso(aber);
-                            return dAber ? dAber.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : String(aber);
-                          })()}
-                        </p>
-                        <span className="text-xs text-slate-500 block">Horário oficial de Brasília</span>
-                      </div>
-
-                      <div className="space-y-1">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                          Prazo Limite para Impugnação
-                        </span>
-                        <p className="text-sm font-bold text-[#0B192C]">
-                          {(() => {
-                            const dataSessaoReal =
-                              selectedEditalData?.closingAt ||
-                              fichaSpecs?.prazosECondicoes?.aberturaSessao ||
-                              crono?.aberturaSessaoPublica ||
-                              selectedEditalData?.openingAt;
-                            const rawImp = calcularPrazoImpugnacaoArt164(dataSessaoReal) || crono?.prazoLimiteImpugnacao;
-                            return rawImp ? formatPncpDateBR(rawImp, true) : 'Até 3 dias úteis antes da abertura';
-                          })()}
-                        </p>
-                        <span className="text-xs text-slate-500 block">Art. 164 da Lei nº 14.133/2021</span>
-                      </div>
-
-                      <div className="space-y-1">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                          Data de Publicação
-                        </span>
-                        <p className="text-sm font-bold text-[#0B192C]">
-                          {selectedEditalData?.publishedAt ? formatPncpDateBR(selectedEditalData.publishedAt, false) : 'Não informada no registro'}
-                        </p>
-                        <span className="text-xs text-slate-500 block">Divulgação oficial</span>
-                      </div>
-
-                      <div className="space-y-1">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                          Data de Encerramento
-                        </span>
-                        <p className="text-sm font-bold text-[#0B192C]">
-                          {(() => {
-                            const enc = selectedEditalData?.closingAt || fichaSpecs?.prazosECondicoes?.aberturaSessao || selectedEditalData?.openingAt;
-                            if (!enc) return 'Não informada no registro';
-                            const mEnc = String(enc).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
-                            if (mEnc && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(String(enc))) {
-                              return `${mEnc[3]}/${mEnc[2]}/${mEnc[1]}, ${mEnc[4]}:${mEnc[5]}`;
-                            }
-                            const dEnc = parseDataBrOuIso(enc);
-                            return dEnc ? formatPncpDateBR(dEnc.toISOString(), true) : String(enc);
-                          })()}
-                        </p>
-                        <span className="text-xs text-slate-500 block">Recebimento de propostas</span>
-                      </div>
-                    </div>
-
-                    {(fichaSpecs?.trechosLiterais?.disputaEPrazos || fichaSpecs?.disputaEExecucao?.trechoComprovante) && (
-                      <div className="pt-4 border-t border-slate-100 space-y-1.5">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                          Trecho comprobatório no documento oficial
-                        </span>
-                        <blockquote className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] bg-slate-50 p-4 rounded-lg border border-slate-200 leading-relaxed">
-                          {textoLimpo(fichaSpecs?.trechosLiterais?.disputaEPrazos || fichaSpecs?.disputaEExecucao?.trechoComprovante)}
-                        </blockquote>
-                      </div>
-                    )}
-
-                    {fichaSpecs?.montagemPlanilha && (
-                      <div className="pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                        <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900 block">
-                            Gatilho de Inexequibilidade
-                          </span>
-                          <p className="text-slate-800">{textoLimpo(fichaSpecs.montagemPlanilha.gatilhoInexequibilidade)}</p>
+                          </p>
                         </div>
-                        <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block">
-                            Prazo para Resposta no Chat (Diligência)
-                          </span>
-                          <p className="text-slate-800">{textoLimpo(fichaSpecs.montagemPlanilha.prazoRespostaChat)}</p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 3. ITENS E QUANTIDADES */}
-                {abaDossie === 'itens' && (
-                  <div className="space-y-3">
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                      <div className="font-bold text-[#0B192C]">Resumo Prático desta Etapa</div>
-                      <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
-                        {itens.length > 0
-                          ? `Confira abaixo os ${itens.length} item(ns) com unidade, quantidade e preço máximo estimado pelo órgão. Use esses números como referência para montar sua planilha de custos sem vender no prejuízo.`
-                          : 'Quando o órgão publica a planilha detalhada no portal oficial ou nos anexos, todos os itens, quantidades e valores de referência aparecem listados aqui.'}
-                      </p>
-                    </div>
-                    {itens.length > 0 ? (
-                      <>
-                        {/* CARDS PARA CELULAR (< sm) */}
-                        <div className="block sm:hidden space-y-2.5">
-                          {itens.map((it: any, idx: number) => (
-                            <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2 text-xs">
-                              <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-1.5">
-                                <span className="font-mono font-black text-[#0B192C]">
-                                  Item {it.itemNumero ?? it.numeroItem ?? it.itemNumber ?? idx + 1}
-                                </span>
-                                <span className="font-bold text-slate-600">
-                                  Qtd: {it.quantidade ?? it.quantity ?? 1} {it.unidade ?? it.unidadeMedida ?? 'UN'}
-                                </span>
-                              </div>
-                              <p className="font-medium text-slate-800 break-words leading-relaxed">
-                                {it.descricao ?? it.descricaoCompleta ?? it.description}
-                              </p>
-                              <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200/70">
+                        <div className="space-y-1.5">
+                          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                            Objeto da Contratação
+                          </h2>
+                          <p className="text-sm text-[#0B192C] font-medium whitespace-pre-line leading-relaxed">
+                            {secoes?.objetoContratacao?.oQueOrgaoQuer ||
+                              dossier?.descricaoExplicativaObjeto?.objetoIntegral ||
+                              selectedEditalData?.object ||
+                              'Objeto oficial conforme registro do certame.'}
+                          </p>
+                          {fichaSpecs?.explicacaoProfessor ? (
+                            <div className="mt-5 pt-5 border-t border-slate-200 space-y-4">
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                 <div>
-                                  <span className="text-[10px] text-slate-500 block">Valor Unitário</span>
-                                  <strong className="text-slate-800">
-                                    {formatBRL(it.valorUnitarioEstimado ?? it.estimatedUnitValue)}
-                                  </strong>
-                                </div>
-                                <div className="text-right">
-                                  <span className="text-[10px] text-slate-500 block">Total Estimado</span>
-                                  <strong className="text-[#0B192C]">
-                                    {formatBRL(it.valorTotalEstimado ?? it.estimatedTotalValue)}
-                                  </strong>
+                                  <h3 className="text-sm font-black uppercase tracking-wider text-[#0B192C]">
+                                    Explicação Completa do Edital (Aula Prática do Certame)
+                                  </h3>
+                                  <p className="text-xs text-slate-500 mt-0.5">
+                                    Tradução didática de todas as regras do certame baseada exclusivamente nos documentos oficiais lidos.
+                                  </p>
                                 </div>
                               </div>
+
+                              <div className="grid grid-cols-1 gap-3">
+                                {[
+                                  fichaSpecs.explicacaoProfessor.bloco1ObjetoPratico,
+                                  fichaSpecs.explicacaoProfessor.bloco2DisputaEPrazos,
+                                  fichaSpecs.explicacaoProfessor.bloco3HabilitacaoCompleta,
+                                  fichaSpecs.explicacaoProfessor.bloco4GarantiasECustosOcultos,
+                                  fichaSpecs.explicacaoProfessor.bloco5EntregaPagamentoVigenciaPenalidades,
+                                  fichaSpecs.explicacaoProfessor.bloco6BeneficiosMeEppEstrategia,
+                                  fichaSpecs.explicacaoProfessor.bloco7PontosCriticosEFormalismo,
+                                ]
+                                  .filter(Boolean)
+                                  .map((bloco: any, idx: number) => (
+                                    <div
+                                      key={idx}
+                                      className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2"
+                                    >
+                                      <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <h4 className="text-xs sm:text-sm font-extrabold text-[#0B192C]">
+                                          {bloco.titulo}
+                                        </h4>
+                                        {bloco.referenciaFonte && (
+                                          <span className="text-[11px] font-semibold text-slate-600 bg-white border border-slate-200 px-2.5 py-0.5 rounded-full">
+                                            {bloco.referenciaFonte}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <p className="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed">
+                                        {bloco.resumoDidatico}
+                                      </p>
+                                    </div>
+                                  ))}
+                              </div>
                             </div>
-                          ))}
+                          ) : fichaSpecs?.resumoExplicado ? (
+                            <div className="mt-4 pt-4 border-t border-slate-100">
+                              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                                Parecer Executivo & Leitura Prática do Edital
+                              </h3>
+                              <p className="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed bg-slate-50 border border-slate-200 rounded-xl p-4">
+                                {fichaSpecs.resumoExplicado}
+                              </p>
+                            </div>
+                          ) : null}
+
+                          {/* CARD DEDICADO: ESTRATÉGIA PRÁTICA PARA A EMPRESA ATIVA */}
+                          {cruzamentoEmpresa?.estrategiaPratica && (
+                            <div className="mt-5 rounded-xl border border-[#0B192C]/20 bg-[#0B192C]/[0.02] p-4 space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+                                <h3 className="text-xs sm:text-sm font-black text-[#0B192C]">
+                                  Estratégia Prática para {cruzamentoEmpresa.razaoSocial}
+                                </h3>
+                                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
+                                  Porte: {cruzamentoEmpresa.porte}
+                                </span>
+                              </div>
+
+                              <p className="text-xs sm:text-sm text-slate-800 font-medium leading-relaxed">
+                                {cruzamentoEmpresa.estrategiaPratica.resumoExecutivo}
+                              </p>
+
+                              {Array.isArray(cruzamentoEmpresa.estrategiaPratica.beneficiosLc123) &&
+                                cruzamentoEmpresa.estrategiaPratica.beneficiosLc123.length > 0 && (
+                                  <div className="space-y-1">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 block">
+                                      Benefícios e Regras de Porte (LC 123/2006)
+                                    </span>
+                                    <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
+                                      {cruzamentoEmpresa.estrategiaPratica.beneficiosLc123.map((b: string, i: number) => (
+                                        <li key={i}>{b}</li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+
+                              {Array.isArray(cruzamentoEmpresa.estrategiaPratica.impactosCaixaEHabilitacao) &&
+                                cruzamentoEmpresa.estrategiaPratica.impactosCaixaEHabilitacao.length > 0 && (
+                                  <div className="space-y-1">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#0B192C] block">
+                                      Impactos na Habilitação e no Caixa
+                                    </span>
+                                    <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
+                                      {cruzamentoEmpresa.estrategiaPratica.impactosCaixaEHabilitacao.map((imp: string, i: number) => (
+                                        <li key={i}>{imp}</li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+
+                              {Array.isArray(cruzamentoEmpresa.estrategiaPratica.itensForaDoPerfil) &&
+                                cruzamentoEmpresa.estrategiaPratica.itensForaDoPerfil.length > 0 && (
+                                  <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-xs text-amber-900">
+                                    {cruzamentoEmpresa.estrategiaPratica.itensForaDoPerfil.map((al: string, i: number) => (
+                                      <p key={i}>{al}</p>
+                                    ))}
+                                  </div>
+                                )}
+                            </div>
+                          )}
+
+                          {/* TRADUÇÃO PRÁTICA EM REAIS PARA LEIGOS (QUANTO ISSO SIGNIFICA NO SEU BOLSO) */}
+                          {(() => {
+                            const valorEst = Number(
+                              ficha?.valorEstimado ||
+                              selectedEditalData?.estimatedValue ||
+                              selectedEditalData?.valorEstimado ||
+                              0,
+                            );
+                            if (!valorEst || valorEst <= 0) return null;
+                            const textoFinanceiro = `${secoes?.financeiroEContrato?.garantiaProposta || ''} ${secoes?.documentosExigidosHabilitacao?.balancoPatrimonial || ''} ${secoes?.documentosExigidosHabilitacao?.exigenciaIndicesContabeis || ''}`.toLowerCase();
+                            const exigeGarantiaProp = /obrigat[óo]ri|1%|art\.?\s*58|cau[cç][aã]o/i.test(String(secoes?.financeiroEContrato?.garantiaProposta || ''));
+                            const plMatch = textoFinanceiro.match(/patrim[ôo]nio\s+l[íi]quido[^0-9]{0,30}(\d{1,2})\s*%/i);
+                            const plPct = plMatch ? Math.min(10, Number(plMatch[1])) : 10;
+                            const valorPl = valorEst * (plPct / 100);
+                            const valorGarantia1Pct = valorEst * 0.01;
+                            const ehObra = /obra|engenharia/i.test(`${ficha?.modalidade || ''} ${ficha?.objeto || ''}`);
+                            const pisoInex = valorEst * (ehObra ? 0.75 : 0.5);
+
+                            return (
+                              <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-2.5 text-xs">
+                                <div className="font-black text-[#0B192C] uppercase tracking-wider text-[11px]">
+                                  Tradução Prática em Reais (O que estes números significam para sua empresa)
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                  <div className="rounded-lg bg-white border border-blue-100 p-3">
+                                    <span className="block text-[11px] font-bold text-slate-600">
+                                      Patrimônio Líquido ({plPct}% · Art. 69 §4º)
+                                    </span>
+                                    <strong className="text-sm font-black text-[#0B192C]">{formatBRL(valorPl)}</strong>
+                                    <p className="text-[11px] text-slate-600 mt-0.5">
+                                      É o valor mínimo de capital próprio no balanço que o órgão pode pedir para comprovar saúde financeira.
+                                    </p>
+                                  </div>
+                                  <div className="rounded-lg bg-white border border-blue-100 p-3">
+                                    <span className="block text-[11px] font-bold text-slate-600">
+                                      Garantia de Proposta (1% · Art. 58)
+                                    </span>
+                                    <strong className="text-sm font-black text-[#0B192C]">
+                                      {exigeGarantiaProp ? formatBRL(valorGarantia1Pct) : 'Não exigida'}
+                                    </strong>
+                                    <p className="text-[11px] text-slate-600 mt-0.5">
+                                      {exigeGarantiaProp
+                                        ? 'Valor de caução/seguro-garantia exigido antes da sessão para participar.'
+                                        : 'Nenhuma caução prévia identificada para enviar proposta.'}
+                                    </p>
+                                  </div>
+                                  <div className="rounded-lg bg-white border border-blue-100 p-3">
+                                    <span className="block text-[11px] font-bold text-slate-600">
+                                      Alerta de Preço Muito Baixo ({ehObra ? '75%' : '50%'})
+                                    </span>
+                                    <strong className="text-sm font-black text-[#C2410C]">{formatBRL(pisoInex)}</strong>
+                                    <p className="text-[11px] text-slate-600 mt-0.5">
+                                      Lances abaixo deste patamar podem exigir planilha de custos provando que você não terá prejuízo.
+                                    </p>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })()}
+
+                          {/* PONTOS CRÍTICOS ENCONTRADOS NOS ANEXOS */}
+                          {auditoria && Array.isArray(auditoria.apontamentos) && auditoria.apontamentos.length > 0 && (
+                            <div className="mt-5 space-y-3">
+                              <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-rose-800">
+                                Pontos Críticos Encontrados nos Anexos ({auditoria.apontamentos.length})
+                              </h3>
+                              <div className="space-y-2.5">
+                                {auditoria.apontamentos.map((ap, idx) => (
+                                  <div key={idx} className="rounded-xl border border-rose-200 bg-rose-50/40 p-3.5 space-y-1.5 text-xs">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <strong className="text-[#0B192C]">{ap.titulo}</strong>
+                                      <span className="text-[11px] font-semibold text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-full">
+                                        {ap.arquivoOrigem || 'Documento oficial'} · Pág. {ap.pagina || '1'} · {ap.clausula || 'Cláusula'}
+                                      </span>
+                                    </div>
+                                    <p className="text-slate-700 italic bg-white/80 border border-rose-100 rounded-lg p-2">
+                                      &ldquo;{textoLimpo(ap.trechoLiteral)}&rdquo;
+                                    </p>
+                                    <p className="text-slate-700">{ap.explicacaoSimples}</p>
+                                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+                                      <span className="font-bold text-[#0070C0]">{ap.fundamentoLegal}</span>
+                                      <span className="font-bold text-rose-800">Ação recomendada: {ap.acaoRecomendada}</span>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
                         </div>
 
-                        {/* TABELA PARA TABLET/DESKTOP (>= sm) */}
-                        <div className="hidden sm:block overflow-x-auto border border-slate-200 rounded-lg">
-                          <table className="w-full text-left text-xs border-collapse">
-                            <thead>
-                              <tr className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                                <th className="py-2.5 px-3 text-center">Item</th>
-                                <th className="py-2.5 px-3 min-w-[220px]">Descrição Oficial</th>
-                                <th className="py-2.5 px-3 text-center">Quantidade</th>
-                                <th className="py-2.5 px-3 text-right">Valor Unitário Ref.</th>
-                                <th className="py-2.5 px-3 text-right">Valor Total Estimado</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 bg-white">
-                              {itens.map((it: any, idx: number) => (
-                                <tr key={idx} className="hover:bg-slate-50/70">
-                                  <td className="py-2.5 px-3 font-mono font-bold text-center text-[#0B192C]">
-                                    {it.itemNumero ?? it.numeroItem ?? it.itemNumber ?? idx + 1}
-                                  </td>
-                                  <td className="py-2.5 px-3 font-medium text-slate-800">
-                                    {it.descricao ?? it.descricaoCompleta ?? it.description}
-                                  </td>
-                                  <td className="py-2.5 px-3 text-center font-semibold">
-                                    {it.quantidade ?? it.quantity ?? 1} {it.unidade ?? it.unidadeMedida ?? 'UN'}
-                                  </td>
-                                  <td className="py-2.5 px-3 text-right">
-                                    {formatBRL(it.valorUnitarioEstimado ?? it.estimatedUnitValue)}
-                                  </td>
-                                  <td className="py-2.5 px-3 text-right font-bold text-[#0B192C]">
-                                    {formatBRL(it.valorTotalEstimado ?? it.estimatedTotalValue)}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-slate-100">
+                          <div>
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                              Modalidade
+                            </span>
+                            <span className="text-xs font-bold text-[#0B192C]">
+                              {ficha?.modalidade || selectedEditalData?.modality || 'Não informada'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                              Modo de Disputa
+                            </span>
+                            <span className="text-xs font-bold text-[#0B192C]">
+                              {ficha?.modoDisputa || selectedEditalData?.modoDisputa || 'Não informado'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                              Critério de Julgamento
+                            </span>
+                            <span className="text-xs font-bold text-[#0B192C]">
+                              {ficha?.criterioJulgamento || selectedEditalData?.judgmentCriterion || 'Menor Preço'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                              Regime Jurídico
+                            </span>
+                            <span className="text-xs font-bold text-[#14532D]">Lei Federal nº 14.133/2021</span>
+                          </div>
                         </div>
-                      </>
-                    ) : (
-                      <p className="text-xs text-slate-500 py-4">
-                        Nenhum item detalhado foi disponibilizado nos registros atuais deste edital.
-                      </p>
-                    )}
 
-                    {fichaSpecs?.montagemPlanilha && (
-                      <div className="pt-4 border-t border-slate-200 space-y-3 text-xs">
-                        <h3 className="text-xs font-black uppercase tracking-wider text-[#0B192C]">
-                          Como Montar sua Planilha de Custos e Comprovar Exequibilidade
-                        </h3>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          {(fichaSpecs.montagemPlanilha.estruturaItens || []).map((grupo: any, idx: number) => (
-                            <div key={idx} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                              <span className="font-bold text-[#0B192C] block">{grupo.titulo}</span>
-                              <ul className="list-disc list-inside text-slate-700 space-y-0.5">
-                                {(grupo.componentes || []).map((comp: string, cIdx: number) => (
-                                  <li key={cIdx}>{textoLimpo(comp)}</li>
+                        {fichaSpecs?.tipoEmpresaParticipacao && (
+                          <div className="pt-4 border-t border-slate-200 space-y-3">
+                            <h3 className="text-xs font-black uppercase tracking-wider text-[#0B192C]">
+                              Quem Pode Participar (Tipo de Empresa)
+                            </h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                                  Regime de Participação / Porte
+                                </span>
+                                <p className="font-bold text-[#0B192C]">{textoLimpo(fichaSpecs.tipoEmpresaParticipacao.regimePorte)}</p>
+                                <ul className="list-disc list-inside text-slate-600 space-y-1">
+                                  {(fichaSpecs.tipoEmpresaParticipacao.regrasMeEpp || []).map((regra: string, idx: number) => (
+                                    <li key={idx}>{textoLimpo(regra)}</li>
+                                  ))}
+                                </ul>
+                              </div>
+
+                              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                                  Ramo de Atividade Compatível
+                                </span>
+                                <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">{textoLimpo(fichaSpecs.tipoEmpresaParticipacao.ramoAtividadeCompativel)}</p>
+                              </div>
+
+                              <div className={`p-3.5 rounded-xl border space-y-1.5 ${fichaSpecs.tipoEmpresaParticipacao.consorcio?.alertaSemJustificativa ? 'bg-amber-50/70 border-amber-200' : 'bg-slate-50 border-slate-200'}`}>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                    Consórcios ({fichaSpecs.tipoEmpresaParticipacao.consorcio?.status === 'PERMITIDO' ? 'Permitido' : fichaSpecs.tipoEmpresaParticipacao.consorcio?.status === 'VEDADO' ? 'Vedado' : 'Não especificado no edital'})
+                                  </span>
+                                  <span className="text-[10px] font-mono text-slate-500">{fichaSpecs.tipoEmpresaParticipacao.consorcio?.referencia}</span>
+                                </div>
+                                <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">{textoLimpo(fichaSpecs.tipoEmpresaParticipacao.consorcio?.detalhe)}</p>
+                                {fichaSpecs.tipoEmpresaParticipacao.consorcio?.alertaSemJustificativa && (
+                                  <p className="text-[11px] font-bold text-amber-800">
+                                    Atenção: vedação a consórcio sem justificativa técnica expressa pode violar o Art. 15 da Lei nº 14.133/2021.
+                                  </p>
+                                )}
+                              </div>
+
+                              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                    Cooperativas, OSCIP e Estrangeiras
+                                  </span>
+                                  <span className="text-[10px] font-mono text-slate-500">{fichaSpecs.tipoEmpresaParticipacao.cooperativasOscip?.referencia}</span>
+                                </div>
+                                <p className="text-slate-700"><strong>Cooperativas/OSCIP:</strong> {textoLimpo(fichaSpecs.tipoEmpresaParticipacao.cooperativasOscip?.detalhe)}</p>
+                                <p className="text-slate-700"><strong>Estrangeiras:</strong> {textoLimpo(fichaSpecs.tipoEmpresaParticipacao.empresasEstrangeiras?.detalhe)}</p>
+                              </div>
+                            </div>
+                            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                                Impedimentos Legais Obrigatórios
+                              </span>
+                              <ul className="list-disc list-inside text-slate-600 space-y-0.5">
+                                {(fichaSpecs.tipoEmpresaParticipacao.impedimentosLegais || []).map((imp: string, idx: number) => (
+                                  <li key={idx}>{textoLimpo(imp)}</li>
                                 ))}
                               </ul>
                             </div>
-                          ))}
-                        </div>
-                        <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                          <p className="text-slate-800">
-                            <strong>Documentos aceitos na diligência de preços:</strong>{' '}
-                            {(fichaSpecs.montagemPlanilha.documentosAceitosDiligencia || []).join(' ')}
-                          </p>
-                          <p className="text-slate-700">
-                            <strong>Correção de erro material (Formalismo Moderado):</strong>{' '}
-                            {textoLimpo(fichaSpecs.montagemPlanilha.resumoCorrecaoMaterial)}
-                          </p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 4. ENTREGA E EXECUÇÃO */}
-                {abaDossie === 'entrega' && (
-                  <div className="divide-y divide-slate-100 text-xs space-y-4">
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                      <div className="font-bold text-[#0B192C]">Resumo Prático desta Etapa</div>
-                      <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
-                        {textoLimpo(
-                          fichaSpecs?.explicacaoProfessor?.bloco5EntregaPagamentoVigenciaPenalidades?.resumoDidatico ||
-                          'Verifique o prazo e o local onde o produto ou serviço deve ser entregue, além de possíveis exigências de amostra, catálogo ou vistoria prévia antes de formar seu preço.'
-                        )}
-                      </p>
-                    </div>
-                    <div className="pb-4 space-y-1">
-                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Prazo de Entrega / Início da Execução
-                      </h3>
-                      <p className="text-slate-800">
-                        {textoLimpo(secoes?.condicoesEntregaExecucao?.prazoEntrega)}
-                      </p>
-                    </div>
-
-                    <div className="pb-4 space-y-1">
-                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Local de Entrega ou Execução
-                      </h3>
-                      <p className="text-slate-800">
-                        {textoLimpo(secoes?.condicoesEntregaExecucao?.localEntrega)}
-                      </p>
-                    </div>
-
-                    <div className="pb-4 space-y-1">
-                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Vistoria Técnica
-                      </h3>
-                      <p className="text-slate-800">
-                        {textoLimpo(secoes?.condicoesEntregaExecucao?.detalhesVistoria, 'Não exigido nos arquivos analisados.')}
-                      </p>
-                    </div>
-
-                    <div className="space-y-1">
-                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Amostras, Catálogo ou Prova de Conceito
-                      </h3>
-                      <p className="text-slate-800">
-                        <strong>Amostra:</strong>{' '}
-                        {textoLimpo(secoes?.condicoesEntregaExecucao?.detalhesAmostra, 'Não exigido nos arquivos analisados.')}
-                      </p>
-                      <p className="text-slate-800">
-                        <strong>Catálogo / Ficha Técnica:</strong>{' '}
-                        {textoLimpo(secoes?.condicoesEntregaExecucao?.detalhesCatalogo, 'Não exigido nos arquivos analisados.')}
-                      </p>
-                    </div>
-
-                    {fichaSpecs?.trechosLiterais?.entregaEExecucao && (
-                      <div className="pt-4 space-y-1.5">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                          Trecho Literal Extraído do Capítulo Oficial
-                        </span>
-                        <blockquote className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] bg-slate-50 p-4 rounded-lg border border-slate-200 leading-relaxed whitespace-pre-line">
-                          {textoLimpo(fichaSpecs.trechosLiterais.entregaEExecucao)}
-                        </blockquote>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 5. HABILITAÇÃO EXIGIDA */}
-                {abaDossie === 'habilitacao' && (
-                  <div className="divide-y divide-slate-100 text-xs space-y-4">
-                    {fichaSpecs?.explicacaoProfessor?.bloco3HabilitacaoCompleta?.resumoDidatico && (
-                      <div className="mb-4 rounded-xl border border-sky-200 bg-sky-50/60 p-4 space-y-1.5 text-xs sm:text-sm">
-                        <div className="font-bold text-[#0B192C]">
-                          O que você precisa comprovar na Habilitação
-                        </div>
-                        <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
-                          {textoLimpo(fichaSpecs.explicacaoProfessor.bloco3HabilitacaoCompleta.resumoDidatico)}
-                        </p>
-                        {fichaSpecs.explicacaoProfessor.bloco3HabilitacaoCompleta.referenciaFonte && (
-                          <div className="text-[11px] text-slate-500">
-                            Fonte: {fichaSpecs.explicacaoProfessor.bloco3HabilitacaoCompleta.referenciaFonte}
                           </div>
                         )}
                       </div>
                     )}
 
-                    <div className="pb-4 space-y-1.5">
-                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Documentos da Empresa
-                      </h3>
-                      <ul className="list-disc list-inside text-slate-800 space-y-1">
-                        {(secoes?.documentosExigidosHabilitacao?.juridica || [
-                          carregandoEdital || !fichaSpecs || statusAprofundamento === 'EM_ANDAMENTO'
-                            ? 'Analisando os documentos oficiais do certame...'
-                            : 'Não especificado nos arquivos analisados',
-                        ]).map((item: string, idx: number) => (
-                          <li key={idx}>{textoLimpo(item)}</li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div className="pb-4 space-y-1.5">
-                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Regularidade Fiscal e Trabalhista
-                      </h3>
-                      <ul className="list-disc list-inside text-slate-800 space-y-1">
-                        {(secoes?.documentosExigidosHabilitacao?.fiscalTrabalhista || [
-                          carregandoEdital || !fichaSpecs || statusAprofundamento === 'EM_ANDAMENTO'
-                            ? 'Analisando os documentos oficiais do certame...'
-                            : 'Não especificado nos arquivos analisados',
-                        ]).map((item: string, idx: number) => (
-                          <li key={idx}>{textoLimpo(item)}</li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div className="pb-4 space-y-1">
-                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Saúde Financeira
-                      </h3>
-                      <p className="text-slate-800">
-                        <strong>Balanço Patrimonial:</strong>{' '}
-                        {textoLimpo(secoes?.documentosExigidosHabilitacao?.balancoPatrimonial)}
-                      </p>
-                      <div className="space-y-1.5">
-                        <p className="text-slate-800">
-                          <strong>Saúde Financeira Exigida:</strong>{' '}
-                          {traduzirLinguagemClara(textoLimpo(secoes?.documentosExigidosHabilitacao?.exigenciaIndicesContabeis))}
-                        </p>
-                        {/(?:ILC|ILG|ISG|liquidez|solv[êe]ncia|>=)/i.test(String(secoes?.documentosExigidosHabilitacao?.exigenciaIndicesContabeis || '')) && (
-                          <p className="rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2 text-[11px] text-slate-700 leading-relaxed">
-                            <strong className="text-[#0B192C]">Na prática, o que fazer:</strong> o órgão exige que sua empresa comprove saúde financeira no Balanço Patrimonial — ou seja, ter mais recursos e valores a receber do que dívidas. Envie este resumo ao seu contador para emitir o demonstrativo de índices assinado junto com o Balanço dos 2 últimos exercícios.
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Experiência Técnica
-                      </h3>
-                      <p className="text-slate-800">
-                        <strong>Atestado de Capacidade Técnica:</strong>{' '}
-                        {textoLimpo(secoes?.documentosExigidosHabilitacao?.atestadoTecnico, 'Não exigido nos arquivos analisados')}
-                      </p>
-                      <p className="text-slate-800">
-                        <strong>Percentual Mínimo:</strong>{' '}
-                        {textoLimpo(secoes?.documentosExigidosHabilitacao?.limiteAtestadoPercentual)}
-                      </p>
-                      <p className="text-slate-800">
-                        <strong>Prazo Mínimo no Atestado:</strong>{' '}
-                        {(() => { const v = textoLimpo(secoes?.documentosExigidosHabilitacao?.tempoMinimoExperiencia, 'Sem prazo mínimo em anos ou meses'); return /n[ãa]o exige tempo m[íi]nimo/i.test(v) ? 'Sem prazo mínimo fixo · basta apresentar experiência compatível' : v; })()}
-                      </p>
-                      <p className="text-slate-800">
-                        <strong>Registro em Conselho ou Alvará:</strong>{' '}
-                        {textoLimpo(secoes?.documentosExigidosHabilitacao?.registroConselhoOuAlvara, 'Não exigido nos arquivos analisados')}
-                      </p>
-                      <div className="pt-3 flex flex-wrap gap-2">
-                        <Link
-                          to="/fornecedor/habilitacao"
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B192C] hover:bg-slate-800 px-3.5 py-2 text-xs font-bold text-white transition"
-                        >
-                          Conferir Minhas 13 Certidões agora
-                        </Link>
-                        {selectedEditalId && (
-                          <Link
-                            to={`/fornecedor/propostas/criar?edital=${encodeURIComponent(selectedEditalId)}`}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] hover:bg-orange-600 px-3.5 py-2 text-xs font-bold text-white transition"
-                          >
-                            Elaborar Proposta em 1 Clique
-                          </Link>
-                        )}
-                      </div>
-                      {fichaSpecs?.qualificacaoTecnicaDetalhada && (
-                        <div className="mt-3 space-y-2">
-                          <p className="text-slate-700">
-                            <strong>Por que exige (ETP / Termo de Referência):</strong>{' '}
-                            {textoLimpo(fichaSpecs.qualificacaoTecnicaDetalhada.justificativaEtpTr)}
-                          </p>
-                          <div className={`p-3 rounded-xl border ${
-                            fichaSpecs.qualificacaoTecnicaDetalhada.tempoComercializacaoOuAtestado?.alertaNulidade
-                              ? 'bg-rose-50 border-rose-200 text-rose-900'
-                              : 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
-                          }`}>
-                            <strong className="block mb-0.5">
-                              Regra sobre Tempo de Existência e Histórico de Comercialização
-                            </strong>
-                            <p>{textoLimpo(fichaSpecs.qualificacaoTecnicaDetalhada.tempoComercializacaoOuAtestado?.resumoClaro)}</p>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {(fichaSpecs?.trechosLiterais?.habilitacaoJuridica ||
-                      fichaSpecs?.trechosLiterais?.regularidadeFiscal ||
-                      fichaSpecs?.trechosLiterais?.qualificacaoEconomica ||
-                      fichaSpecs?.trechosLiterais?.qualificacaoTecnica) && (
-                        <div className="pt-4 space-y-2">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                            Trechos Literais Extraídos dos Capítulos de Habilitação
-                          </span>
-                          <div className="space-y-2">
-                            {[
-                              { label: 'Habilitação Jurídica', txt: fichaSpecs?.trechosLiterais?.habilitacaoJuridica },
-                              { label: 'Regularidade Fiscal', txt: fichaSpecs?.trechosLiterais?.regularidadeFiscal },
-                              { label: 'Econômico-Financeira', txt: fichaSpecs?.trechosLiterais?.qualificacaoEconomica },
-                              { label: 'Qualificação Técnica', txt: fichaSpecs?.trechosLiterais?.qualificacaoTecnica },
-                            ]
-                              .filter((x) => Boolean(x.txt))
-                              .map((item, idx) => (
-                                <blockquote key={idx} className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] bg-slate-50 p-4 rounded-lg border border-slate-200 leading-relaxed">
-                                  <strong className="font-sans text-[#0B192C] block mb-1">{item.label}:</strong>
-                                  {textoLimpo(item.txt)}
-                                </blockquote>
-                              ))}
-                          </div>
-                        </div>
-                      )}
-
-                    {Boolean(fichaSpecs) && !fichaSpecs?.possuiArquivosReaisLidos &&
-                      statusAprofundamento !== 'EM_ANDAMENTO' &&
-                      (Boolean(fichaSpecs) && selectedEditalData?.metadata?.faltamAnexosTecnicos ||
-                        /remetido ao termo|não especificado|verificar cláusula/i.test(
-                          `${secoes?.documentosExigidosHabilitacao?.atestadoTecnico || ''} ${secoes?.documentosExigidosHabilitacao?.balancoPatrimonial || ''}`,
-                        )) && (
-                        <div className="mt-4 p-3.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900 space-y-1">
-                          <p className="font-bold">Lacuna detectada nos arquivos publicados pelo órgão</p>
-                          <p>
-                            {Boolean(fichaSpecs) && selectedEditalData?.metadata?.faltamAnexosTecnicos
-                              ? 'O Edital principal foi publicado sem o Termo de Referência / Projeto Básico completo no portal de origem.'
-                              : 'Alguma exigência de habilitação remete a anexo técnico não detalhado no corpo principal publicado.'}{' '}
-                            Recomendamos protocolar pedido de esclarecimento antes da disputa.
-                          </p>
-                          <Link
-                            to={`/fornecedor/impugnacao?edital=${encodeURIComponent(selectedEditalId)}`}
-                            className="inline-block font-bold text-[#EA580C] hover:underline mt-1"
-                          >
-                            Gerar Pedido de Esclarecimento →
-                          </Link>
-                        </div>
-                      )}
-                  </div>
-                )}
-
-                {/* 6. PAGAMENTO E CONTRATO */}
-                {abaDossie === 'contrato' && (
-                  <div className="divide-y divide-slate-100 text-xs space-y-4">
-                    <div className="pb-4 space-y-1">
-                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Prazo e Condições de Pagamento
-                      </h3>
-                      <p className="text-slate-800">
-                        {textoLimpo(secoes?.financeiroEContrato?.condicoesPagamento)}
-                      </p>
-                    </div>
-
-                    <div className="pb-4 space-y-1">
-                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Vigência do Contrato / Ata de Registro
-                      </h3>
-                      <p className="text-slate-800">
-                        {textoLimpo(secoes?.financeiroEContrato?.vigenciaContrato)}
-                      </p>
-                    </div>
-
-                    <div className="space-y-1">
-                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Reajuste, Garantia e Penalidades
-                      </h3>
-                      {fichaSpecs?.explicacaoProfessor?.bloco5EntregaPagamentoVigenciaPenalidades?.resumoDidatico && (
-                        <div className="mb-3 rounded-xl border border-sky-200 bg-sky-50/60 p-3.5 space-y-1 text-xs sm:text-sm">
-                          <div className="font-bold text-[#0B192C]">Resumo de Pagamento, Garantias e Contrato</div>
+                    {/* 1B. AUDITORIA INVESTIGATIVA E NULIDADES */}
+                    {abaDossie === 'auditoria' && (
+                      <div className="space-y-4 text-xs sm:text-sm">
+                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                          <div className="font-bold text-[#0B192C]">Resumo Prático desta Etapa</div>
                           <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
-                            {textoLimpo(fichaSpecs.explicacaoProfessor.bloco5EntregaPagamentoVigenciaPenalidades.resumoDidatico)}
+                            {auditoria?.totalVicios
+                              ? `Encontramos ${auditoria.totalVicios} ponto(s) que merecem sua atenção antes da disputa. Você pode usar as provas literais abaixo para pedir esclarecimento ou impugnar exigências abusivas dentro do prazo legal.`
+                              : 'Analisamos todas as regras do edital à luz da Lei nº 14.133/2021 para identificar exigências exageradas, restrições à concorrência ou falhas formais que possam ser questionadas.'}
                           </p>
                         </div>
-                      )}
-                      <p className="text-slate-800">
-                        <strong>Reajuste:</strong>{' '}
-                        {textoLimpo(secoes?.financeiroEContrato?.criterioReajuste)}
-                      </p>
-                      <p className="text-slate-800">
-                        <strong>Garantia da Proposta (Caução - Art. 58):</strong>{' '}
-                        {textoLimpo((secoes?.financeiroEContrato as any)?.garantiaProposta, 'Não exigido nos arquivos analisados.')}
-                      </p>
-                      <p className="text-slate-800">
-                        <strong>Garantia Contratual (Art. 96):</strong>{' '}
-                        {textoLimpo(secoes?.financeiroEContrato?.garantiaContratual, 'Não exigido nos arquivos analisados.')}
-                      </p>
-                      <p className="text-slate-800">
-                        <strong>Multas e Penalidades:</strong>{' '}
-                        {textoLimpo(secoes?.financeiroEContrato?.multasEPenalidades)}
-                      </p>
-                    </div>
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                          <div>
+                            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                              Auditoria Investigativa de Cláusulas e Nulidades (Lei 14.133/2021)
+                            </h2>
+                            <p className="text-xs text-slate-600 mt-1">
+                              {auditoria?.mensagem || 'Verificando cláusulas restritivas, exigências ilegais e contradições nos documentos oficiais.'}
+                            </p>
+                          </div>
+                          <Link
+                            to={`/fornecedor/radar-nulidades?edital=${encodeURIComponent(selectedEditalId)}`}
+                            className="px-3 py-1.5 rounded-lg bg-[#0B192C] hover:bg-slate-800 text-white font-bold text-xs transition shrink-0"
+                          >
+                            Abrir no Radar de Nulidades
+                          </Link>
+                        </div>
 
-                    {fichaSpecs?.trechosLiterais?.pagamentoEContrato && (
-                      <div className="pt-4 space-y-1.5">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                          Trechos Literais de Pagamento, Vigência e Sanções
-                        </span>
-                        <blockquote className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] bg-slate-50 p-4 rounded-lg border border-slate-200 leading-relaxed whitespace-pre-line">
-                          {textoLimpo(fichaSpecs.trechosLiterais.pagamentoEContrato)}
-                        </blockquote>
+                        {fichaSpecs?.analisePrincipiologica && (
+                          <div className="space-y-2.5">
+                            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                              Fluxograma Investigativo Obrigatório (Lei nº 14.133/2021)
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              {(['atestadoCapacidadeTecnica', 'garantiaCaucao', 'formalismoERestricoes', 'crivoPrincipios14133'] as const).map((chave) => {
+                                const bloco = (fichaSpecs as any).analisePrincipiologica?.[chave];
+                                if (!bloco) return null;
+                                const cor = bloco.statusConformidade === 'IRREGULAR'
+                                  ? 'border-rose-200 bg-rose-50/50'
+                                  : bloco.statusConformidade === 'ALERTA'
+                                    ? 'border-amber-200 bg-amber-50/50'
+                                    : 'border-emerald-200 bg-emerald-50/40';
+                                const badge = bloco.statusConformidade === 'IRREGULAR'
+                                  ? 'bg-rose-100 text-rose-800'
+                                  : bloco.statusConformidade === 'ALERTA'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-emerald-100 text-emerald-800';
+                                return (
+                                  <div key={chave} className={`rounded-xl border p-3.5 space-y-2 text-xs ${cor}`}>
+                                    <div className="flex items-start justify-between gap-2">
+                                      <strong className="text-[#0B192C] leading-snug">{bloco.titulo}</strong>
+                                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 ${badge}`}>
+                                        {bloco.statusConformidade}
+                                      </span>
+                                    </div>
+                                    <div>
+                                      <span className="font-semibold text-slate-700">O que exige: </span>
+                                      <span className="text-slate-800">{bloco.oQueExige}</span>
+                                    </div>
+                                    <div>
+                                      <span className="font-semibold text-slate-700">Valor / Limite: </span>
+                                      <span className="text-slate-800">{bloco.valorOuLimite}</span>
+                                    </div>
+                                    <div>
+                                      <span className="font-semibold text-slate-700">Por quê (Justificativa): </span>
+                                      <span className="text-slate-800">{bloco.porQueJustificativa}</span>
+                                    </div>
+                                    {Array.isArray(bloco.principiosAfetados) && bloco.principiosAfetados.length > 0 && (
+                                      <div className="flex flex-wrap gap-1">
+                                        {bloco.principiosAfetados.map((p: string, i: number) => (
+                                          <span key={i} className="rounded bg-white/80 border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-700">
+                                            {p}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
+                                    <blockquote className="rounded-lg border border-slate-200 bg-white p-3.5 font-sans text-[14px] font-semibold text-[#0F172A] leading-relaxed break-words">
+                                      "{textoLimpo(bloco.trechoLiteral)}"
+                                    </blockquote>
+                                    <div className="text-[11px] text-slate-500">Fonte: {bloco.referenciaFonte}</div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        {auditoria && Array.isArray(auditoria.apontamentos) && auditoria.apontamentos.length > 0 ? (
+                          <div className="space-y-3">
+                            {auditoria.apontamentos.map((ap, idx) => (
+                              <div key={ap.id || idx} className="rounded-xl border border-rose-200 bg-rose-50/40 p-4 space-y-2 text-xs">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <strong className="text-sm text-[#0B192C]">{ap.titulo}</strong>
+                                  <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-800">
+                                    {ap.gravidade} · {ap.arquivoOrigem || 'Documento oficial'} · Pág. {ap.pagina || '1'}
+                                    {ap.clausula ? ` · ${ap.clausula}` : ''}
+                                  </span>
+                                </div>
+                                <blockquote className="rounded-lg border border-rose-100 bg-white p-3.5 font-sans text-[14px] font-semibold text-[#0F172A] leading-relaxed break-words">
+                                  &ldquo;{textoLimpo(ap.trechoLiteral)}&rdquo;
+                                </blockquote>
+                                {ap.explicacaoSimples && (
+                                  <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">{ap.explicacaoSimples}</p>
+                                )}
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-rose-100">
+                                  <span className="font-bold text-[#0070C0]">{ap.fundamentoLegal}</span>
+                                  <Link
+                                    to={`/fornecedor/impugnacao?${new URLSearchParams({
+                                      edital: selectedEditalId,
+                                      vicio: ap.titulo,
+                                      trecho: ap.trechoLiteral,
+                                      fundamento: ap.fundamentoLegal,
+                                      arquivo: ap.arquivoOrigem || '',
+                                      pagina: String(ap.pagina || ''),
+                                    }).toString()}`}
+                                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#EA580C] hover:bg-orange-600 px-3 py-1.5 text-xs font-bold text-white transition shrink-0"
+                                  >
+                                    <Scale className="w-3.5 h-3.5" />
+                                    Gerar Impugnação / Esclarecimento
+                                  </Link>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : statusAprofundamento === 'EM_ANDAMENTO' ? (
+                          <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-xs text-blue-950 font-semibold">
+                            Lendo todos os documentos oficiais do certame para concluir a auditoria investigativa de cláusulas...
+                          </div>
+                        ) : !temPdfReal ? (
+                          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
+                            Os anexos publicados estão digitalizados ou indisponíveis para leitura automática. Anexe o documento pesquisável acima para auditar cláusula por cláusula.
+                          </div>
+                        ) : (
+                          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900 font-semibold">
+                            Nenhuma cláusula restritiva ou vício detectado nos documentos analisados até o momento.
+                          </div>
+                        )}
                       </div>
                     )}
 
-                    {(Boolean(fichaSpecs) && selectedEditalData?.metadata?.faltamAnexosTecnicos ||
-                      /não especificado/i.test(
-                        `${secoes?.financeiroEContrato?.condicoesPagamento || ''} ${secoes?.financeiroEContrato?.vigenciaContrato || ''}`,
-                      )) && (
-                        <div className="mt-4 p-3.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900 space-y-1">
-                          <p className="font-bold">Minuta Contratual / Pagamento ausente ou parcial no portal</p>
-                          <p>
-                            Os termos completos de pagamento ou vigência não constam nos anexos disponíveis. Solicite esclarecimento oficial ao órgão antes de precificar.
+                    {/* 2. DISPUTA E PRAZOS */}
+                    {abaDossie === 'disputa' && (
+                      <div className="space-y-6">
+                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                          <div className="font-bold text-[#0B192C]">Resumo Prático desta Etapa</div>
+                          <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
+                            {textoLimpo(
+                              fichaSpecs?.explicacaoProfessor?.bloco2DisputaEPrazos?.resumoDidatico ||
+                              'Fique atento ao portal onde ocorrerá o pregão, ao horário de abertura da sessão pública (sempre no horário de Brasília) e à data-limite para protocolar dúvidas ou impugnações (até 3 dias úteis antes da sessão).'
+                            )}
                           </p>
-                          <Link
-                            to={`/fornecedor/impugnacao?edital=${encodeURIComponent(selectedEditalId)}`}
-                            className="inline-block font-bold text-[#EA580C] hover:underline mt-1"
-                          >
-                            Gerar Pedido de Esclarecimento →
-                          </Link>
                         </div>
-                      )}
-                  </div>
-                )}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
+                          <div className="space-y-1">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                              Portal da Disputa
+                            </span>
+                            <p className="text-sm font-bold text-[#0B192C]">
+                              {(() => {
+                                const p = secoes?.disputaEPrazos?.portalDisputa;
+                                if (p && !/^PNCP$/i.test(p.trim())) return p;
+                                const txtBusca = `${fichaSpecs?.explicacaoProfessor?.bloco2DisputaEPrazos?.resumoDidatico || ''} ${fichaSpecs?.trechosLiterais?.disputaEPrazos || ''}`;
+                                const dom = txtBusca.match(/([a-z0-9.-]+\.(?:com\.br|gov\.br|org\.br|net\.br))/i);
+                                return dom ? dom[1].toLowerCase() : (p || selectedEditalData?.source || 'Portal Oficial de Compras');
+                              })()}
+                            </p>
+                            <span className="text-xs text-slate-500 block">
+                              {fichaSpecs?.disputaEExecucao?.modoDisputaTexto || 'Disputa Eletrônica'}
+                            </span>
+                          </div>
 
-                {/* 7. ANEXOS OFICIAIS */}
-                {abaDossie === 'arquivos' && (
-                  <div className="space-y-5 text-xs">
-                    <div>
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Documentos Oficiais Publicados
-                      </h2>
-                      <p className="text-slate-500 mt-0.5">
-                        Baixe os arquivos oficiais diretamente pela plataforma ou consulte o registro no portal de origem.
-                      </p>
-                    </div>
+                          <div className="space-y-1">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                              {/concorr/i.test(String(selectedEditalData?.modality || '')) ? 'Data e Hora da Sessão (Disputa)' : 'Data e Hora do Pregão (Disputa)'}
+                            </span>
+                            <p className="text-sm font-bold text-[#0B192C]">
+                              {(() => {
+                                const aber =
+                                  selectedEditalData?.closingAt ||
+                                  fichaSpecs?.prazosECondicoes?.aberturaSessao ||
+                                  crono?.aberturaSessaoPublica ||
+                                  selectedEditalData?.openingAt;
+                                if (!aber) return 'Não informada no registro';
+                                const mIso = String(aber).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+                                if (mIso && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(String(aber))) {
+                                  return `${mIso[3]}/${mIso[2]}/${mIso[1]}, ${mIso[4]}:${mIso[5]}`;
+                                }
+                                const dAber = parseDataBrOuIso(aber);
+                                return dAber ? dAber.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : String(aber);
+                              })()}
+                            </p>
+                            <span className="text-xs text-slate-500 block">Horário oficial de Brasília</span>
+                          </div>
 
-                    {arquivosParaConferencia.length > 0 ? (
-                      <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg">
-                        {arquivosParaConferencia.map((arq: any, idx: number) => (
-                          <div
-                            key={idx}
-                            className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition"
-                          >
-                            <div className="flex items-start sm:items-center gap-3 min-w-0">
-                              <FileText className="w-4 h-4 text-slate-500 shrink-0 mt-0.5 sm:mt-0" />
-                              <div className="min-w-0">
-                                <span className="font-bold text-[#0B192C] block truncate max-w-[260px] sm:max-w-[360px]" title={arq.titulo || arq.nome}>
-                                  {arq.titulo}
-                                </span>
-                                <span className="text-[11px] text-slate-500 block">
-                                  {arq.tipoDocumento} {arq.tamanhoBytes ? `· ${formatBytes(arq.tamanhoBytes)}` : ''}
-                                  {(() => {
-                                    const inv = arquivosInventario.find((x) => x.nome === arq.titulo);
-                                    if (!inv) return '';
-                                    if (inv.status === 'EXTRAIDO') return ' · Anexo oficial lido por completo';
-                                    if (statusAprofundamento === 'EM_ANDAMENTO') return ' · Documento digitalizado em processamento';
-                                    return ` · ${inv.observacao || 'Anexo oficial disponível para consulta'}`;
-                                  })()}
-                                </span>
+                          <div className="space-y-1">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                              Prazo Limite para Impugnação
+                            </span>
+                            <p className="text-sm font-bold text-[#0B192C]">
+                              {(() => {
+                                const dataSessaoReal =
+                                  selectedEditalData?.closingAt ||
+                                  fichaSpecs?.prazosECondicoes?.aberturaSessao ||
+                                  crono?.aberturaSessaoPublica ||
+                                  selectedEditalData?.openingAt;
+                                const rawImp = calcularPrazoImpugnacaoArt164(dataSessaoReal) || crono?.prazoLimiteImpugnacao;
+                                return rawImp ? formatPncpDateBR(rawImp, true) : 'Até 3 dias úteis antes da abertura';
+                              })()}
+                            </p>
+                            <span className="text-xs text-slate-500 block">Art. 164 da Lei nº 14.133/2021</span>
+                          </div>
+
+                          <div className="space-y-1">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                              Data de Publicação
+                            </span>
+                            <p className="text-sm font-bold text-[#0B192C]">
+                              {selectedEditalData?.publishedAt ? formatPncpDateBR(selectedEditalData.publishedAt, false) : 'Não informada no registro'}
+                            </p>
+                            <span className="text-xs text-slate-500 block">Divulgação oficial</span>
+                          </div>
+
+                          <div className="space-y-1">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                              Data de Encerramento
+                            </span>
+                            <p className="text-sm font-bold text-[#0B192C]">
+                              {(() => {
+                                const enc = selectedEditalData?.closingAt || fichaSpecs?.prazosECondicoes?.aberturaSessao || selectedEditalData?.openingAt;
+                                if (!enc) return 'Não informada no registro';
+                                const mEnc = String(enc).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+                                if (mEnc && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(String(enc))) {
+                                  return `${mEnc[3]}/${mEnc[2]}/${mEnc[1]}, ${mEnc[4]}:${mEnc[5]}`;
+                                }
+                                const dEnc = parseDataBrOuIso(enc);
+                                return dEnc ? formatPncpDateBR(dEnc.toISOString(), true) : String(enc);
+                              })()}
+                            </p>
+                            <span className="text-xs text-slate-500 block">Recebimento de propostas</span>
+                          </div>
+                        </div>
+
+                        {(fichaSpecs?.trechosLiterais?.disputaEPrazos || fichaSpecs?.disputaEExecucao?.trechoComprovante) && (
+                          <div className="pt-4 border-t border-slate-100 space-y-1.5">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                              Trecho comprobatório no documento oficial
+                            </span>
+                            <blockquote className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] bg-slate-50 p-4 rounded-lg border border-slate-200 leading-relaxed">
+                              {textoLimpo(fichaSpecs?.trechosLiterais?.disputaEPrazos || fichaSpecs?.disputaEExecucao?.trechoComprovante)}
+                            </blockquote>
+                          </div>
+                        )}
+
+                        {fichaSpecs?.montagemPlanilha && (
+                          <div className="pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                            <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1">
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900 block">
+                                Gatilho de Inexequibilidade
+                              </span>
+                              <p className="text-slate-800">{textoLimpo(fichaSpecs.montagemPlanilha.gatilhoInexequibilidade)}</p>
+                            </div>
+                            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block">
+                                Prazo para Resposta no Chat (Diligência)
+                              </span>
+                              <p className="text-slate-800">{textoLimpo(fichaSpecs.montagemPlanilha.prazoRespostaChat)}</p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* 3. ITENS E QUANTIDADES */}
+                    {abaDossie === 'itens' && (
+                      <div className="space-y-3">
+                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                          <div className="font-bold text-[#0B192C]">Resumo Prático desta Etapa</div>
+                          <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
+                            {itens.length > 0
+                              ? `Confira abaixo os ${itens.length} item(ns) com unidade, quantidade e preço máximo estimado pelo órgão. Use esses números como referência para montar sua planilha de custos sem vender no prejuízo.`
+                              : 'Quando o órgão publica a planilha detalhada no portal oficial ou nos anexos, todos os itens, quantidades e valores de referência aparecem listados aqui.'}
+                          </p>
+                        </div>
+                        {itens.length > 0 ? (
+                          <>
+                            {/* CARDS PARA CELULAR (< sm) */}
+                            <div className="block sm:hidden space-y-2.5">
+                              {itens.map((it: any, idx: number) => (
+                                <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2 text-xs">
+                                  <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-1.5">
+                                    <span className="font-mono font-black text-[#0B192C]">
+                                      Item {it.itemNumero ?? it.numeroItem ?? it.itemNumber ?? idx + 1}
+                                    </span>
+                                    <span className="font-bold text-slate-600">
+                                      Qtd: {it.quantidade ?? it.quantity ?? 1} {it.unidade ?? it.unidadeMedida ?? 'UN'}
+                                    </span>
+                                  </div>
+                                  <p className="font-medium text-slate-800 break-words leading-relaxed">
+                                    {it.descricao ?? it.descricaoCompleta ?? it.description}
+                                  </p>
+                                  <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200/70">
+                                    <div>
+                                      <span className="text-[10px] text-slate-500 block">Valor Unitário</span>
+                                      <strong className="text-slate-800">
+                                        {formatBRL(it.valorUnitarioEstimado ?? it.estimatedUnitValue)}
+                                      </strong>
+                                    </div>
+                                    <div className="text-right">
+                                      <span className="text-[10px] text-slate-500 block">Total Estimado</span>
+                                      <strong className="text-[#0B192C]">
+                                        {formatBRL(it.valorTotalEstimado ?? it.estimatedTotalValue)}
+                                      </strong>
+                                    </div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+
+                            {/* TABELA PARA TABLET/DESKTOP (>= sm) */}
+                            <div className="hidden sm:block overflow-x-auto border border-slate-200 rounded-lg">
+                              <table className="w-full text-left text-xs border-collapse">
+                                <thead>
+                                  <tr className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                                    <th className="py-2.5 px-3 text-center">Item</th>
+                                    <th className="py-2.5 px-3 min-w-[220px]">Descrição Oficial</th>
+                                    <th className="py-2.5 px-3 text-center">Quantidade</th>
+                                    <th className="py-2.5 px-3 text-right">Valor Unitário Ref.</th>
+                                    <th className="py-2.5 px-3 text-right">Valor Total Estimado</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 bg-white">
+                                  {itens.map((it: any, idx: number) => (
+                                    <tr key={idx} className="hover:bg-slate-50/70">
+                                      <td className="py-2.5 px-3 font-mono font-bold text-center text-[#0B192C]">
+                                        {it.itemNumero ?? it.numeroItem ?? it.itemNumber ?? idx + 1}
+                                      </td>
+                                      <td className="py-2.5 px-3 font-medium text-slate-800">
+                                        {it.descricao ?? it.descricaoCompleta ?? it.description}
+                                      </td>
+                                      <td className="py-2.5 px-3 text-center font-semibold">
+                                        {it.quantidade ?? it.quantity ?? 1} {it.unidade ?? it.unidadeMedida ?? 'UN'}
+                                      </td>
+                                      <td className="py-2.5 px-3 text-right">
+                                        {formatBRL(it.valorUnitarioEstimado ?? it.estimatedUnitValue)}
+                                      </td>
+                                      <td className="py-2.5 px-3 text-right font-bold text-[#0B192C]">
+                                        {formatBRL(it.valorTotalEstimado ?? it.estimatedTotalValue)}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </>
+                        ) : (
+                          <p className="text-xs text-slate-500 py-4">
+                            Nenhum item detalhado foi disponibilizado nos registros atuais deste edital.
+                          </p>
+                        )}
+
+                        {fichaSpecs?.montagemPlanilha && (
+                          <div className="pt-4 border-t border-slate-200 space-y-3 text-xs">
+                            <h3 className="text-xs font-black uppercase tracking-wider text-[#0B192C]">
+                              Como Montar sua Planilha de Custos e Comprovar Exequibilidade
+                            </h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              {(fichaSpecs.montagemPlanilha.estruturaItens || []).map((grupo: any, idx: number) => (
+                                <div key={idx} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                                  <span className="font-bold text-[#0B192C] block">{grupo.titulo}</span>
+                                  <ul className="list-disc list-inside text-slate-700 space-y-0.5">
+                                    {(grupo.componentes || []).map((comp: string, cIdx: number) => (
+                                      <li key={cIdx}>{textoLimpo(comp)}</li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              ))}
+                            </div>
+                            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                              <p className="text-slate-800">
+                                <strong>Documentos aceitos na diligência de preços:</strong>{' '}
+                                {(fichaSpecs.montagemPlanilha.documentosAceitosDiligencia || []).join(' ')}
+                              </p>
+                              <p className="text-slate-700">
+                                <strong>Correção de erro material (Formalismo Moderado):</strong>{' '}
+                                {textoLimpo(fichaSpecs.montagemPlanilha.resumoCorrecaoMaterial)}
+                              </p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* 4. ENTREGA E EXECUÇÃO */}
+                    {abaDossie === 'entrega' && (
+                      <div className="divide-y divide-slate-100 text-xs space-y-4">
+                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                          <div className="font-bold text-[#0B192C]">Resumo Prático desta Etapa</div>
+                          <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
+                            {textoLimpo(
+                              fichaSpecs?.explicacaoProfessor?.bloco5EntregaPagamentoVigenciaPenalidades?.resumoDidatico ||
+                              'Verifique o prazo e o local onde o produto ou serviço deve ser entregue, além de possíveis exigências de amostra, catálogo ou vistoria prévia antes de formar seu preço.'
+                            )}
+                          </p>
+                        </div>
+                        <div className="pb-4 space-y-1">
+                          <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            Prazo de Entrega / Início da Execução
+                          </h3>
+                          <p className="text-slate-800">
+                            {textoLimpo(secoes?.condicoesEntregaExecucao?.prazoEntrega)}
+                          </p>
+                        </div>
+
+                        <div className="pb-4 space-y-1">
+                          <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            Local de Entrega ou Execução
+                          </h3>
+                          <p className="text-slate-800">
+                            {textoLimpo(secoes?.condicoesEntregaExecucao?.localEntrega)}
+                          </p>
+                        </div>
+
+                        <div className="pb-4 space-y-1">
+                          <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            Vistoria Técnica
+                          </h3>
+                          <p className="text-slate-800">
+                            {textoLimpo(secoes?.condicoesEntregaExecucao?.detalhesVistoria, 'Não exigido nos arquivos analisados.')}
+                          </p>
+                        </div>
+
+                        <div className="space-y-1">
+                          <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            Amostras, Catálogo ou Prova de Conceito
+                          </h3>
+                          <p className="text-slate-800">
+                            <strong>Amostra:</strong>{' '}
+                            {textoLimpo(secoes?.condicoesEntregaExecucao?.detalhesAmostra, 'Não exigido nos arquivos analisados.')}
+                          </p>
+                          <p className="text-slate-800">
+                            <strong>Catálogo / Ficha Técnica:</strong>{' '}
+                            {textoLimpo(secoes?.condicoesEntregaExecucao?.detalhesCatalogo, 'Não exigido nos arquivos analisados.')}
+                          </p>
+                        </div>
+
+                        {fichaSpecs?.trechosLiterais?.entregaEExecucao && (
+                          <div className="pt-4 space-y-1.5">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                              Trecho Literal Extraído do Capítulo Oficial
+                            </span>
+                            <blockquote className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] bg-slate-50 p-4 rounded-lg border border-slate-200 leading-relaxed whitespace-pre-line">
+                              {textoLimpo(fichaSpecs.trechosLiterais.entregaEExecucao)}
+                            </blockquote>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* 5. HABILITAÇÃO EXIGIDA */}
+                    {abaDossie === 'habilitacao' && (
+                      <div className="divide-y divide-slate-100 text-xs space-y-4">
+                        {fichaSpecs?.explicacaoProfessor?.bloco3HabilitacaoCompleta?.resumoDidatico && (
+                          <div className="mb-4 rounded-xl border border-sky-200 bg-sky-50/60 p-4 space-y-1.5 text-xs sm:text-sm">
+                            <div className="font-bold text-[#0B192C]">
+                              O que você precisa comprovar na Habilitação
+                            </div>
+                            <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
+                              {textoLimpo(fichaSpecs.explicacaoProfessor.bloco3HabilitacaoCompleta.resumoDidatico)}
+                            </p>
+                            {fichaSpecs.explicacaoProfessor.bloco3HabilitacaoCompleta.referenciaFonte && (
+                              <div className="text-[11px] text-slate-500">
+                                Fonte: {fichaSpecs.explicacaoProfessor.bloco3HabilitacaoCompleta.referenciaFonte}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="pb-4 space-y-1.5">
+                          <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            Documentos da Empresa
+                          </h3>
+                          <ul className="list-disc list-inside text-slate-800 space-y-1">
+                            {(secoes?.documentosExigidosHabilitacao?.juridica || [
+                              carregandoEdital || !fichaSpecs || statusAprofundamento === 'EM_ANDAMENTO'
+                                ? 'Analisando os documentos oficiais do certame...'
+                                : 'Não especificado nos arquivos analisados',
+                            ]).map((item: string, idx: number) => (
+                              <li key={idx}>{textoLimpo(item)}</li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <div className="pb-4 space-y-1.5">
+                          <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            Regularidade Fiscal e Trabalhista
+                          </h3>
+                          <ul className="list-disc list-inside text-slate-800 space-y-1">
+                            {(secoes?.documentosExigidosHabilitacao?.fiscalTrabalhista || [
+                              carregandoEdital || !fichaSpecs || statusAprofundamento === 'EM_ANDAMENTO'
+                                ? 'Analisando os documentos oficiais do certame...'
+                                : 'Não especificado nos arquivos analisados',
+                            ]).map((item: string, idx: number) => (
+                              <li key={idx}>{textoLimpo(item)}</li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <div className="pb-4 space-y-1">
+                          <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            Saúde Financeira
+                          </h3>
+                          <p className="text-slate-800">
+                            <strong>Balanço Patrimonial:</strong>{' '}
+                            {textoLimpo(secoes?.documentosExigidosHabilitacao?.balancoPatrimonial)}
+                          </p>
+                          <div className="space-y-1.5">
+                            <p className="text-slate-800">
+                              <strong>Saúde Financeira Exigida:</strong>{' '}
+                              {traduzirLinguagemClara(textoLimpo(secoes?.documentosExigidosHabilitacao?.exigenciaIndicesContabeis))}
+                            </p>
+                            {/(?:ILC|ILG|ISG|liquidez|solv[êe]ncia|>=)/i.test(String(secoes?.documentosExigidosHabilitacao?.exigenciaIndicesContabeis || '')) && (
+                              <p className="rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2 text-[11px] text-slate-700 leading-relaxed">
+                                <strong className="text-[#0B192C]">Na prática, o que fazer:</strong> o órgão exige que sua empresa comprove saúde financeira no Balanço Patrimonial — ou seja, ter mais recursos e valores a receber do que dívidas. Envie este resumo ao seu contador para emitir o demonstrativo de índices assinado junto com o Balanço dos 2 últimos exercícios.
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            Experiência Técnica
+                          </h3>
+                          <p className="text-slate-800">
+                            <strong>Atestado de Capacidade Técnica:</strong>{' '}
+                            {textoLimpo(secoes?.documentosExigidosHabilitacao?.atestadoTecnico, 'Não exigido nos arquivos analisados')}
+                          </p>
+                          <p className="text-slate-800">
+                            <strong>Percentual Mínimo:</strong>{' '}
+                            {textoLimpo(secoes?.documentosExigidosHabilitacao?.limiteAtestadoPercentual)}
+                          </p>
+                          <p className="text-slate-800">
+                            <strong>Prazo Mínimo no Atestado:</strong>{' '}
+                            {(() => { const v = textoLimpo(secoes?.documentosExigidosHabilitacao?.tempoMinimoExperiencia, 'Sem prazo mínimo em anos ou meses'); return /n[ãa]o exige tempo m[íi]nimo/i.test(v) ? 'Sem prazo mínimo fixo · basta apresentar experiência compatível' : v; })()}
+                          </p>
+                          <p className="text-slate-800">
+                            <strong>Registro em Conselho ou Alvará:</strong>{' '}
+                            {textoLimpo(secoes?.documentosExigidosHabilitacao?.registroConselhoOuAlvara, 'Não exigido nos arquivos analisados')}
+                          </p>
+                          <div className="pt-3 flex flex-wrap gap-2">
+                            <Link
+                              to="/fornecedor/habilitacao"
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B192C] hover:bg-slate-800 px-3.5 py-2 text-xs font-bold text-white transition"
+                            >
+                              Conferir Minhas 13 Certidões agora
+                            </Link>
+                            {selectedEditalId && (
+                              <Link
+                                to={`/fornecedor/propostas/criar?edital=${encodeURIComponent(selectedEditalId)}`}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] hover:bg-orange-600 px-3.5 py-2 text-xs font-bold text-white transition"
+                              >
+                                Elaborar Proposta em 1 Clique
+                              </Link>
+                            )}
+                          </div>
+                          {fichaSpecs?.qualificacaoTecnicaDetalhada && (
+                            <div className="mt-3 space-y-2">
+                              <p className="text-slate-700">
+                                <strong>Por que exige (ETP / Termo de Referência):</strong>{' '}
+                                {textoLimpo(fichaSpecs.qualificacaoTecnicaDetalhada.justificativaEtpTr)}
+                              </p>
+                              <div className={`p-3 rounded-xl border ${fichaSpecs.qualificacaoTecnicaDetalhada.tempoComercializacaoOuAtestado?.alertaNulidade
+                                ? 'bg-rose-50 border-rose-200 text-rose-900'
+                                : 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
+                                }`}>
+                                <strong className="block mb-0.5">
+                                  Regra sobre Tempo de Existência e Histórico de Comercialização
+                                </strong>
+                                <p>{textoLimpo(fichaSpecs.qualificacaoTecnicaDetalhada.tempoComercializacaoOuAtestado?.resumoClaro)}</p>
                               </div>
                             </div>
+                          )}
+                        </div>
 
-                            <div className="flex items-center gap-2 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const u = arq.urlDownloadInterno || (arq.sequencial ? `/notices/${encodeURIComponent(selectedEditalId)}/download-arquivo/${arq.sequencial}` : '');
-                                  if (u) {
-                                    setAnexoLadoUrl(u);
-                                    setPaginaPdfLado(null);
-                                    setLadoALado(true);
-                                  }
-                                }}
-                                className="px-3 py-1.5 bg-[#0B192C] hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                                <span>Abrir Lado a Lado</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleDownloadArquivo(
-                                    arq.urlDownloadInterno ||
-                                    `/notices/${encodeURIComponent(selectedEditalId)}/download-arquivo/${arq.sequencial || 1}`,
-                                    arq.titulo || 'documento.pdf',
-                                  )
-                                }
-                                disabled={baixandoArquivo}
-                                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-[#0B192C] rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer"
-                              >
-                                <Download className="w-3.5 h-3.5" />
-                                <span>Baixar</span>
-                              </button>
-                              <a
-                                href={arq.urlDownloadOficial}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="p-1.5 text-slate-400 hover:text-[#0B192C] rounded-lg hover:bg-slate-100 transition"
-                                title="Abrir no portal oficial"
-                              >
-                                <ExternalLink className="w-4 h-4" />
-                              </a>
+                        {(fichaSpecs?.trechosLiterais?.habilitacaoJuridica ||
+                          fichaSpecs?.trechosLiterais?.regularidadeFiscal ||
+                          fichaSpecs?.trechosLiterais?.qualificacaoEconomica ||
+                          fichaSpecs?.trechosLiterais?.qualificacaoTecnica) && (
+                            <div className="pt-4 space-y-2">
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                                Trechos Literais Extraídos dos Capítulos de Habilitação
+                              </span>
+                              <div className="space-y-2">
+                                {[
+                                  { label: 'Habilitação Jurídica', txt: fichaSpecs?.trechosLiterais?.habilitacaoJuridica },
+                                  { label: 'Regularidade Fiscal', txt: fichaSpecs?.trechosLiterais?.regularidadeFiscal },
+                                  { label: 'Econômico-Financeira', txt: fichaSpecs?.trechosLiterais?.qualificacaoEconomica },
+                                  { label: 'Qualificação Técnica', txt: fichaSpecs?.trechosLiterais?.qualificacaoTecnica },
+                                ]
+                                  .filter((x) => Boolean(x.txt))
+                                  .map((item, idx) => (
+                                    <blockquote key={idx} className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] bg-slate-50 p-4 rounded-lg border border-slate-200 leading-relaxed">
+                                      <strong className="font-sans text-[#0B192C] block mb-1">{item.label}:</strong>
+                                      {textoLimpo(item.txt)}
+                                    </blockquote>
+                                  ))}
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          )}
+
+                        {Boolean(fichaSpecs) && !fichaSpecs?.possuiArquivosReaisLidos &&
+                          statusAprofundamento !== 'EM_ANDAMENTO' &&
+                          (Boolean(fichaSpecs) && selectedEditalData?.metadata?.faltamAnexosTecnicos ||
+                            /remetido ao termo|não especificado|verificar cláusula/i.test(
+                              `${secoes?.documentosExigidosHabilitacao?.atestadoTecnico || ''} ${secoes?.documentosExigidosHabilitacao?.balancoPatrimonial || ''}`,
+                            )) && (
+                            <div className="mt-4 p-3.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900 space-y-1">
+                              <p className="font-bold">Lacuna detectada nos arquivos publicados pelo órgão</p>
+                              <p>
+                                {Boolean(fichaSpecs) && selectedEditalData?.metadata?.faltamAnexosTecnicos
+                                  ? 'O Edital principal foi publicado sem o Termo de Referência / Projeto Básico completo no portal de origem.'
+                                  : 'Alguma exigência de habilitação remete a anexo técnico não detalhado no corpo principal publicado.'}{' '}
+                                Recomendamos protocolar pedido de esclarecimento antes da disputa.
+                              </p>
+                              <Link
+                                to={`/fornecedor/impugnacao?edital=${encodeURIComponent(selectedEditalId)}`}
+                                className="inline-block font-bold text-[#EA580C] hover:underline mt-1"
+                              >
+                                Gerar Pedido de Esclarecimento →
+                              </Link>
+                            </div>
+                          )}
                       </div>
-                    ) : (
-                      <p className="text-slate-500 py-3">
-                        Nenhum anexo individual foi listado pelo portal oficial para este edital.
-                      </p>
                     )}
 
-                    {/* BOTÃO DISCRETO PARA CONFERÊNCIA DO TEXTO BRUTO EXTRAÍDO */}
-                    <div className="pt-3 border-t border-slate-100 space-y-3">
-                      <button
-                        type="button"
-                        onClick={() => setMostrarTextoBruto((prev) => !prev)}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-[#0B192C] cursor-pointer"
-                      >
-                        {mostrarTextoBruto ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                        <span>{mostrarTextoBruto ? 'Ocultar texto bruto extraído' : 'Ver texto bruto extraído'}</span>
-                      </button>
-
-                      {mostrarTextoBruto && (
-                        <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg max-h-[420px] overflow-y-auto font-sans text-[14px] font-semibold text-[#0F172A] whitespace-pre-wrap leading-relaxed">
-                          {editalTexto.trim()
-                            ? editalTexto
-                            : 'Nenhum texto completo de PDF disponível para este registro. Anexe o PDF oficial pelo botão "Anexar PDF" no topo.'}
+                    {/* 6. PAGAMENTO E CONTRATO */}
+                    {abaDossie === 'contrato' && (
+                      <div className="divide-y divide-slate-100 text-xs space-y-4">
+                        <div className="pb-4 space-y-1">
+                          <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            Prazo e Condições de Pagamento
+                          </h3>
+                          <p className="text-slate-800">
+                            {textoLimpo(secoes?.financeiroEContrato?.condicoesPagamento)}
+                          </p>
                         </div>
-                      )}
-                    </div>
+
+                        <div className="pb-4 space-y-1">
+                          <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            Vigência do Contrato / Ata de Registro
+                          </h3>
+                          <p className="text-slate-800">
+                            {textoLimpo(secoes?.financeiroEContrato?.vigenciaContrato)}
+                          </p>
+                        </div>
+
+                        <div className="space-y-1">
+                          <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            Reajuste, Garantia e Penalidades
+                          </h3>
+                          {fichaSpecs?.explicacaoProfessor?.bloco5EntregaPagamentoVigenciaPenalidades?.resumoDidatico && (
+                            <div className="mb-3 rounded-xl border border-sky-200 bg-sky-50/60 p-3.5 space-y-1 text-xs sm:text-sm">
+                              <div className="font-bold text-[#0B192C]">Resumo de Pagamento, Garantias e Contrato</div>
+                              <p className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
+                                {textoLimpo(fichaSpecs.explicacaoProfessor.bloco5EntregaPagamentoVigenciaPenalidades.resumoDidatico)}
+                              </p>
+                            </div>
+                          )}
+                          <p className="text-slate-800">
+                            <strong>Reajuste:</strong>{' '}
+                            {textoLimpo(secoes?.financeiroEContrato?.criterioReajuste)}
+                          </p>
+                          <p className="text-slate-800">
+                            <strong>Garantia da Proposta (Caução - Art. 58):</strong>{' '}
+                            {textoLimpo((secoes?.financeiroEContrato as any)?.garantiaProposta, 'Não exigido nos arquivos analisados.')}
+                          </p>
+                          <p className="text-slate-800">
+                            <strong>Garantia Contratual (Art. 96):</strong>{' '}
+                            {textoLimpo(secoes?.financeiroEContrato?.garantiaContratual, 'Não exigido nos arquivos analisados.')}
+                          </p>
+                          <p className="text-slate-800">
+                            <strong>Multas e Penalidades:</strong>{' '}
+                            {textoLimpo(secoes?.financeiroEContrato?.multasEPenalidades)}
+                          </p>
+                        </div>
+
+                        {fichaSpecs?.trechosLiterais?.pagamentoEContrato && (
+                          <div className="pt-4 space-y-1.5">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                              Trechos Literais de Pagamento, Vigência e Sanções
+                            </span>
+                            <blockquote className="font-sans text-[14px] sm:text-[15px] font-semibold text-[#0F172A] bg-slate-50 p-4 rounded-lg border border-slate-200 leading-relaxed whitespace-pre-line">
+                              {textoLimpo(fichaSpecs.trechosLiterais.pagamentoEContrato)}
+                            </blockquote>
+                          </div>
+                        )}
+
+                        {(() => {
+                          const pagTxt = String(secoes?.financeiroEContrato?.condicoesPagamento || '').trim();
+                          const vigTxt = String(secoes?.financeiroEContrato?.vigenciaContrato || '').trim();
+                          const temPagamento = pagTxt.length > 10 && !/n[ãa]o especificado|analisando/i.test(pagTxt);
+                          const temVigencia = vigTxt.length > 5 && !/n[ãa]o especificado|analisando/i.test(vigTxt);
+                          if (!fichaSpecs || (temPagamento && temVigencia)) return null;
+                          return (
+                            <div className="mt-4 p-3.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900 space-y-1">
+                              <p className="font-bold">Minuta Contratual / Pagamento ausente ou parcial no portal</p>
+                              <p>
+                                Os termos completos de pagamento ou vigência não constam nos anexos disponíveis. Solicite esclarecimento oficial ao órgão antes de precificar.
+                              </p>
+                              <Link
+                                to={`/fornecedor/impugnacao?edital=${encodeURIComponent(selectedEditalId)}`}
+                                className="inline-block font-bold text-[#C2410C] hover:underline mt-1"
+                              >
+                                Gerar Pedido de Esclarecimento →
+                              </Link>
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    )}
+
+                    {/* 7. ANEXOS OFICIAIS */}
+                    {abaDossie === 'arquivos' && (
+                      <div className="space-y-5 text-xs">
+                        <div>
+                          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                            Documentos Oficiais Publicados
+                          </h2>
+                          <p className="text-slate-500 mt-0.5">
+                            Baixe os arquivos oficiais diretamente pela plataforma ou consulte o registro no portal de origem.
+                          </p>
+                        </div>
+
+                        {arquivosParaConferencia.length > 0 ? (
+                          <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg">
+                            {arquivosParaConferencia.map((arq: any, idx: number) => (
+                              <div
+                                key={idx}
+                                className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition"
+                              >
+                                <div className="flex items-start sm:items-center gap-3 min-w-0">
+                                  <FileText className="w-4 h-4 text-slate-500 shrink-0 mt-0.5 sm:mt-0" />
+                                  <div className="min-w-0">
+                                    <span className="font-bold text-[#0B192C] block truncate max-w-[260px] sm:max-w-[360px]" title={arq.titulo || arq.nome}>
+                                      {arq.titulo}
+                                    </span>
+                                    <span className="text-[11px] text-slate-500 block">
+                                      {arq.tipoDocumento} {arq.tamanhoBytes ? `· ${formatBytes(arq.tamanhoBytes)}` : ''}
+                                      {(() => {
+                                        const inv = arquivosInventario.find((x) => x.nome === arq.titulo);
+                                        if (!inv) return '';
+                                        if (inv.status === 'EXTRAIDO') return ' · Anexo oficial lido por completo';
+                                        if (statusAprofundamento === 'EM_ANDAMENTO') return ' · Documento digitalizado em processamento';
+                                        return ` · ${inv.observacao || 'Anexo oficial disponível para consulta'}`;
+                                      })()}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const u = arq.urlDownloadInterno || (arq.sequencial ? `/notices/${encodeURIComponent(selectedEditalId)}/download-arquivo/${arq.sequencial}` : '');
+                                      if (u) {
+                                        setAnexoLadoUrl(u);
+                                        setPaginaPdfLado(null);
+                                        setLadoALado(true);
+                                      }
+                                    }}
+                                    className="px-3 py-1.5 bg-[#0B192C] hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <Eye className="w-3.5 h-3.5" />
+                                    <span>Abrir Lado a Lado</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleDownloadArquivo(
+                                        arq.urlDownloadInterno ||
+                                        `/notices/${encodeURIComponent(selectedEditalId)}/download-arquivo/${arq.sequencial || 1}`,
+                                        arq.titulo || 'documento.pdf',
+                                      )
+                                    }
+                                    disabled={baixandoArquivo}
+                                    className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-[#0B192C] rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <Download className="w-3.5 h-3.5" />
+                                    <span>Baixar</span>
+                                  </button>
+                                  <a
+                                    href={arq.urlDownloadOficial}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="p-1.5 text-slate-400 hover:text-[#0B192C] rounded-lg hover:bg-slate-100 transition"
+                                    title="Abrir no portal oficial"
+                                  >
+                                    <ExternalLink className="w-4 h-4" />
+                                  </a>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-slate-500 py-3">
+                            Nenhum anexo individual foi listado pelo portal oficial para este edital.
+                          </p>
+                        )}
+
+                        {/* BOTÃO DISCRETO PARA CONFERÊNCIA DO TEXTO BRUTO EXTRAÍDO */}
+                        <div className="pt-3 border-t border-slate-100 space-y-3">
+                          <button
+                            type="button"
+                            onClick={() => setMostrarTextoBruto((prev) => !prev)}
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-[#0B192C] cursor-pointer"
+                          >
+                            {mostrarTextoBruto ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            <span>{mostrarTextoBruto ? 'Ocultar texto bruto extraído' : 'Ver texto bruto extraído'}</span>
+                          </button>
+
+                          {mostrarTextoBruto && (
+                            <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg max-h-[420px] overflow-y-auto font-sans text-[14px] font-semibold text-[#0F172A] whitespace-pre-wrap leading-relaxed">
+                              {editalTexto.trim()
+                                ? editalTexto
+                                : 'Nenhum texto completo de PDF disponível para este registro. Anexe o PDF oficial pelo botão "Anexar PDF" no topo.'}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
                 </div>
                 {ladoALado && (
                   <aside className="p-4 bg-slate-50/70 space-y-3 xl:sticky xl:top-4">
@@ -2063,16 +2126,14 @@ const LeitorEditaisPage: React.FC = () => {
                                   setAnexoLadoUrl(urlArq);
                                 }}
                                 title={nomeArq}
-                                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer ${
-                                  ativo
-                                    ? 'bg-[#0B192C] text-white border-[#0B192C] shadow-xs'
-                                    : 'bg-white text-[#0B192C] border-slate-200 hover:border-[#EA580C] hover:bg-orange-50/40'
-                                }`}
+                                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer ${ativo
+                                  ? 'bg-[#0B192C] text-white border-[#0B192C] shadow-xs'
+                                  : 'bg-white text-[#0B192C] border-slate-200 hover:border-[#EA580C] hover:bg-orange-50/40'
+                                  }`}
                               >
                                 <span
-                                  className={`rounded px-1 py-0.5 text-[9px] font-black ${
-                                    ativo ? 'bg-[#EA580C] text-white' : 'bg-slate-100 text-slate-600'
-                                  }`}
+                                  className={`rounded px-1 py-0.5 text-[9px] font-black ${ativo ? 'bg-[#EA580C] text-white' : 'bg-slate-100 text-slate-600'
+                                    }`}
                                 >
                                   {idx + 1} · {ext}
                                 </span>

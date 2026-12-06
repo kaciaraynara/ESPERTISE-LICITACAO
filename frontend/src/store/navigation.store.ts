@@ -51,13 +51,17 @@ export const useNavigationStore = create<StrategicHubState>()(
         }),
 
       expandHub: (hubId) =>
-        set((state) => ({
-          expandedHubs: {
-            ...state.expandedHubs,
-            [hubId]: true,
-          },
-          activeHubId: hubId,
-        })),
+        set((state) => {
+          const nextHubs: Record<string, boolean> = {};
+          Object.keys(state.expandedHubs).forEach((k) => {
+            nextHubs[k] = k === hubId;
+          });
+          nextHubs[hubId] = true;
+          return {
+            expandedHubs: nextHubs,
+            activeHubId: hubId,
+          };
+        }),
 
       collapseHub: (hubId) =>
         set((state) => ({

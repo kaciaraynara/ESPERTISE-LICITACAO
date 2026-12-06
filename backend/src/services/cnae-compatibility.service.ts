@@ -155,6 +155,23 @@ const SEGMENT_RULES: SegmentRule[] = [
       'pavimentacao', 'asfalto', 'show pirotecnico', 'controle de pragas',
     ],
   },
+  {
+    id: 'vestuario_calcados',
+    cnaePrefixes: /^(141|142|153|4642|4643|4781|4782)/,
+    cnaeTextTriggers: ['vestuario', 'roupa', 'roupas', 'uniforme', 'fardamento', 'calcado', 'calcados', 'confeccao de pecas do vestuario'],
+    positiveTerms: [
+      'uniforme', 'uniformes', 'fardamento', 'vestuario', 'camiseta', 'camisetas', 'calca', 'calcas',
+      'jaleco', 'jalecos', 'colete', 'coletes', 'calcado', 'calcados', 'botina', 'botinas', 'bota',
+      'tenis', 'enxoval', 'tecido', 'tecidos', 'epi vestuario', 'boné', 'bone',
+    ],
+    negativeBlockers: [
+      'software', 'saas', 'sistema de informacao', 'licenciamento de software', 'gestao eletronica de documentos',
+      'ged', 'tecnologia da informacao', 'implantacao de solucao', 'disponibilizacao continuada',
+      'engenharia', 'obra civil', 'pavimentacao', 'asfalto', 'terraplenagem', 'serralheria',
+      'medicamento', 'medicamentos', 'protese dentaria', 'merenda escolar', 'genero alimenticio',
+      'servicos graficos', 'calendario', 'cracha', 'maquete', 'ferro de passar', 'maquina de lavar',
+    ],
+  },
 ];
 
 const STOPWORDS = new Set([

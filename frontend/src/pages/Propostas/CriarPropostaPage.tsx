@@ -18,7 +18,7 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import api, { licitacoesApi, propostasApi, crmApi } from '@/services/api';
+import api, { licitacoesApi, noticesApi, propostasApi, crmApi } from '@/services/api';
 import { useCompany } from '@/contexts/CompanyContext';
 import { buildOfficialPncpPortalUrl } from '@/utils/pncp';
 import { InfoTooltip } from '@/components/common/InfoTooltip';
@@ -115,6 +115,15 @@ export const CriarPropostaPage: React.FC = () => {
   const [fretePercentual, setFretePercentual] = useState<number>(0);
   const [freteEditadoManualmente, setFreteEditadoManualmente] = useState<boolean>(false);
   const [condicoesEntrevista, setCondicoesEntrevista] = useState<string[]>([]);
+  const [resumoTrExtraido, setResumoTrExtraido] = useState<{
+    prazoEntregaTexto?: string;
+    localEntregaTexto?: string;
+    validadeTexto?: string;
+    garantiaPropostaTexto?: string;
+    vigenciaTexto?: string;
+    exigePocOuAmostra?: boolean;
+    alertaGarantia1Pct?: number;
+  } | null>(null);
 
   useEffect(() => {
     setTributosPercentual(perfilTributario.aliquotaPercentual);
@@ -409,6 +418,56 @@ export const CriarPropostaPage: React.FC = () => {
     setUrlOficialPncp(edital.urlOficialPncp || buildOfficialPncpPortalUrl(edital));
     setTituloProposta(`Proposta Comercial — ${edital.numeroEdital || edital.orgao}`);
     setErroIa(null);
+    setResumoTrExtraido(null);
+
+    // Ponte automática Leitor/TR → Proposta: puxa prazo de entrega, validade, local, garantia e alertas do Termo de Referência
+    void noticesApi
+      .deepRead(edital.id, false, companyId || undefined)
+      .then((deepRes) => {
+        const dd = deepRes?.data?.data || deepRes?.data;
+        const secoes = dd?.specs?.secoes;
+        if (!secoes) return;
+
+        const prazoEntregaTxt = String(secoes?.condicoesEntregaExecucao?.prazoEntrega || '').trim();
+        const localEntregaTxt = String(secoes?.condicoesEntregaExecucao?.localEntrega || '').trim();
+        const validadeTxt = String(secoes?.regrasDisputaProposta?.validadeProposta || '').trim();
+        const garantiaPropTxt = String((secoes?.financeiroEContrato as any)?.garantiaProposta || '').trim();
+        const vigenciaTxt = String(secoes?.financeiroEContrato?.vigenciaContrato || '').trim();
+        const amostraTxt = String(secoes?.condicoesEntregaExecucao?.detalhesAmostra || '').trim();
+
+        const matchEntrega = prazoEntregaTxt.match(/(\d{1,3})\s*(?:\([^)]+\)\s*)?dias/i);
+        if (matchEntrega) {
+          const diasTr = Number(matchEntrega[1]);
+          if (diasTr >= 1 && diasTr <= 365) {
+            setPrazoEntregaDias(diasTr);
+          }
+        }
+
+        const matchValidade = validadeTxt.match(/(\d{1,3})\s*(?:\([^)]+\)\s*)?dias/i);
+        if (matchValidade) {
+          const valTr = Number(matchValidade[1]);
+          if (valTr >= 30 && valTr <= 365) {
+            setValidadeDias(valTr);
+          }
+        }
+
+        const exigeGarantia1Pct = /obrigat[óo]ri|1%|art\.?\s*58|cau[cç][aã]o/i.test(garantiaPropTxt);
+        const valorEst = Number(edital.valorEstimado || 0);
+        const exigePoc = Boolean(amostraTxt && !/n[ãa]o exigid|n[ãa]o especificado/i.test(amostraTxt));
+
+        setResumoTrExtraido({
+          prazoEntregaTexto: prazoEntregaTxt && !/n[ãa]o especificado/i.test(prazoEntregaTxt) ? prazoEntregaTxt : undefined,
+          localEntregaTexto: localEntregaTxt && !/n[ãa]o especificado/i.test(localEntregaTxt) ? localEntregaTxt : undefined,
+          validadeTexto: validadeTxt && !/n[ãa]o especificado/i.test(validadeTxt) ? validadeTxt : undefined,
+          garantiaPropostaTexto: garantiaPropTxt && !/n[ãa]o exigid|n[ãa]o especificado/i.test(garantiaPropTxt) ? garantiaPropTxt : undefined,
+          vigenciaTexto: vigenciaTxt && !/n[ãa]o especificado/i.test(vigenciaTxt) ? vigenciaTxt : undefined,
+          exigePocOuAmostra: exigePoc,
+          alertaGarantia1Pct: exigeGarantia1Pct && valorEst > 0 ? Number((valorEst * 0.01).toFixed(2)) : undefined,
+        });
+      })
+      .catch(() => {
+        // Mantém valores padrão caso deepRead ainda não esteja disponível
+      });
 
     if (edital.itens && edital.itens.length > 0) {
       setItensTabela(ordenarItensPorNumero(edital.itens));
@@ -1157,6 +1216,50 @@ export const CriarPropostaPage: React.FC = () => {
                 />
               </div>
             </div>
+
+            {resumoTrExtraido && (
+              resumoTrExtraido.prazoEntregaTexto ||
+              resumoTrExtraido.localEntregaTexto ||
+              resumoTrExtraido.alertaGarantia1Pct ||
+              resumoTrExtraido.exigePocOuAmostra ||
+              resumoTrExtraido.vigenciaTexto
+            ) && (
+              <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-black text-emerald-900 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                    Regras do Termo de Referência (TR) Aplicadas Automaticamente
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-slate-700">
+                  {resumoTrExtraido.prazoEntregaTexto && (
+                    <p>
+                      <strong className="text-[#0B192C]">Entrega / Execução (TR):</strong> {resumoTrExtraido.prazoEntregaTexto}
+                    </p>
+                  )}
+                  {resumoTrExtraido.localEntregaTexto && (
+                    <p>
+                      <strong className="text-[#0B192C]">Local / Presencialidade:</strong> {resumoTrExtraido.localEntregaTexto}
+                    </p>
+                  )}
+                  {resumoTrExtraido.vigenciaTexto && (
+                    <p>
+                      <strong className="text-[#0B192C]">Vigência Contratual:</strong> {resumoTrExtraido.vigenciaTexto}
+                    </p>
+                  )}
+                  {resumoTrExtraido.alertaGarantia1Pct && (
+                    <p className="text-amber-900 font-semibold">
+                      <strong>Atenção — Garantia de Proposta (1% · Art. 58):</strong> aprox. {formatMoeda(resumoTrExtraido.alertaGarantia1Pct)} exigida antes da sessão.
+                    </p>
+                  )}
+                  {resumoTrExtraido.exigePocOuAmostra && (
+                    <p className="text-amber-900 font-semibold">
+                      <strong>Atenção — Amostra / Prova de Conceito (POC):</strong> prevista no Termo de Referência (considere custos de envio/deslocamento).
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
 
             {cnpjOrgao && (
               <p className="text-[11px] font-mono text-slate-500">

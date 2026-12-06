@@ -116,6 +116,29 @@ export function Header({ onToggleMobileMenu, mobileMenuOpen }: HeaderProps) {
     };
   }, [pathname]);
 
+  // Fecha o popover de notificações automaticamente ao trocar de página
+  useEffect(() => {
+    setNotificacoesOpen(false);
+  }, [pathname]);
+
+  const marcarTodasComoLidas = async () => {
+    setNotificacoes((prev) => prev.map((n) => ({ ...n, lida: true })));
+    setNaoLidas(0);
+    try {
+      await notificacoesApi.marcarTodasComoLidas();
+    } catch {
+      // ignora falha silenciosa
+    }
+  };
+
+  const resolverLinkNotificacao = (rawLink?: string | null) => {
+    if (!rawLink) return '/fornecedor/prazos';
+    if (rawLink === '/licitacoes' || rawLink.startsWith('/licitacoes?')) {
+      return rawLink.replace(/^\/licitacoes/, '/fornecedor/radar');
+    }
+    return rawLink;
+  };
+
   const headerTitle =
     HEADER_TITLES[pathname] ||
     (pathname.startsWith('/fornecedor/propostas/') ? 'Proposta Comercial' : 'Visão Geral do Mercado');
@@ -194,17 +217,28 @@ export function Header({ onToggleMobileMenu, mobileMenuOpen }: HeaderProps) {
 
           {notificacoesOpen && (
             <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-slate-200 bg-white shadow-xl z-50 overflow-hidden">
-              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 bg-slate-50">
+              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 bg-slate-50 gap-2">
                 <span className="text-xs font-black uppercase tracking-wider text-[#081C3A]">
                   Alertas em Tempo Real
                 </span>
-                <Link
-                  to="/fornecedor/prazos"
-                  onClick={() => setNotificacoesOpen(false)}
-                  className="text-xs font-bold text-[#0070C0] hover:underline"
-                >
-                  Ver Prazos
-                </Link>
+                <div className="flex items-center gap-3">
+                  {naoLidas > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void marcarTodasComoLidas()}
+                      className="text-xs font-bold text-slate-600 hover:text-[#081C3A] cursor-pointer"
+                    >
+                      Marcar lidas
+                    </button>
+                  )}
+                  <Link
+                    to="/fornecedor/prazos"
+                    onClick={() => setNotificacoesOpen(false)}
+                    className="text-xs font-bold text-[#0070C0] hover:underline"
+                  >
+                    Ver Prazos
+                  </Link>
+                </div>
               </div>
               <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
                 {notificacoes.length === 0 ? (
@@ -216,7 +250,7 @@ export function Header({ onToggleMobileMenu, mobileMenuOpen }: HeaderProps) {
                   notificacoes.map((n) => (
                     <Link
                       key={n.id}
-                      to={n.link || '/fornecedor/prazos'}
+                      to={resolverLinkNotificacao(n.link)}
                       onClick={() => setNotificacoesOpen(false)}
                       className={`block px-4 py-3 text-xs hover:bg-slate-50 transition ${!n.lida ? 'bg-blue-50/40' : ''}`}
                     >
@@ -235,7 +269,7 @@ export function Header({ onToggleMobileMenu, mobileMenuOpen }: HeaderProps) {
                   13 Certidões
                 </Link>
                 <Link
-                  to="/fornecedor/configuracoes"
+                  to="/fornecedor/configuracoes?tab=alertas"
                   onClick={() => setNotificacoesOpen(false)}
                   className="font-bold text-[#C2410C] hover:underline"
                 >

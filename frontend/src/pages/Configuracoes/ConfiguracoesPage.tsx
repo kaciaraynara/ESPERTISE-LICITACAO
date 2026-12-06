@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { 
   Settings, Building, ShieldCheck, Bell, 
   Sliders, Eye, Save, CheckCircle2, Loader2, Send, Plus, Lock, RotateCcw, Download
@@ -26,7 +26,23 @@ import {
 } from '@/utils/acessibilidade';
 
 export default function ConfiguracoesPage() {
-  const [abaAtiva, setAbaAtiva] = useState<'EMPRESA' | 'CONTA' | 'NOTIFICACOES' | 'PREFERENCIAS' | 'ACESSIBILIDADE'>('EMPRESA');
+  const [searchParams] = useSearchParams();
+  const resolverAbaInicial = (): 'EMPRESA' | 'CONTA' | 'NOTIFICACOES' | 'PREFERENCIAS' | 'ACESSIBILIDADE' => {
+    const t = String(searchParams.get('tab') || '').toLowerCase();
+    if (t === 'alertas' || t === 'notificacoes') return 'NOTIFICACOES';
+    if (t === 'preferencias') return 'PREFERENCIAS';
+    if (t === 'acessibilidade') return 'ACESSIBILIDADE';
+    if (t === 'conta' || t === 'seguranca') return 'CONTA';
+    return 'EMPRESA';
+  };
+  const [abaAtiva, setAbaAtiva] = useState<'EMPRESA' | 'CONTA' | 'NOTIFICACOES' | 'PREFERENCIAS' | 'ACESSIBILIDADE'>(resolverAbaInicial);
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (tabParam) {
+      setAbaAtiva(resolverAbaInicial());
+    }
+  }, [searchParams]);
   const [a11yPrefs, setA11yPrefs] = useState<PreferenciasAcessibilidade>(() => carregarPreferenciasAcessibilidade());
   const [opsPrefs, setOpsPrefs] = useState<PreferenciasOperacionais>(() => carregarPreferenciasOperacionais());
   const [nomePerfil, setNomePerfil] = useState<string>('');
