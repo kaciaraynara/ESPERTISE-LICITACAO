@@ -4,6 +4,10 @@ import { BrowserRouter } from 'react-router-dom';
 import { IconContext } from '@phosphor-icons/react';
 import App from './App';
 import './styles/index.css';
+import { inicializarAcessibilidade } from './utils/acessibilidade';
+
+// Aplica imediatamente as preferências de acessibilidade salvas (WCAG 2.1 AA / LBI)
+inicializarAcessibilidade();
 
 // Recarrega automaticamente de forma graciosa quando um novo deploy invalida chunks antigos no navegador
 window.addEventListener('vite:preloadError', () => {

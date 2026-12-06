@@ -1,9 +1,54 @@
-@import url("https://cdngovbr-ds.estaleiro.serpro.gov.br/design-system/fonts/rawline/css/rawline.css");
 @import url("https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap");
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* =========================================================================
+   ACESSIBILIDADE PADRÃO WCAG 2.1 AA / LEI BRASILEIRA DE INCLUSÃO (LBI)
+   ========================================================================= */
+html.a11y-focus-ring *:focus-visible {
+  outline: 3px solid #0070C0 !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 5px rgba(0, 112, 192, 0.22) !important;
+}
+
+html.a11y-reduced-motion *,
+html.a11y-reduced-motion *::before,
+html.a11y-reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html.a11y-readable-spacing body {
+  line-height: 1.75 !important;
+  letter-spacing: 0.025em !important;
+  word-spacing: 0.08em !important;
+}
+
+html.a11y-underline-links a {
+  text-decoration: underline !important;
+  text-underline-offset: 3px !important;
+}
+
+html.a11y-high-contrast body,
+html.a11y-high-contrast #root {
+  background: #FFFFFF !important;
+  color: #020617 !important;
+}
+
+html.a11y-high-contrast .text-slate-400,
+html.a11y-high-contrast .text-slate-500,
+html.a11y-high-contrast .text-slate-600 {
+  color: #1E293B !important;
+}
+
+html.a11y-high-contrast .border-slate-100,
+html.a11y-high-contrast .border-slate-200 {
+  border-color: #64748B !important;
+}
 
 @layer base {
   :root {

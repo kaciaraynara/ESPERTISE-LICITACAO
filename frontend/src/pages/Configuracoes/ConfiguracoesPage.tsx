@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   Settings, Building, ShieldCheck, Bell, 
-  Cpu, Save, CheckCircle2, Loader2, Send, Plus, Lock
+  Sliders, Eye, Save, CheckCircle2, Loader2, Send, Plus, Lock, RotateCcw, Download
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api, { authApi, empresasApi, notificacoesApi } from '@services/api';
@@ -12,9 +12,21 @@ import { PaywallModal } from '@/components/monetization/PaywallModal';
 import toast from 'react-hot-toast';
 import { formatCnpjMask, isValidCnpj, sanitizeCnpj } from '@/utils/cnpj';
 import { useBrasilApiCnpj } from '@/hooks/useBrasilApiCnpj';
+import {
+  carregarPreferenciasAcessibilidade,
+  salvarPreferenciasAcessibilidade,
+  PADRAO_ACESSIBILIDADE,
+  carregarPreferenciasOperacionais,
+  salvarPreferenciasOperacionais,
+  type PreferenciasAcessibilidade,
+  type PreferenciasOperacionais,
+  type TamanhoFonteA11y,
+} from '@/utils/acessibilidade';
 
 export default function ConfiguracoesPage() {
-  const [abaAtiva, setAbaAtiva] = useState<'EMPRESA' | 'CONTA' | 'INTEGRACOES' | 'NOTIFICACOES'>('EMPRESA');
+  const [abaAtiva, setAbaAtiva] = useState<'EMPRESA' | 'CONTA' | 'NOTIFICACOES' | 'PREFERENCIAS' | 'ACESSIBILIDADE'>('EMPRESA');
+  const [a11yPrefs, setA11yPrefs] = useState<PreferenciasAcessibilidade>(() => carregarPreferenciasAcessibilidade());
+  const [opsPrefs, setOpsPrefs] = useState<PreferenciasOperacionais>(() => carregarPreferenciasOperacionais());
   const [nomePerfil, setNomePerfil] = useState<string>('');
   const [novaSenha, setNovaSenha] = useState<string>('');
   const [confirmarSenha, setConfirmarSenha] = useState<string>('');
@@ -319,6 +331,67 @@ export default function ConfiguracoesPage() {
     });
   };
 
+  const atualizarA11y = (parcial: Partial<PreferenciasAcessibilidade>) => {
+    const proximo = { ...a11yPrefs, ...parcial };
+    setA11yPrefs(proximo);
+    salvarPreferenciasAcessibilidade(proximo);
+  };
+
+  const restaurarA11y = () => {
+    setA11yPrefs({ ...PADRAO_ACESSIBILIDADE });
+    salvarPreferenciasAcessibilidade({ ...PADRAO_ACESSIBILIDADE });
+    toast.success('Configurações de acessibilidade restauradas para o padrão.');
+  };
+
+  const atualizarOps = (parcial: Partial<PreferenciasOperacionais>) => {
+    const proximo = { ...opsPrefs, ...parcial };
+    setOpsPrefs(proximo);
+    salvarPreferenciasOperacionais(proximo);
+  };
+
+  const ativarPushNavegador = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      toast.error('Seu navegador não suporta notificações push nativas.');
+      return;
+    }
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') {
+        atualizarOps({ alertaPushNavegador: true });
+        toast.success('Notificações do navegador ativadas com sucesso!');
+      } else {
+        atualizarOps({ alertaPushNavegador: false });
+        toast.error('Permissão de notificações bloqueada no navegador.');
+      }
+    } catch {
+      toast.error('Não foi possível solicitar permissão de notificações agora.');
+    }
+  };
+
+  const exportarDadosLgpd = () => {
+    const pacote = {
+      exportadoEm: new Date().toISOString(),
+      usuario: {
+        nome: authUser?.nome || nomePerfil,
+        email: authUser?.email || formData.email,
+        telefone: formData.whatsapp,
+      },
+      empresaAtiva: formData,
+      preferenciasOperacionais: opsPrefs,
+      preferenciasAcessibilidade: a11yPrefs,
+    };
+    const blob = new Blob([JSON.stringify(pacote, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `expertise-meus-dados-lgpd.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast.success('Cópia dos seus dados (LGPD) baixada com sucesso!');
+  };
+
   if (isLoading) {
     return (
       <div className="flex h-screen items-center justify-center">
@@ -328,38 +401,39 @@ export default function ConfiguracoesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 font-sans text-slate-800 p-8">
+    <div className="min-h-screen bg-slate-100 font-sans text-slate-800 p-4 sm:p-8">
       
       {/* CABEÇALHO */}
       <header className="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="p-2 bg-[#0A2540] text-white rounded-lg shadow-md">
+            <span className="p-2 bg-[#0A2540] text-white rounded-lg shadow-md" aria-hidden="true">
               <Settings size={20} />
             </span>
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-              Configurações da Empresa
+              Configurações da Conta e Empresa
             </h1>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Consulte as opções de acesso aos portais públicos e configure os avisos da sua empresa.
+          <p className="text-xs text-slate-600 mt-1">
+            Gerencie os dados da sua empresa, segurança, alertas em tempo real, padrões de trabalho e acessibilidade.
           </p>
         </div>
 
         <button 
+          type="button"
           onClick={handleSave}
           disabled={mutation.isPending}
-          className="px-5 py-2.5 bg-[#EA580C] hover:bg-orange-600 text-white font-black text-xs rounded-xl shadow-lg flex items-center gap-2 transition-all disabled:opacity-50"
+          className="px-5 py-2.5 bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-xs rounded-xl shadow-lg flex items-center gap-2 transition-all disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070C0]"
         >
           {mutation.isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} 
           SALVAR ALTERAÇÕES
         </button>
       </header>
 
-            {/* LAYOUT CORPORATIVO EM 2 COLUNAS: MENU LATERAL + CONTEÚDO */}
+      {/* LAYOUT CORPORATIVO EM 2 COLUNAS: MENU LATERAL + CONTEÚDO */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <aside className="lg:col-span-3 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm space-y-1">
-          <p className="px-3 pt-2 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+        <aside aria-label="Menu de configurações" className="lg:col-span-3 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm space-y-1">
+          <p className="px-3 pt-2 pb-1 text-xs font-extrabold uppercase tracking-wider text-slate-600">
             Ajustes da Conta
           </p>
           <button
@@ -368,10 +442,10 @@ export default function ConfiguracoesPage() {
             className={`w-full px-3 py-2.5 rounded-xl text-left text-xs font-bold flex items-center gap-2.5 transition-all cursor-pointer ${
               abaAtiva === 'EMPRESA'
                 ? 'bg-[#0A2540] text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0A2540]'
+                : 'text-slate-700 hover:bg-slate-100 hover:text-[#0A2540]'
             }`}
           >
-            <Building size={16} /> Dados da Empresa e CNPJs
+            <Building size={16} aria-hidden="true" /> Dados da Empresa e CNPJs
           </button>
 
           <button
@@ -380,10 +454,10 @@ export default function ConfiguracoesPage() {
             className={`w-full px-3 py-2.5 rounded-xl text-left text-xs font-bold flex items-center gap-2.5 transition-all cursor-pointer ${
               abaAtiva === 'CONTA'
                 ? 'bg-[#0A2540] text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0A2540]'
+                : 'text-slate-700 hover:bg-slate-100 hover:text-[#0A2540]'
             }`}
           >
-            <ShieldCheck size={16} /> Minha Conta e Senha
+            <ShieldCheck size={16} aria-hidden="true" /> Minha Conta, Senha e LGPD
           </button>
 
           <button
@@ -392,28 +466,40 @@ export default function ConfiguracoesPage() {
             className={`w-full px-3 py-2.5 rounded-xl text-left text-xs font-bold flex items-center gap-2.5 transition-all cursor-pointer ${
               abaAtiva === 'NOTIFICACOES'
                 ? 'bg-[#0A2540] text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0A2540]'
+                : 'text-slate-700 hover:bg-slate-100 hover:text-[#0A2540]'
             }`}
           >
-            <Bell size={16} /> Alertas e Notificações
+            <Bell size={16} aria-hidden="true" /> Alertas e Notificações
           </button>
 
           <button
             type="button"
-            onClick={() => setAbaAtiva('INTEGRACOES')}
+            onClick={() => setAbaAtiva('PREFERENCIAS')}
             className={`w-full px-3 py-2.5 rounded-xl text-left text-xs font-bold flex items-center gap-2.5 transition-all cursor-pointer ${
-              abaAtiva === 'INTEGRACOES'
+              abaAtiva === 'PREFERENCIAS'
                 ? 'bg-[#0A2540] text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0A2540]'
+                : 'text-slate-700 hover:bg-slate-100 hover:text-[#0A2540]'
             }`}
           >
-            <Cpu size={16} /> Portais e Integrações
+            <Sliders size={16} aria-hidden="true" /> Preferências de Trabalho
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAbaAtiva('ACESSIBILIDADE')}
+            className={`w-full px-3 py-2.5 rounded-xl text-left text-xs font-bold flex items-center gap-2.5 transition-all cursor-pointer ${
+              abaAtiva === 'ACESSIBILIDADE'
+                ? 'bg-[#0A2540] text-white shadow-sm'
+                : 'text-slate-700 hover:bg-slate-100 hover:text-[#0A2540]'
+            }`}
+          >
+            <Eye size={16} aria-hidden="true" /> Acessibilidade (WCAG AA)
           </button>
 
           <div className="pt-2 mt-2 border-t border-slate-100">
             <Link
               to="/fornecedor/planos"
-              className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-bold flex items-center gap-2.5 text-[#EA580C] hover:bg-orange-50 transition-all"
+              className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-bold flex items-center gap-2.5 text-[#C2410C] hover:bg-orange-50 transition-all"
             >
               Plano e Faturamento →
             </Link>
@@ -756,109 +842,95 @@ export default function ConfiguracoesPage() {
           </div>
         )}
 
-                {abaAtiva === 'CONTA' && (
-          <form onSubmit={handleSalvarContaESenha} className="space-y-5">
-            <div className="border-b border-slate-100 pb-3">
-              <h3 className="text-sm font-extrabold text-[#0A2540]">Minha Conta e Segurança</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Atualize seu nome de exibição ou redefina sua senha de acesso à plataforma.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Nome completo</label>
-                <input
-                  type="text"
-                  value={nomePerfil}
-                  onChange={(e) => setNomePerfil(e.target.value)}
-                  placeholder="Seu nome completo"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#0A2540]"
-                />
+        {abaAtiva === 'CONTA' && (
+          <div className="space-y-6">
+            <form onSubmit={handleSalvarContaESenha} className="space-y-5">
+              <div className="border-b border-slate-100 pb-3">
+                <h2 className="text-base font-extrabold text-[#0A2540]">Minha Conta, Segurança e LGPD</h2>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Atualize seu nome de exibição, redefina sua senha ou exporte uma cópia dos seus dados cadastrados.
+                </p>
               </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">E-mail de acesso</label>
-                <input
-                  type="email"
-                  value={authUser?.email || ''}
-                  disabled
-                  className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-500 cursor-not-allowed"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Nova senha (mínimo 8 caracteres)</label>
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  value={novaSenha}
-                  onChange={(e) => setNovaSenha(e.target.value)}
-                  placeholder="Deixe em branco para manter a atual"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#0A2540]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Confirmar nova senha</label>
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  value={confirmarSenha}
-                  onChange={(e) => setConfirmarSenha(e.target.value)}
-                  placeholder="Repita a nova senha"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#0A2540]"
-                />
-              </div>
-            </div>
 
-            <div className="pt-2 flex justify-end">
-              <button
-                type="submit"
-                disabled={salvandoConta}
-                className="px-5 py-2.5 bg-[#0A2540] hover:bg-slate-800 text-white font-bold text-xs rounded-xl flex items-center gap-2 transition disabled:opacity-50 cursor-pointer"
-              >
-                {salvandoConta ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
-                Atualizar Conta e Senha
-              </button>
-            </div>
-          </form>
-        )}
-
-        {abaAtiva === 'INTEGRACOES' && (
-          <div className="space-y-4">
-            <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">
-              Status das Integrações com Portais de Licitação
-            </h3>
-
-            <div className="space-y-3">
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <strong className="text-slate-900 font-bold block">Compras.gov.br (SIASG) — Envio de Lances</strong>
-                  <span className="text-slate-500 text-[10px]">
-                    Captura pública de editais via API oficial; envio de lances deve ser feito diretamente com suas credenciais no portal Compras.gov.br
-                  </span>
+                  <label htmlFor="cfg-nome-perfil" className="block text-xs font-bold text-slate-700 mb-1">Nome completo</label>
+                  <input
+                    id="cfg-nome-perfil"
+                    type="text"
+                    value={nomePerfil}
+                    onChange={(e) => setNomePerfil(e.target.value)}
+                    placeholder="Seu nome completo"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070C0]"
+                  />
                 </div>
-                <span className="text-[10px] font-black px-2.5 py-0.5 rounded bg-slate-200 text-slate-700 shrink-0 self-start sm:self-center">
-                  NÃO CONECTADO (ACESSO EXTERNO)
-                </span>
-              </div>
-
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
                 <div>
-                  <strong className="text-slate-900 font-bold block">LicitaNet / Portal de Compras Públicas</strong>
-                  <span className="text-slate-500 text-[10px]">
-                    Não há robô de sessão autenticado conectado a esta conta; acompanhe os editais capturados e envie lances diretamente no portal oficial
-                  </span>
+                  <label htmlFor="cfg-email-acesso" className="block text-xs font-bold text-slate-700 mb-1">E-mail de acesso</label>
+                  <input
+                    id="cfg-email-acesso"
+                    type="email"
+                    value={authUser?.email || ''}
+                    disabled
+                    className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-600 cursor-not-allowed"
+                  />
                 </div>
-                <span className="text-[10px] font-black px-2.5 py-0.5 rounded bg-slate-200 text-slate-700 shrink-0 self-start sm:self-center">
-                  NÃO CONECTADO (ACESSO EXTERNO)
-                </span>
+                <div>
+                  <label htmlFor="cfg-nova-senha" className="block text-xs font-bold text-slate-700 mb-1">Nova senha (mínimo 8 caracteres)</label>
+                  <input
+                    id="cfg-nova-senha"
+                    type="password"
+                    autoComplete="new-password"
+                    value={novaSenha}
+                    onChange={(e) => setNovaSenha(e.target.value)}
+                    placeholder="Deixe em branco para manter a atual"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070C0]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="cfg-confirmar-senha" className="block text-xs font-bold text-slate-700 mb-1">Confirmar nova senha</label>
+                  <input
+                    id="cfg-confirmar-senha"
+                    type="password"
+                    autoComplete="new-password"
+                    value={confirmarSenha}
+                    onChange={(e) => setConfirmarSenha(e.target.value)}
+                    placeholder="Repita a nova senha"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070C0]"
+                  />
+                </div>
               </div>
 
-              <div className="pt-1">
-                <Link
-                  to="/fornecedor/integracoes"
-                  className="inline-flex items-center gap-2 text-xs font-bold text-[#0070C0] hover:underline"
+              <div className="pt-2 flex justify-end">
+                <button
+                  type="submit"
+                  disabled={salvandoConta}
+                  className="px-5 py-2.5 bg-[#0A2540] hover:bg-slate-800 text-white font-bold text-xs rounded-xl flex items-center gap-2 transition disabled:opacity-50 cursor-pointer"
                 >
-                  Consultar saúde das APIs públicas (PNCP, Querido Diário, Transparência) →
+                  {salvandoConta ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+                  Atualizar Conta e Senha
+                </button>
+              </div>
+            </form>
+
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+              <h3 className="text-xs font-black uppercase tracking-wider text-[#0A2540]">Privacidade e Direitos LGPD (Lei nº 13.709/2018)</h3>
+              <p className="text-xs text-slate-600">
+                Você tem controle total sobre os dados cadastrados na Expertise Licitatória. Exporte uma cópia em formato aberto (JSON) ou consulte nossos termos vigentes.
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={exportarDadosLgpd}
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-[#0A2540] hover:bg-slate-100 cursor-pointer"
+                >
+                  <Download size={14} aria-hidden="true" />
+                  Exportar Meus Dados (JSON)
+                </button>
+                <Link to="/termos-de-uso" className="text-xs font-bold text-[#0070C0] hover:underline">
+                  Termos de Uso
+                </Link>
+                <Link to="/politica-de-privacidade" className="text-xs font-bold text-[#0070C0] hover:underline">
+                  Política de Privacidade
                 </Link>
               </div>
             </div>
@@ -866,30 +938,31 @@ export default function ConfiguracoesPage() {
         )}
 
         {abaAtiva === 'NOTIFICACOES' && (
-          <div className="space-y-5">
+          <div className="space-y-6">
             <div>
-              <h3 className="text-sm font-black text-slate-900 border-b border-slate-100 pb-2 flex items-center gap-2">
-                <Bell size={18} className="text-[#EA580C]" />
-                Avisos por WhatsApp e SMS
-              </h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Receba avisos sobre editais alinhados ao seu perfil, prazos importantes e convocações.
+              <h2 className="text-base font-black text-slate-900 border-b border-slate-100 pb-2 flex items-center gap-2">
+                <Bell size={18} className="text-[#C2410C]" aria-hidden="true" />
+                Alertas e Notificações em Tempo Real
+              </h2>
+              <p className="text-xs text-slate-600 mt-1">
+                Escolha por quais canais e em quais momentos deseja ser avisado para nunca perder uma licitação, certidão ou prazo fatal.
               </p>
             </div>
 
-            <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 space-y-4">
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4">
               <div>
-                <label className="block text-xs font-black uppercase text-slate-700 mb-1.5">
+                <label htmlFor="cfg-whatsapp" className="block text-xs font-black uppercase text-slate-700 mb-1.5">
                   Número do WhatsApp / Celular para Alertas Urgentes
                 </label>
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                   <div className="relative flex-1">
                     <input
+                      id="cfg-whatsapp"
                       type="text"
                       value={formData.whatsapp}
-                      onChange={(e) => setFormData(p => ({ ...p, whatsapp: e.target.value }))}
+                      onChange={(e) => setFormData((p) => ({ ...p, whatsapp: e.target.value }))}
                       placeholder="+55 (11) 99999-9999"
-                      className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
+                      className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070C0]"
                     />
                   </div>
 
@@ -898,21 +971,288 @@ export default function ConfiguracoesPage() {
                     onClick={handleEnviarSmsTeste}
                     disabled={enviandoSms}
                     className="px-4 py-2.5 bg-[#0A2540] hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-sm flex items-center justify-center gap-2 transition-all disabled:opacity-50 shrink-0 cursor-pointer"
-                    title="Envia uma mensagem de teste para verificar o recebimento dos avisos"
                   >
-                    {enviandoSms ? (
-                      <Loader2 size={14} className="animate-spin text-orange-400" />
-                    ) : (
-                      <Send size={14} />
-                    )}
-                    <span>Enviar SMS de Teste</span>
+                    {enviandoSms ? <Loader2 size={14} className="animate-spin text-orange-400" /> : <Send size={14} aria-hidden="true" />}
+                    <span>Enviar Teste</span>
                   </button>
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1.5 flex items-center gap-1">
-                  <CheckCircle2 size={12} className="text-emerald-600" />
+                <p className="text-xs text-slate-600 mt-1.5 flex items-center gap-1">
+                  <CheckCircle2 size={13} className="text-emerald-700" aria-hidden="true" />
                   Você receberá uma mensagem para confirmar que os avisos estão chegando.
                 </p>
               </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
+                <h3 className="text-xs font-black uppercase tracking-wider text-[#0A2540]">Canais de Entrega</h3>
+                {[
+                  { key: 'alertaInApp', label: 'Alertas no Sininho do Painel (Tempo Real)', desc: 'Badge e avisos instantâneos no topo da plataforma' },
+                  { key: 'alertaEmailDiario', label: 'Resumo Diário por E-mail (07h30)', desc: 'Novos editais do seu CNAE e prazos da semana' },
+                  { key: 'alertaWhatsappUrgente', label: 'WhatsApp / SMS para Alertas Críticos', desc: 'Sessões iminentes e vencimento de certidões' },
+                ].map((ch) => {
+                  const ativo = Boolean((opsPrefs as any)[ch.key]);
+                  return (
+                    <div key={ch.key} className="flex items-center justify-between gap-3 py-1.5 border-b border-slate-100 last:border-0">
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">{ch.label}</p>
+                        <p className="text-xs text-slate-600">{ch.desc}</p>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={ativo}
+                        aria-label={ch.label}
+                        onClick={() => atualizarOps({ [ch.key]: !ativo } as any)}
+                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${ativo ? 'bg-[#0A2540]' : 'bg-slate-300'}`}
+                      >
+                        <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${ativo ? 'translate-x-6' : 'translate-x-1'}`} />
+                      </button>
+                    </div>
+                  );
+                })}
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <div>
+                    <p className="text-xs font-bold text-slate-900">Notificações Push no Navegador</p>
+                    <p className="text-xs text-slate-600">Aviso na área de trabalho mesmo com a aba minimizada</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={ativarPushNavegador}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${opsPrefs.alertaPushNavegador ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-[#0A2540] hover:bg-slate-200'}`}
+                  >
+                    {opsPrefs.alertaPushNavegador ? 'Ativo' : 'Ativar'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
+                <h3 className="text-xs font-black uppercase tracking-wider text-[#0A2540]">Eventos Monitorados</h3>
+                {[
+                  { key: 'eventoSessao24h', label: 'Abertura de Sessão (24h antes)' },
+                  { key: 'eventoSessao1h', label: 'Lembrete Urgente de Disputa (1h antes)' },
+                  { key: 'eventoCertidoesVencendo', label: 'Certidões vencendo (15, 7 e 1 dia antes)' },
+                  { key: 'eventoPrazosJuridicos', label: 'Prazos Fatais de Impugnação e Recurso (3 dias úteis)' },
+                  { key: 'eventoNovosEditaisCnae', label: 'Novos Editais e Dispensas compatíveis com o CNAE' },
+                ].map((ev) => {
+                  const ativo = Boolean((opsPrefs as any)[ev.key]);
+                  return (
+                    <div key={ev.key} className="flex items-center justify-between gap-3 py-1.5 border-b border-slate-100 last:border-0">
+                      <span className="text-xs font-bold text-slate-800">{ev.label}</span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={ativo}
+                        aria-label={ev.label}
+                        onClick={() => atualizarOps({ [ev.key]: !ativo } as any)}
+                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${ativo ? 'bg-[#C2410C]' : 'bg-slate-300'}`}
+                      >
+                        <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${ativo ? 'translate-x-6' : 'translate-x-1'}`} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {abaAtiva === 'PREFERENCIAS' && (
+          <div className="space-y-6">
+            <div className="border-b border-slate-100 pb-3">
+              <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
+                <Sliders size={18} className="text-[#0A2540]" aria-hidden="true" />
+                Preferências de Trabalho e Padrões de Proposta
+              </h2>
+              <p className="text-xs text-slate-600 mt-1">
+                Defina seus padrões operacionais para acelerar a criação de propostas e cálculos em poucos cliques.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label htmlFor="pref-margem" className="block text-xs font-bold text-slate-700 mb-1">
+                  Margem Líquida Alvo Padrão (%)
+                </label>
+                <input
+                  id="pref-margem"
+                  type="number"
+                  min={1}
+                  max={80}
+                  value={opsPrefs.margemAlvoPadrao}
+                  onChange={(e) => atualizarOps({ margemAlvoPadrao: Math.max(1, Math.min(80, Number(e.target.value) || 20)) })}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="pref-validade" className="block text-xs font-bold text-slate-700 mb-1">
+                  Validade Padrão da Proposta (dias)
+                </label>
+                <select
+                  id="pref-validade"
+                  value={opsPrefs.validadePropostaPadrao}
+                  onChange={(e) => atualizarOps({ validadePropostaPadrao: Number(e.target.value) || 60 })}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900"
+                >
+                  <option value={60}>60 dias corridos (Padrão Lei 14.133)</option>
+                  <option value={90}>90 dias corridos</option>
+                  <option value={120}>120 dias corridos</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="pref-entrega" className="block text-xs font-bold text-slate-700 mb-1">
+                  Prazo de Entrega Padrão (dias úteis)
+                </label>
+                <input
+                  id="pref-entrega"
+                  type="number"
+                  min={1}
+                  max={180}
+                  value={opsPrefs.prazoEntregaPadrao}
+                  onChange={(e) => atualizarOps({ prazoEntregaPadrao: Math.max(1, Math.min(180, Number(e.target.value) || 15)) })}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="pref-fuso" className="block text-xs font-bold text-slate-700 mb-1">
+                  Fuso Horário Oficial das Sessões
+                </label>
+                <select
+                  id="pref-fuso"
+                  value={opsPrefs.fusoHorario}
+                  onChange={(e) => atualizarOps({ fusoHorario: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900"
+                >
+                  <option value="America/Sao_Paulo">Horário Oficial de Brasília (UTC-3)</option>
+                  <option value="America/Manaus">Horário do Amazonas / Rondônia (UTC-4)</option>
+                  <option value="America/Rio_Branco">Horário do Acre (UTC-5)</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                <div>
+                  <p className="text-xs font-bold text-slate-900">Declarações da Lei 14.133 em 1 Clique</p>
+                  <p className="text-xs text-slate-600">Pré-seleciona as declarações legais padrão ao gerar novas propostas</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={opsPrefs.confirmarDeclaracoesUmClique}
+                  aria-label="Declarações da Lei 14.133 em 1 Clique"
+                  onClick={() => atualizarOps({ confirmarDeclaracoesUmClique: !opsPrefs.confirmarDeclaracoesUmClique })}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${opsPrefs.confirmarDeclaracoesUmClique ? 'bg-[#0A2540]' : 'bg-slate-300'}`}
+                >
+                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${opsPrefs.confirmarDeclaracoesUmClique ? 'translate-x-6' : 'translate-x-1'}`} />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {abaAtiva === 'ACESSIBILIDADE' && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <Eye size={18} className="text-[#0070C0]" aria-hidden="true" />
+                  Acessibilidade Padrão (WCAG 2.1 AA e Lei Brasileira de Inclusão)
+                </h2>
+                <p className="text-xs text-slate-600 mt-1">
+                  Personalize leitura, contraste, foco de teclado e conforto visual. As mudanças são aplicadas imediatamente em toda a plataforma.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={restaurarA11y}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0"
+              >
+                <RotateCcw size={14} aria-hidden="true" />
+                Restaurar Padrões
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+              <p className="text-xs font-black uppercase tracking-wider text-[#0A2540]">Tamanho da Fonte na Plataforma</p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="group" aria-label="Tamanho da fonte">
+                {([
+                  { id: 'padrao', label: 'Padrão (100%)', desc: 'Tamanho equilibrado' },
+                  { id: 'grande', label: 'Grande (112%)', desc: 'Leitura mais confortável' },
+                  { id: 'extra', label: 'Extra Grande (125%)', desc: 'Máxima legibilidade' },
+                ] as Array<{ id: TamanhoFonteA11y; label: string; desc: string }>).map((opt) => {
+                  const ativo = a11yPrefs.tamanhoFonte === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={ativo}
+                      onClick={() => atualizarA11y({ tamanhoFonte: opt.id })}
+                      className={`rounded-xl border p-3 text-left transition cursor-pointer ${
+                        ativo
+                          ? 'border-[#0A2540] bg-[#0A2540] text-white shadow-sm'
+                          : 'border-slate-200 bg-white text-slate-800 hover:border-slate-400'
+                      }`}
+                    >
+                      <span className="block text-xs font-black">{opt.label}</span>
+                      <span className={`block text-xs mt-0.5 ${ativo ? 'text-slate-200' : 'text-slate-600'}`}>{opt.desc}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {[
+                {
+                  key: 'altoContraste',
+                  label: 'Modo Alto Contraste (WCAG AAA)',
+                  desc: 'Aumenta contraste de textos, bordas e fundos para máxima nitidez visual.',
+                },
+                {
+                  key: 'focoTecladoReforcado',
+                  label: 'Destaque de Foco para Teclado (Tab)',
+                  desc: 'Exibe contorno azul reforçado ao navegar por teclado em botões e campos.',
+                },
+                {
+                  key: 'reduzirMovimento',
+                  label: 'Reduzir Animações e Movimentos',
+                  desc: 'Desativa transições rápidas e efeitos de movimento para maior conforto.',
+                },
+                {
+                  key: 'espacamentoLeitura',
+                  label: 'Espaçamento Ampliado de Leitura',
+                  desc: 'Aumenta altura de linha e espaço entre letras para facilitar leitura prolongada.',
+                },
+                {
+                  key: 'sublinharLinks',
+                  label: 'Sublinhar Todos os Links',
+                  desc: 'Torna todos os links clicáveis visualmente identificáveis sem depender apenas de cor.',
+                },
+              ].map((item) => {
+                const ativo = Boolean((a11yPrefs as any)[item.key]);
+                return (
+                  <div key={item.key} className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4">
+                    <div>
+                      <p className="text-xs font-extrabold text-[#0A2540]">{item.label}</p>
+                      <p className="text-xs text-slate-600 mt-0.5">{item.desc}</p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={ativo}
+                      aria-label={item.label}
+                      onClick={() => atualizarA11y({ [item.key]: !ativo } as any)}
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${ativo ? 'bg-[#0070C0]' : 'bg-slate-300'}`}
+                    >
+                      <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${ativo ? 'translate-x-6' : 'translate-x-1'}`} />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
