@@ -490,9 +490,19 @@ export const TradingTerminal: React.FC = () => {
 
         const pisoGlobal = lerPisoPrecificacaoLocal();
         const mapped: ItemPlanilhaTerminal[] = rawItens.map((it: any, idx: number) => {
+          const qtd = Math.max(1, Number(it.quantidade || 1));
           const ref = roundDec(Number(it.precoUnitarioProposto || it.valorUnitario || it.custoDireto || 100));
           const custo = roundDec(Number(it.custoDireto || ref * 0.75));
-          const piso = roundDec(it.pisoMinimo || (idx === 0 && pisoGlobal ? pisoGlobal : custo * 1.1));
+          const pisoGlobalCoerente =
+            idx === 0 && pisoGlobal && (rawItens.length === 1 || (ref > 0 && pisoGlobal <= ref * 1.05))
+              ? pisoGlobal
+              : null;
+          let pisoBruto = Number(it.pisoMinimo) || pisoGlobalCoerente || custo * 1.1;
+          if (ref > 0 && pisoBruto > ref * 1.05) {
+            const dividido = pisoBruto / qtd;
+            pisoBruto = dividido > 0 && dividido <= ref ? dividido : ref * 0.78;
+          }
+          const piso = roundDec(pisoBruto);
           const lanceAlvo = roundDec(it.precoUnitarioProposto || ref * 0.92);
           const margem = calcMargem(lanceAlvo, piso);
 
@@ -563,16 +573,23 @@ export const TradingTerminal: React.FC = () => {
         const mapped: ItemPlanilhaTerminal[] = rawItens.map((it: any, idx: number) => {
           const itemNum = Number(it.numeroItem || it.numero || idx + 1);
           const propCorrespondente = itensProposta.find((pi: any) => Number(pi.numero) === itemNum);
+          const qtd = Math.max(1, Number(it.quantidade || 1));
           const ref = roundDec(
             Number(it.valorUnitarioEstimado || it.valorReferencia || it.valorEstimado || propCorrespondente?.precoUnitarioProposto || 0),
           );
-          const piso = roundDec(
-            propCorrespondente?.custoDireto
-              ? Number(propCorrespondente.custoDireto) * 1.1
-              : idx === 0 && pisoSalvo
+          const pisoSalvoCoerente =
+            idx === 0 && pisoSalvo && (rawItens.length === 1 || (ref > 0 && pisoSalvo <= ref * 1.05))
               ? pisoSalvo
-              : ref * 0.78,
-          );
+              : null;
+          let pisoBruto = propCorrespondente?.custoDireto
+            ? Number(propCorrespondente.custoDireto) * 1.1
+            : pisoSalvoCoerente ?? ref * 0.78;
+          // Trava de segurança: nunca permitir piso unitário acima do valor unitário de referência
+          if (ref > 0 && pisoBruto > ref * 1.05) {
+            const divididoPorQtd = pisoBruto / qtd;
+            pisoBruto = divididoPorQtd > 0 && divididoPorQtd <= ref ? divididoPorQtd : ref * 0.78;
+          }
+          const piso = roundDec(pisoBruto);
           const alvo = roundDec(
             propCorrespondente?.precoUnitarioProposto
               ? Number(propCorrespondente.precoUnitarioProposto)

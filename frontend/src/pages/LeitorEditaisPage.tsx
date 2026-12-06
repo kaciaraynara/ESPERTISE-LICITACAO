@@ -296,13 +296,36 @@ const LeitorEditaisPage: React.FC = () => {
 
     const companyQuery = selectedCompany?.id ? `&companyId=${encodeURIComponent(selectedCompany.id)}` : '';
 
+    const aplicarDeepPayload = (dd: any) => {
+      if (!active || !dd) return;
+      if (dd.specs) {
+        setFichaSpecs(dd.specs);
+        if (dd.auditoriaDeterministica) {
+          atualizarAuditoriaPreservando(dd.auditoriaDeterministica);
+        } else if (dd.specs.auditoria) {
+          atualizarAuditoriaPreservando(dd.specs.auditoria);
+        }
+        if (dd.specs.possuiArquivosReaisLidos || dd.sourceMode === 'PDF_ANEXO_REAL') {
+          setSourceMode('PDF_ANEXO_REAL');
+        }
+      } else if (dd.auditoriaDeterministica) {
+        atualizarAuditoriaPreservando(dd.auditoriaDeterministica);
+      }
+      if (dd.cruzamentoEmpresa) {
+        setCruzamentoEmpresa(dd.cruzamentoEmpresa);
+      }
+      if (Array.isArray(dd.arquivosInventario) && dd.arquivosInventario.length > 0) {
+        setArquivosInventario(dd.arquivosInventario);
+      }
+    };
+
+    // 1. Carga rápida (metadados + itens + arquivos oficiais) sem travar esperando deepRead
     Promise.allSettled([
       noticesApi.getBasicSummary(selectedEditalId),
       noticesApi.getById(selectedEditalId),
       api.get('/notices/' + encodeURIComponent(selectedEditalId) + '/chunks?limit=1' + companyQuery, { timeout: 6000 }),
-      noticesApi.deepRead(selectedEditalId, false, selectedCompany?.id),
     ])
-      .then(([basicRes, detailRes, chunksRes, deepRes]) => {
+      .then(([basicRes, detailRes, chunksRes]) => {
         if (!active) return;
 
         let mergedData: any = null;
@@ -320,27 +343,26 @@ const LeitorEditaisPage: React.FC = () => {
           };
         }
 
-        let fetchedSourceMode: 'PDF_ANEXO_REAL' | 'PDF_ESCANEADO_SEM_TEXTO' | 'APENAS_METADADOS_PNCP' = 'APENAS_METADADOS_PNCP';
-        let fetchedArquivos: ArquivoOficial[] = [];
-        let fetchedAuditoria: AuditoriaData | null = null;
-        let fetchedSpecs: any = null;
-        let textoRealExtraido = '';
-
-        const deepPayload = deepRes.status === 'fulfilled' ? deepRes.value?.data?.data : null;
-
         if (chunksRes.status === 'fulfilled' && chunksRes.value?.data) {
           const cd = chunksRes.value.data;
-          if (!deepPayload?.specs) {
-            fetchedSourceMode = cd.sourceMode || 'APENAS_METADADOS_PNCP';
-            if (cd.fichaSpecs) fetchedSpecs = cd.fichaSpecs;
-            if (cd.cruzamentoEmpresa) setCruzamentoEmpresa(cd.cruzamentoEmpresa);
-            if (cd.auditoriaDeterministica) {
-              fetchedAuditoria = cd.auditoriaDeterministica;
-            } else if (cd.fichaSpecs?.auditoria) {
-              fetchedAuditoria = cd.fichaSpecs.auditoria;
-            }
+          if (cd.sourceMode) {
+            setSourceMode((prev) => (prev === 'PDF_ANEXO_REAL' ? prev : cd.sourceMode));
           }
-          fetchedArquivos = Array.isArray(cd.arquivosOficiais) ? cd.arquivosOficiais : [];
+          if (cd.fichaSpecs) {
+            setFichaSpecs((prev: any) => prev || cd.fichaSpecs);
+          }
+          if (cd.cruzamentoEmpresa) {
+            setCruzamentoEmpresa((prev: any) => prev || cd.cruzamentoEmpresa);
+          }
+          if (cd.auditoriaDeterministica) {
+            atualizarAuditoriaPreservando(cd.auditoriaDeterministica);
+          } else if (cd.fichaSpecs?.auditoria) {
+            atualizarAuditoriaPreservando(cd.fichaSpecs.auditoria);
+          }
+          const fetchedArquivos = Array.isArray(cd.arquivosOficiais) ? cd.arquivosOficiais : [];
+          if (fetchedArquivos.length > 0) {
+            setArquivosOficiais(fetchedArquivos);
+          }
 
           const rawChunks = Array.isArray(cd.data) ? cd.data : Array.isArray(cd.chunks) ? cd.chunks : [];
           const cleanChunks = rawChunks
@@ -348,138 +370,97 @@ const LeitorEditaisPage: React.FC = () => {
             .filter((c: string) => c && !c.includes('AVISO DE ESCOPO REAL — TEXTO INTEGRAL DO EDITAL NÃO DISPONIBILIZADO EM PDF'));
 
           if (cleanChunks.length > 0) {
-            textoRealExtraido = cleanChunks.join('\n\n');
+            setEditalTexto(cleanChunks.join('\n\n'));
           }
         }
-
-        if (!deepPayload?.specs && active) {
-          let jaRecuperou = false;
-          [1500, 4500, 9000, 15000].forEach((delay) => {
-            setTimeout(async () => {
-              if (!active || jaRecuperou) return;
-              try {
-                const retryResp = await noticesApi.deepRead(selectedEditalId, false, selectedCompany?.id);
-                const rd = retryResp?.data?.data;
-                if (!active || !rd) return;
-                if (rd.specs) {
-                  jaRecuperou = true;
-                  setFichaSpecs(rd.specs);
-                }
-                if (rd.auditoriaDeterministica || rd.specs?.auditoria) {
-                  atualizarAuditoriaPreservando(rd.auditoriaDeterministica || rd.specs?.auditoria);
-                }
-                if (rd.cruzamentoEmpresa) setCruzamentoEmpresa(rd.cruzamentoEmpresa);
-                if (Array.isArray(rd.arquivosInventario)) setArquivosInventario(rd.arquivosInventario);
-                if (rd.specs?.possuiArquivosReaisLidos || rd.sourceMode === 'PDF_ANEXO_REAL') {
-                  setSourceMode('PDF_ANEXO_REAL');
-                }
-                if (rd.status === 'COMPLETO' || rd.statusAprofundamento !== 'EM_ANDAMENTO' || rd.specs?.possuiArquivosReaisLidos) {
-                  setStatusAprofundamento('CONCLUIDO');
-                  setMensagemAprofundamento('');
-                }
-              } catch {
-                // Tenta novamente na proxima janela
-              }
-            }, delay);
-          });
-        }
-
-        if (deepPayload) {
-          const dd = deepPayload;
-          if (dd.specs) {
-            fetchedSpecs = dd.specs;
-            if (dd.auditoriaDeterministica) {
-              fetchedAuditoria = dd.auditoriaDeterministica;
-            } else if (dd.specs.auditoria) {
-              fetchedAuditoria = dd.specs.auditoria;
-            }
-            if (dd.specs.possuiArquivosReaisLidos || dd.sourceMode === 'PDF_ANEXO_REAL') {
-              fetchedSourceMode = 'PDF_ANEXO_REAL';
-            }
-          } else if (dd.auditoriaDeterministica) {
-            fetchedAuditoria = dd.auditoriaDeterministica;
-          }
-          if (dd.cruzamentoEmpresa) {
-            setCruzamentoEmpresa(dd.cruzamentoEmpresa);
-          }
-          if (Array.isArray(dd.arquivosInventario)) {
-            setArquivosInventario(dd.arquivosInventario);
-          }
-          if (dd.statusAprofundamento === 'EM_ANDAMENTO' && dd.status !== 'COMPLETO' && !dd.specs?.possuiArquivosReaisLidos) {
-            setStatusAprofundamento('EM_ANDAMENTO');
-            setMensagemAprofundamento(
-              dd.mensagemUsuario ||
-              'Concluindo a leitura completa de todos os anexos e preparando a análise estratégica para sua empresa...',
-            );
-            let pollAttempts = 0;
-            pollTimer = setInterval(async () => {
-              pollAttempts += 1;
-              if (pollAttempts > 20) {
-                setStatusAprofundamento('CONCLUIDO');
-                setMensagemAprofundamento('');
-                if (pollTimer) clearInterval(pollTimer);
-                return;
-              }
-              if (!active) return;
-              pollCount += 1;
-              if (pollCount > MAX_POLLS) {
-                if (pollTimer) clearInterval(pollTimer);
-                return;
-              }
-              try {
-                const pollResp = await noticesApi.deepRead(selectedEditalId, false, selectedCompany?.id);
-                const pd = pollResp?.data?.data;
-                if (!active || !pd) return;
-                if (pd.specs) {
-                  setFichaSpecs(pd.specs);
-                  if (pd.auditoriaDeterministica) {
-                    atualizarAuditoriaPreservando(pd.auditoriaDeterministica);
-                  } else if (pd.specs.auditoria) {
-                    atualizarAuditoriaPreservando(pd.specs.auditoria);
-                  }
-                  if (pd.specs.possuiArquivosReaisLidos || pd.sourceMode === 'PDF_ANEXO_REAL') {
-                    setSourceMode('PDF_ANEXO_REAL');
-                  }
-                } else if (pd.auditoriaDeterministica) {
-                  atualizarAuditoriaPreservando(pd.auditoriaDeterministica);
-                }
-                if (pd.cruzamentoEmpresa) setCruzamentoEmpresa(pd.cruzamentoEmpresa);
-                if (Array.isArray(pd.arquivosInventario)) setArquivosInventario(pd.arquivosInventario);
-                if (pd.statusAprofundamento !== 'EM_ANDAMENTO') {
-                  setStatusAprofundamento('CONCLUIDO');
-                  setMensagemAprofundamento('');
-                  if (pollTimer) clearInterval(pollTimer);
-                }
-              } catch {
-                // Mantém polling até atingir limite de segurança
-              }
-            }, 3000);
-          } else {
-            setStatusAprofundamento('CONCLUIDO');
-            setMensagemAprofundamento('');
-          }
-        }
-
-        setSourceMode(fetchedSourceMode);
-        setArquivosOficiais(fetchedArquivos);
-        setFichaSpecs(fetchedSpecs);
-        atualizarAuditoriaPreservando(fetchedAuditoria);
 
         if (mergedData) {
-          setSelectedEditalData(mergedData); try { sessionStorage.setItem("expertise_edital_ativo_luli", JSON.stringify({ id: selectedEditalId, numero: mergedData.noticeNumber || mergedData.numeroEdital || "", orgao: mergedData.buyerName || mergedData.orgao || "", objeto: String(mergedData.object || mergedData.objeto || "").slice(0, 350), valorEstimado: mergedData.estimatedValue || mergedData.valorEstimado || 0, sessao: mergedData.closingAt || mergedData.openingAt || "" })); } catch {}
-        }
-
-        if (fetchedSourceMode === 'PDF_ANEXO_REAL' && textoRealExtraido.trim().length >= 50) {
-          setEditalTexto(textoRealExtraido);
-        } else {
-          setEditalTexto('');
+          setSelectedEditalData(mergedData);
+          try {
+            sessionStorage.setItem(
+              'expertise_edital_ativo_luli',
+              JSON.stringify({
+                id: selectedEditalId,
+                numero: mergedData.noticeNumber || mergedData.numeroEdital || '',
+                orgao: mergedData.buyerName || mergedData.orgao || '',
+                objeto: String(mergedData.object || mergedData.objeto || '').slice(0, 350),
+                valorEstimado: mergedData.estimatedValue || mergedData.valorEstimado || 0,
+                sessao: mergedData.closingAt || mergedData.openingAt || '',
+              }),
+            );
+          } catch {}
         }
       })
       .catch((err) => {
-        console.warn('[LeitorEditais] Falha ao sincronizar dados do edital:', err);
+        console.warn('[LeitorEditais] Falha ao sincronizar metadados do edital:', err);
       })
       .finally(() => {
         if (active) setCarregandoEdital(false);
+      });
+
+    // 2. Leitura profunda dedicada (nunca bloqueada pelos metadados e nunca sobrescrita por null)
+    noticesApi
+      .deepRead(selectedEditalId, false, selectedCompany?.id)
+      .then((deepResp) => {
+        if (!active) return;
+        const dd = deepResp?.data?.data || deepResp?.data;
+        if (!dd) return;
+        aplicarDeepPayload(dd);
+
+        if (dd.statusAprofundamento === 'EM_ANDAMENTO' && dd.status !== 'COMPLETO' && !dd.specs?.possuiArquivosReaisLidos) {
+          setStatusAprofundamento('EM_ANDAMENTO');
+          setMensagemAprofundamento(
+            dd.mensagemUsuario ||
+            'Concluindo a leitura completa de todos os anexos e preparando a análise estratégica para sua empresa...',
+          );
+          let pollAttempts = 0;
+          pollTimer = setInterval(async () => {
+            pollAttempts += 1;
+            pollCount += 1;
+            if (!active || pollAttempts > 20 || pollCount > MAX_POLLS) {
+              setStatusAprofundamento('CONCLUIDO');
+              setMensagemAprofundamento('');
+              if (pollTimer) clearInterval(pollTimer);
+              return;
+            }
+            try {
+              const pollResp = await noticesApi.deepRead(selectedEditalId, false, selectedCompany?.id);
+              const pd = pollResp?.data?.data || pollResp?.data;
+              if (!active || !pd) return;
+              aplicarDeepPayload(pd);
+              if (pd.status === 'COMPLETO' || pd.statusAprofundamento !== 'EM_ANDAMENTO' || pd.specs?.possuiArquivosReaisLidos) {
+                setStatusAprofundamento('CONCLUIDO');
+                setMensagemAprofundamento('');
+                if (pollTimer) clearInterval(pollTimer);
+              }
+            } catch {
+              // Mantém polling até atingir limite de segurança
+            }
+          }, 3000);
+        } else {
+          setStatusAprofundamento('CONCLUIDO');
+          setMensagemAprofundamento('');
+        }
+      })
+      .catch((err) => {
+        console.warn('[LeitorEditais] Falha no deepRead inicial, agendando nova tentativa:', err);
+        if (!active) return;
+        setTimeout(async () => {
+          if (!active) return;
+          try {
+            const retryResp = await noticesApi.deepRead(selectedEditalId, false, selectedCompany?.id);
+            const rd = retryResp?.data?.data || retryResp?.data;
+            if (!active || !rd) return;
+            aplicarDeepPayload(rd);
+            setStatusAprofundamento('CONCLUIDO');
+            setMensagemAprofundamento('');
+          } catch {
+            if (active) {
+              setStatusAprofundamento('CONCLUIDO');
+              setMensagemAprofundamento('');
+            }
+          }
+        }, 2500);
       });
 
     return () => {

@@ -300,6 +300,7 @@ export const STRATEGIC_HUBS: StrategicHubConfig[] = [
       { path: FORNECEDOR_ROUTES.engenharia_obras, label: 'Engenharia & Obras', icon: EngenhariaIcon, requiredFeature: 'precificacao_estrategica' },
       { path: '/fornecedor/propostas/criar', label: 'Criar Proposta', icon: PropostaIcon, requiredFeature: 'fabrica_propostas' },
       { path: FORNECEDOR_ROUTES.catalogo, label: 'Catálogo de Produtos & Preços', icon: CatalogoIcon, requiredFeature: 'catalogo_produtos' },
+      { path: '/fornecedor/fornecedores', label: 'Rede de Fornecedores', icon: CatalogoIcon, requiredFeature: 'catalogo_produtos' },
       { path: FORNECEDOR_ROUTES.disputas, label: 'Quadro de Etapas', icon: QuadroDisputasIcon, requiredFeature: 'crm_kanban' },
       { path: FORNECEDOR_ROUTES.prazos_alertas, label: 'Prazos & Alertas Críticos', icon: PrazosIcon, requiredFeature: 'prazos_alertas' },
       { path: FORNECEDOR_ROUTES.robo_lances, label: 'Sala de Disputa & Lances', icon: SalaDisputaIcon, requiredFeature: 'robo_lances' },

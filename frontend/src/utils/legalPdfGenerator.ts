@@ -184,7 +184,7 @@ export function construirHtmlPecaJuridicaPdf(dados: DadosPecaJuridicaPdf): strin
     <strong>${escapeHtml(empresa)}</strong><br/>
     <span>CNPJ: ${escapeHtml(cnpj)}</span><br/>
     <span style="font-size:8.5pt;color:#334155;">${escapeHtml(representante)} — Assinatura Digital ICP-Brasil / Gov.br</span>
-  </div>}
+  </div>
 </body>
 </html>`;
 }

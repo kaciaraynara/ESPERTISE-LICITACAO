@@ -226,6 +226,10 @@ function clean(value?: string) {
   return trimmed || undefined;
 }
 
+function renderInlineHtml(text: string): string {
+  return escapeHtml(text).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+}
+
 function renderHtml(markdown: string) {
   const lines = markdown.split('\n');
   const html: string[] = ['<article class="impugnacao-peca">'];
@@ -242,19 +246,19 @@ function renderHtml(markdown: string) {
 
     if (line.startsWith('# ')) {
       closeList();
-      html.push(`<h1>${escapeHtml(line.slice(2))}</h1>`);
+      html.push(`<h1>${renderInlineHtml(line.slice(2))}</h1>`);
       continue;
     }
 
     if (line.startsWith('## ')) {
       closeList();
-      html.push(`<h2>${escapeHtml(line.slice(3))}</h2>`);
+      html.push(`<h2>${renderInlineHtml(line.slice(3))}</h2>`);
       continue;
     }
 
     if (line.startsWith('### ')) {
       closeList();
-      html.push(`<h3>${escapeHtml(line.slice(4))}</h3>`);
+      html.push(`<h3>${renderInlineHtml(line.slice(4))}</h3>`);
       continue;
     }
 
@@ -264,12 +268,12 @@ function renderHtml(markdown: string) {
         html.push('<ol>');
         listOpen = true;
       }
-      html.push(`<li>${escapeHtml(orderedMatch[1])}</li>`);
+      html.push(`<li>${renderInlineHtml(orderedMatch[1])}</li>`);
       continue;
     }
 
     closeList();
-    html.push(`<p>${escapeHtml(line)}</p>`);
+    html.push(`<p>${renderInlineHtml(line)}</p>`);
   }
 
   closeList();

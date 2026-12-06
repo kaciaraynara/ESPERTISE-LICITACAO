@@ -398,7 +398,13 @@ export const PcaPage: React.FC = () => {
               </div>
 
               <div>
-                <h3 className="text-sm font-extrabold text-[#081C3A] break-words">{item.descricaoItem}</h3>
+                <h3 className="text-sm font-extrabold text-[#081C3A] break-words line-clamp-3">
+                  {String(item.descricaoItem || '')
+                    .replace(/<[^>]*>/g, ' ')
+                    .replace(/&nbsp;/gi, ' ')
+                    .replace(/\s+/g, ' ')
+                    .trim()}
+                </h3>
                 <p className="text-xs font-semibold text-slate-600 mt-0.5 break-words">
                   {item.orgaoNome} • Categoria: {item.categoria || 'Geral'}
                   {item.dataAtualizacao && ` • Atualizado em ${new Date(item.dataAtualizacao).toLocaleDateString('pt-BR')}`}

@@ -25,6 +25,7 @@ const HEADER_TITLES: Record<string, string> = {
   '/fornecedor/srp': 'Buscador SRP e Carona',
   '/fornecedor/catalogo': 'Catálogo de Produtos',
   '/fornecedor/precificacao': 'Precificação Estratégica',
+  '/fornecedor/fornecedores': 'Rede de Fornecedores',
   '/fornecedores': 'Rede de Fornecedores',
   '/fornecedor/leitor-editais': 'Leitor Inteligente de Editais',
   '/fornecedor/lex': 'Análise com a Luli',

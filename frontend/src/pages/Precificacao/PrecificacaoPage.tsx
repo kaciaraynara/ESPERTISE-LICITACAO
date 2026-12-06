@@ -513,9 +513,16 @@ export const PrecificacaoPage: React.FC = () => {
               onChange={(e) => setCustos({ ...custos, impostosPercentual: Math.round((parseFloat(e.target.value) || 0) * 100) / 100 })}
               className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-800"
             >
-              <option value="6">Simples Nacional — Comércio/Serviços Anexo III (6%)</option>
+              {![0, 6, 8.5, 11.5, 13.33, 15.5, 18].includes(Math.round((Number(custos.impostosPercentual) || 0) * 100) / 100) && (
+                <option value={String(Math.round((Number(custos.impostosPercentual) || 0) * 100) / 100)}>
+                  Alíquota Efetiva da Empresa ({(Math.round((Number(custos.impostosPercentual) || 0) * 100) / 100).toFixed(2).replace('.', ',')}%)
+                </option>
+              )}
+              <option value="0">MEI — Microempreendedor Individual (DAS fixo · 0%)</option>
+              <option value="6">Simples Nacional — Comércio/Serviços Anexo I/III (6%)</option>
               <option value="8.5">Simples Nacional — Intermediário (8,5%)</option>
-              <option value="11.5">Simples Nacional — Serviços/TI Anexo V (11,5%)</option>
+              <option value="11.5">Simples Nacional — Serviços Anexo IV (11,5%)</option>
+              <option value="15.5">Simples Nacional — Serviços/TI Anexo V (15,5%)</option>
               <option value="13.33">Lucro Presumido — Padrão (13,33%)</option>
               <option value="18">Lucro Real / ISS + PIS/COFINS + IRPJ/CSLL (18%)</option>
             </select>
@@ -761,12 +768,12 @@ export const PrecificacaoPage: React.FC = () => {
 
         <PlanilhaCompletaUniversalCard
           segmento="SERVICOS_MAO_DE_OBRA"
-          orgao={String((editalData as any)?.data?.buyerName || (editalData as any)?.data?.orgao || (editalData as any)?.buyerName || (editalData as any)?.orgao || 'Órgão Licitante')}
-          numeroEdital={String((editalData as any)?.data?.noticeNumber || (editalData as any)?.data?.numeroEdital || (editalData as any)?.noticeNumber || (editalData as any)?.numeroEdital || 'Edital Oficial')}
-          objeto={String((editalData as any)?.data?.object || (editalData as any)?.data?.objeto || (editalData as any)?.object || (editalData as any)?.objeto || 'Objeto conforme Termo de Referência')}
+          orgao={String((editalData as any)?.notice?.buyerName || (editalData as any)?.notice?.orgao || (editalData as any)?.buyerName || (editalData as any)?.orgao || 'Órgão Licitante')}
+          numeroEdital={String((editalData as any)?.notice?.noticeNumber || (editalData as any)?.notice?.numeroEdital || (editalData as any)?.noticeNumber || (editalData as any)?.numeroEdital || 'Edital Oficial')}
+          objeto={String((editalData as any)?.notice?.object || (editalData as any)?.notice?.objeto || (editalData as any)?.object || (editalData as any)?.objeto || 'Objeto conforme Termo de Referência')}
           empresaNome={selectedCompany?.razaoSocial || 'Empresa Licitante'}
           empresaCnpj={selectedCompany?.cnpj || ''}
-          valorMaximoEdital={Number(valorMaximoEdital) || Number((editalData as any)?.estimatedValue || 0)}
+          valorMaximoEdital={Number((editalData as any)?.valorFinal || (editalData as any)?.notice?.estimatedValue || 0)}
           regimeTributario={(selectedCompany as any)?.regimeTributario}
         />
 

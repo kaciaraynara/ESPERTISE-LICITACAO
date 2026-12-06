@@ -127,14 +127,22 @@ export function construirHtmlDossieEditalPdf(dados: DadosDossieEditalPdf): strin
   const itens = specs.itensEstruturados || [];
   const riscos = specs.riscosIdentificados || [];
 
-  // 1. Cálculo do prazo de impugnação (Art. 164 Lei 14.133/2021: 3 dias úteis antes)
+  // 1. Cálculo do prazo de impugnação (Art. 164 c/c Art. 183 Lei 14.133/2021: 3 dias úteis antes)
   let prazoImpugnacaoTexto = 'Até 3 dias úteis antes da abertura da sessão pública (Art. 164, Lei 14.133/2021)';
   if (dados.dataAbertura) {
     try {
       const dataAberturaDate = new Date(dados.dataAbertura);
       if (!isNaN(dataAberturaDate.getTime())) {
-        const dataLimite = new Date(dataAberturaDate.getTime() - 4 * 86400000);
-        prazoImpugnacaoTexto = `Até ${dataLimite.toLocaleDateString('pt-BR')} às 18:00 (mínimo de 3 dias úteis antes)`;
+        const dataLimite = new Date(dataAberturaDate.getTime());
+        let diasUteisRestantes = 3;
+        while (diasUteisRestantes > 0) {
+          dataLimite.setDate(dataLimite.getDate() - 1);
+          const dow = dataLimite.getDay();
+          if (dow !== 0 && dow !== 6) {
+            diasUteisRestantes -= 1;
+          }
+        }
+        prazoImpugnacaoTexto = `Até ${dataLimite.toLocaleDateString('pt-BR')} (3 dias úteis antes da sessão — Art. 164, Lei 14.133/2021)`;
       }
     } catch {
       // fallback
@@ -142,17 +150,17 @@ export function construirHtmlDossieEditalPdf(dados: DadosDossieEditalPdf): strin
   }
 
   // 2. Análise da Disputa e Execução
-  const disputaRemota = specs.disputaModo === 'ELETRONICO_REMOTO' || 
+  const disputaRemota = specs.disputaModo === 'ELETRONICO_REMOTO' ||
     (dados.modalidade?.toLowerCase().includes('eletrônic') || dados.modoDisputa?.toLowerCase().includes('aberto'));
   const disputaTexto = disputaRemota ? 'Disputa 100% Eletrônica / Remota' : 'Disputa Presencial (ou mista)';
 
   const execucaoTexto = specs.execucaoModo === '100%_REMOTO'
     ? 'Execução 100% Remota (Entrega digital / home office)'
     : specs.execucaoModo === 'ENTREGA_FISICA'
-    ? 'Exige Entrega Física de Produtos'
-    : specs.execucaoModo === 'SERVICO_LOCAL'
-    ? 'Exige Prestação de Serviços Presencial no Local do Órgão'
-    : 'Conforme cronograma de entrega e Termo de Referência';
+      ? 'Exige Entrega Física de Produtos'
+      : specs.execucaoModo === 'SERVICO_LOCAL'
+        ? 'Exige Prestação de Serviços Presencial no Local do Órgão'
+        : 'Conforme cronograma de entrega e Termo de Referência';
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -635,16 +643,16 @@ export function construirHtmlDossieEditalPdf(dados: DadosDossieEditalPdf): strin
         <div class="meta-card-value" style="font-size:8pt;font-weight:normal;">
           • Contrato Social consolidado com objeto compatível com o CNAE.<br/>
           • CND Federal (Receita/PGFN), CND Estadual, CND Municipal e CNDT (Trabalhista).<br/>
-          • CRF do FGTS e Certidão de Falência e Concordata.
+          • CRF do FGTS e Certidão Negativa de Falência e Recuperação Judicial (Art. 69, II, Lei 14.133/2021).
         </div>
       </div>
       <div class="meta-card">
         <div class="meta-card-label">Qualificação Econômico-Financeira</div>
         <div class="meta-card-value" style="font-size:8pt;font-weight:normal;">
-          ${specs.patrimonioLiquidoMinimo 
-            ? `• Exige Patrimônio Líquido Mínimo de <strong>${formatarMoeda(specs.patrimonioLiquidoMinimo)}</strong> (limite de 10% do valor estimado).<br/>`
-            : '• Balanço Patrimonial do último exercício social com índices de liquidez (LG, SG, LC &gt;= 1,0).<br/>'
-          }
+          ${specs.patrimonioLiquidoMinimo
+      ? `• Exige Patrimônio Líquido Mínimo de <strong>${formatarMoeda(specs.patrimonioLiquidoMinimo)}</strong> (limite de 10% do valor estimado).<br/>`
+      : '• Balanço Patrimonial do último exercício social com índices de liquidez (LG, SG, LC &gt;= 1,0).<br/>'
+    }
           ${specs.financeiroTrecho ? `<div class="trecho-literal-box">"${escapeHtml(specs.financeiroTrecho)}"</div>` : ''}
         </div>
       </div>
@@ -653,10 +661,10 @@ export function construirHtmlDossieEditalPdf(dados: DadosDossieEditalPdf): strin
     <div class="meta-card" style="margin-top:8px;">
       <div class="meta-card-label">Qualificação Técnica e Atestados de Capacidade</div>
       <div class="meta-card-value" style="font-size:8pt;font-weight:normal;">
-        ${specs.percentualMinimoAtestado 
-          ? `• Atestado de capacidade técnica comprovando execução prévia de no mínimo <strong>${specs.percentualMinimoAtestado}%</strong> do objeto licitado (Súmula 263/TCU e Art. 67, § 2º da Lei 14.133/2021).` 
-          : '• Atestado emitido por pessoa jurídica de direito público ou privado comprovando aptidão para desempenho de atividade pertinente e compatível em características com o objeto.'
-        }
+        ${specs.percentualMinimoAtestado
+      ? `• Atestado de capacidade técnica comprovando execução prévia de no mínimo <strong>${specs.percentualMinimoAtestado}%</strong> do objeto licitado (Súmula 263/TCU e Art. 67, § 2º da Lei 14.133/2021).`
+      : '• Atestado emitido por pessoa jurídica de direito público ou privado comprovando aptidão para desempenho de atividade pertinente e compatível em características com o objeto.'
+    }
         ${specs.atestadoTrecho ? `<div class="trecho-literal-box">"${escapeHtml(specs.atestadoTrecho)}"</div>` : ''}
       </div>
     </div>

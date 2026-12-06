@@ -223,7 +223,11 @@ export class MotorTributarioService {
       const r = (p.riscoPct !== undefined ? p.riscoPct : 1.27) / 100;
       const df = (p.despesasFinanceirasPct !== undefined ? p.despesasFinanceirasPct : 1.23) / 100;
       const l = (p.lucroPct !== undefined ? p.lucroPct : 7.4) / 100;
-      const t = (aliquotaTotalTributosPct + (p.cprbPct || 0)) / 100;
+      // Súmula 254/TCU e Acórdão 2622/2013-TCU: IRPJ e CSLL NÃO podem compor o BDI de obras
+      const tributosPermitidosBdiPct = detalhamentoTributos
+        .filter((item) => !/\b(IRPJ|CSLL)\b/i.test(`${item.sigla || ''} ${item.tributo || ''}`))
+        .reduce((acc, item) => acc + (Number(item.aliquotaPct) || 0), 0);
+      const t = (tributosPermitidosBdiPct + (p.cprbPct || 0)) / 100;
 
       // Fórmula TCU: BDI = [((1 + AC + S + R + G) * (1 + DF) * (1 + L)) / (1 - T)] - 1
       const numerador = (1 + ac + sg + r) * (1 + df) * (1 + l);

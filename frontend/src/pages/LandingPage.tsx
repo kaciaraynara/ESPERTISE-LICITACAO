@@ -140,7 +140,7 @@ export default function LandingPage() {
             <a href="#inicio" className="hover:text-[#0070C0]">Início</a>
             <a href="#solucoes" className="hover:text-[#0070C0]">Soluções</a>
             <a href="#como-funciona" className="hover:text-[#0070C0]">Como funciona</a>
-            <a href="#pre-lancamento" className="hover:text-[#0070C0]">Pré-lançamento</a>
+            <a href="#pre-lancamento" className="hover:text-[#0070C0]">Teste grátis</a>
             <a href="#duvidas" className="hover:text-[#0070C0]">Dúvidas</a>
           </nav>
 
@@ -155,7 +155,7 @@ export default function LandingPage() {
               to="/register"
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF6600] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#e55b00]"
             >
-              Entrar na plataforma
+              Criar conta grátis
             </Link>
             <button
               type="button"
@@ -340,20 +340,20 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Pré-Lançamento (sem exposição de preços) */}
+      {/* Teste Gratuito */}
       <section id="pre-lancamento" className="bg-[#F8FAFC] py-16">
         <div className="mx-auto max-w-6xl px-5">
           <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm md:p-12">
             <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
               <div className="max-w-2xl">
-                <span className="inline-flex rounded-full bg-blue-50 px-3.5 py-1 text-xs font-bold text-[#0070C0]">
-                  Pré-Lançamento • Em Breve
+                <span className="inline-flex rounded-full bg-emerald-50 px-3.5 py-1 text-xs font-bold text-emerald-700">
+                  Teste Gratuito • 5 Dias Liberados
                 </span>
                 <h2 className="mt-3 text-3xl font-extrabold text-[#081C3A]">
                   Prepare sua empresa para entrar na frente nas próximas licitações
                 </h2>
                 <p className="mt-2 text-sm text-slate-600">
-                  Cadastre sua empresa gratuitamente durante o pré-lançamento para testar o Radar de Editais, organizar suas certidões e montar propostas com apoio da Assistente Luli.
+                  Crie sua conta grátis agora e teste por 5 dias o Radar de Editais do PNCP, Dispensa Eletrônica, Leitor de Editais, 13 Certidões, Precificação e Propostas com apoio da Assistente Luli.
                 </p>
               </div>
 
@@ -362,14 +362,14 @@ export default function LandingPage() {
                   to="/register"
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF6600] px-7 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#e55b00]"
                 >
-                  Cadastrar minha empresa
+                  Testar grátis por 5 dias
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
                   to="/login"
                   className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-6 py-3.5 text-sm font-bold text-[#081C3A] hover:border-[#0070C0]"
                 >
-                  Já tenho acesso
+                  Já tenho conta
                 </Link>
               </div>
             </div>
@@ -408,7 +408,11 @@ export default function LandingPage() {
       <footer className="bg-[#081C3A] py-10 text-white">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 text-xs text-slate-300 sm:flex-row">
           <span className="font-bold text-white">EXPERTISE LICITATÓRIA</span>
-          <span>© {new Date().getFullYear()} Expertise Licitatória. Todos os direitos reservados.</span>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link to="/termos-de-uso" className="hover:text-white transition">Termos de Uso</Link>
+            <Link to="/politica-de-privacidade" className="hover:text-white transition">Política de Privacidade</Link>
+            <span>© {new Date().getFullYear()} Expertise Licitatória. Todos os direitos reservados.</span>
+          </div>
         </div>
       </footer>
     </div>

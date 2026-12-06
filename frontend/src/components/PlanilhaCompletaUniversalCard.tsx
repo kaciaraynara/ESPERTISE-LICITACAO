@@ -65,7 +65,7 @@ export const PlanilhaCompletaUniversalCard: React.FC<Props> = ({
       administracaoCentralPct: 4.0,
       lucroDesejadoPct,
       lucroMinimoPct,
-      issPct,
+      issPct: isSimples ? Math.max(issPct, 6.0) : issPct,
       pisPct: isSimples ? 0 : 0.65,
       cofinsPct: isSimples ? 0 : 3.0,
       desonerado: false,

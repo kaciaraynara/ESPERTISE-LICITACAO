@@ -211,8 +211,8 @@ export function montarTextoPlanoProposta(dados: DadosDocumentoProposta): string 
   );
 
   lines.push('5. CONDIÇÕES COMERCIAIS, PRAZOS, GARANTIA E PAGAMENTO (ARTS. 90 E 92 DA LEI 14.133/2021)');
-  lines.push(`- Prazo de Validade da Proposta: ${validade} (sessenta) dias corridos a contar da data de abertura da sessão pública (Art. 90, § 3º).`);
-  lines.push(`- Prazo de Entrega / Início da Execução: ${entrega} dias corridos contados do recebimento da Nota de Empenho ou Ordem de Fornecimento.`);
+  lines.push(`- Prazo de Validade da Proposta: ${validade} dias corridos a contar da data de abertura da sessão pública (Art. 90, § 3º).`);
+  lines.push(`- Prazo de Entrega / Início da Execução: ${entrega} dias úteis contados do recebimento da Nota de Empenho ou Ordem de Fornecimento.`);
   lines.push(`- Garantia e Assistência Técnica: ${garantia} Comprometemo-nos à substituição imediata, sem ônus ao Órgão, de qualquer item em desacordo com o Termo de Referência.`);
   lines.push(`- Condições de Pagamento: ${pagamento}`);
   lines.push('- Vinculação ao Edital: Declaramos plena ciência e concordância irrestrita com todas as cláusulas do Edital, Termo de Referência e Minuta Contratual.\n');
@@ -313,13 +313,9 @@ export function construirHtmlPdfProposta(dados: any): string {
   const rowsItensHtml = rawItens
     .map((it, idx) => {
       const marcaModelo =
-        it.marca ||
-        it.marcaModelo ||
         [it.marca, it.modelo].filter(Boolean).join(' / ') ||
+        it.marcaModelo ||
         'Conforme especificação técnica do Termo de Referência';
-      const custo = Number(it.custoDireto ?? it.custoUnitario ?? 0);
-      const encargos = Number(it.encargosPercentual ?? it.despesasPercentual ?? 0);
-      const margem = Number(it.margemLucroPercentual ?? it.margemPercentual ?? 0);
       const unitario = Number(it.precoUnitarioProposto ?? it.valorUnitario ?? 0);
       const totalItem = Number(it.precoTotalProposto ?? it.valorTotal ?? (Number(it.quantidade || 1) * unitario));
 
@@ -332,9 +328,6 @@ export function construirHtmlPdfProposta(dados: any): string {
         </td>
         <td style="text-align:center;">${escapeHtml(String(it.unidade || 'UN'))}</td>
         <td style="text-align:center;">${it.quantidade}</td>
-        <td style="text-align:right;">${formatarMoeda(custo)}</td>
-        <td style="text-align:right;">${encargos}%</td>
-        <td style="text-align:right;">${margem}%</td>
         <td style="text-align:right; font-weight:bold;">${formatarMoeda(unitario)}</td>
         <td style="text-align:right; font-weight:bold; color:#081C3A;">${formatarMoeda(totalItem)}</td>
       </tr>`;
@@ -352,9 +345,8 @@ export function construirHtmlPdfProposta(dados: any): string {
       const linhasLote = itensDoLote
         .map((it) => {
           const marcaModelo =
-            it.marca ||
-            it.marcaModelo ||
             [it.marca, it.modelo].filter(Boolean).join(' / ') ||
+            it.marcaModelo ||
             'Conforme Termo de Referência';
           const unitario = Number(it.precoUnitarioProposto ?? it.valorUnitario ?? 0);
           const totalItem = Number(it.precoTotalProposto ?? it.valorTotal ?? (Number(it.quantidade || 1) * unitario));
@@ -655,15 +647,12 @@ export function construirHtmlPdfProposta(dados: any): string {
         <table class="table-itens">
           <thead>
             <tr>
-              <th style="width: 5%;">Item</th>
-              <th style="width: 33%;">Descrição, Especificação e Marca/Modelo</th>
-              <th style="width: 6%;">Un</th>
-              <th style="width: 6%;">Qtd</th>
-              <th style="width: 10%;">Custo Direto</th>
-              <th style="width: 8%;">Encargos</th>
-              <th style="width: 8%;">Margem</th>
-              <th style="width: 12%;">Unitário</th>
-              <th style="width: 12%;">Total</th>
+              <th style="width: 6%;">Item</th>
+              <th style="width: 52%;">Descrição, Especificação e Marca/Modelo</th>
+              <th style="width: 8%;">Un</th>
+              <th style="width: 8%;">Qtd</th>
+              <th style="width: 13%;">Unitário</th>
+              <th style="width: 13%;">Total</th>
             </tr>
           </thead>
           <tbody>
@@ -681,8 +670,8 @@ export function construirHtmlPdfProposta(dados: any): string {
 
         <div class="box-texto" style="margin-top:10px;">
           <strong>Declaração de atendimento às condições do Edital:</strong> Declaramos que os produtos e serviços cotados atendem integralmente a todas as especificações técnicas, prazos e condições exigidas no Edital e no Termo de Referência.<br/>
-          ${isMeEpp ? '<strong>Declaração de condição de ME-EPP:</strong> Declaramos, sob as penas da lei, que cumprimos os requisitos legais para qualificação como Microempresa ou Empresa de Pequeno Porte, nos termos do Art. 3º da Lei Complementar nº 123/2006 e Art. 4º da Lei nº 14.133/2021.<br/>' : ''}
-          <strong>Observação:</strong> Por força da legislação vigente, na fase de proposta inicial desidentificada é vedada qualquer identificação prévia do licitante no sistema eletrônico.
+          ${isMeEpp ? '<strong>Declaração de condição de ME-EPP:</strong> Declaramos, sob as penas da lei, que cumprimos os requisitos legais para qualificação como Microempresa ou Empresa de Pequeno Porte, nos termos do Art. 3º da Lei Complementar nº 123/2006 e Art. 4º, § 2º da Lei nº 14.133/2021, não tendo celebrado contratos com a Administração Pública cujos valores somados extrapolem a receita bruta máxima admitida para fins de enquadramento como EPP no ano-calendário.<br/>' : ''}
+          ${isDesidentificada ? '<strong>Observação:</strong> Por força da legislação vigente, na fase de proposta inicial desidentificada é vedada qualquer identificação prévia do licitante no sistema eletrônico.' : ''}
         </div>
 
         <div class="section-title">5. Demonstração de Exequibilidade e Integralidade dos Custos (Art. 59 e Art. 63, § 1º)</div>

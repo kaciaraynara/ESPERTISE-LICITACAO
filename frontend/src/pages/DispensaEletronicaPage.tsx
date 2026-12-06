@@ -50,6 +50,7 @@ const STOPWORDS_ATIVIDADE = new Set([
   'exceto', 'para', 'uso', 'pessoal', 'domestico', 'domesticos', 'geral',
   'ltda', 'eireli', 'empresa', 'comercial', 'venda', 'vendas', 'compra',
   'compras', 'fornecimento', 'prestacao', 'manutencao', 'instalacao',
+  'mesas', 'mesa', 'suprimentos', 'suprimento', 'mobiliario', 'moveis',
 ]);
 
 function extrairTagsEmpresaAtiva(company: any): { cnaeCodigo: string; tags: string[] } {
@@ -75,7 +76,20 @@ function extrairTagsEmpresaAtiva(company: any): { cnaeCodigo: string; tags: stri
   const tagsSet = new Set<string>();
   for (const item of palavrasSalvas.concat(nicho)) {
     const clean = String(item || '').trim();
-    if (clean.length >= 3 && tagsSet.size < 6) tagsSet.add(clean);
+    const norm = clean
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .trim();
+    const palavrasItem = norm.split(/\s+/).filter(Boolean);
+    // Nunca enviar frases inteiras do CNAE (ex.: "Comércio atacadista de equipamentos elétricos...")
+    if (palavrasItem.length >= 1 && palavrasItem.length <= 2) {
+      const temStopwordUnica = palavrasItem.length === 1 && STOPWORDS_ATIVIDADE.has(palavrasItem[0]);
+      if (!temStopwordUnica && clean.length >= 3 && tagsSet.size < 6) {
+        tagsSet.add(clean);
+      }
+    }
   }
   if (tagsSet.size < 6) {
     const tokens = bruto
@@ -106,11 +120,11 @@ function normalizarDispensa(item: Record<string, unknown>): DispensaItem {
     formatoInfo: classificarFormatoLicitacao(item),
     dataAbertura: String(
       item.closingAt ??
-        item.dataEncerramento ??
-        item.dataEncerramentoProposta ??
-        item.dataAbertura ??
-        item.data_abertura ??
-        '',
+      item.dataEncerramento ??
+      item.dataEncerramentoProposta ??
+      item.dataAbertura ??
+      item.data_abertura ??
+      '',
     ),
     uf: String(item.uf ?? ''),
     municipio: String(item.municipio ?? ''),
@@ -162,7 +176,7 @@ export const DispensaEletronicaPage: React.FC = () => {
           } catch (syncError: any) {
             toast.error(
               syncError?.response?.data?.message ||
-                'Não foi possível atualizar agora os dados oficiais do PNCP. Exibindo os resultados salvos.',
+              'Não foi possível atualizar agora os dados oficiais do PNCP. Exibindo os resultados salvos.',
             );
           }
         }
@@ -193,7 +207,7 @@ export const DispensaEletronicaPage: React.FC = () => {
             params.cnae = perfilEmpresa.cnaeCodigo;
           }
           if (perfilEmpresa.tags.length > 0) {
-            params.palavras = perfilEmpresa.tags.slice(0, 6);
+            params.palavras = perfilEmpresa.tags.slice(0, 6).join(',');
           }
         }
 
@@ -330,11 +344,10 @@ export const DispensaEletronicaPage: React.FC = () => {
                     void carregarDispensas({ pagina: 1, append: false, termoOverride: tag });
                   }}
                   title={`Clique para buscar dispensas de ${tag}`}
-                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
-                    busca.toLowerCase() === tag.toLowerCase()
-                      ? 'border-[#0A2540] bg-[#0A2540] text-white'
-                      : 'border-blue-200 bg-white text-slate-700 hover:border-[#EA580C] hover:text-[#EA580C]'
-                  }`}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${busca.toLowerCase() === tag.toLowerCase()
+                    ? 'border-[#0A2540] bg-[#0A2540] text-white'
+                    : 'border-blue-200 bg-white text-slate-700 hover:border-[#EA580C] hover:text-[#EA580C]'
+                    }`}
                 >
                   {tag}
                 </button>
@@ -353,11 +366,10 @@ export const DispensaEletronicaPage: React.FC = () => {
                 setBusca('');
                 setSomenteCompativeis((prev) => !prev);
               }}
-              className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-extrabold transition cursor-pointer shrink-0 ${
-                somenteCompativeis
-                  ? 'bg-[#0A2540] text-white shadow-xs'
-                  : 'bg-white border border-slate-300 text-slate-700 hover:border-[#0A2540]'
-              }`}
+              className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-extrabold transition cursor-pointer shrink-0 ${somenteCompativeis
+                ? 'bg-[#0A2540] text-white shadow-xs'
+                : 'bg-white border border-slate-300 text-slate-700 hover:border-[#0A2540]'
+                }`}
             >
               <span>
                 {somenteCompativeis ? '✓ Somente compatíveis com minha atividade' : 'Ver todas as atividades do Brasil'}
@@ -436,27 +448,24 @@ export const DispensaEletronicaPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setLimiteValor('TODOS')}
-                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                  limiteValor === 'TODOS' ? 'bg-white text-slate-900 shadow-xs' : 'hover:text-slate-900'
-                }`}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${limiteValor === 'TODOS' ? 'bg-white text-slate-900 shadow-xs' : 'hover:text-slate-900'
+                  }`}
               >
                 Todos
               </button>
               <button
                 type="button"
                 onClick={() => setLimiteValor('COMPRAS')}
-                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                  limiteValor === 'COMPRAS' ? 'bg-white text-slate-900 shadow-xs' : 'hover:text-slate-900'
-                }`}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${limiteValor === 'COMPRAS' ? 'bg-white text-slate-900 shadow-xs' : 'hover:text-slate-900'
+                  }`}
               >
                 Compras até R$ 65,4 mil
               </button>
               <button
                 type="button"
                 onClick={() => setLimiteValor('ENGENHARIA')}
-                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                  limiteValor === 'ENGENHARIA' ? 'bg-white text-slate-900 shadow-xs' : 'hover:text-slate-900'
-                }`}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${limiteValor === 'ENGENHARIA' ? 'bg-white text-slate-900 shadow-xs' : 'hover:text-slate-900'
+                  }`}
               >
                 Obras até R$ 130,9 mil
               </button>

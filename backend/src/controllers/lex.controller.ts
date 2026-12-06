@@ -1250,7 +1250,7 @@ ${chunksText}
         const qtd = Number(it.quantidade) > 0 ? Number(it.quantidade) : 1;
 
         let precoUnitarioCalculado: number | null = null;
-        let bdiCalculado: ReturnType<typeof calcularSimulacaoBdi> | null = null;
+        const aliquotaRealPct = 6.0; // Alíquota base Simples Nacional (substitui IVA-teste 1% subfaturado)
 
         if (aplicarFormacaoPreco) {
           const precoUnitarioFormado = Number(
@@ -1259,12 +1259,9 @@ ${chunksText}
           // Nunca aplica um preço formado abaixo do custo direto conhecido.
           precoUnitarioCalculado = Math.max(precoUnitarioFormado, custoDireto ?? 0);
         } else if (custoDireto && custoDireto > 0) {
-          bdiCalculado = calcularSimulacaoBdi({
-            custoInsumos: custoDireto,
-            margemLucroDesejada: 15,
-            margemMinimaStopLoss: 5,
-          });
-          precoUnitarioCalculado = bdiCalculado.precoSugeridoVenda;
+          const margemAlvoPct = 15;
+          const divisorPorDentro = Math.max(0.25, 1 - (aliquotaRealPct + margemAlvoPct) / 100);
+          precoUnitarioCalculado = Number((custoDireto / divisorPorDentro).toFixed(2));
         } else if (precoCatalogo && precoCatalogo > 0) {
           precoUnitarioCalculado = precoCatalogo;
         } else if (valEst && valEst > 0) {
@@ -1290,8 +1287,11 @@ ${chunksText}
             precoUnitarioProposto: precoUnitarioCalculado,
             precoTotalProposto: precoTotalCalculado,
             catalogoPrecoReferencia: precoCatalogo ?? valEst,
-            bdiPercentual: bdiCalculado ? bdiCalculado.aliquotas.ivaDualTotalPercentual : 11.4,
-            margemLucroPercentual: bdiCalculado ? bdiCalculado.margemLiquidaPercentual : (custoDireto && precoUnitarioCalculado && precoUnitarioCalculado > custoDireto ? Math.round(((precoUnitarioCalculado - custoDireto) / precoUnitarioCalculado) * 100 * 10) / 10 : 15),
+            bdiPercentual: aliquotaRealPct,
+            margemLucroPercentual:
+              custoDireto && precoUnitarioCalculado && precoUnitarioCalculado > custoDireto
+                ? Math.round(((precoUnitarioCalculado - custoDireto) / precoUnitarioCalculado) * 100 * 10) / 10
+                : 15,
             inexequivel:
               custoDireto !== null &&
               custoDireto > 0 &&

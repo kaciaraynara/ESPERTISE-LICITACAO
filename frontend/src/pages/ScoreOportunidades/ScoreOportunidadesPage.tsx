@@ -288,7 +288,9 @@ export const ScoreOportunidadesPage: React.FC = () => {
         const objetoTexto = String(ed.objetoCompra || ed.objeto || 'Objeto não informado').trim();
         const orgaoTexto = String(ed.nomeOrgao || ed.orgao || 'Órgão Público').trim();
         const valorRaw = ed.valorTotalEstimado ?? ed.valorEstimado ?? null;
-        const valor = valorRaw != null && Number(valorRaw) > 0 ? Number(valorRaw) : null;
+        const valorNum = valorRaw != null ? Number(valorRaw) : 0;
+        // Sanitiza outliers corrompidos do PNCP (> R$ 5 bi em um único edital distorcem a soma do painel)
+        const valor = Number.isFinite(valorNum) && valorNum > 0 && valorNum <= 5_000_000_000 ? valorNum : null;
         const dataLimite = ed.dataEncerramentoProposta || ed.dataAberturaProposta || null;
 
         let diasRestantes: number | null = null;

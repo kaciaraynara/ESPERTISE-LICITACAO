@@ -183,7 +183,7 @@ export const CriarPropostaPage: React.FC = () => {
     } catch (err: any) {
       toast.error(
         err?.response?.data?.message ||
-          `Não foi possível exportar a proposta em ${formato.toUpperCase()}.`
+        `Não foi possível exportar a proposta em ${formato.toUpperCase()}.`
       );
     } finally {
       setExportandoFormato(null);
@@ -248,22 +248,22 @@ export const CriarPropostaPage: React.FC = () => {
             if (item && item.id && !registros.some((r) => r.id === item.id)) {
               const mappedItens: SavedEditalItem[] = Array.isArray(item.itens)
                 ? ordenarItensPorNumero(
-                    item.itens.map((it: any, idx: number) => {
-                      const est = Number((Number(it.valorUnitarioEstimado ?? it.estimatedUnitPrice ?? 0) || 0).toFixed(2));
-                      const custoDir = Number((Number(it.custoDiretoUnitario ?? (est > 0 ? est * 0.65 : 0)) || 0).toFixed(2));
-                      return {
-                        id: it.id,
-                        numeroItem: Number(it.numeroItem ?? it.itemNumber ?? idx + 1),
-                        descricao: String(it.descricao || it.description || `Item ${idx + 1}`),
-                        unidadeMedida: String(it.unidadeMedida || it.unit || 'UN'),
-                        quantidade: Number(it.quantidade ?? it.quantity ?? 1),
-                        custoDiretoUnitario: custoDir,
-                        valorUnitarioEstimado: est,
-                        valorUnitarioProposto: est > 0 ? Number((est * 0.95).toFixed(2)) : 0,
-                        marcaModelo: '',
-                      };
-                    })
-                  )
+                  item.itens.map((it: any, idx: number) => {
+                    const est = Number((Number(it.valorUnitarioEstimado ?? it.estimatedUnitPrice ?? 0) || 0).toFixed(2));
+                    const custoDir = Number((Number(it.custoDiretoUnitario ?? (est > 0 ? est * 0.65 : 0)) || 0).toFixed(2));
+                    return {
+                      id: it.id,
+                      numeroItem: Number(it.numeroItem ?? it.itemNumber ?? idx + 1),
+                      descricao: String(it.descricao || it.description || `Item ${idx + 1}`),
+                      unidadeMedida: String(it.unidadeMedida || it.unit || 'UN'),
+                      quantidade: Number(it.quantidade ?? it.quantity ?? 1),
+                      custoDiretoUnitario: custoDir,
+                      valorUnitarioEstimado: est,
+                      valorUnitarioProposto: est > 0 ? Number((est * 0.95).toFixed(2)) : 0,
+                      marcaModelo: '',
+                    };
+                  })
+                )
                 : [];
 
               registros.push({
@@ -341,27 +341,27 @@ export const CriarPropostaPage: React.FC = () => {
       }
 
       if (!active) return;
-            if (initialEditalId && !registros.some((r) => r.id === initialEditalId || r.numeroControlePNCP === initialEditalId)) {
+      if (initialEditalId && !registros.some((r) => r.id === initialEditalId || r.numeroControlePNCP === initialEditalId)) {
         try {
           const nRes = await api.get(`/notices/${encodeURIComponent(initialEditalId)}`);
           const n = nRes.data?.data || nRes.data;
           if (n && n.id) {
             const itensN: SavedEditalItem[] = Array.isArray(n.items)
               ? n.items.map((it: any, idx: number) => {
-                  const est = Number(it.unitValue ?? it.valorUnitarioEstimado ?? 0);
-                  const custoDir = est > 0 ? Number((est * 0.65).toFixed(2)) : 0;
-                  return {
-                    id: it.id,
-                    numeroItem: Number(it.itemNumber ?? it.numeroItem ?? idx + 1),
-                    descricao: String(it.description || it.descricao || `Item ${idx + 1}`),
-                    unidadeMedida: String(it.unit || it.unidade || 'UN'),
-                    quantidade: Number(it.quantity ?? it.quantidade ?? 1),
-                    custoDiretoUnitario: custoDir,
-                    valorUnitarioEstimado: est,
-                    valorUnitarioProposto: est > 0 ? Number((est * 0.95).toFixed(2)) : 0,
-                    marcaModelo: '',
-                  };
-                })
+                const est = Number(it.unitValue ?? it.valorUnitarioEstimado ?? 0);
+                const custoDir = est > 0 ? Number((est * 0.65).toFixed(2)) : 0;
+                return {
+                  id: it.id,
+                  numeroItem: Number(it.itemNumber ?? it.numeroItem ?? idx + 1),
+                  descricao: String(it.description || it.descricao || `Item ${idx + 1}`),
+                  unidadeMedida: String(it.unit || it.unidade || 'UN'),
+                  quantidade: Number(it.quantity ?? it.quantidade ?? 1),
+                  custoDiretoUnitario: custoDir,
+                  valorUnitarioEstimado: est,
+                  valorUnitarioProposto: est > 0 ? Number((est * 0.95).toFixed(2)) : 0,
+                  marcaModelo: '',
+                };
+              })
               : [];
             registros.unshift({
               id: n.id,
@@ -427,9 +427,9 @@ export const CriarPropostaPage: React.FC = () => {
               (
                 Number(
                   it.valorUnitarioEstimado ??
-                    it.estimatedUnitPrice ??
-                    it.valorUnitario ??
-                    0
+                  it.estimatedUnitPrice ??
+                  it.valorUnitario ??
+                  0
                 ) || 0
               ).toFixed(2)
             );
@@ -783,42 +783,78 @@ export const CriarPropostaPage: React.FC = () => {
     setErroIa(null);
 
     try {
-      if (modoPreenchimento === 'automatico' && selectedEditalId) {
-        try {
-          const resLex = await propostasApi.preencherPropostaViaLex({
-            noticeId: selectedEditalId,
-            companyId: companyId || undefined,
-            autoCreate: true,
-          });
-          const createdId = resLex.data?.data?.proposalId || resLex.data?.data?.proposal?.id;
-          if (createdId) {
-            toast.success('Proposta preenchida e gerada automaticamente com sucesso!');
-            navigate(`/fornecedor/propostas/${createdId}`);
-            return;
-          }
-        } catch (errIa: any) {
-          // Se o serviço de IA falhar, faz fallback transparente ou exibe opção em 1 clique
-          console.warn('[CriarPropostaPage] Fallback para criação direta:', errIa);
-        }
-      }
-
       if (!companyId) {
         toast.error('Selecione ou cadastre uma empresa ativa para vincular a proposta.');
         setSalvando(false);
         return;
       }
 
+      const garantiaTexto = (condicoesEntrevista as any)?.garantiaTexto || undefined;
+      const regimeRotulo =
+        (perfilTributario as any)?.regimeLabel ||
+        (perfilTributario as any)?.descricao ||
+        (perfilTributario as any)?.regime ||
+        'Regime da Empresa';
+      const obsEntrevista = [
+        (condicoesEntrevista as any)?.origemFornecimento
+          ? `Origem/Execução: ${(condicoesEntrevista as any).origemFornecimento}`
+          : '',
+        `Regime Tributário: ${regimeRotulo} (${tributosPercentual.toFixed(1)}%)`,
+        `Frete/Logística: ${fretePercentual.toFixed(1)}%`,
+      ]
+        .filter(Boolean)
+        .join(' | ');
+
+      // Sempre cria a proposta preservando 100% dos dados preenchidos e calculados na Entrevista
       const resDraft = await propostasApi.criarRascunho({
         companyId,
         procurementNoticeId: selectedEditalId || undefined,
         titulo: tituloProposta.trim() || `Proposta Comercial — ${numeroCertame || orgaoLicitante}`,
         validadeDias: Number(validadeDias) || 60,
         prazoEntregaDias: Number(prazoEntregaDias) || 15,
+        garantia: garantiaTexto,
+        observacoes: obsEntrevista || undefined,
+        bdiGeral: Math.min(100, Number((tributosPercentual + fretePercentual).toFixed(2))),
         criterioJulgamento,
-      });
+      } as any);
 
       const newProposalId = resDraft.data?.data?.id;
-      toast.success('Proposta criada com sucesso!');
+
+      // Persiste integralmente cada item calculado (custo direto, tributos, margem e preço unitário ofertado)
+      if (newProposalId && Array.isArray(itensTabela) && itensTabela.length > 0) {
+        for (let idx = 0; idx < itensTabela.length; idx++) {
+          const it = itensTabela[idx] as any;
+          const qtd = Number(it.quantidade) > 0 ? Number(it.quantidade) : 1;
+          const custoUnit = Math.max(0, Number(it.custoDiretoUnitario) || 0);
+          const precoUnit = Number((Number(it.valorUnitarioProposto) || 0).toFixed(2));
+          const precoTotal = Number((precoUnit * qtd).toFixed(2));
+          const calcItem = calcularPrecificacaoPorDentro({
+            custoDireto: custoUnit,
+            fretePercentual,
+            tributosPercentual,
+            valorReferenciaEdital: Number(it.valorUnitarioEstimado) || precoUnit,
+            precoOfertado: precoUnit,
+          });
+          await propostasApi.adicionarItem(newProposalId, {
+            numero: String(it.numeroItem || idx + 1),
+            descricao: String(it.descricao || `Item ${idx + 1}`).trim().slice(0, 2000),
+            unidade: String(it.unidadeMedida || it.unidade || 'UN').trim().slice(0, 20) || 'UN',
+            quantidade: qtd,
+            marca: it.marca || undefined,
+            modelo: it.modelo || undefined,
+            custoDireto: custoUnit,
+            custoUnitario: custoUnit,
+            tributosPercentual,
+            bdiPercentual: Math.min(100, Number((tributosPercentual + fretePercentual).toFixed(2))),
+            margemLucroPercentual: Math.max(0, Math.min(100, Number(calcItem.margemLiquidaPercentual.toFixed(2)))),
+            precoUnitarioProposto: precoUnit,
+            valorUnitario: precoUnit,
+            precoTotalProposto: precoTotal,
+          } as any);
+        }
+      }
+
+      toast.success('Proposta salva com todos os custos, tributos e preços da entrevista!');
       if (newProposalId) {
         navigate(`/fornecedor/propostas/${newProposalId}`);
       } else {
@@ -890,30 +926,28 @@ export const CriarPropostaPage: React.FC = () => {
               aria-label="Modo de preenchimento da proposta"
               className="inline-flex items-center bg-slate-100 p-1.5 rounded-xl border border-slate-200"
             >
-            <button
-              type="button"
-              onClick={() => setModoPreenchimento('automatico')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                modoPreenchimento === 'automatico'
-                  ? 'bg-[#0B192C] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-[#0B192C]'
-              }`}
-            >
-              <FileCheck className="w-3.5 h-3.5 text-emerald-400" />
-              Modo Automático
-            </button>
-            <button
-              type="button"
-              onClick={() => setModoPreenchimento('manual')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                modoPreenchimento === 'manual'
-                  ? 'bg-[#0B192C] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-[#0B192C]'
-              }`}
-            >
-              <Edit3 className="w-3.5 h-3.5 text-[#F97316]" />
-              Modo Manual
-            </button>
+              <button
+                type="button"
+                onClick={() => setModoPreenchimento('automatico')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${modoPreenchimento === 'automatico'
+                    ? 'bg-[#0B192C] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-[#0B192C]'
+                  }`}
+              >
+                <FileCheck className="w-3.5 h-3.5 text-emerald-400" />
+                Modo Automático
+              </button>
+              <button
+                type="button"
+                onClick={() => setModoPreenchimento('manual')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${modoPreenchimento === 'manual'
+                    ? 'bg-[#0B192C] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-[#0B192C]'
+                  }`}
+              >
+                <Edit3 className="w-3.5 h-3.5 text-[#F97316]" />
+                Modo Manual
+              </button>
             </div>
           </div>
         </div>
@@ -1030,9 +1064,8 @@ export const CriarPropostaPage: React.FC = () => {
                   value={orgaoLicitante}
                   onChange={(e) => setOrgaoLicitante(e.target.value)}
                   placeholder="Ex: Prefeitura Municipal / Ministério..."
-                  className={`w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-[#0B192C] focus:outline-none focus:border-[#0B192C] ${
-                    isCampoSomenteLeitura ? 'bg-slate-100/80' : 'bg-white'
-                  }`}
+                  className={`w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-[#0B192C] focus:outline-none focus:border-[#0B192C] ${isCampoSomenteLeitura ? 'bg-slate-100/80' : 'bg-white'
+                    }`}
                 />
               </div>
 
@@ -1047,9 +1080,8 @@ export const CriarPropostaPage: React.FC = () => {
                   value={numeroCertame}
                   onChange={(e) => setNumeroCertame(e.target.value)}
                   placeholder="Ex: PE 90012/2026"
-                  className={`w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-[#0B192C] focus:outline-none focus:border-[#0B192C] ${
-                    isCampoSomenteLeitura ? 'bg-slate-100/80' : 'bg-white'
-                  }`}
+                  className={`w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-[#0B192C] focus:outline-none focus:border-[#0B192C] ${isCampoSomenteLeitura ? 'bg-slate-100/80' : 'bg-white'
+                    }`}
                 />
               </div>
 
@@ -1063,9 +1095,8 @@ export const CriarPropostaPage: React.FC = () => {
                   value={modalidade}
                   onChange={(e) => setModalidade(e.target.value)}
                   placeholder="Ex: Pregão Eletrônico"
-                  className={`w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-[#0B192C] focus:outline-none focus:border-[#0B192C] ${
-                    isCampoSomenteLeitura ? 'bg-slate-100/80' : 'bg-white'
-                  }`}
+                  className={`w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-[#0B192C] focus:outline-none focus:border-[#0B192C] ${isCampoSomenteLeitura ? 'bg-slate-100/80' : 'bg-white'
+                    }`}
                 />
               </div>
             </div>
@@ -1081,9 +1112,8 @@ export const CriarPropostaPage: React.FC = () => {
                 value={objetoContratacao}
                 onChange={(e) => setObjetoContratacao(e.target.value)}
                 placeholder="Descrição completa do objeto conforme Termo de Referência..."
-                className={`w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-medium text-[#334155] focus:outline-none focus:border-[#0B192C] ${
-                  isCampoSomenteLeitura ? 'bg-slate-100/80' : 'bg-white'
-                }`}
+                className={`w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-medium text-[#334155] focus:outline-none focus:border-[#0B192C] ${isCampoSomenteLeitura ? 'bg-slate-100/80' : 'bg-white'
+                  }`}
               />
             </div>
 
@@ -1255,33 +1285,30 @@ export const CriarPropostaPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleAplicarMargemRapida('minimo')}
-                        className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                          margemAplicada === 'minimo'
+                        className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition-all cursor-pointer ${margemAplicada === 'minimo'
                             ? 'bg-[#0B192C] text-white border-[#0B192C] shadow-xs'
                             : 'bg-white text-[#0B192C] border-slate-300 hover:border-[#0B192C]'
-                        }`}
+                          }`}
                       >
                         10% Lucro Mínimo
                       </button>
                       <button
                         type="button"
                         onClick={() => handleAplicarMargemRapida('competitivo')}
-                        className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                          margemAplicada === 'competitivo'
+                        className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition-all cursor-pointer ${margemAplicada === 'competitivo'
                             ? 'bg-[#F97316] text-white border-[#F97316] shadow-xs'
                             : 'bg-white text-[#0B192C] border-slate-300 hover:border-[#F97316]'
-                        }`}
+                          }`}
                       >
                         20% Lucro Competitivo
                       </button>
                       <button
                         type="button"
                         onClick={() => handleAplicarMargemRapida('teto')}
-                        className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                          margemAplicada === 'teto'
+                        className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition-all cursor-pointer ${margemAplicada === 'teto'
                             ? 'bg-[#0B192C] text-white border-[#0B192C] shadow-xs'
                             : 'bg-white text-[#0B192C] border-slate-300 hover:border-[#0B192C]'
-                        }`}
+                          }`}
                       >
                         Preço Máximo do Edital
                       </button>
@@ -1489,16 +1516,14 @@ export const CriarPropostaPage: React.FC = () => {
                               setMargemAplicada(null);
                               handleAtualizarItem(idx, 'valorUnitarioProposto', Number(e.target.value));
                             }}
-                            className={`w-full min-w-[126px] px-2 py-1.5 bg-white border rounded-lg text-xs font-bold text-right focus:outline-none tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
-                              itemAbaixoDoCusto
+                            className={`w-full min-w-[126px] px-2 py-1.5 bg-white border rounded-lg text-xs font-bold text-right focus:outline-none tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${itemAbaixoDoCusto
                                 ? 'border-rose-400 text-rose-700 focus:border-rose-600'
                                 : 'border-emerald-300 text-emerald-700 focus:border-emerald-600'
-                            }`}
+                              }`}
                           />
                           <span
-                            className={`block text-[10px] text-right mt-0.5 tabular-nums font-semibold ${
-                              calcItem.lucroLiquidoReais >= 0 ? 'text-emerald-700' : 'text-rose-600'
-                            }`}
+                            className={`block text-[10px] text-right mt-0.5 tabular-nums font-semibold ${calcItem.lucroLiquidoReais >= 0 ? 'text-emerald-700' : 'text-rose-600'
+                              }`}
                           >
                             {formatMoeda(it.valorUnitarioProposto)} · {calcItem.margemLiquidaPercentual >= 0 ? `+${calcItem.margemLiquidaPercentual.toFixed(1)}%` : `${calcItem.margemLiquidaPercentual.toFixed(1)}%`} líq.
                           </span>
@@ -1544,41 +1569,41 @@ export const CriarPropostaPage: React.FC = () => {
                   </h3>
                   <InfoTooltip text="Mostra de forma transparente quanto vai para pagar o fornecedor, frete, impostos (pelo regime da sua empresa) e quanto sobra de lucro líquido limpo no seu caixa." />
                 </div>
-                  <span className="text-[11px] text-slate-500">
-                    Cálculo oficial de licitação · já embute custo, frete e impostos sobre a nota fiscal
+                <span className="text-[11px] text-slate-500">
+                  Cálculo oficial de licitação · já embute custo, frete e impostos sobre a nota fiscal
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                  <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
+                    <span>1. Custo Fornecedor</span>
+                    <InfoTooltip text="Soma da coluna Custo Direto multiplicada pela quantidade. Substitua pelo valor real cotado com seu fornecedor." />
                   </span>
+                  <p className="text-sm font-extrabold text-[#0B192C] mt-1 tabular-nums">
+                    {formatMoeda(precificacaoGlobal.valorCustoFornecedor)}
+                  </p>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
-                      <span>1. Custo Fornecedor</span>
-                      <InfoTooltip text="Soma da coluna Custo Direto multiplicada pela quantidade. Substitua pelo valor real cotado com seu fornecedor." />
-                    </span>
-                    <p className="text-sm font-extrabold text-[#0B192C] mt-1 tabular-nums">
-                      {formatMoeda(precificacaoGlobal.valorCustoFornecedor)}
-                    </p>
-                  </div>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                  <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
+                    <span>2. Frete · {fretePercentual}%</span>
+                    <InfoTooltip text="Custo estimado de entrega até o órgão público." />
+                  </span>
+                  <p className="text-sm font-extrabold text-[#0B192C] mt-1 tabular-nums">
+                    {formatMoeda(precificacaoGlobal.valorFrete)}
+                  </p>
+                </div>
 
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
-                      <span>2. Frete · {fretePercentual}%</span>
-                      <InfoTooltip text="Custo estimado de entrega até o órgão público." />
-                    </span>
-                    <p className="text-sm font-extrabold text-[#0B192C] mt-1 tabular-nums">
-                      {formatMoeda(precificacaoGlobal.valorFrete)}
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
-                      <span>3. Impostos · {tributosPercentual}%</span>
-                      <InfoTooltip text={`Tributos calculados sobre o valor total da nota fiscal · ${perfilTributario.regimeLabel}.`} />
-                    </span>
-                    <p className="text-sm font-extrabold text-amber-700 mt-1 tabular-nums">
-                      {formatMoeda(precificacaoGlobal.valorImpostos)}
-                    </p>
-                  </div>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                  <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
+                    <span>3. Impostos · {tributosPercentual}%</span>
+                    <InfoTooltip text={`Tributos calculados sobre o valor total da nota fiscal · ${perfilTributario.regimeLabel}.`} />
+                  </span>
+                  <p className="text-sm font-extrabold text-amber-700 mt-1 tabular-nums">
+                    {formatMoeda(precificacaoGlobal.valorImpostos)}
+                  </p>
+                </div>
 
                 <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3">
                   <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-emerald-800">
@@ -1586,9 +1611,8 @@ export const CriarPropostaPage: React.FC = () => {
                     <InfoTooltip text="Dinheiro limpo que sobra para sua empresa depois de pagar fornecedor, frete e impostos." />
                   </span>
                   <p
-                    className={`text-sm font-extrabold mt-1 tabular-nums ${
-                      precificacaoGlobal.lucroLiquidoReais >= 0 ? 'text-emerald-700' : 'text-rose-600'
-                    }`}
+                    className={`text-sm font-extrabold mt-1 tabular-nums ${precificacaoGlobal.lucroLiquidoReais >= 0 ? 'text-emerald-700' : 'text-rose-600'
+                      }`}
                   >
                     {formatMoeda(precificacaoGlobal.lucroLiquidoReais)}
                   </p>
@@ -1642,11 +1666,10 @@ export const CriarPropostaPage: React.FC = () => {
                     <InfoTooltip text="Garante que o seu valor cobre os custos diretos, frete e impostos para evitar desclassificação por preço irrisório." />
                   </span>
                   <span
-                    className={`text-xs font-bold ${
-                      statusExequibilidade === 'Exequível (Sinal Verde)'
+                    className={`text-xs font-bold ${statusExequibilidade === 'Exequível (Sinal Verde)'
                         ? 'text-emerald-700'
                         : 'text-rose-600'
-                    }`}
+                      }`}
                   >
                     {statusExequibilidade === 'Exequível (Sinal Verde)'
                       ? 'Preço Seguro'
@@ -1760,11 +1783,10 @@ export const CriarPropostaPage: React.FC = () => {
                     href={canal.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`block rounded-xl border p-3.5 transition ${
-                      canal.destaque
+                    className={`block rounded-xl border p-3.5 transition ${canal.destaque
                         ? 'border-blue-300 bg-blue-50/40 hover:border-[#0070C0] hover:bg-blue-50'
                         : 'border-slate-200 bg-slate-50/70 hover:border-[#0070C0] hover:bg-blue-50/40'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-extrabold text-[#0B192C]">{canal.nome}</span>

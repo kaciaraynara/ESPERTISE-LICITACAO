@@ -19,7 +19,6 @@ import { lexApi } from '../services/api';
 import { EditalSelector, type EditalOption } from '@components/EditalSelector';
 import {
   exportarPecaJuridicaPdf,
-  PROMPT_PADRAO_CONTRARRAZOES_RECURSO,
 } from '../utils/legalPdfGenerator';
 
 type TipoPecaRecurso = 'RECURSO' | 'CONTRARRAZOES' | 'RECONSIDERACAO';
@@ -133,12 +132,16 @@ export default function RecursosPage() {
       compAny?.endereco ||
       [compAny?.logradouro, compAny?.bairro, cidadeUf].filter(Boolean).join(', ') ||
       'endereço registrado no Contrato Social e no SICAF';
-    const representante =
+    const representanteRaw =
       compAny?.qsa?.[0]?.nome ||
       compAny?.qsa?.[0]?.nome_rep_legal ||
       compAny?.representanteLegal ||
       compAny?.nome ||
-      empresa;
+      '';
+    const representante =
+      representanteRaw && representanteRaw.trim().toUpperCase() !== empresa.trim().toUpperCase()
+        ? representanteRaw.trim()
+        : 'Representante Legal (conforme Contrato Social)';
 
     let analiseIaPersonalizada = '';
 
@@ -148,13 +151,15 @@ export default function RecursosPage() {
         tipoPecaRecurso === 'CONTRARRAZOES'
           ? 'ATENÇÃO: Esta peça é de CONTRARRAZÕES DE RECURSO (Art. 165, § 4º). A empresa cliente É A VENCEDORA/RECORRIDA e quer DEFENDER a decisão do Pregoeiro, pedindo o TOTAL IMPROVIMENTO do recurso do concorrente e a MANUTENÇÃO da habilitação/classificação vencedora. NUNCA peça reforma da decisão nem juízo de retratação contra a própria empresa!'
           : tipoPecaRecurso === 'RECONSIDERACAO'
-            ? 'Esta peça é um PEDIDO DE RECONSIDERAÇÃO (Art. 165, II da Lei 14.133/2021).'
-            : 'Esta peça é um RECURSO ADMINISTRATIVO (Art. 165, I da Lei 14.133/2021).';
+            ? 'Esta peça é um PEDIDO DE RECONSIDERAÇÃO (Art. 165, II da Lei 14.133/2021) em favor da REQUERENTE pedindo a revisão do ato administrativo.'
+            : 'ATENÇÃO: Esta peça é um RECURSO ADMINISTRATIVO (Art. 165, inciso I da Lei 14.133/2021). A empresa cliente É A RECORRENTE e busca a REFORMA da decisão e o PROVIMENTO do recurso. NUNCA redija texto de contrarrazões nem peça improvimento do recurso!';
 
       const promptBaseTipo =
         tipoPecaRecurso === 'CONTRARRAZOES'
           ? 'Você é especialista jurídico sênior em licitações sob a Lei 14.133/2021. Elabore CONTRARRAZÕES AO RECURSO ADMINISTRATIVO (Art. 165, § 4º) defendendo a empresa VENCEDORA/RECORRIDA e pedindo o TOTAL IMPROVIMENTO do recurso rival e a MANUTENÇÃO INTEGRAL da decisão de habilitação/classificação. NUNCA peça reforma da decisão nem juízo de retratação contra a própria vencedora.'
-          : PROMPT_PADRAO_CONTRARRAZOES_RECURSO;
+          : tipoPecaRecurso === 'RECONSIDERACAO'
+            ? 'Você é especialista jurídico sênior em licitações sob a Lei 14.133/2021. Elabore fundamentação técnica objetiva de PEDIDO DE RECONSIDERAÇÃO (Art. 165, inciso II) pedindo a revisão do ato administrativo.'
+            : 'Você é especialista jurídico sênior em licitações sob a Lei 14.133/2021. Elabore fundamentação técnica objetiva de RECURSO ADMINISTRATIVO (Art. 165, inciso I) em favor da empresa RECORRENTE, contestando a decisão administrativa e requerendo a sua REFORMA e o PROVIMENTO integral do recurso.';
 
       const contextoCompleto = [
         promptBaseTipo,
@@ -184,11 +189,14 @@ export default function RecursosPage() {
         toast(data?.resposta || 'Adicione mais detalhes nos fatos/motivos para fundamentar a peça jurídica.', { icon: '⚠️' });
       } else if (data?.resposta || data?.content || data?.texto_recurso) {
         const respTxt = String(data?.resposta || data?.content || data?.texto_recurso).trim();
-        // Proteção extra: em Contrarrazões, nunca aceitar texto de IA que peça reforma da decisão contra a própria vencedora
+        // Proteção dupla: em Contrarrazões não aceitar reforma contra a vencedora; em Recurso não aceitar improvimento do próprio recurso
         const contradizContrarrazoes =
           tipoPecaRecurso === 'CONTRARRAZOES' &&
           /reforma integral da decis[aã]o|ju[ií]zo de retrata[cç][aã]o.*reconsiderando/i.test(respTxt);
-        if (!contradizContrarrazoes) {
+        const contradizRecurso =
+          tipoPecaRecurso === 'RECURSO' &&
+          /total improvimento|manuten[cç][aã]o integral da decis[aã]o vencedora|empresa recorrida atendeu/i.test(respTxt);
+        if (!contradizContrarrazoes && !contradizRecurso) {
           analiseIaPersonalizada = respTxt;
           toast.success('Fundamentação jurídica técnica elaborada com sucesso!');
         }
@@ -241,25 +249,25 @@ export default function RecursosPage() {
     const blocoPedidos =
       tipoPecaRecurso === 'CONTRARRAZOES'
         ? [
-            'Ante todo o exposto, requer respeitosamente a Vossa Senhoria:',
-            'a) O recebimento e conhecimento das presentes Contrarrazões, por serem plenamente tempestivas (Art. 165, § 4º da Lei nº 14.133/2021);',
-            'b) O TOTAL IMPROVIMENTO (não provimento) do Recurso Administrativo interposto pela empresa Recorrente, por absoluta falta de amparo fático e jurídico;',
-            'c) A MANUTENÇÃO INTEGRAL da acertada decisão que declarou a Recorrida classificada e habilitada no certame;',
-            'd) O regular prosseguimento do processo licitatório, com a consequente ADJUDICAÇÃO do objeto e HOMOLOGAÇÃO do certame em favor da Recorrida.',
-          ]
+          'Ante todo o exposto, requer respeitosamente a Vossa Senhoria:',
+          'a) O recebimento e conhecimento das presentes Contrarrazões, por serem plenamente tempestivas (Art. 165, § 4º da Lei nº 14.133/2021);',
+          'b) O TOTAL IMPROVIMENTO (não provimento) do Recurso Administrativo interposto pela empresa Recorrente, por absoluta falta de amparo fático e jurídico;',
+          'c) A MANUTENÇÃO INTEGRAL da acertada decisão que declarou a Recorrida classificada e habilitada no certame;',
+          'd) O regular prosseguimento do processo licitatório, com a consequente ADJUDICAÇÃO do objeto e HOMOLOGAÇÃO do certame em favor da Recorrida.',
+        ]
         : tipoPecaRecurso === 'RECONSIDERACAO'
           ? [
-              'Ante todo o exposto, requer respeitosamente a Vossa Senhoria:',
-              'a) O conhecimento tempestivo do presente Pedido de Reconsideração (Art. 165, inciso II da Lei nº 14.133/2021);',
-              'b) A reconsideração integral do ato impugnado, restaurando a plena legalidade e os direitos da Requerente;',
-              'c) A atribuição de efeito suspensivo até decisão definitiva, nos termos do Art. 168 da Lei nº 14.133/2021.',
-            ]
+            'Ante todo o exposto, requer respeitosamente a Vossa Senhoria:',
+            'a) O conhecimento tempestivo do presente Pedido de Reconsideração (Art. 165, inciso II da Lei nº 14.133/2021);',
+            'b) A reconsideração integral do ato impugnado, restaurando a plena legalidade e os direitos da Requerente;',
+            'c) A atribuição de efeito suspensivo até decisão definitiva, nos termos do Art. 168 da Lei nº 14.133/2021.',
+          ]
           : [
-              'Ante todo o exposto, pugna-se pelo conhecimento e provimento do presente Recurso Administrativo para que:',
-              'a) Seja atribuído Efeito Suspensivo ao certame, nos termos do Artigo 168 da Lei Federal nº 14.133/2021, até decisão terminativa;',
-              'b) Seja exercido o Juízo de Retratação por este(a) Douto(a) Pregoeiro(a) / Agente de Contratação, reconsiderando-se a decisão recorrida;',
-              'c) Caso não seja esse o entendimento de Vossa Senhoria, sejam os presentes autos encaminhados, com as razões recursais e eventuais contrarrazões, à Autoridade Superior competente para que promova a reforma integral da decisão (Art. 165, § 2º).',
-            ];
+            'Ante todo o exposto, pugna-se pelo conhecimento e provimento do presente Recurso Administrativo para que:',
+            'a) Seja atribuído Efeito Suspensivo ao certame, nos termos do Artigo 168 da Lei Federal nº 14.133/2021, até decisão terminativa;',
+            'b) Seja exercido o Juízo de Retratação por este(a) Douto(a) Pregoeiro(a) / Agente de Contratação, reconsiderando-se a decisão recorrida;',
+            'c) Caso não seja esse o entendimento de Vossa Senhoria, sejam os presentes autos encaminhados, com as razões recursais e eventuais contrarrazões, à Autoridade Superior competente para que promova a reforma integral da decisão (Art. 165, § 2º).',
+          ];
 
     const texto = [
       `ILUSTRÍSSIMO(A) SENHOR(A) PREGOEIRO(A) / AGENTE DE CONTRATAÇÃO DA COMISSÃO DE CONTRATAÇÃO`,
@@ -314,7 +322,7 @@ export default function RecursosPage() {
   const handleExportarPdfTimbrado = () => {
     if (!minutaGerada) return;
     exportarPecaJuridicaPdf({
-      tipoPeca: 'RECURSO ADMINISTRATIVO',
+      tipoPeca: ROTULO_TIPO_RECURSO[tipoPecaRecurso].titulo,
       orgao: orgao || 'Administração Pública Licitante',
       modalidade: modalidade || 'Pregão Eletrônico',
       numeroEdital: numeroProcesso || 'Edital Oficial',
@@ -324,7 +332,7 @@ export default function RecursosPage() {
       empresaEndereco: selectedCompany?.endereco || [selectedCompany?.municipio, selectedCompany?.uf].filter(Boolean).join('/'),
       conteudo: minutaGerada,
     });
-    toast.success('Peça Recursal exportada em PDF Timbrado!');
+    toast.success('Peça jurídica pronta para salvar em PDF Timbrado!');
   };
 
   return (

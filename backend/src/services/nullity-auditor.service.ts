@@ -485,9 +485,9 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
           pagina: seg.pagina,
           clausula,
           trechoLiteral: quote,
-          fundamentoLegal: 'Art. 67 da Lei n\u00ba 14.133/2021 e S\u00famulas n\u00ba 262 e 263 do TCU',
+          fundamentoLegal: 'Art. 67, § 5º da Lei nº 14.133/2021 e Súmula nº 263 do TCU',
           explicacaoSimples:
-            'A cl\u00e1usula imp\u00f5e tempo m\u00ednimo de exist\u00eancia/comercializa\u00e7\u00e3o, experi\u00eancia superior a 3 anos ou restringe a data de emiss\u00e3o dos atestados t\u00e9cnicos na habilita\u00e7\u00e3o. O Art. 67 da Lei n\u00ba 14.133/2021 e as S\u00famulas 262 e 263 do TCU vedam exigir tempo m\u00ednimo de mercado ou limitar a validade temporal de atestados. Cabe impugna\u00e7\u00e3o imediata.',
+            'A cláusula impõe tempo mínimo de existência/comercialização, experiência superior a 3 anos ou restringe a data de emissão dos atestados técnicos na habilitação. O Art. 67, § 5º da Lei nº 14.133/2021 e a Súmula nº 263 do TCU vedam exigir tempo mínimo de mercado ou limitar a validade temporal de atestados. Cabe impugnação imediata.',
           acaoRecomendada: 'Protocolar Impugna\u00e7\u00e3o exigindo exclus\u00e3o de tempo m\u00ednimo de exist\u00eancia/comercializa\u00e7\u00e3o e remo\u00e7\u00e3o de limite de data em atestados.',
         });
       }
