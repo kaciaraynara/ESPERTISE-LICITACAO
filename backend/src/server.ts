@@ -130,7 +130,9 @@ if (bidRobotEnabled) {
 }
 
 server.listen(port, () => {
-  if (getBooleanEnv('ENABLE_BACKGROUND_CRONS', true)) {
+  // Em produção com réplicas web + worker dedicado, evita crons duplicados por padrão (habilite explicitamente via env se instância única)
+  const defaultCrons = process.env.NODE_ENV !== 'production';
+  if (getBooleanEnv('ENABLE_BACKGROUND_CRONS', defaultCrons)) {
     try { setupCronJobs(); } catch (e) { console.warn('[Cron] Aviso:', e); }
   }
   void ensureDatabaseIndexes();

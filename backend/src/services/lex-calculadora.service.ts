@@ -30,15 +30,29 @@ export class LexCalculadoraService {
       };
     }
 
-    // Regra de contagem regressiva de dias úteis (exclui sábado e domingo)
+    // Regra de contagem regressiva de dias úteis (exclui sábados, domingos e feriados nacionais — Art. 164 c/c Art. 183)
+    const feriadosFixos = new Set([
+      '01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25',
+    ]);
+    const feriadosMoveis = new Set([
+      '2026-02-16', '2026-02-17', '2026-04-03', '2026-06-04',
+      '2027-02-08', '2027-02-09', '2027-03-26', '2027-05-27',
+    ]);
+    const ehDiaUtil = (d: dayjs.Dayjs) => {
+      const dow = d.day();
+      if (dow === 0 || dow === 6) return false;
+      if (feriadosFixos.has(d.format('MM-DD'))) return false;
+      if (feriadosMoveis.has(d.format('YYYY-MM-DD'))) return false;
+      return true;
+    };
+
     let diasUteisContados = 0;
     let cursor = abertura.clone();
 
     // Começa voltando do dia anterior à abertura
     while (diasUteisContados < 3) {
       cursor = cursor.subtract(1, 'day');
-      const diaSemana = cursor.day(); // 0 = Domingo, 6 = Sábado
-      if (diaSemana !== 0 && diaSemana !== 6) {
+      if (ehDiaUtil(cursor)) {
         diasUteisContados += 1;
       }
     }

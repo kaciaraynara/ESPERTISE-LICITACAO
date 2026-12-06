@@ -15,8 +15,7 @@ function getRedis(): Redis | null {
     try {
       redisClient = new Redis(url, {
         maxRetriesPerRequest: 1,
-        connectTimeout: 2000,
-        lazyConnect: true,
+        connectTimeout: 2500,
         enableOfflineQueue: false,
         retryStrategy: (times) => {
           redisCooldownUntil = Date.now() + 60_000;

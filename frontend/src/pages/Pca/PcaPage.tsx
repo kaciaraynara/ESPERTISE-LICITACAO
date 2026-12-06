@@ -411,25 +411,69 @@ export const PcaPage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700">
-                <strong className="text-[#081C3A]">Como agir estrategicamente:</strong> {item.insightEstrategico}
-                {item.dataDesejada && (
-                  <span className="block mt-1 text-slate-500">
-                    <CalendarClock className="inline h-3.5 w-3.5 mr-1" />
-                    Previsão informada pelo órgão: <strong>{new Date(item.dataDesejada).toLocaleDateString('pt-BR')}</strong>
-                  </span>
-                )}
-              </div>
+              {(() => {
+                const valorPrev = Number(item.valorTotalEstimado || 0);
+                const textoObj = `${item.descricaoItem || ''} ${item.categoria || ''}`.toLowerCase();
+                const ehObra = /obra|engenharia|reforma|pavimenta|constru[cç][aã]o|drenagem/.test(textoObj);
+                const ehSaude = /medicamento|hospitalar|cir[uú]rg|odonto|sa[uú]de|alimento|merenda/.test(textoObj);
+                const ehTi = /software|sistema|licen[cç]a|nuvem|inform[aá]tica|ti\b|servidor/.test(textoObj);
+                const modalidadeProvavel = ehObra
+                  ? valorPrev > 0 && valorPrev <= 130984.20
+                    ? 'Provável Dispensa Eletrônica (Art. 75, I · até R$ 130,9 mil)'
+                    : 'Provável Concorrência Eletrônica (Obras/Engenharia)'
+                  : valorPrev > 0 && valorPrev <= 65492.11
+                    ? 'Provável Dispensa Eletrônica (Art. 75, II · até R$ 65,4 mil)'
+                    : 'Provável Pregão Eletrônico (Lei 14.133/2021)';
+                const exclusivoMeEpp = valorPrev > 0 && valorPrev <= 80000;
+                const exigenciaTecnicaProvavel = ehObra
+                  ? 'Registro no CREA/CAU + CAT/CAO de até 50% das parcelas de maior relevância (Art. 67, § 2º) e composição de BDI TCU.'
+                  : ehSaude
+                    ? 'Alvará Sanitário vigente, AFE/ANVISA (quando aplicável) e Atestado de Capacidade Técnica compatível.'
+                    : ehTi
+                      ? 'Atestado de Capacidade Técnica compatível, documentação de SLA/suporte e possível Prova de Conceito.'
+                      : 'Atestado de Capacidade Técnica compatível + cotação antecipada com fabricantes/distribuidores.';
+                const plEstimado = valorPrev > 80000 ? valorPrev * 0.1 : 0;
+
+                return (
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs text-slate-700 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-md bg-blue-50 border border-blue-200 px-2 py-0.5 text-[11px] font-bold text-[#0070C0]">
+                        {modalidadeProvavel}
+                      </span>
+                      {exclusivoMeEpp && (
+                        <span className="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                          Provável Exclusivo ME/EPP (LC 123/06 · até R$ 80 mil)
+                        </span>
+                      )}
+                    </div>
+                    <p>
+                      <strong className="text-[#081C3A]">Como se preparar antes do edital sair:</strong> {exigenciaTecnicaProvavel}
+                    </p>
+                    <p className="text-slate-600">
+                      <strong className="text-[#081C3A]">Documentação base:</strong> mantenha as 13 Certidões em dia no módulo de Habilitação
+                      {plEstimado > 0
+                        ? ` e confira Balanço Patrimonial (LG/SG/LC ≥ 1,0) + Patrimônio Líquido estimado em até ${formatarMoeda(plEstimado)} (limite de 10% — Art. 69, § 4º).`
+                        : '.'}
+                    </p>
+                    {item.dataDesejada && (
+                      <span className="block text-slate-600">
+                        <CalendarClock className="inline h-3.5 w-3.5 mr-1" />
+                        Previsão informada pelo órgão: <strong>{new Date(item.dataDesejada).toLocaleDateString('pt-BR')}</strong>
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
 
               <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 pt-1">
                 <button
                   type="button"
                   disabled={criandoAlertaId === `${item.idPcaPncp}-${idx}`}
                   onClick={() => criarAlertaPca(item, idx)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#F97316] px-3.5 py-2.5 sm:py-2 text-xs font-bold text-white hover:bg-orange-600 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C2410C] px-3.5 py-2.5 sm:py-2 text-xs font-bold text-white hover:bg-[#9A3412] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070C0] cursor-pointer"
                 >
                   <BellPlus className="h-3.5 w-3.5" />
-                  Criar Alerta de Prazo
+                  Vigiar Publicação e Criar Alerta
                 </button>
                 <a
                   href={item.linkPcaPncp}

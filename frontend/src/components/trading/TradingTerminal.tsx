@@ -618,6 +618,7 @@ export const TradingTerminal: React.FC = () => {
           };
         });
 
+        mapped.sort((a, b) => a.itemNumero - b.itemNumero);
         setItens(mapped);
         setItemSelecionadoId(mapped[0].id);
         toast.success(`${mapped.length} item(ns) reais carregados para a disputa.`);

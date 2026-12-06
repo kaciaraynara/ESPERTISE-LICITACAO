@@ -203,14 +203,20 @@ export async function streamChatWithProvider(
         if (apiKey.trim().startsWith('AQ.')) {
           const restResp = await axios.post(
             `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
-            { contents: [{ parts: [{ text: fullPrompt }] }] },
+            {
+              contents: [{ parts: [{ text: fullPrompt }] }],
+              generationConfig: { temperature: 0 },
+            },
             { headers: { 'x-goog-api-key': apiKey.trim() }, timeout: timeoutMs },
           );
           const text = String(restResp.data?.candidates?.[0]?.content?.parts?.[0]?.text || '');
           if (text) await onChunk(text);
           return text;
         }
-        const model = genAI.getGenerativeModel({ model: modelName });
+        const model = genAI.getGenerativeModel({
+          model: modelName,
+          generationConfig: { temperature: 0 },
+        });
         const resultStream = await model.generateContentStream(fullPrompt);
         let accumulatedText = '';
         for await (const chunk of resultStream.stream) {

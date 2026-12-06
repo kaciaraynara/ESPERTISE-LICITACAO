@@ -420,20 +420,28 @@ export class EditalDeepAnalyzerService {
       150,
     ) || (notice?.municipality && notice?.uf ? `${notice.municipality} - ${notice.uf} (endereço exato não detalhado nos trechos lidos)` : NAO_ESPECIFICADO_REAL);
 
-    const exigeAmostra = /(?:apresentação\s+de\s+amostra|envio\s+de\s+amostra|prova\s+de\s+conceito|exigência\s+de\s+amostra)/i.test(textoCompleto);
+    const amostraMencionada = /(?:apresentação\s+de\s+amostra|envio\s+de\s+amostra|prova\s+de\s+conceito|exigência\s+de\s+amostra)/i.test(textoCompleto);
+    const amostraDispensada = /(?:não\s+(?:será|serão|há|haverá)\s+exigid[ao]s?\s+(?:a\s+)?(?:apresentação\s+de\s+)?amostra|dispensad[ao]\s+(?:a\s+)?(?:apresentação\s+de\s+)?amostra|sem\s+exigência\s+de\s+amostra)/i.test(textoCompleto);
+    const exigeAmostra = amostraMencionada && !amostraDispensada;
     const detalhesAmostra = exigeAmostra
       ? (extrairSentencaPorRegex(textoCompleto, /(?:amostra|prova\s+de\s+conceito)[^.\n]{0,180}/i, 160) || 'Exigência de amostra citada no edital.')
       : NAO_EXIGIDO_REAL;
 
-    const exigeCatalogo = /(?:catálogo|prospecto|folder|ficha\s+técnica\s+do\s+fabricante)/i.test(textoCompleto);
+    const catalogoMencionado = /(?:catálogo|prospecto|folder|ficha\s+técnica\s+do\s+fabricante)/i.test(textoCompleto);
+    const catalogoDispensado = /(?:não\s+(?:será|serão)\s+exigid[ao]s?\s+(?:catálogo|prospecto|folder)|dispensad[ao]\s+(?:o\s+)?catálogo)/i.test(textoCompleto);
+    const exigeCatalogo = catalogoMencionado && !catalogoDispensado;
     const detalhesCatalogo = exigeCatalogo
       ? (extrairSentencaPorRegex(textoCompleto, /(?:catálogo|prospecto|folder|ficha\s+técnica)[^.\n]{0,160}/i, 140) || 'Exigência de catálogo/ficha técnica citada no edital.')
       : NAO_EXIGIDO_REAL;
 
-    const exigeVistoria = /(?:vistoria|visita\s+técnica)/i.test(textoCompleto);
+    const vistoriaMencionada = /(?:vistoria|visita\s+técnica)/i.test(textoCompleto);
+    const vistoriaDispensada = /(?:não\s+(?:será|é)\s+(?:exigid[ao]|obrigat[óo]ri[ao])\s+(?:a\s+)?(?:vistoria|visita\s+técnica)|dispensad[ao]\s+(?:a\s+)?(?:vistoria|visita\s+técnica)|vistoria\s+(?:técnica\s+)?facultativa)/i.test(textoCompleto);
+    const exigeVistoria = vistoriaMencionada && !vistoriaDispensada;
     const detalhesVistoria = exigeVistoria
       ? (extrairSentencaPorRegex(textoCompleto, /(?:vistoria|visita\s+técnica)[^.\n]{0,180}/i, 160) || 'Vistoria técnica citada no edital.')
-      : NAO_EXIGIDO_REAL;
+      : vistoriaDispensada
+        ? 'Vistoria técnica dispensada ou facultativa segundo o edital.'
+        : NAO_EXIGIDO_REAL;
 
     // 4. Extrações Reais de Habilitação por Capítulos e Cláusulas (ZERO lista genérica fixa)
     const capHabJuridica = this.extrairCapituloComReferencia(textoCompleto, [

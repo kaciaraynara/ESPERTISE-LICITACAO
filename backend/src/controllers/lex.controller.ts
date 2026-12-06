@@ -823,18 +823,25 @@ ${companyRadar ? `\nDados reais da empresa ativa neste momento:\n${companyRadar}
         console.warn('[LexController.gerarRecurso] Fallback jurídico determinístico acionado:', lexErr?.message || lexErr);
       }
 
+      const fatoConcreto = String(motivoDesclassificacao || '').trim();
+      const blocoFatoConcreto = fatoConcreto
+        ? `Fato concreto analisado neste recurso: "${fatoConcreto}".`
+        : '';
+
       const fallbackJuridico = ehContrarrazoes
         ? [
             'A decisão proferida pelo(a) Pregoeiro(a) / Agente de Contratação encontra-se plenamente amparada pela Lei Federal nº 14.133/2021 e pela jurisprudência consolidada do Tribunal de Contas da União (TCU):',
+            ...(blocoFatoConcreto ? [blocoFatoConcreto] : []),
             '1. Vinculação ao Instrumento Convocatório e Julgamento Objetivo (Art. 5º da Lei 14.133/2021): A empresa Recorrida atendeu rigorosamente às condições de proposta e habilitação exigidas no Edital, não subsistindo qualquer irregularidade capaz de infirmar sua classificação.',
             '2. Seleção da Proposta Mais Vantajosa e Formalismo Moderado (Art. 11, I e Art. 64 da Lei 14.133/2021; Acórdão 1.211/2021-TCU-Plenário): A Administração não pode desclassificar a proposta economicamente mais vantajosa com base em alegações genéricas ou excesso de formalismo sem prejuízo ao interesse público.',
             '3. Presunção de Legitimidade e Exequibilidade Comprovada (Art. 59, § 2º da Lei 14.133/2021; Súmula 262/TCU): O recurso interposto carece de prova técnica objetiva, impondo-se o seu total improvimento e a manutenção integral da decisão vencedora.',
           ].join('\n\n')
         : [
             'A decisão recorrida merece reforma imediata à luz da Lei Federal nº 14.133/2021 e da jurisprudência consolidada do Tribunal de Contas da União (TCU):',
-            '1. Princípios da Legalidade, Razoabilidade e Julgamento Objetivo (Art. 5º da Lei 14.133/2021): A decisão afastou-se dos critérios objetivos do Edital e da seleção da proposta mais vantajosa (Art. 11, I).',
-            '2. Formalismo Moderado e Dever de Diligência (Art. 64 e Art. 59, § 2º da Lei 14.133/2021; Acórdão 1.211/2021-TCU-Plenário e Súmula 262/TCU): Eventual dúvida documental ou de exequibilidade deve ser sanada mediante diligência prévia, sendo ilegal a desclassificação sumária.',
-            '3. Qualificação Técnica e Econômica Proporcional (Art. 67, § 2º, Súmula 263/TCU e Art. 69, § 5º, Súmula 289/TCU): Vedadas exigências desproporcionais que restrinjam a competitividade.',
+            ...(blocoFatoConcreto ? [blocoFatoConcreto] : []),
+            '1. Princípios da Legalidade, Razoabilidade, Desburocratização e Julgamento Objetivo (Art. 5º e Art. 12, inciso III da Lei 14.133/2021): A decisão afastou-se dos critérios objetivos do Edital, da dispensa de reconhecimento de firma/autenticação cartorial (salvo dúvida fundada) e da seleção da proposta mais vantajosa (Art. 11, I).',
+            '2. Formalismo Moderado e Dever de Diligência (Art. 64 e Art. 59, § 2º da Lei 14.133/2021; Acórdão 1.211/2021-TCU-Plenário e Súmula 262/TCU): Eventual dúvida documental ou de exequibilidade deve ser sanada mediante diligência prévia, sendo ilegal a inabilitação ou desclassificação sumária.',
+            '3. Proporcionalidade nas Exigências de Habilitação (Art. 67, § 2º, Súmula 263/TCU e Art. 69, § 5º, Súmula 289/TCU): Vedadas exigências desproporcionais ou não previstas em lei que restrinjam a competitividade.',
           ].join('\n\n');
 
       return res.json({

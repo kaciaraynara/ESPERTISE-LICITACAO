@@ -51,6 +51,7 @@ const STOPWORDS_ATIVIDADE = new Set([
   'ltda', 'eireli', 'empresa', 'comercial', 'venda', 'vendas', 'compra',
   'compras', 'fornecimento', 'prestacao', 'manutencao', 'instalacao',
   'mesas', 'mesa', 'suprimentos', 'suprimento', 'mobiliario', 'moveis',
+  'confeccao', 'confeccoes', 'roupa', 'roupas',
 ]);
 
 function extrairTagsEmpresaAtiva(company: any): { cnaeCodigo: string; tags: string[] } {

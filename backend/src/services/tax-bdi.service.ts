@@ -38,21 +38,25 @@ export function calcularSimulacaoBdi(input: SimulateBdiInput): SimulateBdiResult
   const margemLucroDesejada = input.margemLucroDesejada !== undefined ? Number(input.margemLucroDesejada) : 15;
   const margemMinimaStopLoss = input.margemMinimaStopLoss !== undefined ? Number(input.margemMinimaStopLoss) : 5;
 
-  const taxaIvaDual = ALIQUOTAS_IVA_DUAL.ivaDualTotalPercentual / 100; // 0.01 (2026)
+  // Carga tributária real efetiva sobre o faturamento (nunca usar 1% IVA-teste no cálculo de Stop-Loss!)
+  const aliquotaTributariaRealPct = Number((input as any)?.aliquotaTributariaPct) > 0
+    ? Number((input as any).aliquotaTributariaPct)
+    : 6.0; // Default seguro Simples Nacional (Anexo I/III)
+  const taxaTributariaEfetiva = aliquotaTributariaRealPct / 100;
   const taxaMargemDesejada = margemLucroDesejada / 100;
   const taxaMargemMinima = margemMinimaStopLoss / 100;
 
-  // Preço de venda sugerido para atingir a margem desejada:
-  // Preco = CustoTotal / (1 - (Tributos + MargemDesejada))
-  const divisorSugerido = 1 - (taxaIvaDual + taxaMargemDesejada);
+  // Preço de venda sugerido para atingir a margem desejada ("por dentro"):
+  // Preco = CustoTotal / (1 - (TributosReais + MargemDesejada))
+  const divisorSugerido = 1 - (taxaTributariaEfetiva + taxaMargemDesejada);
   const precoSugeridoVenda =
-    divisorSugerido > 0 ? roundCurrency(custoTotal / divisorSugerido) : roundCurrency(custoTotal * 1.35);
+    divisorSugerido > 0.15 ? roundCurrency(custoTotal / divisorSugerido) : roundCurrency(custoTotal * 1.35);
 
   // Preço Mínimo Inviolável (Stop-Loss):
   // Menor valor aceitável que ainda garante a margem de segurança mínima
-  const divisorStopLoss = 1 - (taxaIvaDual + taxaMargemMinima);
+  const divisorStopLoss = 1 - (taxaTributariaEfetiva + taxaMargemMinima);
   const precoMinimoStopLoss =
-    divisorStopLoss > 0 ? roundCurrency(custoTotal / divisorStopLoss) : roundCurrency(custoTotal * 1.15);
+    divisorStopLoss > 0.15 ? roundCurrency(custoTotal / divisorStopLoss) : roundCurrency(custoTotal * 1.15);
 
   // Valor a ser avaliado (o lance proposto ou o preço sugerido por padrão)
   const bidSimulado = input.bidAmount !== undefined && input.bidAmount > 0

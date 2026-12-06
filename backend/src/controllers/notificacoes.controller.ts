@@ -11,8 +11,10 @@ export class NotificacoesController {
       return res.status(401).json({ success: false, message: 'Usuário não autenticado' });
     }
 
-    const pagina = Number(req.query.pagina ?? 1);
-    const limite = Number(req.query.limite ?? 20);
+    const paginaRaw = Number(req.query.pagina ?? 1);
+    const limiteRaw = Number(req.query.limite ?? 20);
+    const pagina = Number.isFinite(paginaRaw) && paginaRaw >= 1 ? Math.floor(paginaRaw) : 1;
+    const limite = Number.isFinite(limiteRaw) ? Math.min(100, Math.max(1, Math.floor(limiteRaw))) : 20;
 
     const total = await prisma.notification.count({ where: { userId } });
     const rows = await prisma.notification.findMany({

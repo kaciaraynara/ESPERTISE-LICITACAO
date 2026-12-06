@@ -1,8 +1,10 @@
-import { CalendarBlank, List, X } from '@phosphor-icons/react';
+import { useEffect, useState } from 'react';
+import { Bell, CalendarBlank, List, X } from '@phosphor-icons/react';
 import { Link, useLocation } from 'react-router-dom';
 import BrandLogo from '@components/brand/BrandLogo';
 import { useAuthStore } from '@/store/auth.store';
 import { useCompany } from '@/contexts/CompanyContext';
+import { notificacoesApi } from '@/services/api';
 import CompanySelector from './CompanySelector';
 import { getPlanDisplayLabel, resolveUserPlanTier } from './Sidebar';
 
@@ -88,6 +90,36 @@ export function Header({ onToggleMobileMenu, mobileMenuOpen }: HeaderProps) {
 
   const userName = user?.nome?.trim() || 'Usuário';
 
+  const [notificacoesOpen, setNotificacoesOpen] = useState(false);
+  const [notificacoes, setNotificacoes] = useState<Array<{ id: string; titulo: string; mensagem: string; lida: boolean; link?: string | null; enviada_em?: string }>>([]);
+  const [naoLidas, setNaoLidas] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const carregarNotificacoes = async () => {
+      try {
+        const res = await notificacoesApi.listar({ pagina: 1, limite: 8 });
+        if (!active) return;
+        const list = Array.isArray(res.data?.data) ? res.data.data : [];
+        setNotificacoes(list);
+        const totalNaoLidas = Number((res.data as any)?.meta?.nao_lidas ?? list.filter((n: any) => !n.lida).length);
+        setNaoLidas(Number.isFinite(totalNaoLidas) ? totalNaoLidas : 0);
+      } catch {
+        // Falha silenciosa para não interromper navegação
+      }
+    };
+    void carregarNotificacoes();
+    const timer = window.setInterval(() => { void carregarNotificacoes(); }, 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [pathname]);
+
+  const headerTitle =
+    HEADER_TITLES[pathname] ||
+    (pathname.startsWith('/fornecedor/propostas/') ? 'Proposta Comercial' : 'Visão Geral do Mercado');
+
   const initial = (
     userName.charAt(0) ||
     companyNomeFantasia.trim().charAt(0) ||
@@ -96,7 +128,7 @@ export function Header({ onToggleMobileMenu, mobileMenuOpen }: HeaderProps) {
 
   return (
     <header className="z-30 flex h-20 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-5 shadow-sm sm:px-8 lg:px-8">
-      {/* Lado Esquerdo: Mobile Menu + Título Principal Superior */}
+      {/* Lado Esquerdo: Mobile Menu + Título Superior */}
       <div className="flex min-w-0 items-center gap-3">
         {onToggleMobileMenu && (
           <button
@@ -128,22 +160,93 @@ export function Header({ onToggleMobileMenu, mobileMenuOpen }: HeaderProps) {
           </span>
         </Link>
 
-        {/* Título Principal Superior Solicitado: Visão Geral do Mercado */}
+        {/* Título Superior (usa <p> para manter único <h1> semântico por página no <main>) */}
         <div className="hidden min-w-0 items-center gap-3 md:flex">
-          <span className="h-7 w-1 rounded-full bg-brand-orange" aria-hidden="true" />
-          <h1 className="truncate text-base font-black text-brand-dark tracking-tight">
-            {HEADER_TITLES[pathname] || 'Visão Geral do Mercado'}
-          </h1>
+          <span className="h-7 w-1 rounded-full bg-[#C2410C]" aria-hidden="true" />
+          <p className="truncate text-base font-black text-brand-dark tracking-tight">
+            {headerTitle}
+          </p>
         </div>
       </div>
 
-      {/* Lado Direito: Seletor de Empresa + Data + {company.nomeFantasia} & {user.planLevel} */}
+      {/* Lado Direito: Seletor de Empresa + Notificações em Tempo Real + Data + Usuário */}
       <div className="flex min-w-0 items-center gap-3">
         <div data-tour="company-selector">
           <CompanySelector />
         </div>
 
-        <p className="hidden items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-500 md:flex">
+        {/* Central de Notificações e Alertas em Tempo Real */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setNotificacoesOpen((v) => !v)}
+            aria-label={naoLidas > 0 ? `Notificações (${naoLidas} não lidas)` : 'Notificações e alertas'}
+            aria-expanded={notificacoesOpen}
+            className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070C0] cursor-pointer"
+          >
+            <Bell className="h-5 w-5" weight={naoLidas > 0 ? 'fill' : 'bold'} aria-hidden="true" />
+            {naoLidas > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#C2410C] px-1 text-[10px] font-black text-white shadow-sm">
+                {naoLidas > 9 ? '9+' : naoLidas}
+              </span>
+            )}
+          </button>
+
+          {notificacoesOpen && (
+            <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-slate-200 bg-white shadow-xl z-50 overflow-hidden">
+              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 bg-slate-50">
+                <span className="text-xs font-black uppercase tracking-wider text-[#081C3A]">
+                  Alertas em Tempo Real
+                </span>
+                <Link
+                  to="/fornecedor/prazos"
+                  onClick={() => setNotificacoesOpen(false)}
+                  className="text-xs font-bold text-[#0070C0] hover:underline"
+                >
+                  Ver Prazos
+                </Link>
+              </div>
+              <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                {notificacoes.length === 0 ? (
+                  <div className="p-4 text-xs text-slate-600 space-y-2">
+                    <p className="font-semibold text-[#081C3A]">Nenhum alerta pendente no momento.</p>
+                    <p>Acompanhe prazos fatais, certidões e novas licitações aderentes ao seu CNAE aqui.</p>
+                  </div>
+                ) : (
+                  notificacoes.map((n) => (
+                    <Link
+                      key={n.id}
+                      to={n.link || '/fornecedor/prazos'}
+                      onClick={() => setNotificacoesOpen(false)}
+                      className={`block px-4 py-3 text-xs hover:bg-slate-50 transition ${!n.lida ? 'bg-blue-50/40' : ''}`}
+                    >
+                      <p className="font-bold text-[#081C3A] line-clamp-1">{n.titulo}</p>
+                      <p className="text-slate-600 line-clamp-2 mt-0.5">{n.mensagem}</p>
+                    </Link>
+                  ))
+                )}
+              </div>
+              <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5 bg-slate-50 text-xs">
+                <Link
+                  to="/fornecedor/habilitacao"
+                  onClick={() => setNotificacoesOpen(false)}
+                  className="font-bold text-[#081C3A] hover:text-[#0070C0]"
+                >
+                  13 Certidões
+                </Link>
+                <Link
+                  to="/fornecedor/configuracoes"
+                  onClick={() => setNotificacoesOpen(false)}
+                  className="font-bold text-[#C2410C] hover:underline"
+                >
+                  Configurar WhatsApp / E-mail
+                </Link>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <p className="hidden items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600 md:flex">
           <CalendarBlank className="h-4 w-4" weight="bold" aria-hidden="true" />
           <span className="first-letter:uppercase">{dateLabel}</span>
         </p>
@@ -157,15 +260,15 @@ export function Header({ onToggleMobileMenu, mobileMenuOpen }: HeaderProps) {
             {userName}
           </p>
           <p
-            className="max-w-56 truncate text-[11px] font-semibold text-slate-500"
+            className="max-w-56 truncate text-xs font-semibold text-slate-600"
             title={companyNomeFantasia}
           >
-            {companyNomeFantasia} • <span className="font-bold text-brand-orange uppercase">{userPlanLevel}</span>
+            {companyNomeFantasia} • <span className="font-bold text-[#C2410C] uppercase">{userPlanLevel}</span>
           </p>
         </div>
 
         <span
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-orange text-sm font-black text-white shadow-sm"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#C2410C] text-sm font-black text-white shadow-sm"
           title={`${userName} (${companyNomeFantasia})`}
         >
           {initial}

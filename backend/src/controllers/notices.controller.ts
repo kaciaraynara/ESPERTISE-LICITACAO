@@ -652,7 +652,10 @@ export class NoticesController {
 
       const currentRss = process.memoryUsage().rss;
       const permitirOcrVisual = currentRss <= MAX_RSS_BYTES_FOR_BACKGROUND_OCR;
-      const vaiRodarSegundoPlano = !inFlightDeepReads.has(notice.id);
+      const MAX_CONCURRENT_DEEP_READS = Number(process.env.MAX_CONCURRENT_DEEP_READS || 4);
+      const podeAgendarSegundoPlano =
+        !inFlightDeepReads.has(notice.id) && inFlightDeepReads.size < MAX_CONCURRENT_DEEP_READS;
+      const vaiRodarSegundoPlano = podeAgendarSegundoPlano;
 
       const temTextoPronto = chunksReaisDisponiveis > 0;
       const fichaRapida = await EditalDeepAnalyzerService.processarEditalPorId(notice.id, true, {
@@ -688,8 +691,8 @@ export class NoticesController {
       }).catch(() => null);
 
       // 2. Etapa Profunda (assíncrona em segundo plano): leitura integral de 100% dos anexos + auditoria definitiva
-      // Mesmo com RSS elevado, executa extração digital leve (skipVisualOcr: true) sem derrubar a instância
-      if (!inFlightDeepReads.has(notice.id)) {
+      // Protegida por semáforo global MAX_CONCURRENT_DEEP_READS para evitar OOM sob pico de acessos
+      if (podeAgendarSegundoPlano) {
         if (!permitirOcrVisual) {
           console.warn(`[NoticesController] RSS elevado (${Math.round(currentRss / 1024 / 1024)}MB); executando leitura integral em modo texto leve (sem OCR visual) para ${notice.id}.`);
         }

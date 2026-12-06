@@ -140,7 +140,7 @@ export default function LandingPage() {
             <a href="#inicio" className="hover:text-[#0070C0]">Início</a>
             <a href="#solucoes" className="hover:text-[#0070C0]">Soluções</a>
             <a href="#como-funciona" className="hover:text-[#0070C0]">Como funciona</a>
-            <a href="#pre-lancamento" className="hover:text-[#0070C0]">Teste grátis</a>
+            <a href="#teste-gratis" className="hover:text-[#0070C0]">Teste grátis</a>
             <a href="#duvidas" className="hover:text-[#0070C0]">Dúvidas</a>
           </nav>
 
@@ -153,7 +153,7 @@ export default function LandingPage() {
             </Link>
             <Link
               to="/register"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF6600] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#e55b00]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#C2410C] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#9A3412] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070C0]"
             >
               Criar conta grátis
             </Link>
@@ -341,7 +341,7 @@ export default function LandingPage() {
       </section>
 
       {/* Teste Gratuito */}
-      <section id="pre-lancamento" className="bg-[#F8FAFC] py-16">
+      <section id="teste-gratis" className="bg-[#F8FAFC] py-16">
         <div className="mx-auto max-w-6xl px-5">
           <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm md:p-12">
             <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
@@ -360,7 +360,7 @@ export default function LandingPage() {
               <div className="flex flex-col gap-3 sm:flex-row">
                 <Link
                   to="/register"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF6600] px-7 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#e55b00]"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C2410C] px-7 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#9A3412] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070C0]"
                 >
                   Testar grátis por 5 dias
                   <ArrowRight className="h-4 w-4" />

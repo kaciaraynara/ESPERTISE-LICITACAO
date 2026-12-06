@@ -289,7 +289,7 @@ const LeitorEditaisPage: React.FC = () => {
     let active = true;
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     let pollCount = 0;
-    const MAX_POLLS = 20;
+    const MAX_POLLS = 4;
 
     setCarregandoEdital(true);
     setMostrarTextoBruto(false);
@@ -417,7 +417,7 @@ const LeitorEditaisPage: React.FC = () => {
           pollTimer = setInterval(async () => {
             pollAttempts += 1;
             pollCount += 1;
-            if (!active || pollAttempts > 20 || pollCount > MAX_POLLS) {
+            if (!active || pollAttempts > MAX_POLLS || pollCount > MAX_POLLS) {
               setStatusAprofundamento('CONCLUIDO');
               setMensagemAprofundamento('');
               if (pollTimer) clearInterval(pollTimer);
@@ -436,7 +436,7 @@ const LeitorEditaisPage: React.FC = () => {
             } catch {
               // Mantém polling até atingir limite de segurança
             }
-          }, 3000);
+          }, 4500);
         } else {
           setStatusAprofundamento('CONCLUIDO');
           setMensagemAprofundamento('');
@@ -470,6 +470,7 @@ const LeitorEditaisPage: React.FC = () => {
   }, [selectedEditalId, selectedCompany?.id]);
 
   const handleSelectEdital = (edital: EditalOption) => {
+    if (!edital?.id || edital.id === selectedEditalId) return;
     setSelectedEditalId(edital.id);
     setSearchParams({ edital: edital.id });
     setAuditoria(null);

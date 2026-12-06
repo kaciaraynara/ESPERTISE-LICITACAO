@@ -36,13 +36,19 @@ export const useNavigationStore = create<StrategicHubState>()(
         })),
 
       toggleHub: (hubId) =>
-        set((state) => ({
-          expandedHubs: {
-            ...state.expandedHubs,
-            [hubId]: !state.expandedHubs[hubId],
-          },
-          activeHubId: hubId,
-        })),
+        set((state) => {
+          const proximo = !state.expandedHubs[hubId];
+          // Modo sanfona limpo: ao abrir um grupo, recolhe os demais para reduzir sobrecarga cognitiva
+          const nextHubs: Record<string, boolean> = {};
+          Object.keys(state.expandedHubs).forEach((k) => {
+            nextHubs[k] = k === hubId ? proximo : false;
+          });
+          nextHubs[hubId] = proximo;
+          return {
+            expandedHubs: nextHubs,
+            activeHubId: proximo ? hubId : state.activeHubId,
+          };
+        }),
 
       expandHub: (hubId) =>
         set((state) => ({
