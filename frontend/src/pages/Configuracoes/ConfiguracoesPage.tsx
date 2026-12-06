@@ -18,6 +18,8 @@ import {
   PADRAO_ACESSIBILIDADE,
   carregarPreferenciasOperacionais,
   salvarPreferenciasOperacionais,
+  lerTextoEmVozAlta,
+  pararLeituraVoz,
   type PreferenciasAcessibilidade,
   type PreferenciasOperacionais,
   type TamanhoFonteA11y,
@@ -1176,6 +1178,73 @@ export default function ConfiguracoesPage() {
               </button>
             </div>
 
+            {/* PADRÃO GOV.BR: VLIBRAS + LEITOR DE VOZ + ATALHOS eMAG */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="rounded-2xl border-2 border-[#0070C0]/30 bg-blue-50/40 p-4 space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <span className="inline-block rounded-md bg-[#0070C0] px-2 py-0.5 text-[10px] font-black uppercase text-white mb-1">
+                      Padrão Gov.br · Libras
+                    </span>
+                    <p className="text-xs font-extrabold text-[#0A2540]">VLibras — Tradutor Oficial para Libras</p>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Exibe o ícone oficial do Governo Federal na lateral da tela para traduzir conteúdos em Língua Brasileira de Sinais.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={a11yPrefs.vlibrasAtivo}
+                    aria-label="VLibras — Tradutor Oficial para Libras"
+                    onClick={() => atualizarA11y({ vlibrasAtivo: !a11yPrefs.vlibrasAtivo })}
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${a11yPrefs.vlibrasAtivo ? 'bg-[#0070C0]' : 'bg-slate-300'}`}
+                  >
+                    <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${a11yPrefs.vlibrasAtivo ? 'translate-x-6' : 'translate-x-1'}`} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-extrabold text-[#0A2540]">Leitor de Voz em Português (pt-BR)</p>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Ouça em voz alta textos selecionados ou as orientações da tela atual.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={a11yPrefs.leitorVozAtivo}
+                    aria-label="Leitor de Voz em Português"
+                    onClick={() => atualizarA11y({ leitorVozAtivo: !a11yPrefs.leitorVozAtivo })}
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${a11yPrefs.leitorVozAtivo ? 'bg-[#0070C0]' : 'bg-slate-300'}`}
+                  >
+                    <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${a11yPrefs.leitorVozAtivo ? 'translate-x-6' : 'translate-x-1'}`} />
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const ok = lerTextoEmVozAlta('Bem-vindo à Expertise Licitatória. A leitura em voz alta em português está ativa e pronta para auxiliar sua navegação.');
+                      if (!ok) toast.error('Seu navegador não suporta leitura em voz alta.');
+                    }}
+                    className="rounded-lg bg-[#0A2540] px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer"
+                  >
+                    Ouvir Teste em Voz Alta
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => pararLeituraVoz()}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    Parar Leitura
+                  </button>
+                </div>
+              </div>
+            </div>
+
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
               <p className="text-xs font-black uppercase tracking-wider text-[#0A2540]">Tamanho da Fonte na Plataforma</p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="group" aria-label="Tamanho da fonte">
@@ -1231,6 +1300,11 @@ export default function ConfiguracoesPage() {
                   key: 'sublinharLinks',
                   label: 'Sublinhar Todos os Links',
                   desc: 'Torna todos os links clicáveis visualmente identificáveis sem depender apenas de cor.',
+                },
+                {
+                  key: 'atalhosEmagAtivos',
+                  label: 'Atalhos de Teclado Gov.br (eMAG)',
+                  desc: 'Alt+1 Conteúdo principal · Alt+2 Menu · Alt+3 Topo · Alt+4 Alternar Alto Contraste.',
                 },
               ].map((item) => {
                 const ativo = Boolean((a11yPrefs as any)[item.key]);

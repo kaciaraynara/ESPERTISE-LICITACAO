@@ -29,7 +29,32 @@
   </head>
 
   <body>
+    <a href="#main-content" class="skip-to-content">Pular para o conteúdo principal (Alt + 1)</a>
     <div id="root"></div>
+
+    <!-- VLibras Oficial do Governo Federal (Padrão Gov.br / eMAG / LBI) -->
+    <div vw class="enabled" aria-label="Tradutor oficial para Libras — VLibras Gov.br">
+      <div vw-access-button class="active"></div>
+      <div vw-plugin-wrapper>
+        <div class="vw-plugin-top-wrapper"></div>
+      </div>
+    </div>
+    <script>
+      window.addEventListener('load', function () {
+        var s = document.createElement('script');
+        s.src = 'https://vlibras.gov.br/app/vlibras-plugin.js';
+        s.async = true;
+        s.onload = function () {
+          try {
+            if (window.VLibras && window.VLibras.Widget) {
+              new window.VLibras.Widget('https://vlibras.gov.br/app');
+            }
+          } catch (e) {}
+        };
+        document.body.appendChild(s);
+      });
+    </script>
+
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

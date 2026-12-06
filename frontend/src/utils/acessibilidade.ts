@@ -7,6 +7,9 @@ export interface PreferenciasAcessibilidade {
   focoTecladoReforcado: boolean;
   espacamentoLeitura: boolean;
   sublinharLinks: boolean;
+  vlibrasAtivo: boolean;
+  leitorVozAtivo: boolean;
+  atalhosEmagAtivos: boolean;
 }
 
 export interface PreferenciasOperacionais {
@@ -28,6 +31,7 @@ export interface PreferenciasOperacionais {
 
 const STORAGE_A11Y_KEY = 'expertise_a11y_prefs_v1';
 const STORAGE_OPS_KEY = 'expertise_ops_prefs_v1';
+let atalhosRegistrados = false;
 
 export const PADRAO_ACESSIBILIDADE: PreferenciasAcessibilidade = {
   tamanhoFonte: 'padrao',
@@ -36,6 +40,9 @@ export const PADRAO_ACESSIBILIDADE: PreferenciasAcessibilidade = {
   focoTecladoReforcado: true,
   espacamentoLeitura: false,
   sublinharLinks: false,
+  vlibrasAtivo: true,
+  leitorVozAtivo: false,
+  atalhosEmagAtivos: true,
 };
 
 export const PADRAO_OPERACIONAL: PreferenciasOperacionais = {
@@ -83,6 +90,7 @@ export function aplicarPreferenciasAcessibilidade(prefs: PreferenciasAcessibilid
   root.classList.toggle('a11y-focus-ring', Boolean(prefs.focoTecladoReforcado));
   root.classList.toggle('a11y-readable-spacing', Boolean(prefs.espacamentoLeitura));
   root.classList.toggle('a11y-underline-links', Boolean(prefs.sublinharLinks));
+  root.classList.toggle('a11y-vlibras-hidden', !prefs.vlibrasAtivo);
 }
 
 export function salvarPreferenciasAcessibilidade(prefs: PreferenciasAcessibilidade): void {
@@ -96,9 +104,68 @@ export function salvarPreferenciasAcessibilidade(prefs: PreferenciasAcessibilida
   }
 }
 
+export function lerTextoEmVozAlta(texto?: string): boolean {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
+  try {
+    const selecao = window.getSelection?.()?.toString()?.trim();
+    const conteudo = (texto || selecao || document.querySelector('main')?.textContent || document.body?.textContent || '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 1800);
+    if (!conteudo) return false;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(conteudo);
+    utterance.lang = 'pt-BR';
+    utterance.rate = 1.0;
+    window.speechSynthesis.speak(utterance);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function pararLeituraVoz(): void {
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignora
+    }
+  }
+}
+
 export function inicializarAcessibilidade(): void {
   const prefs = carregarPreferenciasAcessibilidade();
   aplicarPreferenciasAcessibilidade(prefs);
+
+  if (typeof window !== 'undefined' && !atalhosRegistrados) {
+    atalhosRegistrados = true;
+    window.addEventListener('keydown', (e) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey) return;
+      const atual = carregarPreferenciasAcessibilidade();
+      if (!atual.atalhosEmagAtivos) return;
+
+      if (e.key === '1') {
+        e.preventDefault();
+        const main = (document.getElementById('main-content') || document.querySelector('main')) as HTMLElement | null;
+        if (main) {
+          main.setAttribute('tabindex', '-1');
+          main.focus();
+          main.scrollIntoView({ behavior: atual.reduzirMovimento ? 'auto' : 'smooth' });
+        }
+      } else if (e.key === '2') {
+        e.preventDefault();
+        const nav = (document.querySelector('aside nav a, aside a, nav a')) as HTMLElement | null;
+        nav?.focus();
+      } else if (e.key === '3') {
+        e.preventDefault();
+        window.scrollTo({ top: 0, behavior: atual.reduzirMovimento ? 'auto' : 'smooth' });
+      } else if (e.key === '4') {
+        e.preventDefault();
+        salvarPreferenciasAcessibilidade({ ...atual, altoContraste: !atual.altoContraste });
+      }
+    });
+  }
 }
 
 export function carregarPreferenciasOperacionais(): PreferenciasOperacionais {

@@ -50,6 +50,32 @@ html.a11y-high-contrast .border-slate-200 {
   border-color: #64748B !important;
 }
 
+html.a11y-vlibras-hidden [vw] {
+  display: none !important;
+}
+
+.skip-to-content {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 9999;
+  background: #081C3A;
+  color: #FFFFFF;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  transition: top 0.15s ease;
+}
+
+.skip-to-content:focus {
+  top: 12px;
+  outline: 3px solid #FF6600;
+  outline-offset: 2px;
+}
+
 @layer base {
   :root {
     --brand-dark: #081c3a;
