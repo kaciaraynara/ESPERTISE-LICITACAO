@@ -543,7 +543,8 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
         (item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
       )
     );
-    if (activeHub && !expandedHubs[activeHub.id]) {
+    const abertos = Object.values(expandedHubs).filter(Boolean).length;
+    if (activeHub && (!expandedHubs[activeHub.id] || abertos > 1)) {
       expandHub(activeHub.id);
     }
   }, [location.pathname]);
@@ -781,23 +782,33 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
         {renderSidebarContent(isCollapsed, false)}
       </aside>
 
-      {/* Drawer Mobile Unificado (espelha 100% os mesmos hubs, links e ações do desktop) */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden">
-          <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-[1px]"
-            onClick={onCloseMobile}
-            aria-hidden="true"
-          />
-          <aside
-            id="mobile-navigation"
-            aria-label="Menu Principal Mobile da Plataforma"
-            className="relative z-10 flex h-full w-[85vw] max-w-[300px] flex-col border-r border-white/10 bg-brand-dark text-white shadow-2xl select-none"
-          >
-            {renderSidebarContent(false, true)}
-          </aside>
-        </div>
-      )}
+      {/* Drawer Mobile Unificado com animação deslizante suave */}
+      <AnimatePresence>
+        {mobileOpen && (
+          <div className="fixed inset-0 z-50 flex md:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+              onClick={onCloseMobile}
+              aria-hidden="true"
+            />
+            <motion.aside
+              id="mobile-navigation"
+              aria-label="Menu Principal Mobile da Plataforma"
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+              className="relative z-10 flex h-full w-[85vw] max-w-[300px] flex-col border-r border-white/10 bg-brand-dark text-white shadow-2xl select-none"
+            >
+              {renderSidebarContent(false, true)}
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

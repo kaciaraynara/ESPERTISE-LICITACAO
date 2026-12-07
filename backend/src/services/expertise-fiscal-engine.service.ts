@@ -1672,8 +1672,16 @@ CNPJ: ${this.formatCnpj(params.empresaCnpj)}${repIdentificacao}`;
     let impactoFinanceiroRiscoGlosa = 0;
     let creditosRecuperaveisIdentificados = 0;
 
-    const companyCrt = 1; // Padrão Simples Nacional para PMEs
-    const regimeTributarioNome = companyCrt === 1 ? 'Simples Nacional (LC 123/2006)' : 'Regime Normal (Lucro Presumido/Real)';
+    const companyRecord = await prisma.company.findUnique({
+      where: { id: companyId },
+      select: { regimeTributario: true, porte: true },
+    }).catch(() => null);
+    const regimeRaw = String(companyRecord?.regimeTributario || '').toUpperCase();
+    const isRegimeNormal = /PRESUMIDO|REAL/.test(regimeRaw);
+    const companyCrt = isRegimeNormal ? 3 : 1;
+    const regimeTributarioNome = isRegimeNormal
+      ? (regimeRaw.includes('REAL') ? 'Lucro Real (Regime Normal)' : 'Lucro Presumido (Regime Normal)')
+      : 'Simples Nacional (LC 123/2006)';
 
     for (const doc of documents) {
       const taxes = (doc.taxesSummaryJson as Record<string, any>) || {};

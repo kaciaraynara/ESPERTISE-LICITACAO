@@ -324,12 +324,6 @@ export default function App() {
         <PageTitleManager />
         <AuthBootstrap />
         <PlanAccessBootstrap />
-        <a
-          href="#main-content"
-          className="sr-only fixed left-4 top-4 z-[100] rounded-lg bg-white px-4 py-2 font-bold text-brand-dark shadow-xl focus:not-sr-only"
-        >
-          Pular para o conteúdo principal
-        </a>
 
         <Suspense fallback={
           <div className="flex h-screen w-screen items-center justify-center bg-white font-sans">

@@ -1,5 +1,6 @@
 import { useEffect, useState, Suspense } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { useAuthStore } from '../../store/auth.store';
 import Sidebar, { hasActivePaidPlan, isUserTrialActive } from './Sidebar';
 import Header from './Header';
@@ -77,7 +78,14 @@ export default function DashboardLayout() {
                 </div>
               }
             >
-              <Outlet />
+              <motion.div
+                key={location.pathname}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <Outlet />
+              </motion.div>
             </Suspense>
           </ErrorBoundary>
           {switchingCompany ? (

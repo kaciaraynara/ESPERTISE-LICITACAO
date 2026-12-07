@@ -18,9 +18,10 @@ export const useNavigationStore = create<StrategicHubState>()(
     (set) => ({
       isCollapsed: false,
       expandedHubs: {
+        'empresa_habilitacao': false,
         'radar': true,
-        'disputas': false,
         'defesas_recursos': false,
+        'disputas': false,
         'pos_vitoria': false,
       },
       activeHubId: 'radar',
@@ -78,6 +79,18 @@ export const useNavigationStore = create<StrategicHubState>()(
     }),
     {
       name: '@expertise:sidebar_state',
+      version: 2,
+      migrate: () => ({
+        isCollapsed: false,
+        expandedHubs: {
+          empresa_habilitacao: false,
+          radar: true,
+          defesas_recursos: false,
+          disputas: false,
+          pos_vitoria: false,
+        },
+        activeHubId: 'radar',
+      }),
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         isCollapsed: state.isCollapsed,

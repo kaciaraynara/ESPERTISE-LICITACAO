@@ -214,11 +214,34 @@ export default function RecursosPage() {
       'c) Presunção de Legitimidade do Ato Administrativo e Exequibilidade Comprovada (Art. 59, § 2º da Lei 14.133/2021; Súmula 262/TCU): O recurso interposto carece de lastro probatório mínimo, devendo ser integralmente rejeitado para preservar a economicidade e a celeridade da contratação.',
     ].join('\n');
 
+    const motivosLimpos = motivos.trim();
+    const citaInexequibilidade = /inexequ|pre[cç]o\s+baixo|abaixo\s+do\s+estimado|planilha\s+de\s+custos|art\.?\s*59/i.test(motivosLimpos);
+    const citaAtestado = /atestado|capacidade\s+t[ée]cnica|incompat[íi]vel|art\.?\s*67/i.test(motivosLimpos);
+    const citaFormalismo = /firma|cart[óo]rio|autentica|dilig[êe]ncia|formalismo|art\.?\s*12|art\.?\s*64/i.test(motivosLimpos);
+
+    const tesesDinamicasRecurso: string[] = [];
+    if (motivosLimpos) {
+      tesesDinamicasRecurso.push(`Objeto específico do inconformismo recursal: ${motivosLimpos}`);
+    }
+    if (citaInexequibilidade) {
+      tesesDinamicasRecurso.push(
+        'a) Inexequibilidade da Proposta e Dever de Comprovação Objetiva (Art. 59, inciso III e §§ 2º e 4º da Lei nº 14.133/2021; Súmula nº 262/TCU): A proposta manifestamente inexequível — sem demonstração documental por planilha de custos e formação de preços de sua viabilidade — viola a segurança contratual e impõe diligência obrigatória ou desclassificação.',
+      );
+    }
+    if (citaAtestado) {
+      tesesDinamicasRecurso.push(
+        'b) Qualificação Técnica e Compatibilidade Real do Atestado (Art. 67 da Lei nº 14.133/2021; Súmula nº 263/TCU): A habilitação técnica exige demonstração de aptidão pertinente e compatível em características, quantidades e prazos com o objeto licitado, sendo ilegal aceitar atestado dissociado do objeto ou impor restrição acima de 50% das parcelas relevantes.',
+      );
+    }
+    if (citaFormalismo || tesesDinamicasRecurso.length <= 1) {
+      tesesDinamicasRecurso.push(
+        'c) Vinculação ao Edital, Desburocratização e Formalismo Moderado (Art. 5º, Art. 12, inciso III e Art. 64 da Lei nº 14.133/2021; Acórdãos 1.211/2021 e 2.443/2021-TCU-Plenário): É vedado afastar o julgamento objetivo ou desclassificar/inabilitar sem prévia diligência saneadora ou por exigências cartoriais dispensadas em lei.',
+      );
+    }
+
     const fundamentosPadraoRecurso = [
-      'A decisão combatida diverge da jurisprudência pacífica e consolidada do Tribunal de Contas da União (TCU) e da doutrina administrativista especializada:',
-      'a) Atestados de Qualificação Técnica: Conforme estabelece a Súmula nº 263 do TCU e o Artigo 67, § 2º da Lei 14.133/2021, é expressamente vedada a exigência de atestados com quantitativos superiores a 50% da parcela de maior relevância, configurando restrição indevida à ampla concorrência;',
-      'b) Demonstrações Contábeis e Índices de Liquidez: Na esteira da Súmula nº 289 do TCU e do Artigo 69, § 5º da Lei 14.133/2021, a comprovação da saúde financeira da licitante deve ater-se a índices usuais e justificados no processo, sendo vedada a fixação de valores desproporcionais ou não usualmente adotados;',
-      'c) Princípio da Razoabilidade e Seleção da Proposta Mais Vantajosa: A jurisprudência do TCU (Acórdãos 1.211/2021-Plenário e 2.443/2021-Plenário) condena o formalismo exacerbado em desfavor da proposta mais vantajosa para o erário público.',
+      'A decisão combatida diverge da Lei Federal nº 14.133/2021 e da jurisprudência consolidada do Tribunal de Contas da União (TCU):',
+      ...tesesDinamicasRecurso,
     ].join('\n');
 
     const fundamentosJuridicos = analiseIaPersonalizada

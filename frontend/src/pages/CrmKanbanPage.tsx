@@ -207,8 +207,8 @@ export default function CrmKanbanPage() {
           </button>
         </div>
 
-        {/* Grade das 6 etapas */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-6">
+        {/* Grade horizontal fluida das 6 etapas (com Drag-and-Drop e sem cortes) */}
+        <div className="flex gap-4 overflow-x-auto pb-4 snap-x">
           {COLUNAS.map((col) => {
             const Icon = col.icon;
             const itens = oportunidades.filter((op) => normalizarEstagio(op.stage) === col.id);
@@ -216,7 +216,29 @@ export default function CrmKanbanPage() {
             return (
               <div
                 key={col.id}
-                className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-4 shadow-sm"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                }}
+                onDrop={async (e) => {
+                  e.preventDefault();
+                  const opId = e.dataTransfer.getData('text/plain');
+                  if (!opId) return;
+                  const targetOp = oportunidades.find((x) => x.id === opId);
+                  if (!targetOp || normalizarEstagio(targetOp.stage) === col.id) return;
+                  setMovendoId(opId);
+                  try {
+                    await crmApi.moveOportunidade(opId, { stage: col.id });
+                    setOportunidades((prev) =>
+                      prev.map((item) => (item.id === opId ? { ...item, stage: col.id } : item)),
+                    );
+                    toast.success(`Movido para ${col.titulo}!`);
+                  } catch {
+                    toast.error('Não foi possível mover a oportunidade agora.');
+                  } finally {
+                    setMovendoId(null);
+                  }
+                }}
+                className="flex min-w-[275px] w-[285px] shrink-0 snap-start flex-col justify-between rounded-3xl border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-slate-300"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2 pb-4">
@@ -239,8 +261,8 @@ export default function CrmKanbanPage() {
                     {carregando ? (
                       <div className="h-20 animate-pulse rounded-2xl bg-slate-100" />
                     ) : itens.length === 0 ? (
-                      <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-4 text-center text-xs text-slate-400">
-                        Nenhuma disputa nesta etapa
+                      <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-4 text-center text-xs text-slate-500">
+                        Arraste um edital para cá ou salve no Radar
                       </div>
                     ) : (
                       itens.map((op) => {
@@ -259,22 +281,32 @@ export default function CrmKanbanPage() {
                         const valor = valorBruto != null && !Number.isNaN(Number(valorBruto))
                           ? Number(valorBruto)
                           : null;
+                        const dataSessaoRaw = (op.notice as any)?.closingAt || (op.notice as any)?.openingAt || (op.notice as any)?.dataEncerramentoProposta;
 
                         return (
                           <div
                             key={op.id}
-                            className="group rounded-2xl border border-slate-200 bg-[#F8FAFC] p-3.5 transition hover:border-[#0070C0]/40 hover:bg-white"
+                            draggable
+                            onDragStart={(e) => {
+                              e.dataTransfer.setData('text/plain', op.id);
+                            }}
+                            className="group rounded-2xl border border-slate-200 bg-[#F8FAFC] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#0070C0]/40 hover:bg-white cursor-grab active:cursor-grabbing"
                           >
                             <p className="line-clamp-2 text-xs font-bold text-[#081C3A]">
                               {titulo}
                             </p>
-                            <p className="mt-1 truncate text-[11px] text-slate-500">{orgao}</p>
+                            <p className="mt-1 truncate text-[11px] text-slate-600">{orgao}</p>
                             {(valor != null || op.notice?.uf) && (
-                              <p className="mt-1 text-[11px] font-semibold text-slate-600">
+                              <p className="mt-1 text-[11px] font-semibold text-slate-700">
                                 {valor != null
                                   ? valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
                                   : 'Valor não informado'}
                                 {op.notice?.uf ? ` • ${op.notice.uf}` : ''}
+                              </p>
+                            )}
+                            {dataSessaoRaw && !Number.isNaN(new Date(dataSessaoRaw).getTime()) && (
+                              <p className="mt-1 text-[11px] font-bold text-[#C2410C]">
+                                Sessão: {new Date(dataSessaoRaw).toLocaleDateString('pt-BR')}
                               </p>
                             )}
 

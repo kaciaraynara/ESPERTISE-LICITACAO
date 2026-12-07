@@ -114,8 +114,20 @@ export const TradingTerminal: React.FC = () => {
 
   // Planilha de Itens Reais
   const [itens, setItens] = useState<ItemPlanilhaTerminal[]>([]);
+  const [buscaItem, setBuscaItem] = useState<string>('');
   const [carregandoItens, setCarregandoItens] = useState<boolean>(false);
   const [itemSelecionadoId, setItemSelecionadoId] = useState<string>('');
+
+  const itensFiltrados = useMemo(() => {
+    const q = buscaItem.trim().toLowerCase();
+    if (!q) return itens;
+    return itens.filter(
+      (it) =>
+        String(it.itemNumero) === q.replace(/^#/, '') ||
+        `#${it.itemNumero}`.includes(q) ||
+        it.descricao.toLowerCase().includes(q),
+    );
+  }, [itens, buscaItem]);
 
   // Checklist de Prontidão da Empresa
   const [carregandoChecklist, setCarregandoChecklist] = useState<boolean>(true);
@@ -971,7 +983,17 @@ export const TradingTerminal: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {itens.length > 5 && (
+                    <input
+                      type="text"
+                      value={buscaItem}
+                      onChange={(e) => setBuscaItem(e.target.value)}
+                      placeholder="Buscar item (# ou nome)..."
+                      aria-label="Buscar item na sessão"
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-[#081C3A] w-44 sm:w-52 focus:border-[#0070C0] focus:bg-white focus:outline-none"
+                    />
+                  )}
                   <div className="hidden sm:flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
                     <button
                       type="button"
@@ -1077,10 +1099,14 @@ export const TradingTerminal: React.FC = () => {
                           </td>
                         </tr>
                       ) : (
-                        itens.map((it) => {
+                        itensFiltrados.map((it) => {
                           const selecionado = it.id === itemSelecionadoId;
                           const pisoAtingido = it.melhorLanceConcorrente > 0 && it.melhorLanceConcorrente <= it.pisoMinimo;
-                          const margem = calcMargem(it.lanceAlvo, it.pisoMinimo);
+                          const baseMargem =
+                            it.melhorLanceConcorrente > 0 && it.melhorLanceConcorrente < it.lanceAlvo
+                              ? it.melhorLanceConcorrente
+                              : it.lanceAlvo;
+                          const margem = calcMargem(baseMargem, it.pisoMinimo);
                           const inexequivelItem =
                             it.valorReferencia > 0 &&
                             it.melhorLanceConcorrente < it.valorReferencia * limiteInexequibilidadePct;
@@ -1120,31 +1146,33 @@ export const TradingTerminal: React.FC = () => {
                                   )}
                                 </div>
                               </td>
-                              <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-800">
+                              <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-800 whitespace-nowrap">
                                 {formatBRL(it.melhorLanceConcorrente)}
                               </td>
                               <td className="py-2 px-2 text-right">
                                 <input
                                   type="number"
                                   step="0.01"
+                                  aria-label={`Meta de lucro do item ${it.itemNumero}`}
                                   value={it.lanceAlvo}
                                   onChange={(e) =>
                                     atualizarCampoItem(it.id, 'lanceAlvo', parseFloat(e.target.value) || 0)
                                   }
                                   onClick={(e) => e.stopPropagation()}
-                                  className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-right font-mono text-xs font-bold text-slate-900 focus:border-[#081C3A] focus:outline-none"
+                                  className="min-w-[108px] w-28 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-right font-mono text-xs font-bold text-slate-900 focus:border-[#081C3A] focus:outline-none"
                                 />
                               </td>
                               <td className="py-2 px-2 text-right">
                                 <input
                                   type="number"
                                   step="0.01"
+                                  aria-label={`Piso mínimo do item ${it.itemNumero}`}
                                   value={it.pisoMinimo}
                                   onChange={(e) =>
                                     atualizarCampoItem(it.id, 'pisoMinimo', parseFloat(e.target.value) || 0)
                                   }
                                   onClick={(e) => e.stopPropagation()}
-                                  className="w-full rounded-lg border border-rose-200 bg-rose-50/60 px-2 py-1 text-right font-mono text-xs font-bold text-rose-700 focus:border-rose-500 focus:outline-none"
+                                  className="min-w-[108px] w-28 rounded-lg border border-rose-200 bg-rose-50/60 px-2.5 py-1.5 text-right font-mono text-xs font-bold text-rose-700 focus:border-rose-500 focus:outline-none"
                                 />
                               </td>
                               <td className="py-2.5 px-3 text-right font-mono">

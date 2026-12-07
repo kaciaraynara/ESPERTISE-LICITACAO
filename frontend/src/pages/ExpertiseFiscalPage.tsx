@@ -636,8 +636,23 @@ export default function ExpertiseFiscalPage() {
               </p>
 
               <form onSubmit={handleImportXml} className="mt-5 space-y-4">
-                {/* Drag and Drop Box */}
-                <div className="border-2 border-dashed border-slate-300 hover:border-brand-blue rounded-2xl p-6 text-center transition bg-slate-50/50">
+                {/* Drag and Drop Real (Arrastar e Soltar .xml / .txt) */}
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const dropped = e.dataTransfer?.files?.[0];
+                    if (dropped) {
+                      setFile(dropped);
+                      toast.success(`Arquivo "${dropped.name}" pronto para diagnóstico fiscal!`);
+                    }
+                  }}
+                  className="border-2 border-dashed border-slate-300 hover:border-brand-blue rounded-2xl p-6 text-center transition bg-slate-50/50"
+                >
                   <input
                     type="file"
                     id="fiscal-file-input"
@@ -653,24 +668,45 @@ export default function ExpertiseFiscalPage() {
                       <FileCode className="w-6 h-6" />
                     </div>
                     <span className="text-xs font-bold text-slate-700">
-                      {file ? file.name : 'Clique para selecionar arquivo .xml ou .txt'}
+                      {file ? `Arquivo selecionado: ${file.name}` : 'Arraste seu arquivo .xml / .txt aqui ou clique para selecionar'}
                     </span>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-xs text-slate-600">
                       Tamanho máximo: 25MB • Verificação automática contra arquivo duplicado
                     </span>
                   </label>
                 </div>
 
-                <div className="text-center text-xs font-bold text-slate-400">OU</div>
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-slate-500">OU cole o conteúdo do XML abaixo:</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const sampleXml = `<?xml version="1.0" encoding="UTF-8"?><nfeProc><NFe><infNFe Id="NFe35261204252011000110550010000012341000012345"><ide><nNF>1234</nNF><dhEmi>2026-12-01T10:00:00-03:00</dhEmi><tpNF>1</tpNF></ide><emit><CNPJ>04252011000110</CNPJ><xNome>EMPRESA EXEMPLO LICITANTE LTDA</xNome><CRT>1</CRT></emit><dest><CNPJ>00000000000191</CNPJ><xNome>PREFEITURA MUNICIPAL EXEMPLO</xNome></dest><det nItem="1"><prod><cProd>001</cProd><xProd>FORNECIMENTO DE MATERIAL ELETRICO</xProd><NCM>85369090</NCM><CFOP>5102</CFOP><uCom>UN</uCom><qCom>10</qCom><vUnCom>150.00</vUnCom><vProd>1500.00</vProd></prod><imposto><ICMS><ICMSSN102><CSOSN>102</CSOSN></ICMSSN102></ICMS></imposto></det><total><ICMSTot><vProd>1500.00</vProd><vNF>1500.00</vNF></ICMSTot><retTrib><vRetPIS>9.75</vRetPIS><vRetCOFINS>45.00</vRetCOFINS><vRetCSLL>15.00</vRetCSLL><vIRRF>18.00</vIRRF></retTrib></total></infNFe></NFe></nfeProc>`;
+                      setRawText(sampleXml);
+                      toast.success('NF-e de exemplo carregada! Clique em "Processar Diagnóstico Fiscal".');
+                    }}
+                    className="font-bold text-[#0070C0] hover:underline cursor-pointer"
+                  >
+                    Carregar NF-e de Exemplo (1 clique)
+                  </button>
+                </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Cole o conteúdo bruto do XML da NF-e:
+                  <label htmlFor="fiscal-xml-textarea" className="sr-only">
+                    Conteúdo bruto do XML da NF-e
                   </label>
                   <textarea
+                    id="fiscal-xml-textarea"
                     rows={4}
                     value={rawText}
                     onChange={(e) => setRawText(e.target.value)}
+                    onPaste={(e) => {
+                      const pasted = e.clipboardData?.getData('text');
+                      if (pasted) {
+                        e.preventDefault();
+                        setRawText(pasted);
+                      }
+                    }}
                     placeholder="<nfeProc xmlns=...><NFe><infNFe>..."
                     className="w-full text-xs font-mono p-3 rounded-xl border border-slate-200 focus:outline-none focus:border-brand-blue bg-white"
                   />
@@ -941,8 +977,30 @@ export default function ExpertiseFiscalPage() {
                   <p><strong>Valor Principal:</strong> R$ {Number(selectedCreditForMemory.principalAmount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
                   <p><strong>Valor Atualizado SELIC:</strong> R$ {Number(selectedCreditForMemory.selicUpdatedAmount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
 
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] overflow-x-auto max-h-48">
-                    <pre>{JSON.stringify(selectedCreditForMemory.calculationMemoryJson, null, 2)}</pre>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs overflow-y-auto max-h-56 space-y-2">
+                    <p className="text-[11px] font-black uppercase tracking-wider text-slate-600">
+                      Detalhamento do Cálculo Fiscal
+                    </p>
+                    {selectedCreditForMemory.calculationMemoryJson && typeof selectedCreditForMemory.calculationMemoryJson === 'object' ? (
+                      <dl className="divide-y divide-slate-200/70">
+                        {Object.entries(selectedCreditForMemory.calculationMemoryJson as Record<string, unknown>).map(([k, v]) => (
+                          <div key={k} className="py-1.5 flex items-start justify-between gap-3">
+                            <dt className="font-bold text-slate-700 capitalize">
+                              {k.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').trim()}
+                            </dt>
+                            <dd className="text-right font-semibold text-slate-900 break-words max-w-[60%]">
+                              {typeof v === 'number'
+                                ? v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
+                                : typeof v === 'object' && v !== null
+                                  ? JSON.stringify(v)
+                                  : String(v ?? '-')}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    ) : (
+                      <p className="text-slate-600">Memória detalhada registrada automaticamente na importação do documento.</p>
+                    )}
                   </div>
                 </div>
 

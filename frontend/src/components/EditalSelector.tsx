@@ -53,6 +53,7 @@ export const EditalSelector: React.FC<EditalSelectorProps> = ({
   const [selected, setSelected] = useState<string>(currentSelectedProp || '');
   const [selectedItem, setSelectedItem] = useState<EditalOption | null>(null);
   const [mostrarEncerrados, setMostrarEncerrados] = useState<boolean>(false);
+  const [buscaFiltro, setBuscaFiltro] = useState<string>('');
 
   const { selectedCompany } = useCompany();
   const authUser = useAuthStore((s) => s.user);
@@ -409,24 +410,42 @@ export const EditalSelector: React.FC<EditalSelectorProps> = ({
         </p>
       )}
 
-      <div className="relative">
-        <select
-          value={selected}
-          onChange={handleChange}
-          disabled={loading}
-          className="w-full py-2.5 pl-3 pr-10 bg-slate-50 hover:bg-slate-100/80 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#EA580C] focus:border-transparent transition-all shadow-xs cursor-pointer disabled:opacity-50"
-        >
-          <option value="" className="text-slate-500 font-normal">
-            {placeholder}
-          </option>
-
-          {editaisFiltrados.map((ed) => (
-            <option key={ed.id} value={ed.id} className="text-slate-900 font-medium">
-              {ed.fonte === 'salvo' ? '★ [Salvo no Radar] ' : ed.fonte === 'monitorado' ? '👁 [Monitorado] ' : ''}
-              {ed.numeroEdital} — {ed.orgao} ({ed.modalidade})
+      <div className="space-y-2">
+        {editaisFiltrados.length > 5 && (
+          <input
+            type="text"
+            value={buscaFiltro}
+            onChange={(e) => setBuscaFiltro(e.target.value)}
+            placeholder="Filtrar editais salvos por órgão, número ou objeto..."
+            aria-label="Filtrar editais salvos"
+            className="w-full py-2 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0070C0] transition-all"
+          />
+        )}
+        <div className="relative">
+          <select
+            value={selected}
+            onChange={handleChange}
+            disabled={loading}
+            className="w-full py-2.5 pl-3 pr-10 bg-slate-50 hover:bg-slate-100/80 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C2410C] focus:border-transparent transition-all shadow-xs cursor-pointer disabled:opacity-50"
+          >
+            <option value="" className="text-slate-500 font-normal">
+              {placeholder}
             </option>
-          ))}
-        </select>
+
+            {editaisFiltrados
+              .filter((ed) => {
+                const q = buscaFiltro.trim().toLowerCase();
+                if (!q) return true;
+                return `${ed.numeroEdital} ${ed.orgao} ${ed.objeto} ${ed.modalidade}`.toLowerCase().includes(q);
+              })
+              .map((ed) => (
+                <option key={ed.id} value={ed.id} className="text-slate-900 font-medium">
+                  {ed.fonte === 'salvo' ? '★ [Salvo] ' : ed.fonte === 'monitorado' ? '• [Monitorado] ' : ''}
+                  {ed.numeroEdital} — {ed.orgao} ({ed.modalidade})
+                </option>
+              ))}
+          </select>
+        </div>
       </div>
 
       {!loading && editaisFiltrados.length === 0 && (

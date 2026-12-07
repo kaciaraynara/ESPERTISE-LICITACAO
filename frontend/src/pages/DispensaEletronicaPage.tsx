@@ -10,10 +10,12 @@ import {
   FileCheck2,
   Sparkles,
   Loader2,
+  Bookmark,
+  BookmarkCheck,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { licitacoesApi } from '@/services/api';
+import { crmApi, licitacoesApi } from '@/services/api';
 import { FORNECEDOR_ROUTES } from '@/routes';
 import { useCompany } from '@/contexts/CompanyContext';
 import {
@@ -151,6 +153,22 @@ export const DispensaEletronicaPage: React.FC = () => {
   const [limiteValor, setLimiteValor] = useState<'TODOS' | 'COMPRAS' | 'ENGENHARIA'>('TODOS');
   const [formatoFiltro, setFormatoFiltro] = useState<'TODOS' | FormatoLicitacao>('TODOS');
   const [somenteCompativeis, setSomenteCompativeis] = useState<boolean>(true);
+  const [salvosIds, setSalvosIds] = useState<Record<string, boolean>>({});
+  const [salvandoId, setSalvandoId] = useState<string | null>(null);
+
+  const handleSalvarDispensa = async (disp: DispensaItem) => {
+    if (salvosIds[disp.id] || salvandoId === disp.id) return;
+    setSalvandoId(disp.id);
+    try {
+      await crmApi.createOportunidade({ noticeId: disp.id, stage: 'ANALISE' });
+      setSalvosIds((prev) => ({ ...prev, [disp.id]: true }));
+      toast.success('Dispensa salva no Quadro de Etapas!');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Não foi possível salvar esta dispensa agora.');
+    } finally {
+      setSalvandoId(null);
+    }
+  };
 
   const carregarDispensas = useCallback(
     async (opts?: { pagina?: number; append?: boolean; sync?: boolean; termoOverride?: string }) => {
@@ -611,7 +629,28 @@ export const DispensaEletronicaPage: React.FC = () => {
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleSalvarDispensa(disp)}
+                        disabled={salvandoId === disp.id}
+                        className={`px-3 py-2 rounded-xl border font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer ${
+                          salvosIds[disp.id]
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                            : 'border-slate-200 bg-white hover:border-[#0070C0] hover:bg-blue-50/50 text-slate-700'
+                        }`}
+                        title="Salvar dispensa no seu Quadro de Etapas"
+                      >
+                        {salvosIds[disp.id] ? (
+                          <>
+                            <BookmarkCheck size={14} className="text-emerald-700" /> Salvo
+                          </>
+                        ) : (
+                          <>
+                            <Bookmark size={14} className="text-[#0070C0]" /> Salvar Edital
+                          </>
+                        )}
+                      </button>
                       <Link
                         to={`${FORNECEDOR_ROUTES.leitor_editais}?edital=${disp.id}`}
                         className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-all"
@@ -621,7 +660,7 @@ export const DispensaEletronicaPage: React.FC = () => {
                       </Link>
                       <Link
                         to={`/fornecedor/propostas/criar?edital=${disp.id}`}
-                        className="px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-orange-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-md transition-all"
+                        className="px-4 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-bold text-xs flex items-center gap-1.5 shadow-md transition-all"
                       >
                         <FileCheck2 size={14} /> Elaborar Proposta
                       </Link>
