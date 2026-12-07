@@ -15,7 +15,7 @@ export interface HeaderProps {
 
 const HEADER_TITLES: Record<string, string> = {
   '/fornecedor/engenharia-obras': 'Engenharia & Obras',
-  '/fornecedor/dashboard': 'Painel de Comando do Licitante',
+  '/fornecedor/dashboard': 'Página Inicial',
   '/fornecedor/radar': 'Radar de Oportunidades',
   '/fornecedor/score-viabilidade': 'Análise de Viabilidade',
   '/fornecedor/historico-concorrentes': 'Histórico de Concorrentes',
@@ -24,7 +24,7 @@ const HEADER_TITLES: Record<string, string> = {
   '/fornecedor/propostas': 'Gerador de Propostas',
   '/fornecedor/robo-lances': 'Sala de Disputa & Lances',
   '/fornecedor/disputa-ao-vivo': 'Disputa Ao Vivo',
-  '/fornecedor/srp': 'Buscador SRP e Carona',
+  '/fornecedor/srp': 'Registro de Preços',
   '/fornecedor/catalogo': 'Catálogo de Produtos',
   '/fornecedor/precificacao': 'Precificação Estratégica',
   '/fornecedor/fornecedores': 'Rede de Fornecedores',
@@ -48,7 +48,7 @@ const HEADER_TITLES: Record<string, string> = {
   '/fornecedor/empresa': 'Minha Empresa',
   '/fornecedor/planos': 'Planos e Assinatura',
   '/fornecedor/configuracoes': 'Configurações',
-  '/fornecedor/pca': 'Planos de Contratações Anuais (PCA)',
+  '/fornecedor/pca': 'Planos de Contratações Anuais',
   '/fornecedor/dispensa-eletronica': 'Dispensa Eletrônica',
   '/fornecedor/sicaf-credenciamento': 'SICAF e Certificação',
   '/fornecedor/integracoes': 'Integrações Oficiais',

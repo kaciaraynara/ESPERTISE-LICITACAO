@@ -129,10 +129,10 @@ const MODULE_SHOWCASES: Record<string, ModuleShowcaseMeta> = {
     rows: DEFAULT_SHOWCASE.rows,
   },
   expertise_fiscal: {
-    planBadge: 'Incluso no Plano Master • ou Add-on +R$ 99,99/mês',
-    planHighlight: 'Master ou Add-on Fiscal',
-    ctaLabel: 'Contratar Add-on (+R$ 99,99/mês)',
-    secondaryCtaLabel: 'Ir para o Plano Master (Fiscal Incluso)',
+    planBadge: 'Incluso no Plano Master • ou Módulo Extra +R$ 99,99/mês',
+    planHighlight: 'Plano Master ou Módulo Fiscal',
+    ctaLabel: 'Ativar Módulo Fiscal (+R$ 99,99/mês)',
+    secondaryCtaLabel: 'Ir para o Plano Master — Fiscal Incluso',
     headline: 'Proteja sua margem contra retenções indevidas e a Reforma Tributária',
     description:
       'Audite NF-e em 1 clique, gere Declaração de Não Retenção (Anexo IV IN 1.234/12), calcule segregação monofásica e simule o impacto de CBS/IBS (LC 214/2025).',

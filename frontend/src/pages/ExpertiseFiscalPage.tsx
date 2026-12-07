@@ -56,6 +56,29 @@ interface CreditOpportunity {
   createdAt: string;
 }
 
+function formatarRotuloFiscal(valor?: string | null): string {
+  const raw = String(valor || '').trim().toUpperCase();
+  const mapa: Record<string, string> = {
+    NFE_XML: 'Nota Fiscal Eletrônica',
+    NFSE_XML: 'Nota Fiscal de Serviço',
+    SPED_FISCAL: 'Arquivo SPED Fiscal',
+    ENTRADA: 'Entrada',
+    SAIDA: 'Saída',
+    RETENCAO_IN1234: 'Retenção Federal Indevida — IN 1.234',
+    IRRF_CSLL_PIS_COFINS: 'IRRF, CSLL, PIS e COFINS',
+    RETENCAO_INSS: 'Retenção de INSS',
+    SEGREGACAO_MONOFASICA: 'PIS e COFINS Monofásico',
+    CREDITO_PIS_COFINS: 'Crédito de PIS e COFINS',
+    POTENTIAL: 'Pendente de Validação',
+    VALIDATED: 'Validado',
+    RECOVERED: 'Recuperado',
+    ALTA: 'Alta',
+    MEDIA: 'Média',
+    BAIXA: 'Baixa',
+  };
+  return mapa[raw] || String(valor || '—').replace(/_/g, ' ');
+}
+
 export default function ExpertiseFiscalPage() {
   const { selectedCompany } = useCompany();
   const [searchParams] = useSearchParams();
@@ -392,7 +415,7 @@ export default function ExpertiseFiscalPage() {
       });
       if (res.data?.success) {
         setAssistenteResult(res.data.data);
-        toast.success('Parecer tributário Grounded emitido e registrado no log LGPD!');
+        toast.success('Parecer tributário emitido e salvo no histórico.');
       }
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Erro ao consultar Assistente Tributário.');
@@ -751,7 +774,7 @@ export default function ExpertiseFiscalPage() {
                     </p>
                     <div className="mt-2 text-xs flex flex-wrap gap-2">
                       <span className="px-2.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-bold">
-                        Sentido: {importResult.direction}
+                        Sentido: {formatarRotuloFiscal(importResult.direction)}
                       </span>
                       <span className="px-2.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-bold">
                         Itens: {importResult.itemsCount}
@@ -776,7 +799,9 @@ export default function ExpertiseFiscalPage() {
                       <ul className="space-y-2 text-xs text-slate-700">
                         {importResult.scannedOpportunities.map((opp: any, idx: number) => (
                           <li key={idx} className="flex items-center justify-between border-b border-slate-200 pb-1.5 last:border-0">
-                            <span className="font-bold text-slate-800">{opp.taxType} ({opp.originCategory})</span>
+                            <span className="font-bold text-slate-800">
+                              {formatarRotuloFiscal(opp.taxType)} — {formatarRotuloFiscal(opp.originCategory)}
+                            </span>
                             <span className="font-black text-emerald-600">
                               + R$ {Number(opp.principalAmount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                             </span>
@@ -824,14 +849,14 @@ export default function ExpertiseFiscalPage() {
                     {importedDocuments.map((doc) => (
                       <tr key={doc.id} className="hover:bg-slate-50/80">
                         <td className="py-3 px-3">
-                          <span className="font-black text-slate-900 block">{doc.docType}</span>
+                          <span className="font-black text-slate-900 block">{formatarRotuloFiscal(doc.docType)}</span>
                           <span className="font-mono text-[11px] text-slate-500">{doc.accessKeyOrPeriod}</span>
                         </td>
                         <td className="py-3 px-3">
                           <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
                             doc.direction === 'SAIDA' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'
                           }`}>
-                            {doc.direction}
+                            {formatarRotuloFiscal(doc.direction)}
                           </span>
                         </td>
                         <td className="py-3 px-3">
@@ -840,8 +865,10 @@ export default function ExpertiseFiscalPage() {
                         <td className="py-3 px-3 font-bold text-slate-900">
                           R$ {Number(doc.totalAmount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                         </td>
-                        <td className="py-3 px-3 font-mono text-[10px] text-slate-400 truncate max-w-[140px]">
-                          {doc.fileHashSha256}
+                        <td className="py-3 px-3">
+                          <span className="inline-flex items-center rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                            Arquivo verificado
+                          </span>
                         </td>
                       </tr>
                     ))}
@@ -2069,10 +2096,10 @@ export default function ExpertiseFiscalPage() {
               <div>
                 <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
                   <Scales className="w-5 h-5 text-brand-blue" weight="bold" />
-                  Reequilíbrio Econômico-Financeiro por Fato do Príncipe Tributário (Art. 124, II, &quot;d&quot; e Art. 134 da Lei 14.133/2021)
+                  Pedido de Reequilíbrio por Aumento de Impostos
                 </h2>
                 <p className="text-xs text-slate-500 font-medium mt-1">
-                  Cruza os contratos ativos da Gestão Pós-Vitória com a memória tributária da proposta vencedora (<strong>ContractTaxLedger</strong>) e gera a minuta técnica e planilha demonstrativa em caso de elevação de carga fiscal.
+                  Cruza os contratos ativos da Gestão Pós-Vitória com o histórico tributário da proposta vencedora e gera a minuta técnica e planilha demonstrativa em caso de elevação de carga fiscal.
                 </p>
               </div>
               <button
@@ -2095,7 +2122,7 @@ export default function ExpertiseFiscalPage() {
                   type="text"
                   value={motivoAlteracaoTributaria}
                   onChange={(e) => setMotivoAlteracaoTributaria(e.target.value)}
-                  placeholder="Ex: Majoração de alíquota efetiva em TaxRuleVersion ou transição da Reforma Tributária (LC 214/2025)"
+                  placeholder="Ex: Aumento de alíquota estadual ou transição da Reforma Tributária"
                   className="w-full p-2.5 rounded-xl border border-slate-200 bg-white"
                 />
               </div>

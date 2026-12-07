@@ -9,14 +9,14 @@ const SUFFIX = 'Expertise Licitatória';
  * com várias abas abertas e prejudica histórico/favoritos.
  */
 const TITLES: Array<[RegExp, string]> = [
-  [/^\/$/, 'Radar PNCP e documentos'],
+  [/^\/$/, 'Plataforma de Licitações Públicas'],
   [/^\/login\/?$/, 'Entrar'],
   [/^\/(register|cadastro)\/?$/, 'Criar conta'],
   [/^\/(forgot-password|reset-password|redefinir-senha|auth\/redefinir-senha|esqueci-senha)\/?$/, 'Recuperar senha'],
   [/^\/termos\/?$/, 'Termos de Uso'],
   [/^\/privacidade\/?$/, 'Política de Privacidade'],
 
-  [/^\/(fornecedor\/)?dashboard\/?$/, 'Dashboard'],
+  [/^\/(fornecedor\/)?dashboard\/?$/, 'Página Inicial'],
   [/^\/(fornecedor\/)?radar\/?$|^\/oportunidades\/?$/, 'Buscar Oportunidades'],
   [/^\/(fornecedor\/)?licitac(ao|oes)\/[^/]+\/?$/, 'Detalhe da Licitação'],
   [/^\/(fornecedor\/)?(disputas|crm)\/?$|^\/crm-legacy\/?$/, 'Gestão de Disputas'],
@@ -39,7 +39,8 @@ const TITLES: Array<[RegExp, string]> = [
   [/^\/(fornecedor\/)?radar-nulidades\/?$/, 'Radar de Nulidades'],
   [/^\/(fornecedor\/)?score-(viabilidade|oportunidades)\/?$/, 'Análise de Viabilidade'],
   [/^\/(fornecedor\/)?analise-viabilidade(\/.*)?$/, 'Análise de Viabilidade'],
-  [/^\/(fornecedor\/)?(robo-lances|estrategia-disputa)\/?$/, 'Robô de Lances'],
+  [/^\/(fornecedor\/)?(robo-lances|estrategia-disputa)\/?$/, 'Sala de Disputa & Lances'],
+  [/^\/(fornecedor\/)?engenharia-obras\/?$/, 'Engenharia & Obras'],
   [/^\/(fornecedor\/)?disputa-ao-vivo\/?$/, 'Disputa ao Vivo'],
   [/^\/(fornecedor\/)?catalogo\/?$/, 'Catálogo de Produtos'],
   [/^\/(fornecedor\/)?prazos(-alertas)?\/?$/, 'Prazos e Alertas'],
@@ -57,7 +58,7 @@ const TITLES: Array<[RegExp, string]> = [
   [/^\/(fornecedor\/)?integracoes\/?$/, 'Integrações'],
   [/^\/fornecedores\/?$|^\/fornecedor\/fornecedores\/?$/, 'Rede de Fornecedores'],
   [/^\/(fornecedor\/)?sicaf-credenciamento\/?$/, 'SICAF e Certificação'],
-  [/^\/fornecedor\/radar-telemetria\/?$|^\/admin\/radar\/?$/, 'Radar de Telemetria'],
+  [/^\/fornecedor\/radar-telemetria\/?$|^\/admin\/radar\/?$/, 'Monitoramento do Radar'],
   [/^\/(master-admin-vault|internal-ops-vault)\/?$/, 'Painel Administrativo'],
 ];
 

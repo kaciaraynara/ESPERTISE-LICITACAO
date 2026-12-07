@@ -315,7 +315,7 @@ export const STRATEGIC_HUBS: StrategicHubConfig[] = [
       { path: FORNECEDOR_ROUTES.gestao_contratual, label: 'Gestão Contratual & Aditivos', icon: ContratosIcon, requiredFeature: 'gestao_contratual' },
       { path: FORNECEDOR_ROUTES.gestao_pos_vitoria, label: 'Garantias & Cauções Retidas', icon: GarantiasIcon, requiredFeature: 'gestao_garantias' },
       { path: FORNECEDOR_ROUTES.srp, label: 'Registro de Preços', icon: SrpIcon, requiredFeature: 'srp_carona' },
-      { path: FORNECEDOR_ROUTES.expertise_fiscal, label: 'Expertise Fiscal (NF-e e Impostos)', icon: FiscalIcon, requiredFeature: 'expertise_fiscal' },
+      { path: FORNECEDOR_ROUTES.expertise_fiscal, label: 'Expertise Fiscal', icon: FiscalIcon, requiredFeature: 'expertise_fiscal' },
       { path: FORNECEDOR_ROUTES.relatorios_estrategicos, label: 'Relatórios e Resultados', icon: RelatoriosIcon, requiredFeature: 'relatorios_estrategicos' },
     ],
   },
@@ -331,7 +331,7 @@ const MASTER_ONLY_FEATURES = new Set([
 function getLockedFeatureBadge(requiredFeature?: string): { label: string; className: string } {
   if (requiredFeature === 'expertise_fiscal') {
     return {
-      label: 'ADD-ON',
+      label: 'EXTRA',
       className: 'bg-amber-500/20 text-amber-300 border border-amber-400/30',
     };
   }

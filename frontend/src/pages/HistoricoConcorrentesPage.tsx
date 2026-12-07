@@ -573,12 +573,14 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                     rawRazao && !/^Empresa\s+\d{11,14}$/i.test(rawRazao)
                       ? rawRazao
                       : sugeridoMatch?.razaoSocial || formatCnpjMask(d.cnpj);
+                  const cnpjFormatado = formatCnpjMask(d.cnpj);
+                  const mostrarCnpjAbaixo = nomeExibicao !== cnpjFormatado;
                   return (
                     <tr key={d.cnpj} className="border-b border-slate-100">
                       <td className="py-3 pr-3">
                         <div className="font-bold text-[#081C3A]">{nomeExibicao}</div>
                         <div className="text-[11px] text-slate-500">
-                          {formatCnpjMask(d.cnpj)} {(d as any).uf ? `· ${(d as any).municipio || ''}/${(d as any).uf}` : ''} {(d as any).situacao ? `· ${(d as any).situacao}` : ''}
+                          {mostrarCnpjAbaixo ? cnpjFormatado : 'Razão social em atualização'} {(d as any).uf ? `· ${(d as any).municipio || ''}/${(d as any).uf}` : ''} {(d as any).situacao ? `· ${(d as any).situacao}` : ''}
                         </div>
                       </td>
                       <td className="py-3 pr-3">

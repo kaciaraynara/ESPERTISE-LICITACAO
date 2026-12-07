@@ -512,7 +512,7 @@ export default function PlanosPage() {
                         ? 'bg-brand-orange text-white'
                         : 'bg-slate-100 text-slate-700'
                       }`}>
-                      {plan.destaque ? 'Mais escolhido' : 'Enterprise'}
+                      {plan.destaque ? 'Mais escolhido' : 'Completo'}
                     </span>
                   )}
 
@@ -600,11 +600,11 @@ export default function PlanosPage() {
                     <ul className="space-y-3 text-xs sm:text-sm font-medium">
                       <li className="flex items-start gap-2.5">
                         <Check className={`w-4 h-4 shrink-0 mt-0.5 ${plan.destaque ? 'text-brand-orange' : 'text-emerald-600'}`} weight="bold" />
-                        <span>Até <strong>{plan.limites.maxCompanies} empresas (CNPJs)</strong></span>
+                        <span>Até <strong>{plan.limites.maxCompanies} empresas</strong></span>
                       </li>
                       <li className="flex items-start gap-2.5">
                         <Check className={`w-4 h-4 shrink-0 mt-0.5 ${plan.destaque ? 'text-brand-orange' : 'text-emerald-600'}`} weight="bold" />
-                        <span>Até <strong>{plan.limites.maxUsers} usuário(s)</strong> na equipe</span>
+                        <span>Até <strong>{plan.limites.maxUsers} usuários</strong> na equipe</span>
                       </li>
                       <li className="flex items-start gap-2.5">
                         <Check className={`w-4 h-4 shrink-0 mt-0.5 ${plan.destaque ? 'text-brand-orange' : 'text-emerald-600'}`} weight="bold" />
@@ -618,13 +618,13 @@ export default function PlanosPage() {
                           ) : plan.limites.maxProposalsMonth === 0 ? (
                             <span>Resumo Diário de Oportunidades no E-mail + Sala de Disputa</span>
                           ) : (
-                            <span>Leitor de Editais (<strong>4 editais/mês</strong>) + <strong>{plan.limites.maxProposalsMonth} propostas/mês</strong></span>
+                            <span>Leitor de Editais · <strong>4 editais/mês</strong> + <strong>{plan.limites.maxProposalsMonth} propostas/mês</strong></span>
                           )}
                         </span>
                       </li>
                       <li className="flex items-start gap-2.5">
                         <Check className={`w-4 h-4 shrink-0 mt-0.5 ${plan.destaque ? 'text-brand-orange' : 'text-emerald-600'}`} weight="bold" />
-                        <span>Radar de Editais (Lei 14.133/21)</span>
+                        <span>Radar de Licitações</span>
                       </li>
                       <li className="flex items-start gap-2.5">
                         <Check className={`w-4 h-4 shrink-0 mt-0.5 ${plan.destaque ? 'text-brand-orange' : 'text-emerald-600'}`} weight="bold" />
@@ -634,7 +634,7 @@ export default function PlanosPage() {
                       {plan.id === 'pro' && (
                         <li className="flex items-start gap-2.5 pt-2 border-t border-white/10 text-white font-bold">
                           <RocketLaunch className="w-4 h-4 text-brand-orange shrink-0 mt-0.5" weight="duotone" />
-                          <span>Envio Automático de Lances, Quadro de Etapas & Luli</span>
+                          <span>Sala de Disputa, Quadro de Etapas & Luli</span>
                         </li>
                       )}
 
@@ -642,11 +642,11 @@ export default function PlanosPage() {
                         <>
                           <li className="flex items-start gap-2.5 pt-2 border-t border-slate-100 font-bold text-brand-dark">
                             <Crown className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" weight="fill" />
-                            <span>Robô de Reajuste & Assistente de Repactuação</span>
+                            <span>Gestão Contratual, Reajustes e Repactuação</span>
                           </li>
                           <li className="flex items-start gap-2.5 font-bold text-brand-dark">
                             <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" weight="bold" />
-                            <span>Garantias Retidas (Art. 96) & Inteligência Anticartel</span>
+                            <span>Garantias Retidas, Auditoria de Concorrentes e Expertise Fiscal incluso</span>
                           </li>
                         </>
                       )}
@@ -667,15 +667,15 @@ export default function PlanosPage() {
           <div className="max-w-2xl space-y-4">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-black uppercase tracking-wider">
               <Scales className="w-4 h-4 text-indigo-400" weight="fill" />
-              Complemento Oficial • Add-on Estratégico
+              Módulo Complementar
             </div>
 
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
-              Expertise Fiscal: Blindagem Tributária de Contratos
+              Expertise Fiscal: Proteção Tributária de Contratos
             </h2>
 
             <p className="text-slate-300 text-xs sm:text-sm leading-relaxed font-medium">
-              Disponível como add-on para os planos <strong>Básico</strong> e <strong>Avançado</strong> — e <strong className="text-amber-300">já incluso gratuitamente no Plano Master</strong>. Audite retenções na fonte, recupere créditos fiscais e simule os impactos da Reforma Tributária (CBS/IBS) com alíquotas reais versionadas.
+              Disponível como módulo extra para os planos <strong>Básico</strong> e <strong>Avançado</strong> — e <strong className="text-amber-300">já incluso gratuitamente no Plano Master</strong>. Audite retenções na fonte, recupere créditos fiscais e simule a Reforma Tributária com alíquotas atualizadas.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs text-slate-200">

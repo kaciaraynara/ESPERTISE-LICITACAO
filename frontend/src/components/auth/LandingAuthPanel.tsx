@@ -541,9 +541,9 @@ export function LandingAuthPanel() {
             Criar conta da empresa
           </button>
 
-          <div className="flex items-start gap-2 rounded-md border border-brand-blue/20 bg-brand-blue px-4 py-3 text-sm text-brand-blue">
+          <div className="flex items-start gap-2 rounded-md border border-brand-blue/20 bg-brand-blue/10 px-4 py-3 text-sm text-brand-blue">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-blue" />
-            <span>Cadastro já nasce com CNPJ, empresa vinculada ao radar inicial, senha protegida com hash e sessão renovada por refresh token.</span>
+            <span>Sua conta já nasce com o CNPJ vinculado ao radar inicial, senha criptografada e acesso seguro.</span>
           </div>
         </form>
       )}

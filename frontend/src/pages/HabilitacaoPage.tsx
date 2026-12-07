@@ -237,25 +237,25 @@ export const HabilitacaoPage: React.FC = () => {
   const etapas = [
     {
       numero: 1,
-      titulo: 'Etapa 1 — Documentos da Empresa (Habilitação Jurídica)',
+      titulo: 'Etapa 1 — Documentos da Empresa',
       descricao: 'Ato constitutivo da empresa, comprovação de inscrição cadastral e identificação dos sócios.',
       itens: (dados?.itens || []).filter((i) => i.etapaNumero === 1),
     },
     {
       numero: 2,
-      titulo: 'Etapa 2 — Certidões Negativas (Regularidade Fiscal e Trabalhista)',
+      titulo: 'Etapa 2 — Certidões Negativas',
       descricao: 'Comprovação de regularidade perante a Fazenda Nacional, Estadual, Municipal, FGTS e Justiça do Trabalho.',
       itens: (dados?.itens || []).filter((i) => i.etapaNumero === 2),
     },
     {
       numero: 3,
-      titulo: 'Etapa 3 — Documentos Financeiros (Qualificação Econômico-Financeira)',
+      titulo: 'Etapa 3 — Documentos Financeiros',
       descricao: 'Comprovação de boa situação financeira e inexistência de processos de falência ou recuperação judicial.',
       itens: (dados?.itens || []).filter((i) => i.etapaNumero === 3),
     },
     {
       numero: 4,
-      titulo: 'Etapa 4 — Declarações e Atestados (Qualificação Técnica)',
+      titulo: 'Etapa 4 — Declarações e Atestados',
       descricao: 'Declarações obrigatórias da Lei 14.133/2021, idoneidade e capacidade de fornecimento.',
       itens: (dados?.itens || []).filter((i) => i.etapaNumero === 4),
     },
@@ -276,7 +276,7 @@ export const HabilitacaoPage: React.FC = () => {
                 Conformidade Total com a Lei 14.133/2021
               </div>
               <h1 className="text-2xl sm:text-3xl font-black text-[#0B192C] tracking-tight">
-                Documentos de Habilitação (Lei 14.133/2021)
+                Documentos de Habilitação
               </h1>
               <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
                 Mantenha os 13 documentos obrigatórios atualizados e prontos para participar de licitações em todo o Brasil.

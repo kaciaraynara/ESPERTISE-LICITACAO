@@ -279,7 +279,7 @@ export default function ConfiguracoesPage() {
       return;
     }
     setEnviandoSms(true);
-    const toastId = toast.loading('Disparando ping de teste via WhatsApp/SMS...');
+    const toastId = toast.loading('Enviando mensagem de teste por WhatsApp/SMS...');
     try {
       const res = await notificacoesApi.enviarSmsTeste(formData.whatsapp);
       toast.success(res.data?.message || 'SMS de teste enviado com sucesso!', { id: toastId });
@@ -511,7 +511,7 @@ export default function ConfiguracoesPage() {
                 : 'text-slate-700 hover:bg-slate-100 hover:text-[#0A2540]'
             }`}
           >
-            <Eye size={16} aria-hidden="true" /> Acessibilidade (WCAG AA)
+            <Eye size={16} aria-hidden="true" /> Acessibilidade
           </button>
 
           <div className="pt-2 mt-2 border-t border-slate-100">
@@ -931,9 +931,9 @@ export default function ConfiguracoesPage() {
             </form>
 
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
-              <h3 className="text-xs font-black uppercase tracking-wider text-[#0A2540]">Privacidade e Direitos LGPD (Lei nº 13.709/2018)</h3>
+              <h3 className="text-xs font-black uppercase tracking-wider text-[#0A2540]">Privacidade e Seus Dados</h3>
               <p className="text-xs text-slate-600">
-                Você tem controle total sobre os dados cadastrados na Expertise Licitatória. Exporte uma cópia em formato aberto (JSON) ou consulte nossos termos vigentes.
+                Você tem controle total sobre os dados cadastrados na Expertise Licitatória. Baixe uma cópia dos seus dados ou consulte nossos termos vigentes.
               </p>
               <div className="flex flex-wrap items-center gap-3">
                 <button
@@ -942,7 +942,7 @@ export default function ConfiguracoesPage() {
                   className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-[#0A2540] hover:bg-slate-100 cursor-pointer"
                 >
                   <Download size={14} aria-hidden="true" />
-                  Exportar Meus Dados (JSON)
+                  Baixar Cópia dos Meus Dados
                 </button>
                 <Link to="/termos-de-uso" className="text-xs font-bold text-[#0070C0] hover:underline">
                   Termos de Uso
@@ -1005,9 +1005,9 @@ export default function ConfiguracoesPage() {
               <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
                 <h3 className="text-xs font-black uppercase tracking-wider text-[#0A2540]">Canais de Entrega</h3>
                 {[
-                  { key: 'alertaInApp', label: 'Alertas no Sininho do Painel (Tempo Real)', desc: 'Badge e avisos instantâneos no topo da plataforma' },
-                  { key: 'alertaEmailDiario', label: 'Resumo Diário por E-mail (07h30)', desc: 'Novos editais do seu CNAE e prazos da semana' },
-                  { key: 'alertaWhatsappUrgente', label: 'WhatsApp / SMS para Alertas Críticos', desc: 'Sessões iminentes e vencimento de certidões' },
+                  { key: 'alertaInApp', label: 'Alertas no Sininho do Painel', desc: 'Avisos instantâneos no topo da plataforma' },
+                  { key: 'alertaEmailDiario', label: 'Resumo Diário por E-mail', desc: 'Novos editais do seu ramo e prazos da semana enviados toda manhã' },
+                  { key: 'alertaWhatsappUrgente', label: 'WhatsApp e SMS para Alertas Críticos', desc: 'Sessões iminentes e vencimento de certidões' },
                 ].map((ch) => {
                   const ativo = Boolean((opsPrefs as any)[ch.key]);
                   return (
@@ -1031,7 +1031,7 @@ export default function ConfiguracoesPage() {
                 })}
                 <div className="flex items-center justify-between gap-3 pt-1">
                   <div>
-                    <p className="text-xs font-bold text-slate-900">Notificações Push no Navegador</p>
+                    <p className="text-xs font-bold text-slate-900">Notificações no Navegador</p>
                     <p className="text-xs text-slate-600">Aviso na área de trabalho mesmo com a aba minimizada</p>
                   </div>
                   <button
@@ -1047,11 +1047,11 @@ export default function ConfiguracoesPage() {
               <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
                 <h3 className="text-xs font-black uppercase tracking-wider text-[#0A2540]">Eventos Monitorados</h3>
                 {[
-                  { key: 'eventoSessao24h', label: 'Abertura de Sessão (24h antes)' },
-                  { key: 'eventoSessao1h', label: 'Lembrete Urgente de Disputa (1h antes)' },
-                  { key: 'eventoCertidoesVencendo', label: 'Certidões vencendo (15, 7 e 1 dia antes)' },
-                  { key: 'eventoPrazosJuridicos', label: 'Prazos Fatais de Impugnação e Recurso (3 dias úteis)' },
-                  { key: 'eventoNovosEditaisCnae', label: 'Novos Editais e Dispensas compatíveis com o CNAE' },
+                  { key: 'eventoSessao24h', label: 'Abertura de sessão — 24h antes' },
+                  { key: 'eventoSessao1h', label: 'Lembrete urgente de disputa — 1h antes' },
+                  { key: 'eventoCertidoesVencendo', label: 'Certidões vencendo — 15, 7 e 1 dia antes' },
+                  { key: 'eventoPrazosJuridicos', label: 'Prazos de impugnação e recurso — 3 dias úteis' },
+                  { key: 'eventoNovosEditaisCnae', label: 'Novos editais e dispensas do seu segmento' },
                 ].map((ev) => {
                   const ativo = Boolean((opsPrefs as any)[ev.key]);
                   return (
@@ -1178,7 +1178,7 @@ export default function ConfiguracoesPage() {
               <div>
                 <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
                   <Eye size={18} className="text-[#0070C0]" aria-hidden="true" />
-                  Acessibilidade Padrão (WCAG 2.1 AA e Lei Brasileira de Inclusão)
+                  Acessibilidade e Conforto Visual
                 </h2>
                 <p className="text-xs text-slate-600 mt-1">
                   Personalize leitura, contraste, foco de teclado e conforto visual. As mudanças são aplicadas imediatamente em toda a plataforma.
@@ -1223,7 +1223,7 @@ export default function ConfiguracoesPage() {
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs font-extrabold text-[#0A2540]">Leitor de Voz em Português (pt-BR)</p>
+                    <p className="text-xs font-extrabold text-[#0A2540]">Leitor de Voz em Português</p>
                     <p className="text-xs text-slate-600 mt-0.5">
                       Ouça em voz alta textos selecionados ou as orientações da tela atual.
                     </p>
@@ -1294,12 +1294,12 @@ export default function ConfiguracoesPage() {
               {[
                 {
                   key: 'altoContraste',
-                  label: 'Modo Alto Contraste (WCAG AAA)',
+                  label: 'Modo Alto Contraste',
                   desc: 'Aumenta contraste de textos, bordas e fundos para máxima nitidez visual.',
                 },
                 {
                   key: 'focoTecladoReforcado',
-                  label: 'Destaque de Foco para Teclado (Tab)',
+                  label: 'Destaque de Foco ao Navegar por Teclado',
                   desc: 'Exibe contorno azul reforçado ao navegar por teclado em botões e campos.',
                 },
                 {
@@ -1319,7 +1319,7 @@ export default function ConfiguracoesPage() {
                 },
                 {
                   key: 'atalhosEmagAtivos',
-                  label: 'Atalhos de Teclado Gov.br (eMAG)',
+                  label: 'Atalhos Rápidos de Teclado',
                   desc: 'Alt+1 Conteúdo principal · Alt+2 Menu · Alt+3 Topo · Alt+4 Alternar Alto Contraste.',
                 },
               ].map((item) => {
