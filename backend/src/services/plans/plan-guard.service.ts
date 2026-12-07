@@ -375,6 +375,82 @@ export class PlanGuardService {
     };
   }
 
+  async assertExpertiseFiscalAccess(userId: string, options?: { isSuperAdmin?: boolean }): Promise<void> {
+    if (options?.isSuperAdmin) return;
+    const planId = await this.resolveUserPlan(userId);
+    if (planId === 'master') return;
+
+    const now = new Date();
+    const activeAddon = await prisma.companyAddonSubscription.findFirst({
+      where: {
+        company: { userId },
+        addonSlug: 'expertise_fiscal',
+        status: { in: ['ACTIVE', 'TRIAL'] },
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+      select: { id: true },
+    });
+
+    if (activeAddon) return;
+
+    throw new PlanLimitError(
+      'PLAN_UPGRADE_REQUIRED',
+      'O módulo Expertise Fiscal é incluso no Plano Master ou pode ser contratado como add-on (+R$ 99,99/mês) nos planos Básico e Avançado.',
+      403,
+      { feature: 'expertise_fiscal', requiredPlan: 'master', addonAvailable: true },
+    );
+  }
+
+  async assertAndRecordLegalPiece(userId: string, options?: { isSuperAdmin?: boolean; pieceType?: string }): Promise<void> {
+    if (options?.isSuperAdmin) return;
+    const planId = await this.resolveUserPlan(userId);
+    if (planId === 'master') return;
+
+    const limitRaw = planId === 'free' ? 0 : getCommercialPlanConfig(planId).limits.maxMonthlyLegalPieces;
+    if (!Number.isFinite(limitRaw)) return;
+
+    if (limitRaw <= 0) {
+      throw new PlanLimitError(
+        'PLAN_UPGRADE_REQUIRED',
+        'A geração de peças jurídicas (Impugnações e Recursos) está disponível a partir do Plano Avançado (5 peças/mês) e ilimitada no Master.',
+        403,
+        { feature: 'impugnation.simple', requiredPlan: 'pro' },
+      );
+    }
+
+    const now = new Date();
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0));
+    const used = await prisma.auditEvent.count({
+      where: {
+        userId,
+        scope: 'legal_pieces',
+        action: 'GENERATE_LEGAL_PIECE',
+        outcome: 'SUCCESS',
+        createdAt: { gte: monthStart },
+      },
+    }).catch(() => 0);
+
+    if (used >= limitRaw) {
+      throw new PlanLimitError(
+        'MONTHLY_QUOTA_EXCEEDED',
+        `Você atingiu o limite de ${limitRaw} peças jurídicas deste mês no Plano Avançado. Migre para o Plano Master para geração ilimitada + Expertise Fiscal incluso.`,
+        403,
+        { feature: 'impugnation.simple', requiredPlan: 'master', used, limit: limitRaw },
+      );
+    }
+
+    await prisma.auditEvent.create({
+      data: {
+        userId,
+        scope: 'legal_pieces',
+        action: 'GENERATE_LEGAL_PIECE',
+        outcome: 'SUCCESS',
+        entityType: 'LegalPiece',
+        metadata: { planId, pieceType: options?.pieceType || 'peca' },
+      },
+    }).catch(() => {});
+  }
+
   async getUserPlanContext(userId: string) {
     const planId = await this.resolveUserPlan(userId);
     const definition = getPlanDefinition(planId);

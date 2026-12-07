@@ -183,7 +183,7 @@ const LeitorEditaisPage: React.FC = () => {
 
   useEffect(() => {
     api
-      .get('/asaas/minha-assinatura')
+      .get('/pagamentos/assinatura')
       .then((res) => {
         const usage = res.data?.data?.usage?.noticeReads;
         if (usage) setNoticeReadUsage(usage);

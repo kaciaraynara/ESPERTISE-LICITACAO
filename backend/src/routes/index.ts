@@ -320,9 +320,9 @@ router.use('/concorrentes', createSimpleRateLimit(45, 60000), concorrentesRoutes
 router.use('/notificacoes', notificacoesRoutes);
 router.use('/contratos', contratosRoutes);
 router.use('/tax', taxRoutes);
-router.use('/engenharia', engenhariaRoutes);
-router.use('/guarantees', guaranteesRoutes);
-router.use('/proposals', proposalsRoutes);
+router.use('/engenharia', requirePlanFeature('engenharia_obras'), engenhariaRoutes);
+router.use('/guarantees', requirePlanFeature('gestao_garantias'), guaranteesRoutes);
+router.use('/proposals', requirePlanFeature('fabrica_propostas'), proposalsRoutes);
 
 router.use('/cofre', requirePlanFeature('cofre_documentos'), cofreRoutes);
 
@@ -1109,7 +1109,7 @@ router.post(
 
 router.post(
   '/notices/:id/analisar-pdf',
-  requirePlanFeature('radar_editais'),
+  requirePlanFeature('leitor_editais'),
   handle(
     notices.analisarPdf.bind(
       notices,

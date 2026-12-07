@@ -26,6 +26,7 @@ router.post(
 router.get(
   '/descoberta',
   fornecedor,
+  planCompetitorHistoryFeature,
   handle(controller.descoberta.bind(controller) as unknown as RequestHandler),
 );
 
@@ -39,24 +40,28 @@ router.get(
 router.get(
   '/:cnpj/dossie',
   fornecedor,
-    handle(controller.dossie.bind(controller) as RequestHandler),
+  planCompetitorHistoryFeature,
+  handle(controller.dossie.bind(controller) as RequestHandler),
 );
 
 router.post(
   '/integridade',
   fornecedor,
+  planCompetitorHistoryFeature,
   handle(controller.integridade.bind(controller) as unknown as RequestHandler),
 );
 
 router.post(
   '/extrair-ata',
   fornecedor,
+  planCompetitorHistoryFeature,
   handle(controller.extrairAta.bind(controller) as unknown as RequestHandler),
 );
 
 router.post(
   '/historico',
   fornecedor,
+  planCompetitorHistoryFeature,
   handle(controller.historico.bind(controller) as unknown as RequestHandler),
 );
 

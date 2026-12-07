@@ -606,9 +606,11 @@ NÃO use marcadores soltos como "- -" ou "---" antes dos títulos. Preserve a ac
             <option value="CONTRARRAZOES">Contrarrazões de Recurso — Art. 165, § 4º</option>
             <option value="REPRESENTACAO_TCU">Representação ao Tribunal de Contas — Art. 170, § 4º</option>
           </select>
-          <div className="mt-2 w-full basis-full max-w-full rounded-lg border border-amber-200 bg-amber-50/90 px-3 py-2 text-[11px] leading-relaxed text-amber-950 break-words whitespace-normal">
-            <span className="font-extrabold">Recomendação Estratégica: {recomendacaoJuridica.tituloCurto}</span> — {recomendacaoJuridica.justificativa}
-          </div>
+          {editalSelecionado && (
+            <div className="mt-2 w-full basis-full max-w-full rounded-lg border border-amber-200 bg-amber-50/90 px-3 py-2 text-[11px] leading-relaxed text-amber-950 break-words whitespace-normal">
+              <span className="font-extrabold">Recomendação Estratégica: {recomendacaoJuridica.tituloCurto}</span> — {recomendacaoJuridica.justificativa}
+            </div>
+          )}
           <button
             type="button"
             onClick={() => executarAnaliseImpugnacao()}

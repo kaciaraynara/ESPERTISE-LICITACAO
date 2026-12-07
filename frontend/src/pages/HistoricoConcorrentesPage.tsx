@@ -273,7 +273,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
           </div>
         )}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        {cnpjs.map((val, idx) => (
+          {cnpjs.map((val, idx) => (
             <div key={idx} className="flex items-center gap-2">
               <input
                 type="text"
@@ -487,11 +487,10 @@ export const HistoricoConcorrentesPage: React.FC = () => {
               key={tab.id}
               type="button"
               onClick={() => setAbaAtiva(tab.id as any)}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
-                active
-                  ? 'bg-[#F97316] text-white shadow-sm'
-                  : 'border border-slate-200 bg-white text-[#081C3A] hover:bg-slate-50'
-              }`}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${active
+                ? 'bg-[#F97316] text-white shadow-sm'
+                : 'border border-slate-200 bg-white text-[#081C3A] hover:bg-slate-50'
+                }`}
             >
               <Icon className="h-4 w-4" />
               {tab.label}
@@ -567,19 +566,25 @@ export const HistoricoConcorrentesPage: React.FC = () => {
               <tbody>
                 {dossies.map((d) => {
                   const alto = (d.estatisticas?.totalContratos || 0) >= 5;
+                  const cnpjDigits = String(d.cnpj || '').replace(/\D/g, '');
+                  const sugeridoMatch = sugeridos.find((s) => String(s.cnpj || '').replace(/\D/g, '') === cnpjDigits);
+                  const rawRazao = String((d as any).razaoSocial || '').trim();
+                  const nomeExibicao =
+                    rawRazao && !/^Empresa\s+\d{11,14}$/i.test(rawRazao)
+                      ? rawRazao
+                      : sugeridoMatch?.razaoSocial || formatCnpjMask(d.cnpj);
                   return (
                     <tr key={d.cnpj} className="border-b border-slate-100">
                       <td className="py-3 pr-3">
-                        <div className="font-bold text-[#081C3A]">{(d as any).razaoSocial || formatCnpjMask(d.cnpj)}</div>
+                        <div className="font-bold text-[#081C3A]">{nomeExibicao}</div>
                         <div className="text-[11px] text-slate-500">
                           {formatCnpjMask(d.cnpj)} {(d as any).uf ? `· ${(d as any).municipio || ''}/${(d as any).uf}` : ''} {(d as any).situacao ? `· ${(d as any).situacao}` : ''}
                         </div>
                       </td>
                       <td className="py-3 pr-3">
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                            alto ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
-                          }`}
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${alto ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+                            }`}
                         >
                           {alto ? 'Alto' : 'Médio'}
                         </span>

@@ -291,7 +291,7 @@ export default function PlanosPage() {
   const [plans, setPlans] = useState<Plan[]>(FALLBACK_PLANS);
   const [loading, setLoading] = useState(true);
   const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
-  const [billingPeriod, setBillingPeriod] = useState<'mensal' | 'anual'>('mensal');  const [formaPagamento, setFormaPagamento] = useState<'PIX' | 'CREDIT_CARD'>('PIX');
+  const [billingPeriod, setBillingPeriod] = useState<'mensal' | 'anual'>('mensal'); const [formaPagamento, setFormaPagamento] = useState<'PIX' | 'CREDIT_CARD'>('PIX');
 
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
   const [isConsultantModalOpen, setIsConsultantModalOpen] = useState(false);
@@ -305,7 +305,8 @@ export default function PlanosPage() {
   }, []);
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('status') !== 'success') return;
+    const checkoutStatus = new URLSearchParams(window.location.search).get('status');
+    if (checkoutStatus !== 'success' && checkoutStatus !== 'sucesso') return;
 
     let active = true;
     let attempts = 0;
@@ -457,22 +458,20 @@ export default function PlanosPage() {
           <button
             type="button"
             onClick={() => setBillingPeriod('mensal')}
-            className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-              billingPeriod === 'mensal'
+            className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${billingPeriod === 'mensal'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
-            }`}
+              }`}
           >
             Mensal
           </button>
           <button
             type="button"
             onClick={() => setBillingPeriod('anual')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-              billingPeriod === 'anual'
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${billingPeriod === 'anual'
                 ? 'bg-[#081C3A] text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
-            }`}
+              }`}
           >
             <span>Anual</span>
             <span className="rounded-md bg-brand-orange px-1.5 py-0.5 text-[10px] font-bold text-white">
@@ -503,163 +502,160 @@ export default function PlanosPage() {
               return (
                 <div
                   key={plan.id}
-                  className={`relative flex flex-col rounded-2xl border p-7 transition-all ${
-                    plan.destaque
+                  className={`relative flex flex-col rounded-2xl border p-7 transition-all ${plan.destaque
                       ? 'border-[#081C3A] bg-[#081C3A] text-white shadow-lg'
                       : 'border-slate-200 bg-white text-slate-800 shadow-xs'
-                  }`}
+                    }`}
                 >
                   {(plan.destaque || plan.id === 'master') && (
-                    <span className={`self-start mb-3 inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold ${
-                      plan.destaque
+                    <span className={`self-start mb-3 inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold ${plan.destaque
                         ? 'bg-brand-orange text-white'
                         : 'bg-slate-100 text-slate-700'
-                    }`}>
+                      }`}>
                       {plan.destaque ? 'Mais escolhido' : 'Enterprise'}
                     </span>
                   )}
 
-                <div className="mb-6 pt-2">
-                  <h3 className={`text-2xl font-black ${plan.destaque ? 'text-white' : 'text-brand-dark'}`}>
-                    {plan.nome}
-                  </h3>
-                  <p className={`mt-2 text-xs sm:text-sm min-h-[44px] leading-relaxed font-medium ${plan.destaque ? 'text-slate-300' : 'text-slate-600'}`}>
-                    {plan.descricao}
-                  </p>
-                </div>
-
-                {isCurrentPlan && (
-                  <div className="mb-4 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-center text-xs font-bold text-emerald-800 flex items-center justify-center gap-2">
-                    <Check className="w-4 h-4 text-emerald-600" weight="bold" />
-                    <span>{userTrialActive ? 'Plano liberado durante o Teste Gratuito' : 'Seu plano atual ativo'}</span>
+                  <div className="mb-6 pt-2">
+                    <h3 className={`text-2xl font-black ${plan.destaque ? 'text-white' : 'text-brand-dark'}`}>
+                      {plan.nome}
+                    </h3>
+                    <p className={`mt-2 text-xs sm:text-sm min-h-[44px] leading-relaxed font-medium ${plan.destaque ? 'text-slate-300' : 'text-slate-600'}`}>
+                      {plan.descricao}
+                    </p>
                   </div>
-                )}
 
-                <div className="mb-6">
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-xs font-black uppercase text-slate-400">R$</span>
-                    <span className="text-4xl sm:text-5xl font-black tracking-tight">
-                      {monthlyPrice.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </span>
-                    <span className={`text-xs ml-1 font-bold ${plan.destaque ? 'text-slate-400' : 'text-slate-500'}`}>
-                      /mês
-                    </span>
-                  </div>
-                  <p className={`text-[11px] mt-1 font-medium ${plan.destaque ? 'text-slate-400' : 'text-slate-500'}`}>
-                    {billingPeriod === 'anual' ? 'Faturamento anual com 20% de economia' : 'Faturamento mensal recorrente'}
-                  </p>
-                </div>
-
-                <div className="mb-4 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100/90 p-1">
-                  <button
-                    type="button"
-                    onClick={() => setFormaPagamento('PIX')}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition cursor-pointer ${
-                      formaPagamento === 'PIX'
-                        ? 'bg-emerald-600 text-white shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <QrCode className="w-3.5 h-3.5" weight="bold" />
-                    <span>Pix</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFormaPagamento('CREDIT_CARD')}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition cursor-pointer ${
-                      formaPagamento === 'CREDIT_CARD'
-                        ? 'bg-[#081C3A] text-white shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <CreditCard className="w-3.5 h-3.5" weight="bold" />
-                    <span>Cartão</span>
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  id={`btn-plan-${plan.id}`}
-                  onClick={() => handlePlanAction(plan)}
-                  disabled={checkoutLoading === plan.id || (isCurrentPlan && !userTrialActive)}
-                  className={`w-full py-4 rounded-2xl font-black text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md ${
-                    isCurrentPlan && !userTrialActive
-                      ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
-                      : 'bg-brand-orange hover:bg-orange-600 text-white shadow-orange-500/30 hover:shadow-orange-500/50 active:scale-98'
-                  }`}
-                >
-                  {checkoutLoading === plan.id ? (
-                    <Spinner className="w-5 h-5 animate-spin" />
-                  ) : (
-                    <>
-                      <span>{buttonCopy}</span>
-                      <ArrowRight className="w-4 h-4" weight="bold" />
-                    </>
+                  {isCurrentPlan && (
+                    <div className="mb-4 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-center text-xs font-bold text-emerald-800 flex items-center justify-center gap-2">
+                      <Check className="w-4 h-4 text-emerald-600" weight="bold" />
+                      <span>{userTrialActive ? 'Plano liberado durante o Teste Gratuito' : 'Seu plano atual ativo'}</span>
+                    </div>
                   )}
-                </button>
 
-                <div className={`mt-8 space-y-3.5 flex-1 pt-6 border-t ${plan.destaque ? 'border-white/10 text-slate-200' : 'border-slate-100 text-slate-700'}`}>
-                  <p className="font-black text-[11px] uppercase tracking-widest opacity-60">
-                    O que está incluído:
-                  </p>
-
-                  <ul className="space-y-3 text-xs sm:text-sm font-medium">
-                    <li className="flex items-start gap-2.5">
-                      <Check className={`w-4 h-4 shrink-0 mt-0.5 ${plan.destaque ? 'text-brand-orange' : 'text-emerald-600'}`} weight="bold" />
-                      <span>Até <strong>{plan.limites.maxCompanies} empresas (CNPJs)</strong></span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <Check className={`w-4 h-4 shrink-0 mt-0.5 ${plan.destaque ? 'text-brand-orange' : 'text-emerald-600'}`} weight="bold" />
-                      <span>Até <strong>{plan.limites.maxUsers} usuário(s)</strong> na equipe</span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <Check className={`w-4 h-4 shrink-0 mt-0.5 ${plan.destaque ? 'text-brand-orange' : 'text-emerald-600'}`} weight="bold" />
-                      <span><strong>{plan.limites.maxMonitoredNotices} editais</strong> monitorados simultâneos</span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <Check className={`w-4 h-4 shrink-0 mt-0.5 ${plan.destaque ? 'text-brand-orange' : 'text-emerald-600'}`} weight="bold" />
-                      <span>
-                        {plan.limites.maxProposalsMonth === null ? (
-                          <strong className="text-emerald-500">Propostas comerciais ilimitadas</strong>
-                        ) : (
-                          <span>Até <strong>{plan.limites.maxProposalsMonth} propostas</strong> geradas/mês</span>
-                        )}
+                  <div className="mb-6">
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-xs font-black uppercase text-slate-400">R$</span>
+                      <span className="text-4xl sm:text-5xl font-black tracking-tight">
+                        {monthlyPrice.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <Check className={`w-4 h-4 shrink-0 mt-0.5 ${plan.destaque ? 'text-brand-orange' : 'text-emerald-600'}`} weight="bold" />
-                      <span>Radar de Editais (Lei 14.133/21)</span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <Check className={`w-4 h-4 shrink-0 mt-0.5 ${plan.destaque ? 'text-brand-orange' : 'text-emerald-600'}`} weight="bold" />
-                      <span>Cofre de Documentos & Alerta de Certidões</span>
-                    </li>
+                      <span className={`text-xs ml-1 font-bold ${plan.destaque ? 'text-slate-400' : 'text-slate-500'}`}>
+                        /mês
+                      </span>
+                    </div>
+                    <p className={`text-[11px] mt-1 font-medium ${plan.destaque ? 'text-slate-400' : 'text-slate-500'}`}>
+                      {billingPeriod === 'anual' ? 'Faturamento anual com 20% de economia' : 'Faturamento mensal recorrente'}
+                    </p>
+                  </div>
 
-                    {plan.id === 'pro' && (
-                      <li className="flex items-start gap-2.5 pt-2 border-t border-white/10 text-white font-bold">
-                        <RocketLaunch className="w-4 h-4 text-brand-orange shrink-0 mt-0.5" weight="duotone" />
-                        <span>Envio Automático de Lances, Quadro de Etapas & Luli</span>
-                      </li>
-                    )}
+                  <div className="mb-4 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100/90 p-1">
+                    <button
+                      type="button"
+                      onClick={() => setFormaPagamento('PIX')}
+                      className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition cursor-pointer ${formaPagamento === 'PIX'
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                    >
+                      <QrCode className="w-3.5 h-3.5" weight="bold" />
+                      <span>Pix</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFormaPagamento('CREDIT_CARD')}
+                      className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition cursor-pointer ${formaPagamento === 'CREDIT_CARD'
+                          ? 'bg-[#081C3A] text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                    >
+                      <CreditCard className="w-3.5 h-3.5" weight="bold" />
+                      <span>Cartão</span>
+                    </button>
+                  </div>
 
-                    {plan.id === 'master' && (
+                  <button
+                    type="button"
+                    id={`btn-plan-${plan.id}`}
+                    onClick={() => handlePlanAction(plan)}
+                    disabled={checkoutLoading === plan.id || (isCurrentPlan && !userTrialActive)}
+                    className={`w-full py-4 rounded-2xl font-black text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md ${isCurrentPlan && !userTrialActive
+                        ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
+                        : 'bg-brand-orange hover:bg-orange-600 text-white shadow-orange-500/30 hover:shadow-orange-500/50 active:scale-98'
+                      }`}
+                  >
+                    {checkoutLoading === plan.id ? (
+                      <Spinner className="w-5 h-5 animate-spin" />
+                    ) : (
                       <>
-                        <li className="flex items-start gap-2.5 pt-2 border-t border-slate-100 font-bold text-brand-dark">
-                          <Crown className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" weight="fill" />
-                          <span>Robô de Reajuste & Assistente de Repactuação</span>
-                        </li>
-                        <li className="flex items-start gap-2.5 font-bold text-brand-dark">
-                          <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" weight="bold" />
-                          <span>Garantias Retidas (Art. 96) & Inteligência Anticartel</span>
-                        </li>
+                        <span>{buttonCopy}</span>
+                        <ArrowRight className="w-4 h-4" weight="bold" />
                       </>
                     )}
-                  </ul>
+                  </button>
+
+                  <div className={`mt-8 space-y-3.5 flex-1 pt-6 border-t ${plan.destaque ? 'border-white/10 text-slate-200' : 'border-slate-100 text-slate-700'}`}>
+                    <p className="font-black text-[11px] uppercase tracking-widest opacity-60">
+                      O que está incluído:
+                    </p>
+
+                    <ul className="space-y-3 text-xs sm:text-sm font-medium">
+                      <li className="flex items-start gap-2.5">
+                        <Check className={`w-4 h-4 shrink-0 mt-0.5 ${plan.destaque ? 'text-brand-orange' : 'text-emerald-600'}`} weight="bold" />
+                        <span>Até <strong>{plan.limites.maxCompanies} empresas (CNPJs)</strong></span>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <Check className={`w-4 h-4 shrink-0 mt-0.5 ${plan.destaque ? 'text-brand-orange' : 'text-emerald-600'}`} weight="bold" />
+                        <span>Até <strong>{plan.limites.maxUsers} usuário(s)</strong> na equipe</span>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <Check className={`w-4 h-4 shrink-0 mt-0.5 ${plan.destaque ? 'text-brand-orange' : 'text-emerald-600'}`} weight="bold" />
+                        <span><strong>{plan.limites.maxMonitoredNotices} editais</strong> monitorados simultâneos</span>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <Check className={`w-4 h-4 shrink-0 mt-0.5 ${plan.destaque ? 'text-brand-orange' : 'text-emerald-600'}`} weight="bold" />
+                        <span>
+                          {plan.limites.maxProposalsMonth === null ? (
+                            <strong className="text-emerald-500">Leitor de Editais e Propostas ilimitados</strong>
+                          ) : plan.limites.maxProposalsMonth === 0 ? (
+                            <span>Resumo Diário de Oportunidades no E-mail + Sala de Disputa</span>
+                          ) : (
+                            <span>Leitor de Editais (<strong>4 editais/mês</strong>) + <strong>{plan.limites.maxProposalsMonth} propostas/mês</strong></span>
+                          )}
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <Check className={`w-4 h-4 shrink-0 mt-0.5 ${plan.destaque ? 'text-brand-orange' : 'text-emerald-600'}`} weight="bold" />
+                        <span>Radar de Editais (Lei 14.133/21)</span>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <Check className={`w-4 h-4 shrink-0 mt-0.5 ${plan.destaque ? 'text-brand-orange' : 'text-emerald-600'}`} weight="bold" />
+                        <span>Cofre de Documentos & Alerta de Certidões</span>
+                      </li>
+
+                      {plan.id === 'pro' && (
+                        <li className="flex items-start gap-2.5 pt-2 border-t border-white/10 text-white font-bold">
+                          <RocketLaunch className="w-4 h-4 text-brand-orange shrink-0 mt-0.5" weight="duotone" />
+                          <span>Envio Automático de Lances, Quadro de Etapas & Luli</span>
+                        </li>
+                      )}
+
+                      {plan.id === 'master' && (
+                        <>
+                          <li className="flex items-start gap-2.5 pt-2 border-t border-slate-100 font-bold text-brand-dark">
+                            <Crown className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" weight="fill" />
+                            <span>Robô de Reajuste & Assistente de Repactuação</span>
+                          </li>
+                          <li className="flex items-start gap-2.5 font-bold text-brand-dark">
+                            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" weight="bold" />
+                            <span>Garantias Retidas (Art. 96) & Inteligência Anticartel</span>
+                          </li>
+                        </>
+                      )}
+                    </ul>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
         </>
       )}
 
@@ -679,7 +675,7 @@ export default function PlanosPage() {
             </h2>
 
             <p className="text-slate-300 text-xs sm:text-sm leading-relaxed font-medium">
-              Compatível com qualquer plano (Básico, Avançado ou Master). Audite retenções na fonte, recupere créditos fiscais e simule os impactos da Reforma Tributária (CBS/IBS) com alíquotas reais versionadas.
+              Disponível como add-on para os planos <strong>Básico</strong> e <strong>Avançado</strong> — e <strong className="text-amber-300">já incluso gratuitamente no Plano Master</strong>. Audite retenções na fonte, recupere créditos fiscais e simule os impactos da Reforma Tributária (CBS/IBS) com alíquotas reais versionadas.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs text-slate-200">
@@ -708,49 +704,79 @@ export default function PlanosPage() {
             </span>
             <div className="flex items-baseline justify-center lg:justify-end gap-1 mb-2">
               <span className="text-xs font-black uppercase text-indigo-200">+ R$</span>
-              <span className="text-4xl sm:text-5xl font-black text-white tracking-tight">99,99</span>
+              <span className="text-4xl sm:text-5xl font-black text-white tracking-tight">
+                {billingPeriod === 'anual' ? '79,99' : '99,99'}
+              </span>
               <span className="text-xs font-bold text-slate-300">/mês</span>
             </div>
             <span className="text-[11px] text-slate-400 block mb-5">
-              Sem fidelidade • Adicione ao seu plano a qualquer momento
+              {billingPeriod === 'anual'
+                ? 'Faturamento anual com 20% de economia • Incluso no Plano Master'
+                : 'Sem fidelidade • Incluso gratuitamente no Plano Master'}
             </span>
 
-            <div className="w-full grid grid-cols-2 gap-1.5 rounded-xl bg-white/10 p-1 mb-3">
-              <button
-                type="button"
-                onClick={() => setFormaPagamento('PIX')}
-                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition cursor-pointer ${
-                  formaPagamento === 'PIX' ? 'bg-emerald-500 text-white' : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <QrCode className="w-3.5 h-3.5" weight="bold" />
-                <span>Pix</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setFormaPagamento('CREDIT_CARD')}
-                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition cursor-pointer ${
-                  formaPagamento === 'CREDIT_CARD' ? 'bg-white text-[#081C3A]' : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <CreditCard className="w-3.5 h-3.5" weight="bold" />
-                <span>Cartão</span>
-              </button>
-            </div>
-            <button
-              type="button"
-              disabled={checkoutLoading === 'expertise_fiscal'}
-              onClick={() => handlePlanAction({ id: 'expertise_fiscal', nome: 'Expertise Fiscal' } as any)}
-              className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 transition-all cursor-pointer disabled:opacity-50"
-            >
-              {checkoutLoading === 'expertise_fiscal' ? <Spinner className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" weight="bold" />}
-              <span>Ativar Módulo Fiscal</span>
-            </button>
+            {activePlanId === 'master' ? (
+              <div className="w-full rounded-xl bg-emerald-500/20 border border-emerald-400/40 px-5 py-3.5 text-center">
+                <span className="text-xs font-black uppercase tracking-wider text-emerald-300">
+                  Já incluso no seu Plano Master
+                </span>
+              </div>
+            ) : (
+              <>
+                <div className="w-full grid grid-cols-2 gap-1.5 rounded-xl bg-white/10 p-1 mb-3">
+                  <button
+                    type="button"
+                    onClick={() => setFormaPagamento('PIX')}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition cursor-pointer ${formaPagamento === 'PIX' ? 'bg-emerald-500 text-white' : 'text-slate-300 hover:text-white'
+                      }`}
+                  >
+                    <QrCode className="w-3.5 h-3.5" weight="bold" />
+                    <span>Pix</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFormaPagamento('CREDIT_CARD')}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition cursor-pointer ${formaPagamento === 'CREDIT_CARD' ? 'bg-white text-[#081C3A]' : 'text-slate-300 hover:text-white'
+                      }`}
+                  >
+                    <CreditCard className="w-3.5 h-3.5" weight="bold" />
+                    <span>Cartão</span>
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  disabled={checkoutLoading === 'expertise_fiscal'}
+                  onClick={() =>
+                    handlePlanAction({
+                      id: 'expertise_fiscal',
+                      nome: 'Expertise Fiscal',
+                      descricao: 'Add-on oficial de inteligência tributária',
+                      valor: 99.99,
+                      valorCentavos: 9999,
+                      destaque: false,
+                      features: ['expertise_fiscal'],
+                      asaasConfigurado: true,
+                      limites: {
+                        maxCompanies: 1,
+                        maxUsers: 1,
+                        maxMonitoredNotices: 0,
+                        maxNullityAnalysesMonth: 0,
+                        maxProposalsMonth: 0,
+                      },
+                    })
+                  }
+                  className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 transition-all cursor-pointer disabled:opacity-50"
+                >
+                  {checkoutLoading === 'expertise_fiscal' ? <Spinner className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" weight="bold" />}
+                  <span>Ativar Módulo Fiscal</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
       </section>
 
-      
+
 
       <ConsultantModal
         isOpen={isConsultantModalOpen}

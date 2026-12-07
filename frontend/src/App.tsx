@@ -369,13 +369,13 @@ export default function App() {
               <Route path="/disputas" element={<Navigate to={FORNECEDOR_ROUTES.disputas} replace />} />
               <Route path="/crm-legacy" element={<Navigate to={FORNECEDOR_ROUTES.disputas} replace />} />
               <Route path={FORNECEDOR_ROUTES.precificacao_estrategica} element={protectFeature('precificacao_estrategica', 'Precificação Estratégica', <PrecificacaoPage />)} />
-              <Route path={FORNECEDOR_ROUTES.engenharia_obras} element={protectFeature('precificacao_estrategica', 'Engenharia & Obras', <EngenhariaObrasPage />)} />
+              <Route path={FORNECEDOR_ROUTES.engenharia_obras} element={protectFeature('engenharia_obras', 'Engenharia & Obras', <EngenhariaObrasPage />)} />
 
               {/* As 16 Ferramentas Principais da Plataforma (Arte Oficial) */}
               <Route path={FORNECEDOR_ROUTES.radar} element={protectFeature('radar_editais', 'Buscar Oportunidades', <LicitacoesPage />)} />
               <Route path={'/fornecedor/expertise-intelligence'} element={protectFeature('inteligencia_concorrentes', 'Expertise Intelligence', <ExpertiseIntelligencePage />)} />
               <Route path={FORNECEDOR_ROUTES.radar_nulidades} element={protectFeature('radar_erros_edital', 'Radar de Nulidades', <NulidadesPage />)} />
-              <Route path={FORNECEDOR_ROUTES.leitor_editais} element={protectFeature('resumo_edital_completo', 'Leitor Inteligente de Editais', <LeitorEditaisPage />)} />
+              <Route path={FORNECEDOR_ROUTES.leitor_editais} element={protectFeature('leitor_editais', 'Leitor Inteligente de Editais', <LeitorEditaisPage />)} />
               <Route path={FORNECEDOR_ROUTES.impugnacao} element={protectFeature('impugnacao_edital', 'Impugnação Inteligente', <ImpugnacaoPage />)} />
               <Route path={FORNECEDOR_ROUTES.score_viabilidade} element={protectFeature('score_oportunidade', 'Análise de Viabilidade', <ScoreOportunidadesPage />)} />
               <Route path={FORNECEDOR_ROUTES.robo_lances} element={protectFeature('robo_lances', 'Envio Automático de Lances', <RoboPage />)} />
@@ -404,7 +404,7 @@ export default function App() {
               <Route path={FORNECEDOR_ROUTES.certidoes} element={<Navigate to={`${FORNECEDOR_ROUTES.habilitacao}?aba=certidoes`} replace />} />
               <Route path="/fornecedores" element={protectFeature('fornecedores', 'Rede de Fornecedores', <RedeFornecedoresPage />)} />
               <Route path="/fornecedor/fornecedores" element={protectFeature('fornecedores', 'Rede de Fornecedores', <RedeFornecedoresPage />)} />
-              <Route path="/fornecedor/pca" element={<PcaPage />} />
+              <Route path="/fornecedor/pca" element={protectFeature('pca_planejamento', 'Plano de Contratações Anuais (PCA)', <PcaPage />)} />
               <Route path={FORNECEDOR_ROUTES.srp} element={protectFeature('srp_carona', 'Sistema de Registro de Preços', <SrpPage />)} />
               <Route path={FORNECEDOR_ROUTES.academia} element={protectFeature('academia_licitante', 'Academia do Licitante', <AcademiaPage />)} />
               <Route
@@ -458,11 +458,11 @@ export default function App() {
               />
               <Route
                 path={FORNECEDOR_ROUTES.expertise_fiscal}
-                element={protectFeature('gestao_contratual', 'Expertise Fiscal', <ExpertiseFiscalPage />)}
+                element={protectFeature('expertise_fiscal', 'Expertise Fiscal', <ExpertiseFiscalPage />)}
               />
               <Route
                 path="/expertise-fiscal"
-                element={protectFeature('gestao_contratual', 'Expertise Fiscal', <ExpertiseFiscalPage />)}
+                element={protectFeature('expertise_fiscal', 'Expertise Fiscal', <ExpertiseFiscalPage />)}
               />
               <Route path={FORNECEDOR_ROUTES.documentos} element={protectFeature('cofre_documentos', 'Meus Documentos', <CofrePage />)} />
               <Route path={FORNECEDOR_ROUTES.score_oportunidades} element={protectFeature('score_oportunidade', 'Análise de Viabilidade', <ScoreOportunidadesPage />)} />

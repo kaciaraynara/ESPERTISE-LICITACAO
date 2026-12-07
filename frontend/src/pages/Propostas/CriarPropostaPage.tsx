@@ -149,6 +149,12 @@ export const CriarPropostaPage: React.FC = () => {
   const [salvando, setSalvando] = useState(false);
   const [exportandoFormato, setExportandoFormato] = useState<'docx' | 'pdf' | null>(null);
   const [erroIa, setErroIa] = useState<string | null>(null);
+  const ITENS_POR_PAGINA = 25;
+  const [paginaItens, setPaginaItens] = useState(1);
+  const totalPaginasItens = Math.max(1, Math.ceil(itensTabela.length / ITENS_POR_PAGINA));
+  const paginaItensSegura = Math.min(paginaItens, totalPaginasItens);
+  const inicioPaginaItens = (paginaItensSegura - 1) * ITENS_POR_PAGINA;
+  const itensTabelaPaginados = itensTabela.slice(inicioPaginaItens, inicioPaginaItens + ITENS_POR_PAGINA);
 
   const handleExportarArquivoOficial = async (formato: 'docx' | 'pdf') => {
     setExportandoFormato(formato);
@@ -357,7 +363,7 @@ export const CriarPropostaPage: React.FC = () => {
           if (n && n.id) {
             const itensN: SavedEditalItem[] = Array.isArray(n.items)
               ? n.items.map((it: any, idx: number) => {
-                const est = Number(it.unitValue ?? it.valorUnitarioEstimado ?? 0);
+                const est = Number((Number(it.unitValue ?? it.valorUnitarioEstimado ?? 0) || 0).toFixed(2));
                 const custoDir = est > 0 ? Number((est * 0.65).toFixed(2)) : 0;
                 return {
                   id: it.id,
@@ -507,8 +513,9 @@ export const CriarPropostaPage: React.FC = () => {
           })
         );
         setItensTabela(normalizados);
+        setPaginaItens(1);
       } else {
-        const valorRef = Number(edital.valorEstimado || 0);
+        const valorRef = Number((Number(edital.valorEstimado || 0) || 0).toFixed(2));
         setItensTabela([
           {
             numeroItem: 1,
@@ -1523,7 +1530,8 @@ export const CriarPropostaPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {itensTabela.map((it, idx) => {
+                  {itensTabelaPaginados.map((it, localIdx) => {
+                    const idx = inicioPaginaItens + localIdx;
                     const subtotal = Number(it.quantidade || 0) * Number(it.valorUnitarioProposto || 0);
                     const custoUnit = Number(it.custoDiretoUnitario || 0);
                     const calcItem = calcularPrecificacaoPorDentro({
@@ -1661,6 +1669,37 @@ export const CriarPropostaPage: React.FC = () => {
                 </tbody>
               </table>
             </div>
+
+            {itensTabela.length > ITENS_POR_PAGINA && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs">
+                <span className="font-semibold text-slate-600">
+                  Exibindo itens <strong>{inicioPaginaItens + 1}</strong> a{' '}
+                  <strong>{Math.min(inicioPaginaItens + ITENS_POR_PAGINA, itensTabela.length)}</strong> de{' '}
+                  <strong>{itensTabela.length}</strong> itens (todos entram no cálculo total e na exportação).
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={paginaItensSegura <= 1}
+                    onClick={() => setPaginaItens((p) => Math.max(1, p - 1))}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                  >
+                    Anterior
+                  </button>
+                  <span className="font-extrabold text-[#0B192C]">
+                    Página {paginaItensSegura} de {totalPaginasItens}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={paginaItensSegura >= totalPaginasItens}
+                    onClick={() => setPaginaItens((p) => Math.min(totalPaginasItens, p + 1))}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                  >
+                    Próxima
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* RAIO-X DIDÁTICO DO PREÇO (DE ONDE SAIU CADA REAL) */}
             <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">

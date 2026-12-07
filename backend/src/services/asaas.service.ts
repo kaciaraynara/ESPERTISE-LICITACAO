@@ -1,4 +1,4 @@
-﻿import axios from 'axios';
+import axios from 'axios';
 
 export class AsaasConfigError extends Error {
   constructor(message: string) {
@@ -50,7 +50,12 @@ export const asaasService = {
 
   validateWebhookToken(headerToken?: string | string[]) {
     const expected = (process.env.ASAAS_WEBHOOK_TOKEN || '').trim();
-    if (!expected) return; // Se nao configurado, aceita em modo permissivo ate configurar
+    if (!expected) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new AsaasWebhookAuthError('ASAAS_WEBHOOK_TOKEN não configurado em produção.');
+      }
+      return;
+    }
     const received = Array.isArray(headerToken) ? headerToken[0] : headerToken;
     if (!received || received.trim() !== expected) {
       throw new AsaasWebhookAuthError();
@@ -117,5 +122,11 @@ export const asaasService = {
     const client = asaasClient();
     const res = await client.get(`/subscriptions/${encodeURIComponent(subscriptionId)}/payments`);
     return Array.isArray(res.data?.data) ? res.data.data : [];
+  },
+
+  async cancelSubscription(subscriptionId: string) {
+    const client = asaasClient();
+    const res = await client.delete(`/subscriptions/${encodeURIComponent(subscriptionId)}`);
+    return res.data;
   },
 };

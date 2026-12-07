@@ -296,6 +296,10 @@ export function LoginPage() {
           <button
             type="button"
             onClick={() => {
+              if (isResetPasswordMode) {
+                navigate('/login', { replace: true });
+                return;
+              }
               setReset(!reset);
               setErro('');
               setMensagem('');

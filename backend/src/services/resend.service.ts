@@ -265,7 +265,9 @@ export async function enviarRecuperacaoSenha(params: {
 }) {
   const appUrl = getAppUrl();
   const resetLink = `${appUrl}/reset-password?token=${params.token}`;
-  console.log(`[AUTH-PASSWORD-RECOVERY] Link para ${params.email}: ${resetLink}`);
+  if (process.env.NODE_ENV === 'development') {
+    console.log(`[AUTH-PASSWORD-RECOVERY][DEV] Link para ${params.email}: ${resetLink}`);
+  }
 
   const html = templateBase(`
     <h2 style="font-size:20px;font-weight:800;margin-bottom:8px;color:#081C3A;">Recuperacao de Senha</h2>

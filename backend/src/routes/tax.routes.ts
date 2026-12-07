@@ -1,11 +1,37 @@
-import { Router } from 'express';
+import { Router, type Response, type NextFunction } from 'express';
 import { taxController, fiscalUploadParser } from '../controllers/tax.controller';
-import { authMiddleware, companyContextMiddleware } from '../shared/middlewares/auth.middleware';
+import { authMiddleware, companyContextMiddleware, type AuthRequest } from '../shared/middlewares/auth.middleware';
+import { planGuardService, PlanLimitError } from '../services/plans/plan-guard.service';
 
 const router = Router();
 
+const requireExpertiseFiscalAccess = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).json({ success: false, message: 'Não autenticado.' });
+    const role = String((req.user as any)?.role || '').toLowerCase();
+    const email = String((req.user as any)?.email || '').toLowerCase();
+    const isSuperAdmin = role === 'super_admin' || email === 'kaciaraynara@gmail.com';
+    await planGuardService.assertExpertiseFiscalAccess(userId, { isSuperAdmin });
+    return next();
+  } catch (err) {
+    if (err instanceof PlanLimitError) {
+      return res.status(err.statusCode).json({
+        success: false,
+        code: err.code,
+        message: err.message,
+        details: err.details,
+      });
+    }
+    return next(err);
+  }
+};
+
 // Rota legado de simulação BDI & Split Payment
 router.post('/simulate-bdi', taxController.simulateBdi);
+
+// Blindagem global: todas as rotas /fiscal/* exigem Plano Master/Trial ou Add-on Expertise Fiscal ativo
+router.use('/fiscal', authMiddleware, requireExpertiseFiscalAccess);
 
 // =============================================================================
 // EXPERTISE FISCAL ENGINE (ROTAS MULTI-TENANT & ISOLAMENTO POR EMPRESA)

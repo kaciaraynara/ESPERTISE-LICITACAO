@@ -382,10 +382,10 @@ export class AuthController {
         ...getAuditContext(req),
       });
 
-      // PASSO 5: [RESPOSTA DA API]
+      // PASSO 5: [RESPOSTA DA API] — mesma mensagem para manter proteção anti-enumeração
       return res.status(200).json({
         success: true,
-        message: 'Instruções enviadas com sucesso.',
+        message: 'Se o e-mail estiver cadastrado, as instruções foram enviadas.',
         ...(process.env.NODE_ENV !== 'production' ? { devToken: tokenOriginal } : {}),
       });
     } catch (err: any) {
@@ -430,13 +430,10 @@ export class AuthController {
       // Hash do token recebido para verificação segura
       const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
 
-      // Busca usuário com token correspondente (hash sha256 ou raw) e estritamente dentro da validade
+      // Busca usuário exclusivamente pelo hash SHA-256 do token e estritamente dentro da validade
       const user = await prisma.user.findFirst({
         where: {
-          OR: [
-            { resetToken: tokenHash },
-            { resetToken: token },
-          ],
+          resetToken: tokenHash,
           resetTokenExp: { gt: new Date() },
           deletedAt: null,
         },

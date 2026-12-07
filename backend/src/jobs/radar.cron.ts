@@ -13,6 +13,7 @@ import { prisma } from '../database/prisma';
 import { buscarContratacoesPNCP, LicitacaoPNCP, PncpServiceError } from '../services/pncp.service';
 import { buscarLicitacoesComprasGov, syncComprasGovRecentes } from '../services/comprasgov.service';
 import { setupCndRenewalCron } from './cnd-renewal.cron';
+import { planGuardService } from '../services/plans/plan-guard.service';
 import { setupPrivacyJob } from './privacy.job';
 import { setupPlanResetCron } from './plan-reset.cron';
 import { DataPlatformWorkerService } from '../services/data-platform';
@@ -1119,10 +1120,25 @@ export function setupCnaeAlertCron() {
       const appUrl = (process.env.FRONTEND_URL || 'https://www.expertiselicitatoria.com.br').replace(/\/+$/, '');
       let totalDisparos = 0;
 
-      // 5. Loop de Validação por Empresa respeitando UF, palavras-chave, CNAE e tipo de objeto
+      // 5. Loop de Validação por Empresa respeitando UF, palavras-chave, CNAE, plano ativo e deduplicação diária
+      const hojeIso = new Date().toISOString().slice(0, 10);
       for (const empresa of empresas) {
         const email = (empresa as any).email || empresa.user?.email;
         if (!email || !empresa.cnaePrincipal) continue;
+
+        // Só envia e-mail diário para contas com plano ativo ou trial vigente
+        if (empresa.userId) {
+          const userPlan = await planGuardService.resolveUserPlan(empresa.userId).catch(() => 'free');
+          if (userPlan === 'free') continue;
+        }
+
+        // Deduplicação diária: evita reenvio se o servidor reiniciar no mesmo dia
+        const dedupeEntityId = `${empresa.id}:${hojeIso}`;
+        const jaEnviadoHoje = await prisma.auditEvent.findFirst({
+          where: { scope: 'daily_email_digest', entityId: dedupeEntityId, outcome: 'SUCCESS' },
+          select: { id: true },
+        }).catch(() => null);
+        if (jaEnviadoHoje) continue;
 
         const regioesEmpresa = Array.isArray(empresa.regioes) && empresa.regioes.length > 0
           ? empresa.regioes.map((u: string) => String(u).trim().toUpperCase()).filter(Boolean)
@@ -1205,6 +1221,17 @@ export function setupCnaeAlertCron() {
             });
 
             totalDisparos++;
+            await prisma.auditEvent.create({
+              data: {
+                userId: empresa.userId || null,
+                scope: 'daily_email_digest',
+                action: 'SEND_DAILY_OPPORTUNITIES',
+                outcome: 'SUCCESS',
+                entityType: 'Company',
+                entityId: dedupeEntityId,
+                metadata: { count: editaisValidados.length, email },
+              },
+            }).catch(() => {});
             console.info(`[Radar Cron][${new Date().toISOString()}] 📧 ${editaisValidados.length} oportunidade(s) enviada(s) para ${email} (${empresa.razaoSocial}) - Email ID: ${emailResult?.id || 'N/A'}`);
           } catch (sendErr) {
             console.error(`[Radar Cron] Erro ao disparar e-mail para ${email}:`, sendErr);

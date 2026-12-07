@@ -499,8 +499,8 @@ export default function ExpertiseFiscalPage() {
       </div>
 
       {/* NAVEGAÇÃO ENTRE ABAS DA FASE 1 */}
-      <div className="border-b border-slate-200">
-        <nav className="flex space-x-2 sm:space-x-4 overflow-x-auto pb-2">
+      <div className="border-b border-slate-200 pb-3">
+        <nav className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('importacao')}

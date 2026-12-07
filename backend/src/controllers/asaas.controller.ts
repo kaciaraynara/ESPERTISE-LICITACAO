@@ -4,7 +4,7 @@ import type { AuthRequest } from '../shared/middlewares/auth.middleware';
 import { asaasService, AsaasConfigError, AsaasWebhookAuthError } from '../services/asaas.service';
 import { getPlanDefinition, getPlanLimits, normalizePlanId, type PlanId } from '../services/plans/plan.constants';
 import { EXPERTISE_FISCAL_ADDON } from '../config/plan-features';
-import { planGuardService } from '../services/plans/plan-guard.service';
+import { invalidateUserPlanCache, planGuardService } from '../services/plans/plan-guard.service';
 
 type AsaasPlanId = Extract<PlanId, 'basic' | 'pro' | 'master'>;
 type BillingCycle = 'MONTHLY' | 'YEARLY';
@@ -34,10 +34,10 @@ function resolveCycle(input?: string | null): BillingCycle {
   return raw === 'YEARLY' || raw === 'ANUAL' ? 'YEARLY' : 'MONTHLY';
 }
 
-function toPrismaPlanType(planId: AsaasPlanId): any {
-  if (planId === 'basic') return 'STARTER';
-  if (planId === 'pro') return 'PRO';
-  return 'ENTERPRISE';
+function toPrismaPlanType(planId: AsaasPlanId): 'BASIC' | 'MEDIUM' | 'MASTER' {
+  if (planId === 'basic') return 'BASIC';
+  if (planId === 'pro') return 'MEDIUM';
+  return 'MASTER';
 }
 
 export class AsaasController {
@@ -340,11 +340,16 @@ export class AsaasController {
           ? Math.round(definition.valorMensalCentavos * ANUAL_MULTIPLIER) / 100
           : definition.valorMensalCentavos / 100;
 
+      const existingSub = await prisma.subscription.findUnique({
+        where: { userId_categoria: { userId: req.user.id, categoria: 'plataforma' } },
+        select: { asaasSubscriptionId: true, status: true },
+      });
+
       const subAsaas = await asaasService.createSubscription({
         customer: customer.id,
         value: valor,
         cycle: ciclo,
-          billingType,
+        billingType,
         description: `Expertise Licitatória — ${definition.nome} (${ciclo === 'YEARLY' ? 'Anual 20% OFF' : 'Mensal'})`,
         externalReference: `${req.user.id}:${resolved}:${ciclo}`,
         nextDueDate: todayIso,
@@ -357,6 +362,13 @@ export class AsaasController {
           success: false,
           code: 'ASAAS_CHECKOUT_INVALID',
           message: 'Não foi possível gerar o link de pagamento no Asaas.',
+        });
+      }
+
+      // Cancela assinatura anterior no Asaas para evitar cobrança dupla em upgrades/trocas
+      if (existingSub?.asaasSubscriptionId && existingSub.asaasSubscriptionId !== subAsaas.id) {
+        await asaasService.cancelSubscription(existingSub.asaasSubscriptionId).catch((cancelErr) => {
+          console.warn('[Asaas] Aviso ao cancelar assinatura anterior:', cancelErr?.message || cancelErr);
         });
       }
 
@@ -414,6 +426,18 @@ export class AsaasController {
       const externalRef = String(payment.externalReference || subscriptionObj.externalReference || '').trim();
       const now = new Date();
 
+      const paymentId = String(payment.id || '').trim();
+      const idempotencyKey = paymentId ? `${paymentId}:${event}` : '';
+      if (idempotencyKey) {
+        const alreadyProcessed = await prisma.auditEvent.findFirst({
+          where: { scope: 'asaas_webhook', entityId: idempotencyKey, outcome: 'SUCCESS' },
+          select: { id: true },
+        }).catch(() => null);
+        if (alreadyProcessed) {
+          return res.status(200).json({ received: true, duplicate: true, event });
+        }
+      }
+
       if (externalRef.startsWith('addon:')) {
         const [, refUserId, refCompanyId, addonSlug, refCiclo] = externalRef.split(':');
         const targetCompany = refCompanyId
@@ -443,6 +467,12 @@ export class AsaasController {
               data: { status: 'CANCELED' },
             });
           }
+          if (refUserId) invalidateUserPlanCache(refUserId);
+        }
+        if (idempotencyKey) {
+          await prisma.auditEvent.create({
+            data: { userId: refUserId || null, scope: 'asaas_webhook', action: event, outcome: 'SUCCESS', entityType: 'AsaasAddon', entityId: idempotencyKey },
+          }).catch(() => {});
         }
         return res.status(200).json({ received: true, event, addon: true });
       }
@@ -479,10 +509,19 @@ export class AsaasController {
           where: { id: sub.userId },
           data: { plano: targetPlan, planType: toPrismaPlanType(targetPlan) },
         });
+        invalidateUserPlanCache(sub.userId);
       } else if (event === 'PAYMENT_OVERDUE') {
         await prisma.subscription.update({ where: { id: sub.id }, data: { status: 'past_due' } });
+        invalidateUserPlanCache(sub.userId);
       } else if (['SUBSCRIPTION_DELETED', 'SUBSCRIPTION_INACTIVATED', 'PAYMENT_REFUNDED'].includes(event)) {
         await prisma.subscription.update({ where: { id: sub.id }, data: { status: 'canceled' } });
+        invalidateUserPlanCache(sub.userId);
+      }
+
+      if (idempotencyKey) {
+        await prisma.auditEvent.create({
+          data: { userId: sub.userId, scope: 'asaas_webhook', action: event, outcome: 'SUCCESS', entityType: 'AsaasSubscription', entityId: idempotencyKey },
+        }).catch(() => {});
       }
 
       return res.status(200).json({ received: true, event });
