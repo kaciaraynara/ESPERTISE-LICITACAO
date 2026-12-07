@@ -460,17 +460,52 @@ export const TradingTerminal: React.FC = () => {
       return;
     }
 
+    const totalReferencia = itens.reduce(
+      (acc, it) => acc + Number(it.valorReferencia || 0) * Math.max(1, Number(it.quantidade || 1)),
+      0,
+    );
+    const itemAlvo = itens.find((it) => it.id === (itemSelecionadoId || itens[0]?.id)) || itens[0];
+    const ehPisoGlobal =
+      itens.length > 1 ||
+      (itemAlvo && Number(itemAlvo.quantidade || 1) > 1 && Number(itemAlvo.valorReferencia || 0) > 0 && pisoSalvo > Number(itemAlvo.valorReferencia) * 1.35);
+
+    if (ehPisoGlobal && totalReferencia > 0) {
+      const fatorPiso = Math.min(0.99, Math.max(0.2, pisoSalvo / totalReferencia));
+      const fatorAlvo = Math.min(1, fatorPiso * 1.12);
+      setItens((prev) =>
+        prev.map((it) => {
+          const ref = Number(it.valorReferencia || 0);
+          const novoPiso = ref > 0 ? roundDec(ref * fatorPiso) : it.pisoMinimo;
+          const novoAlvo = ref > 0 ? roundDec(Math.min(ref, Math.max(novoPiso * 1.05, ref * fatorAlvo))) : it.lanceAlvo;
+          return {
+            ...it,
+            pisoMinimo: novoPiso,
+            lanceAlvo: novoAlvo,
+            margemEstimadaPct: calcMargem(novoAlvo, novoPiso).pct,
+            status: it.melhorLanceConcorrente > 0 && it.melhorLanceConcorrente <= novoPiso ? 'PISO_ATINGIDO' : it.status,
+          };
+        }),
+      );
+      toast.success(
+        `Piso global de ${formatBRL(pisoSalvo)} rateado proporcionalmente nos ${itens.length} itens da disputa (${Math.round(fatorPiso * 100)}% da referência).`,
+      );
+      return;
+    }
+
     const alvoId = itemSelecionadoId || itens[0]?.id;
     setItens((prev) =>
       prev.map((it) => {
         if (prev.length > 1 && it.id !== alvoId) return it;
-        const novoAlvo = it.lanceAlvo > pisoSalvo ? it.lanceAlvo : roundDec(pisoSalvo * 1.12);
+        const pisoUnit = Number(it.quantidade || 1) > 1 && it.valorReferencia > 0 && pisoSalvo > it.valorReferencia * 1.35
+          ? roundDec(pisoSalvo / Number(it.quantidade))
+          : pisoSalvo;
+        const novoAlvo = it.lanceAlvo > pisoUnit ? it.lanceAlvo : roundDec(pisoUnit * 1.12);
         return {
           ...it,
-          pisoMinimo: pisoSalvo,
+          pisoMinimo: pisoUnit,
           lanceAlvo: novoAlvo,
-          margemEstimadaPct: calcMargem(novoAlvo, pisoSalvo).pct,
-          status: it.melhorLanceConcorrente <= pisoSalvo ? 'PISO_ATINGIDO' : it.status,
+          margemEstimadaPct: calcMargem(novoAlvo, pisoUnit).pct,
+          status: it.melhorLanceConcorrente <= pisoUnit ? 'PISO_ATINGIDO' : it.status,
         };
       }),
     );

@@ -867,14 +867,16 @@ export class EditalDeepAnalyzerService {
           });
         };
 
-        pushInvestigacao(
-          new RegExp('(?:garantia\\s+(?:de|da)\\s+proposta|cau[cç][aã]o)[^.\\n]{0,120}', 'i'),
-          'Exigência Elevada: Garantia de Proposta / Caução Prévia',
-          'ALTO',
-          'Art. 58 da Lei 14.133/2021 (limitada a 1% do valor estimado)',
-          'O edital exige garantia financeira previa para participacao. Verifique o valor a imobilizar (caucao, seguro-garantia ou fianca bancaria) antes de entrar na disputa.',
-          'Provisionar seguro-garantia ou caucao antes da sessao e conferir se o percentual nao ultrapassa 1%.'
-        );
+        if (garPropRes.exige) {
+          pushInvestigacao(
+            new RegExp('(?:garantia\\s+(?:de|da)\\s+proposta|cau[cç][aã]o)[^.\\n]{0,120}', 'i'),
+            'Exigência Elevada: Garantia de Proposta / Caução Prévia',
+            'ALTO',
+            'Art. 58 da Lei 14.133/2021 (limitada a 1% do valor estimado)',
+            'O edital exige garantia financeira previa para participacao. Verifique o valor a imobilizar (caucao, seguro-garantia ou fianca bancaria) antes de entrar na disputa.',
+            'Provisionar seguro-garantia ou caucao antes da sessao e conferir se o percentual nao ultrapassa 1%.'
+          );
+        }
 
         pushInvestigacao(
           new RegExp('(?:lote\\s+[uú]nico|menor\\s+pre[cç]o\\s+global)[^.\\n]{0,120}', 'i'),
@@ -885,14 +887,16 @@ export class EditalDeepAnalyzerService {
           'Conferir no Estudo Tecnico Preliminar se ha justificativa tecnica para o nao parcelamento.'
         );
 
-        pushInvestigacao(
-          new RegExp('(?:prova\\s+de\\s+conceito|amostra\\s+t[eé]cnica|demonstra[cç][aã]o\\s+(?:do\\s+sistema|de\\s+funcionalidades))[^.\\n]{0,120}', 'i'),
-          'Exigência Elevada: Prova de Conceito / Amostra',
-          'ALTO',
-          'Art. 17, paragrafo 3o e Art. 41, II da Lei 14.133/2021',
-          'O certame preve demonstracao pratica ou prova de conceito. Verifique se os criterios sao objetivos, se o prazo e suficiente e se nao exige sistema totalmente customizado antes da contratacao.',
-          'Conferir o roteiro de avaliacao da POC e o prazo concedido ao primeiro colocado.'
-        );
+        if (exigeAmostra) {
+          pushInvestigacao(
+            new RegExp('(?:prova\\s+de\\s+conceito|amostra\\s+t[eé]cnica|demonstra[cç][aã]o\\s+(?:do\\s+sistema|de\\s+funcionalidades))[^.\\n]{0,120}', 'i'),
+            'Exigência Elevada: Prova de Conceito / Amostra',
+            'ALTO',
+            'Art. 17, paragrafo 3o e Art. 41, II da Lei 14.133/2021',
+            'O certame preve demonstracao pratica ou prova de conceito. Verifique se os criterios sao objetivos, se o prazo e suficiente e se nao exige sistema totalmente customizado antes da contratacao.',
+            'Conferir o roteiro de avaliacao da POC e o prazo concedido ao primeiro colocado.'
+          );
+        }
 
         pushInvestigacao(
           new RegExp('(?:planilha\\s+(?:detalhada\\s+)?de\\s+custos|composi[cç][aã]o\\s+(?:detalhada\\s+)?de\\s+custos|exequibilidade\\s+da\\s+proposta)[^.\\n]{0,120}', 'i'),
@@ -1292,15 +1296,10 @@ ${blocoTexto}`;
             const resumo = String((v as any).resumoDidatico || '').trim();
             const ref = String((v as any).referenciaFonte || '').trim();
             if (resumo.length > 10 && !resumo.includes('Não especificado')) {
-              if (!parsed[k]) {
+              if (!parsed[k] || String(parsed[k].resumoDidatico || '').length < 60) {
                 parsed[k] = { resumoDidatico: resumo, referenciaFonte: ref || 'Edital Oficial' };
-              } else {
-                if (!parsed[k].resumoDidatico.includes(resumo)) {
-                  parsed[k].resumoDidatico = `${parsed[k].resumoDidatico}\n${resumo}`;
-                }
-                if (ref && !parsed[k].referenciaFonte.includes(ref)) {
-                  parsed[k].referenciaFonte = `${parsed[k].referenciaFonte} · ${ref}`;
-                }
+              } else if (ref && !parsed[k].referenciaFonte.includes(ref)) {
+                parsed[k].referenciaFonte = `${parsed[k].referenciaFonte} · ${ref}`;
               }
             }
           }

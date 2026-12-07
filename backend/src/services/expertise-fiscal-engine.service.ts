@@ -2644,22 +2644,26 @@ CNPJ: ${this.formatCnpj(company.cnpj)}`;
 
     const primaryRule = regrasCitadas[0];
     const versoesCitadasTexto = regrasCitadas
-      .map((r) => `${r.ruleCode} (v${r.versionNumber} — Alíquota: ${r.ratePercent.toFixed(2)}% — ${r.legalBasis})`)
+      .map((r) => `${r.legalBasis} (alíquota de referência: ${r.ratePercent.toFixed(2).replace('.', ',')}%)`)
       .join('; ');
 
+    const regimeEmpresaTexto = company.regimeTributario
+      ? String(company.regimeTributario).replace(/_/g, ' ')
+      : 'Não informado no cadastro';
+
     const avisoGovernancaTecnica =
-      'AVISO DE GOVERNANÇA TÉCNICA E CONFORMIDADE LEGAL: Este parecer foi gerado de forma determinística e auditável com base exclusiva nas regras versionadas em TaxRuleVersion e nos documentos fiscais importados pela empresa. Nos termos da legislação vigente, qualquer aproveitamento de crédito tributário (PER/DCOMP Web / DCTFWeb), segregação no PGDAS-D ou pedido de reequilíbrio econômico-financeiro deve ser revisado e assinado pelo Contador responsável (com registro ativo no CRC) ou Advogado Tributarista (com inscrição na OAB) da empresa.';
+      'AVISO DE GOVERNANÇA TÉCNICA E CONFORMIDADE LEGAL: Este parecer foi gerado de forma objetiva e auditável com base nas regras tributárias vigentes e nos documentos fiscais importados pela empresa. Qualquer aproveitamento de crédito tributário (PER/DCOMP Web / DCTFWeb), segregação no PGDAS-D ou pedido de reequilíbrio econômico-financeiro deve ser revisado e assinado pelo Contador responsável (CRC) ou Advogado Tributarista (OAB) da empresa.';
 
-    const answer = `PARECER TÉCNICO-TRIBUTÁRIO GROUNDED — ${company.razaoSocial.toUpperCase()} (CNPJ: ${this.formatCnpj(company.cnpj)})
+    const answer = `PARECER TÉCNICO-TRIBUTÁRIO — ${company.razaoSocial.toUpperCase()} (CNPJ: ${this.formatCnpj(company.cnpj)} | Regime: ${regimeEmpresaTexto})
 
-1. ENQUADRAMENTO NORMATIVO E VERSÃO DA REGRA APLICADA:
-Em resposta à consulta ("${question.trim()}"), a análise fundamenta-se estritamente nas seguintes regras ativas do motor TaxRuleVersion: ${versoesCitadasTexto}.
+1. ENQUADRAMENTO NORMATIVO APLICADO:
+Em resposta à consulta ("${question.trim()}"), a análise fundamenta-se nas seguintes normas tributárias vigentes: ${versoesCitadasTexto}.
 Dispositivos legais aplicados: ${primaryRule.legalBasis}; Lei Federal nº 14.133/2021 (Arts. 59, 124, II, "d" e 134); IN RFB nº 1.234/2012; IN RFB nº 2.110/2022; LC nº 123/2006 e LC nº 214/2025.
 
 2. DIAGNÓSTICO DOS DADOS FISCAIS DA EMPRESA E MEMÓRIA DE CÁLCULO:
-- Documentos Fiscais Auditados no Cofre Fiscal: ${importedDocs.length} documento(s), totalizando R$ ${totalFaturamentoImportado.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.
-- Oportunidades de Crédito Identificadas: ${credits.length} registro(s), somando R$ ${totalCreditosIdentificados.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} de principal (dos quais R$ ${totalCreditosValidados.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} encontram-se com status VALIDATED por profissional CRC/OAB).
-- Aplicação da Regra Principal (${primaryRule.ruleCode} - versionNumber: ${primaryRule.versionNumber}): alíquota paramétrica de ${primaryRule.ratePercent.toFixed(2)}% sobre a base operacional analisada.
+- Documentos Fiscais Auditados: ${importedDocs.length} documento(s), totalizando R$ ${totalFaturamentoImportado.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.
+- Oportunidades de Crédito Identificadas: ${credits.length} registro(s), somando R$ ${totalCreditosIdentificados.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} de principal (dos quais R$ ${totalCreditosValidados.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} já validados por profissional CRC/OAB).
+- Alíquota de referência aplicada: ${primaryRule.ratePercent.toFixed(2).replace('.', ',')}% sobre a base operacional analisada (observando o enquadramento tributário da empresa: ${regimeEmpresaTexto}).
 
 3. RECOMENDAÇÃO OPERACIONAL E GOVERNANÇA:
 ${avisoGovernancaTecnica}`;

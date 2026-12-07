@@ -345,7 +345,7 @@ export class PrazosController {
             where: {
               companyId: company.id,
               procurementNoticeId: notice.id,
-              type: DeadlineType.IMPUGNACAO,
+              type: { in: [DeadlineType.IMPUGNACAO, DeadlineType.IMPUGNATION] },
             },
           });
           if (!existeImpug) {
@@ -355,7 +355,7 @@ export class PrazosController {
                 procurementNoticeId: notice.id,
                 responsibleUserId: userId,
                 userId,
-                title: `Limite Impugnação (Art. 164) — ${editalRef}`,
+                title: `Limite de Impugnação — ${editalRef} (${String(notice.buyerName || 'Órgão').slice(0, 40)})`.slice(0, 150),
                 description: `3 dias úteis antes da abertura de ${notice.buyerName || 'Órgão Público'}.`,
                 type: DeadlineType.IMPUGNACAO,
                 status: 'OPEN',
@@ -367,6 +367,19 @@ export class PrazosController {
                 tempestivoHoje: impugInfo.tempestivoHoje,
                 source: 'auto_monitoramento',
               } as any,
+            });
+            criados += 1;
+          } else if (
+            !existeImpug.dueAt ||
+            Math.abs(new Date(existeImpug.dueAt).getTime() - impugDate.getTime()) > 60_000
+          ) {
+            await prisma.deadline.update({
+              where: { id: existeImpug.id },
+              data: {
+                type: DeadlineType.IMPUGNACAO,
+                dueAt: impugDate,
+                date: impugDate,
+              },
             });
             criados += 1;
           }

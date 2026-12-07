@@ -766,14 +766,14 @@ export class ProposalAutomationService {
         where: {
           companyId: resolvedCompanyId,
           ...(tenantId ? { company: { tenantId } } : {}),
-          status: 'ATIVO',
+          status: { in: ['ATIVO', 'PUBLICO_MERCADO'] },
         },
       });
     } else if (tenantId) {
       catalogItems = await prisma.catalogItem.findMany({
         where: {
           company: { tenantId },
-          status: 'ATIVO',
+          status: { in: ['ATIVO', 'PUBLICO_MERCADO'] },
         },
       });
     }

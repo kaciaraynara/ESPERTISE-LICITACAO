@@ -169,7 +169,7 @@ export const PLAN_FEATURES_CONFIG: Record<CommercialPlanKey, PlanConfiguration> 
     slug: 'basic',
     prismaPlanType: 'BASIC',
     nome: 'Plano Básico',
-    descricao: 'Essencial mínimo para começar: Radar de Licitações, Resumo Diário, Prazos & Alertas, Sala de Disputa & Lances, Habilitação, Dados da Empresa e Academia. Expertise Fiscal disponível como add-on (+R$ 99,99/mês).',
+    descricao: 'Essencial para começar: Radar de Licitações, Resumo Diário no E-mail, Prazos e Alertas, Sala de Disputa, Habilitação, Dados da Empresa e Academia. Expertise Fiscal disponível como módulo adicional.',
     valorMensalCentavos: 9999,
     limits: {
       maxCnpjs: 5,
@@ -191,7 +191,7 @@ export const PLAN_FEATURES_CONFIG: Record<CommercialPlanKey, PlanConfiguration> 
     slug: 'pro',
     prismaPlanType: 'MEDIUM',
     nome: 'Plano Avançado',
-    descricao: 'Operação completa de licitações: Dispensa Eletrônica, PCA, Carona/SRP, Credenciamento/SICAF, Leitor de Editais (4 editais/mês), Precificação, Propostas (15/mês), Fornecedores, Kanban e Jurídico (5 peças/mês). Expertise Fiscal disponível como add-on (+R$ 99,99/mês).',
+    descricao: 'Operação completa de licitações: Dispensa Eletrônica, Planos de Contratações, Registro de Preços, Credenciamento, Leitor de Editais com 4 leituras/mês, Precificação, 15 Propostas/mês, Fornecedores, Quadro de Etapas e Jurídico. Expertise Fiscal disponível como módulo adicional.',
     valorMensalCentavos: 19999,
     limits: {
       maxCnpjs: 10,
@@ -213,7 +213,7 @@ export const PLAN_FEATURES_CONFIG: Record<CommercialPlanKey, PlanConfiguration> 
     slug: 'master',
     prismaPlanType: 'MASTER',
     nome: 'Plano Master',
-    descricao: 'Alta performance total e ilimitada: tudo do Avançado sem travas de cota + Expertise Fiscal INCLUSO, Engenharia & Obras, Inteligência de Concorrentes (Anticartel/QSA), Gestão Contratual, Aditivos, Garantias e Reequilíbrio.',
+    descricao: 'Alta performance total e ilimitada: tudo do Avançado sem travas de cota + Expertise Fiscal INCLUSO, Engenharia e Obras, Auditoria de Concorrentes, Gestão Contratual, Aditivos, Garantias e Reequilíbrio.',
     valorMensalCentavos: 49999,
     limits: {
       maxCnpjs: 20,

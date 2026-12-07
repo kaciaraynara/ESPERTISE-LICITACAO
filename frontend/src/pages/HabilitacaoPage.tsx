@@ -561,7 +561,7 @@ export const HabilitacaoPage: React.FC = () => {
                                 Prestadores de serviço puro (sem Inscrição Estadual/ICMS) podem anexar <strong>Declaração de Não Contribuinte de ICMS</strong>.
                               </p>
                             )}
-                            {item.codigo === 10 && (
+                            {item.codigo === 10 && !/demais|grande|medio|m[eé]dio|s\.?a\.?/i.test(String(selectedCompany?.porte || '')) && (
                               <p className="mt-2 rounded-lg bg-emerald-50/80 border border-emerald-200 px-2.5 py-1.5 text-[11px] text-emerald-950 leading-relaxed">
                                 <strong>Benefício ME / EPP / MEI:</strong> Pode haver dispensa de Balanço Patrimonial em compras para pronta entrega ou locação de materiais (Art. 70, III da Lei 14.133/21 e Decreto 8.538/2015).
                               </p>

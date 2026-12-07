@@ -106,6 +106,17 @@ export default function ExpertiseFiscalPage() {
   // Estados da Aba 3 (Reforma Tributária)
   const [faturamentoAnual, setFaturamentoAnual] = useState<number>(1200000);
   const [regimeReforma, setRegimeReforma] = useState<'SIMPLES_NACIONAL' | 'LUCRO_PRESUMIDO' | 'LUCRO_REAL'>('SIMPLES_NACIONAL');
+
+  useEffect(() => {
+    const rawRegime = String(selectedCompany?.regimeTributario || '').toUpperCase();
+    if (rawRegime.includes('PRESUMIDO')) {
+      setRegimeReforma('LUCRO_PRESUMIDO');
+    } else if (rawRegime.includes('REAL')) {
+      setRegimeReforma('LUCRO_REAL');
+    } else if (rawRegime.includes('SIMPLES') || rawRegime.includes('MEI')) {
+      setRegimeReforma('SIMPLES_NACIONAL');
+    }
+  }, [selectedCompany?.id, selectedCompany?.regimeTributario]);
   const [operacaoReforma, setOperacaoReforma] = useState<
     'FORNECIMENTO_BENS' | 'SERVICOS_CONTINUOS' | 'SAUDE_EDUCACAO' | 'CESTA_BASICA_ISENTO'
   >('FORNECIMENTO_BENS');
@@ -527,11 +538,10 @@ export default function ExpertiseFiscalPage() {
           <button
             type="button"
             onClick={() => setActiveTab('importacao')}
-            className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition cursor-pointer shrink-0 ${
-              activeTab === 'importacao'
-                ? 'bg-brand-blue text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
+            className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition cursor-pointer shrink-0 ${activeTab === 'importacao'
+              ? 'bg-brand-blue text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
           >
             <UploadSimple className="w-4 h-4" weight="bold" />
             <span>1. Diagnóstico & XML</span>
@@ -540,11 +550,10 @@ export default function ExpertiseFiscalPage() {
           <button
             type="button"
             onClick={() => setActiveTab('creditos')}
-            className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition cursor-pointer shrink-0 ${
-              activeTab === 'creditos'
-                ? 'bg-brand-blue text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
+            className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition cursor-pointer shrink-0 ${activeTab === 'creditos'
+              ? 'bg-brand-blue text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
           >
             <CurrencyDollar className="w-4 h-4" weight="bold" />
             <span>2. Scanner de Créditos ({credits.length})</span>
@@ -556,11 +565,10 @@ export default function ExpertiseFiscalPage() {
               setActiveTab('auditoria_fiscal');
               if (!auditoriaResult) void handleExecutarAuditoria();
             }}
-            className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition cursor-pointer shrink-0 ${
-              activeTab === 'auditoria_fiscal'
-                ? 'bg-brand-blue text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
+            className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition cursor-pointer shrink-0 ${activeTab === 'auditoria_fiscal'
+              ? 'bg-brand-blue text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
           >
             <ShieldCheck className="w-4 h-4" weight="bold" />
             <span>3. Auditoria Fiscal & Anexo IV</span>
@@ -572,11 +580,10 @@ export default function ExpertiseFiscalPage() {
               setActiveTab('perdcomp_compensacao');
               if (!perdcompBatchResult) void handleCarregarPerdcomp();
             }}
-            className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition cursor-pointer shrink-0 ${
-              activeTab === 'perdcomp_compensacao'
-                ? 'bg-brand-blue text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
+            className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition cursor-pointer shrink-0 ${activeTab === 'perdcomp_compensacao'
+              ? 'bg-brand-blue text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
           >
             <ArrowsLeftRight className="w-4 h-4" weight="bold" />
             <span>4. PER/DCOMP & DCTFWeb</span>
@@ -588,11 +595,10 @@ export default function ExpertiseFiscalPage() {
               setActiveTab('reforma');
               if (!reformaResult) void handleSimularReforma();
             }}
-            className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition cursor-pointer shrink-0 ${
-              activeTab === 'reforma'
-                ? 'bg-brand-blue text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
+            className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition cursor-pointer shrink-0 ${activeTab === 'reforma'
+              ? 'bg-brand-blue text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
           >
             <TrendUp className="w-4 h-4" weight="bold" />
             <span>5. Reforma Tributária (CBS/IBS)</span>
@@ -601,11 +607,10 @@ export default function ExpertiseFiscalPage() {
           <button
             type="button"
             onClick={() => setActiveTab('Custos e Impostos')}
-            className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition cursor-pointer shrink-0 ${
-              activeTab === 'Custos e Impostos'
-                ? 'bg-brand-orange text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
+            className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition cursor-pointer shrink-0 ${activeTab === 'Custos e Impostos'
+              ? 'bg-brand-orange text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
           >
             <Calculator className="w-4 h-4" weight="bold" />
             <span>6. Custos e Impostos</span>
@@ -617,11 +622,10 @@ export default function ExpertiseFiscalPage() {
               setActiveTab('reequilibrio_contratos');
               if (!reequilibrioResult) void handleAnalisarReequilibrio();
             }}
-            className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition cursor-pointer shrink-0 ${
-              activeTab === 'reequilibrio_contratos'
-                ? 'bg-brand-blue text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
+            className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition cursor-pointer shrink-0 ${activeTab === 'reequilibrio_contratos'
+              ? 'bg-brand-blue text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
           >
             <Scales className="w-4 h-4" weight="bold" />
             <span>7. Reequilíbrio Fato do Príncipe</span>
@@ -630,11 +634,10 @@ export default function ExpertiseFiscalPage() {
           <button
             type="button"
             onClick={() => setActiveTab('assistente_ia_lgpd')}
-            className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition cursor-pointer shrink-0 ${
-              activeTab === 'assistente_ia_lgpd'
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
+            className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition cursor-pointer shrink-0 ${activeTab === 'assistente_ia_lgpd'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
           >
             <Sparkle className="w-4 h-4" weight="fill" />
             <span>8. Assistente IA & LGPD</span>
@@ -853,9 +856,8 @@ export default function ExpertiseFiscalPage() {
                           <span className="font-mono text-[11px] text-slate-500">{doc.accessKeyOrPeriod}</span>
                         </td>
                         <td className="py-3 px-3">
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
-                            doc.direction === 'SAIDA' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'
-                          }`}>
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${doc.direction === 'SAIDA' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'
+                            }`}>
                             {formatarRotuloFiscal(doc.direction)}
                           </span>
                         </td>
@@ -1207,17 +1209,15 @@ export default function ExpertiseFiscalPage() {
               const bloqueadoNaoSimples = regimeDefinido && !ehSimplesNacional;
               return (
                 <div
-                  className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                    bloqueadoNaoSimples
-                      ? 'bg-rose-50 border-rose-200'
-                      : 'bg-gradient-to-r from-amber-50 to-orange-50 border-amber-200'
-                  }`}
+                  className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${bloqueadoNaoSimples
+                    ? 'bg-rose-50 border-rose-200'
+                    : 'bg-gradient-to-r from-amber-50 to-orange-50 border-amber-200'
+                    }`}
                 >
                   <div className="space-y-1">
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                        bloqueadoNaoSimples ? 'bg-rose-200 text-rose-900' : 'bg-amber-200 text-amber-900'
-                      }`}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${bloqueadoNaoSimples ? 'bg-rose-200 text-rose-900' : 'bg-amber-200 text-amber-900'
+                        }`}
                     >
                       <FileText className="w-3.5 h-3.5" weight="bold" />
                       {bloqueadoNaoSimples ? 'Bloqueio de Segurança Tributária' : 'Modelo Oficial RFB'}
@@ -1236,11 +1236,10 @@ export default function ExpertiseFiscalPage() {
                     type="button"
                     disabled={bloqueadoNaoSimples}
                     onClick={() => setModalAnexoIvOpen(true)}
-                    className={`px-4 py-2 rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-sm shrink-0 ${
-                      bloqueadoNaoSimples
-                        ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
-                        : 'bg-amber-600 hover:bg-amber-700 text-white cursor-pointer'
-                    }`}
+                    className={`px-4 py-2 rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-sm shrink-0 ${bloqueadoNaoSimples
+                      ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                      : 'bg-amber-600 hover:bg-amber-700 text-white cursor-pointer'
+                      }`}
                   >
                     <FileText className="w-4 h-4" />
                     <span>{bloqueadoNaoSimples ? 'Exclusivo Simples Nacional' : 'Visualizar & Copiar Anexo IV'}</span>
@@ -1260,18 +1259,17 @@ export default function ExpertiseFiscalPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50">
                     <span className="text-[10px] font-bold uppercase text-slate-400 block">Status Geral da Auditoria</span>
-                    <span className={`text-lg font-black block mt-1 ${
-                      auditoriaResult.statusAuditoria === 'CRITICA'
-                        ? 'text-rose-600'
-                        : auditoriaResult.statusAuditoria === 'ATENCAO'
+                    <span className={`text-lg font-black block mt-1 ${auditoriaResult.statusAuditoria === 'CRITICA'
+                      ? 'text-rose-600'
+                      : auditoriaResult.statusAuditoria === 'ATENCAO'
                         ? 'text-amber-600'
                         : 'text-emerald-600'
-                    }`}>
+                      }`}>
                       {auditoriaResult.statusAuditoria === 'CRITICA'
                         ? 'CRÍTICA • Risco de Glosa'
                         : auditoriaResult.statusAuditoria === 'ATENCAO'
-                        ? 'ATENÇÃO • Ajustes Recomendados'
-                        : 'REGULAR • Em Conformidade'}
+                          ? 'ATENÇÃO • Ajustes Recomendados'
+                          : 'REGULAR • Em Conformidade'}
                     </span>
                     <span className="text-[11px] text-slate-500">
                       {auditoriaResult.totalDivergencias} divergência(s) encontrada(s)
@@ -1314,23 +1312,21 @@ export default function ExpertiseFiscalPage() {
                       {auditoriaResult.divergencias.map((div: any) => (
                         <div
                           key={div.id}
-                          className={`p-4 rounded-2xl border text-xs space-y-2 ${
-                            div.severidade === 'ALTA'
-                              ? 'bg-rose-50/50 border-rose-200'
-                              : div.severidade === 'MEDIA'
+                          className={`p-4 rounded-2xl border text-xs space-y-2 ${div.severidade === 'ALTA'
+                            ? 'bg-rose-50/50 border-rose-200'
+                            : div.severidade === 'MEDIA'
                               ? 'bg-amber-50/50 border-amber-200'
                               : 'bg-slate-50 border-slate-200'
-                          }`}
+                            }`}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 border-slate-200/60">
                             <div className="flex items-center gap-2">
-                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                                div.severidade === 'ALTA'
-                                  ? 'bg-rose-600 text-white'
-                                  : div.severidade === 'MEDIA'
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${div.severidade === 'ALTA'
+                                ? 'bg-rose-600 text-white'
+                                : div.severidade === 'MEDIA'
                                   ? 'bg-amber-500 text-white'
                                   : 'bg-slate-600 text-white'
-                              }`}>
+                                }`}>
                                 {div.severidade}
                               </span>
                               <span className="font-mono text-[11px] text-slate-600">{div.chaveAcesso}</span>
@@ -1912,9 +1908,8 @@ export default function ExpertiseFiscalPage() {
                       return (
                         <label
                           key={c.id}
-                          className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition ${
-                            isSelected ? 'bg-indigo-50 border-indigo-300' : 'bg-white border-slate-200 hover:bg-slate-100'
-                          }`}
+                          className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition ${isSelected ? 'bg-indigo-50 border-indigo-300' : 'bg-white border-slate-200 hover:bg-slate-100'
+                            }`}
                         >
                           <div className="flex items-center gap-2">
                             <input

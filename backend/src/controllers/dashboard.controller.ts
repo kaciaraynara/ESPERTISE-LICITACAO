@@ -264,10 +264,11 @@ export class DashboardController {
                 status: { not: 'CANCELADA' },
               },
             }),
-            // KPI 4: Editais monitorados / em disputa
-            prisma.companyMonitoredNotice.count({
-              where: { companyId: company.id },
-            }),
+            // KPI 4: Editais monitorados / em disputa (considera Monitorados + Quadro de Etapas)
+            Promise.all([
+              prisma.companyMonitoredNotice.count({ where: { companyId: company.id } }),
+              prisma.biddingPipeline.count({ where: { userId } }),
+            ]).then(([monCount, pipeCount]) => Math.max(monCount, pipeCount)),
             // Painel Lateral A: Deadlines cadastradas
             prisma.deadline.findMany({
               where: {

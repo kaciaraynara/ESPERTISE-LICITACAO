@@ -38,14 +38,15 @@ function resolverDataSessaoEdital(edital: any): string {
   return Number.isNaN(dt.getTime()) ? rawStr : dt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 }
 
-function limparSaudacaoIa(texto: string): string {
+function limparSaudacaoIa(texto: string, dataSessaoOficial?: string): string {
   if (!texto) return '';
   const semSaudacao = texto
     .replace(/^(?:Ol[aá]|Oi|Prezado|Caro)[^\n]*(?:alegria|preparei|peti[çc][aã]o|impugna[çc][aã]o|abaixo|pronta)[^\n]*\n+/i, '')
     .trimStart();
   const hojeAssinatura = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
-  return semSaudacao
+  let tratado = semSaudacao
     .replace(/\bIMPURGNANTE\b/g, 'IMPUGNANTE')
+    .replace(/Tribunal de Contas da TCU/gi, 'Tribunal de Contas da União (TCU)')
     .replace(/\bSao Paulo\b/gi, 'São Paulo')
     .replace(/\bBrasilia\b/gi, 'Brasília')
     .replace(/\bGoiania\b/gi, 'Goiânia')
@@ -57,7 +58,14 @@ function limparSaudacaoIa(texto: string): string {
     .replace(/\bJoao Pessoa\b/gi, 'João Pessoa')
     .replace(/\bCuiaba\b/gi, 'Cuiabá')
     .replace(/\bMacapa\b/gi, 'Macapá')
-    .replace(/^\s*[-–—]\s*[-–—]\s*$/gm, '')
+    .replace(/^\s*[-–—]\s*[-–—]\s*$/gm, '');
+  if (dataSessaoOficial && /^\d{2}\/\d{2}\/\d{4}$/.test(dataSessaoOficial)) {
+    tratado = tratado.replace(
+      /(sess[ãa]o\s+p[úu]blica[^\n.]{0,90}?(?:agendada|designada|marcada|prevista)\s+para\s+(?:o\s+dia\s+)?)(\d{1,2}\s+de\s+[a-zç]+\s+de\s+\d{4}|\d{2}\/\d{2}\/\d{4})/gi,
+      `$1${dataSessaoOficial}`,
+    );
+  }
+  return tratado
     .replace(/,\s*(?:na\s+)?data\s+do\s+protocolo(?:\s+eletr[oô]nico)?\.?/gi, `, ${hojeAssinatura}.`)
     .replace(/,\s*\d{1,2}\s+de\s+[a-zç]+\s+de\s+20\d{2}\./gi, `, ${hojeAssinatura}.`)
     .replace(/\s*;\s*([b-f]\)\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/g, ';\n\n$1')
@@ -375,10 +383,10 @@ NÃO use marcadores soltos como "- -" ou "---" antes dos títulos. Preserve a ac
         noticeId: edital.id,
         pergunta: perguntaFinal,
         onChunk: (_chunk, accumulated) => {
-          setStreamingAuditText(limparSaudacaoIa(accumulated));
+          setStreamingAuditText(limparSaudacaoIa(accumulated, resolverDataSessaoEdital(edital)));
         },
         onDone: (fullText) => {
-          let limpo = limparSaudacaoIa(fullText);
+          let limpo = limparSaudacaoIa(fullText, resolverDataSessaoEdital(edital));
           if (limpo.trim().length >= 80) {
             // Garantia anti-truncamento: se o stream cortar antes dos 4 Pedidos ou da assinatura, completa automaticamente
             const faltaSubsidiario = !/PEDIDO SUBSIDI[ÁA]RIO/i.test(limpo);

@@ -835,14 +835,14 @@ export default function LicitacoesPage({
             </div>
             <span className="rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-bold text-[#0070C0]">Multi-Portal</span>
           </div>
-          <div className="rounded-2xl border border-emerald-200/80 bg-white px-5 py-4 shadow-sm flex items-center justify-between">
+          <div className="rounded-2xl border border-rose-200/80 bg-white px-5 py-4 shadow-sm flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Encerrando em 48h</p>
-              <p className="mt-1 text-2xl font-extrabold text-emerald-700">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700">Encerrando em 48h</p>
+              <p className="mt-1 text-2xl font-extrabold text-rose-700">
                 {(facets?.encerrando48h ?? 0).toLocaleString('pt-BR')}
               </p>
             </div>
-            <Clock className="h-5 w-5 text-emerald-600" />
+            <Clock className="h-5 w-5 text-rose-600" />
           </div>
           <div className="rounded-2xl border border-amber-200/80 bg-white px-5 py-4 shadow-sm flex items-center justify-between">
             <div>

@@ -30,8 +30,8 @@ import { processarFilaEditaisAbertos } from '../services/edital-queue.service';
 
 
 const DEFAULT_CRON_SCHEDULE = '*/30 * * * *'; // A cada 30 minutos com cursor contínuo
-const DEFAULT_DEADLINE_ALERT_SCHEDULE = '0 8 * * *'; // 8h todos os dias
-const DEFAULT_CERTIFICATE_ALERT_SCHEDULE = '0 8 * * *'; // 8h todos os dias
+const DEFAULT_DEADLINE_ALERT_SCHEDULE = '30 7 * * *'; // 07h30 (escalonado para evitar pico de RAM às 08h)
+const DEFAULT_CERTIFICATE_ALERT_SCHEDULE = '15 8 * * *'; // 08h15 (escalonado após o resumo diário das 08h)
 const TIMEZONE = 'America/Sao_Paulo';
 const PAGE_SIZE = 50;
 const PERSIST_CONCURRENCY = 3;

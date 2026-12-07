@@ -842,6 +842,99 @@ export class LicitacoesController {
         },
       });
 
+      // Sincronização automática: garante Monitoramento (Dashboard) + Prazos (Sessão e Impugnação 3 dias úteis)
+      try {
+        const company = await prisma.company.findFirst({
+          where: { userId },
+          orderBy: { createdAt: 'desc' },
+          select: { id: true },
+        });
+        if (company) {
+          const existingMonitor = await prisma.companyMonitoredNotice.findFirst({
+            where: { companyId: company.id, procurementNoticeId: notice.id },
+            select: { id: true },
+          });
+          if (!existingMonitor) {
+            await prisma.companyMonitoredNotice.create({
+              data: {
+                companyId: company.id,
+                procurementNoticeId: notice.id,
+                status: 'MONITORING',
+              } as any,
+            }).catch(() => {});
+          }
+
+          const sessaoDate = notice.closingAt || notice.openingAt;
+          if (sessaoDate && !Number.isNaN(new Date(sessaoDate).getTime())) {
+            const validSession = new Date(sessaoDate);
+            const editalRef = notice.noticeNumber || notice.externalId || 'Edital';
+            const orgaoCurto = String(notice.buyerName || 'Órgão Público').slice(0, 40);
+
+            const hasSessionDeadline = await prisma.deadline.findFirst({
+              where: { companyId: company.id, procurementNoticeId: notice.id, type: 'SESSAO_PUBLICA' as any },
+              select: { id: true },
+            });
+            if (!hasSessionDeadline) {
+              await prisma.deadline.create({
+                data: {
+                  companyId: company.id,
+                  procurementNoticeId: notice.id,
+                  responsibleUserId: userId,
+                  userId,
+                  title: `Sessão Pública — ${editalRef} (${orgaoCurto})`.slice(0, 150),
+                  description: `Abertura oficial da disputa em ${notice.buyerName || 'Órgão Público'}.`,
+                  type: 'SESSAO_PUBLICA',
+                  status: 'OPEN',
+                  dueAt: validSession,
+                  date: validSession,
+                  source: 'auto_salvar_edital',
+                } as any,
+              }).catch(() => {});
+            }
+
+            // 3 dias úteis antes (Art. 164 da Lei 14.133/2021)
+            const impugDate = new Date(validSession.getTime());
+            let diasUteis = 0;
+            while (diasUteis < 3) {
+              impugDate.setUTCDate(impugDate.getUTCDate() - 1);
+              const dow = impugDate.getUTCDay();
+              if (dow !== 0 && dow !== 6) diasUteis += 1;
+            }
+            impugDate.setUTCHours(17, 0, 0, 0);
+
+            if (impugDate.getTime() > Date.now()) {
+              const hasImpugDeadline = await prisma.deadline.findFirst({
+                where: {
+                  companyId: company.id,
+                  procurementNoticeId: notice.id,
+                  type: { in: ['IMPUGNACAO', 'IMPUGNATION'] as any },
+                },
+                select: { id: true },
+              });
+              if (!hasImpugDeadline) {
+                await prisma.deadline.create({
+                  data: {
+                    companyId: company.id,
+                    procurementNoticeId: notice.id,
+                    responsibleUserId: userId,
+                    userId,
+                    title: `Limite de Impugnação — ${editalRef} (${orgaoCurto})`.slice(0, 150),
+                    description: `Prazo fatal (3 dias úteis antes da sessão) — Art. 164 da Lei 14.133/2021.`,
+                    type: 'IMPUGNACAO',
+                    status: 'OPEN',
+                    dueAt: impugDate,
+                    date: impugDate,
+                    source: 'auto_salvar_edital',
+                  } as any,
+                }).catch(() => {});
+              }
+            }
+          }
+        }
+      } catch {
+        // Sincronização auxiliar não bloqueia o salvamento principal
+      }
+
       return res.status(existingPipeline ? 200 : 201).json({
         success: true,
         message: 'Edital adicionado à sua lista de propostas',

@@ -259,11 +259,15 @@ export async function cruzarEditalComEmpresa(
     );
   } else if (editalTemExclusividadeMeEpp) {
     beneficiosLc123.push(
-      `Atenção ao porte (${company.porte || 'Demais'}): este certame prevê itens exclusivos ou cota reservada de 25% para ME/EPP — participe apenas dos lotes de ampla concorrência.`,
+      company.porte
+        ? `Atenção ao porte (${company.porte}): este certame prevê itens exclusivos ou cota reservada de 25% para ME/EPP — participe apenas dos lotes de ampla concorrência.`
+        : 'Porte da empresa não informado em Minha Empresa: defina se sua empresa é MEI, ME, EPP ou Demais para validar corretamente o enquadramento nos lotes exclusivos.',
     );
   } else {
     beneficiosLc123.push(
-      `Empresa enquadrada como ${company.porte || 'Demais'}: participação em ampla concorrência; atenção ao direito de desempate das ME/EPPs concorrentes na fase final.`,
+      company.porte
+        ? `Empresa enquadrada como ${company.porte}: participação em ampla concorrência; atenção ao direito de desempate das ME/EPPs concorrentes na fase final.`
+        : 'Porte da empresa não informado em Minha Empresa: complete o cadastro para ativar a validação automática de benefícios da LC 123/2006.',
     );
   }
 
@@ -279,8 +283,23 @@ export async function cruzarEditalComEmpresa(
     .filter(Boolean)
     .join(' ');
 
+  const garantiaDispensada =
+    /(?:garantia\s+(?:de\s+proposta|contratual)|cau[cç][aã]o|seguro-garantia|fian[cç]a)[^.\n]{0,55}(?:n[ãa]o\s+(?:ser[áa]\s+)?exigid|dispensad|isenta|n[ãa]o\s+h[áa]\s+exig|n[ãa]o\s+se\s+aplica|sem\s+exig[êe]ncia)/i.test(
+      textoSecoesConsolidado,
+    ) ||
+    /(?:dispensad[ao]|n[ãa]o\s+(?:ser[áa]\s+)?exigid[ao])[^.\n]{0,40}(?:garantia\s+(?:de\s+proposta|contratual)|cau[cç][aã]o)/i.test(
+      textoSecoesConsolidado,
+    );
+  const planilhaDispensada =
+    /(?:planilha\s+(?:de\s+)?(?:custos|composi[cç][aã]o)|bdi)[^.\n]{0,55}(?:n[ãa]o\s+h[áa]\s+exig|n[ãa]o\s+(?:ser[áa]\s+)?exigid|dispensad|n[ãa]o\s+se\s+aplica)/i.test(
+      textoSecoesConsolidado,
+    );
+
   const impactosCaixaEHabilitacao: string[] = [];
-  if (/garantia\s+(?:de\s+proposta|contratual)|cau[cç][aã]o|seguro-garantia|fian[cç]a/i.test(textoSecoesConsolidado)) {
+  if (
+    !garantiaDispensada &&
+    /garantia\s+(?:de\s+proposta|contratual)|cau[cç][aã]o|seguro-garantia|fian[cç]a/i.test(textoSecoesConsolidado)
+  ) {
     impactosCaixaEHabilitacao.push(
       'Garantia / Caução (Art. 58 ou 96 da Lei 14.133/2021): o edital menciona exigência de garantia financeira — provisione seguro-garantia, fiança ou caução antes da sessão.',
     );
@@ -301,12 +320,12 @@ export async function cruzarEditalComEmpresa(
         : 'Qualificação Técnica (Art. 67): o certame exige atestado técnico e não há atestado válido identificado no Cofre.',
     );
   }
-  if (/amostra|prova\s+de\s+conceito|poc/i.test(textoSecoesConsolidado) && !/amostra[^.]{0,30}n[ãa]o exigid/i.test(textoSecoesConsolidado)) {
+  if (/amostra|prova\s+de\s+conceito|poc/i.test(textoSecoesConsolidado) && !/amostra[^.\n]{0,45}(?:n[ãa]o\s+(?:ser[áa]\s+)?exigid|dispensad)/i.test(textoSecoesConsolidado)) {
     impactosCaixaEHabilitacao.push(
       'Amostra / Prova de Conceito: preveja custo logístico e prazo de apresentação no cálculo do seu preço mínimo.',
     );
   }
-  if (/planilha\s+(?:de\s+)?(?:custos|composi[cç][aã]o)|bdi/i.test(textoSecoesConsolidado)) {
+  if (!planilhaDispensada && /planilha\s+(?:de\s+)?(?:custos|composi[cç][aã]o)|bdi/i.test(textoSecoesConsolidado)) {
     impactosCaixaEHabilitacao.push(
       'Planilha de Custos / BDI: prepare a planilha analítica detalhada antes da disputa para envio rápido na fase de proposta readequada.',
     );

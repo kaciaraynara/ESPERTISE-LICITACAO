@@ -276,17 +276,27 @@ export class PipelineController {
             source: 'crm_pipeline_auto',
           });
 
-          // Prazo Limite para Impugnação (3 dias úteis antes — Lei 14.133/2021)
-          const impugnacaoDate = new Date(validSessionDate.getTime() - 3 * 24 * 60 * 60 * 1000);
+          // Prazo Limite para Impugnação (3 dias úteis antes — Art. 164 da Lei 14.133/2021)
+          const impugnacaoDate = (() => {
+            const d = new Date(validSessionDate.getTime());
+            let diasUteis = 0;
+            while (diasUteis < 3) {
+              d.setUTCDate(d.getUTCDate() - 1);
+              const dow = d.getUTCDay();
+              if (dow !== 0 && dow !== 6) diasUteis += 1;
+            }
+            d.setUTCHours(17, 0, 0, 0);
+            return d;
+          })();
           if (impugnacaoDate.getTime() > Date.now()) {
             deadlinesToCreate.push({
               companyId: company.id,
               procurementNoticeId: notice.id,
               responsibleUserId: userId,
               userId,
-              title: `Prazo Limite de Impugnação — ${notice.noticeNumber || notice.externalId || 'Edital'}`.slice(0, 150),
-              description: `Prazo fatal para protocolar impugnação ao edital perante o órgão (Art. 164 da Lei 14.133/2021).`,
-              type: DeadlineType.IMPUGNATION,
+              title: `Limite de Impugnação — ${notice.noticeNumber || notice.externalId || 'Edital'} (${String(notice.buyerName || 'Órgão').slice(0, 40)})`.slice(0, 150),
+              description: `Prazo fatal (3 dias úteis antes da sessão) para protocolar impugnação ao edital (Art. 164 da Lei 14.133/2021).`,
+              type: DeadlineType.IMPUGNACAO,
               status: DeadlineStatus.PENDENTE,
               dueAt: impugnacaoDate,
               date: impugnacaoDate,
