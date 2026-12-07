@@ -3,7 +3,7 @@ import {
   CaretDown,
   X,
 } from '@phosphor-icons/react';
-import { Pin, PinOff } from 'lucide-react';
+import { Pin, PinOff, Lock } from 'lucide-react';
 import {
   PainelIcon,
   RadarIcon,
@@ -321,35 +321,69 @@ export const STRATEGIC_HUBS: StrategicHubConfig[] = [
   },
 ];
 
+const MASTER_ONLY_FEATURES = new Set([
+  'engenharia_obras',
+  'analise_concorrentes',
+  'gestao_garantias',
+  'gestao_contratual',
+]);
+
+function getLockedFeatureBadge(requiredFeature?: string): { label: string; className: string } {
+  if (requiredFeature === 'expertise_fiscal') {
+    return {
+      label: 'ADD-ON',
+      className: 'bg-amber-500/20 text-amber-300 border border-amber-400/30',
+    };
+  }
+  if (requiredFeature && MASTER_ONLY_FEATURES.has(requiredFeature)) {
+    return {
+      label: 'MASTER',
+      className: 'bg-orange-500/20 text-orange-300 border border-orange-400/30',
+    };
+  }
+  return {
+    label: 'PRO',
+    className: 'bg-sky-500/20 text-sky-300 border border-sky-400/30',
+  };
+}
+
 interface NavigationSubLinkProps {
   item: StrategicSubItem;
   isCollapsed: boolean;
+  isLocked?: boolean;
   onNavigate?: () => void;
 }
 
-function NavigationSubLink({ item, isCollapsed, onNavigate }: NavigationSubLinkProps) {
+function NavigationSubLink({ item, isCollapsed, isLocked = false, onNavigate }: NavigationSubLinkProps) {
   const location = useLocation();
   const active = item.exact
     ? location.pathname === item.path
     : location.pathname === item.path || location.pathname.startsWith(`${item.path}/`);
 
   const Icon = item.icon;
+  const badge = isLocked ? getLockedFeatureBadge(item.requiredFeature) : null;
 
   return (
     <Link
       to={item.path}
       onClick={onNavigate}
-      onMouseEnter={() => prefetchRoute(item.path)}
+      onMouseEnter={() => { if (!isLocked) prefetchRoute(item.path); }}
       aria-current={active ? 'page' : undefined}
-      title={isCollapsed ? item.label : undefined}
+      title={isCollapsed ? `${item.label}${isLocked ? ` (${badge?.label})` : ''}` : undefined}
       className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2 py-2.5' : 'px-3 py-2 gap-2.5'
         } rounded-lg text-xs font-semibold transition-all duration-150 ${active
           ? 'bg-brand-orange/15 text-white font-bold border-l-2 border-brand-orange'
-          : 'text-slate-400 hover:bg-white/[0.06] hover:text-white'
+          : isLocked
+            ? 'text-slate-400/75 hover:bg-white/[0.05] hover:text-slate-200'
+            : 'text-slate-400 hover:bg-white/[0.06] hover:text-white'
         }`}
     >
       <Icon
-        className={`h-4.5 w-4.5 shrink-0 transition-colors ${active ? 'text-brand-orange' : 'text-slate-400 group-hover:text-slate-200'
+        className={`h-4.5 w-4.5 shrink-0 transition-colors ${active
+          ? 'text-brand-orange'
+          : isLocked
+            ? 'text-slate-500 group-hover:text-slate-300'
+            : 'text-slate-400 group-hover:text-slate-200'
           }`}
         weight={active ? 'fill' : 'regular'}
         aria-hidden="true"
@@ -357,6 +391,12 @@ function NavigationSubLink({ item, isCollapsed, onNavigate }: NavigationSubLinkP
       {!isCollapsed && (
         <span className="min-w-0 flex-1 truncate transition-opacity duration-300">
           {item.label}
+        </span>
+      )}
+      {!isCollapsed && isLocked && badge && (
+        <span className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-black tracking-wider ${badge.className}`}>
+          <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+          {badge.label}
         </span>
       )}
     </Link>
@@ -367,11 +407,12 @@ interface StrategicHubNodeProps {
   hub: StrategicHubConfig;
   isCollapsed: boolean;
   isExpanded: boolean;
+  isItemLocked?: (item: StrategicSubItem) => boolean;
   onToggle: () => void;
   onNavigate?: () => void;
 }
 
-function StrategicHubNode({ hub, isCollapsed, isExpanded, onToggle, onNavigate }: StrategicHubNodeProps) {
+function StrategicHubNode({ hub, isCollapsed, isExpanded, isItemLocked, onToggle, onNavigate }: StrategicHubNodeProps) {
   const location = useLocation();
   const Icon = hub.icon;
 
@@ -442,6 +483,7 @@ function StrategicHubNode({ hub, isCollapsed, isExpanded, onToggle, onNavigate }
                 key={subItem.path}
                 item={subItem}
                 isCollapsed={isCollapsed}
+                isLocked={isItemLocked ? isItemLocked(subItem) : false}
                 onNavigate={onNavigate}
               />
             ))}
@@ -556,18 +598,15 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
     return role === 'super_admin' || String((user as any)?.email || '').toLowerCase() === 'kaciaraynara@gmail.com';
   }, [user]);
 
-  const visibleHubs = useMemo(() => {
-    if (isSuperAdmin || isTrialActive || !planAccessLoaded) {
-      return STRATEGIC_HUBS;
-    }
-    return STRATEGIC_HUBS
-      .map((hub) => ({
-        ...hub,
-        items: hub.items.filter(
-          (item) => !item.requiredFeature || activePlanFeatures.includes(item.requiredFeature),
-        ),
-      }))
-      .filter((hub) => hub.items.length > 0);
+  // Vitrine PLG: exibe todos os hubs e módulos na Sidebar; itens fora do plano atual aparecem com cadeado + selo
+  const visibleHubs = useMemo(() => STRATEGIC_HUBS, []);
+
+  const isItemLocked = useMemo(() => {
+    return (item: StrategicSubItem): boolean => {
+      if (isSuperAdmin || isTrialActive || !planAccessLoaded) return false;
+      if (!item.requiredFeature) return false;
+      return !activePlanFeatures.includes(item.requiredFeature);
+    };
   }, [isSuperAdmin, isTrialActive, planAccessLoaded, activePlanFeatures]);
 
   const isDashboardActive =
@@ -704,6 +743,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
                 hub={{ ...hub, items: hub.items.filter((sub) => sub.path !== FORNECEDOR_ROUTES.engenharia_obras || isEmpresaEngenharia) }}
                 isCollapsed={collapsedView}
                 isExpanded={Boolean(expandedHubs[hub.id])}
+                isItemLocked={isItemLocked}
                 onToggle={() => toggleHub(hub.id)}
                 onNavigate={closeIfMobile}
               />

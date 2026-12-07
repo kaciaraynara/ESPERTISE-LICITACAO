@@ -4,6 +4,7 @@ import type { AuthRequest } from '../shared/middlewares/auth.middleware';
 import { asaasService, AsaasConfigError, AsaasWebhookAuthError } from '../services/asaas.service';
 import { getPlanDefinition, getPlanLimits, normalizePlanId, type PlanId } from '../services/plans/plan.constants';
 import { EXPERTISE_FISCAL_ADDON } from '../config/plan-features';
+import { planGuardService } from '../services/plans/plan-guard.service';
 
 type AsaasPlanId = Extract<PlanId, 'basic' | 'pro' | 'master'>;
 type BillingCycle = 'MONTHLY' | 'YEARLY';
@@ -117,6 +118,7 @@ export class AsaasController {
     if (!sub) {
       if (isUserTrialActive && effectiveTrialEndsAt) {
         const masterDef = getPlanDefinition('master');
+        const noticeReads = await planGuardService.getMonthlyNoticeReadUsage(req.user.id, 'master');
         return res.json({
           success: true,
           data: {
@@ -124,6 +126,7 @@ export class AsaasController {
             nome: 'Master (Teste 10 Dias)',
             features: Array.from(new Set([...masterDef.features, ...addonFeatures])),
             addonsAtivos,
+            usage: { noticeReads },
             status: 'trialing',
             ativa: true,
             isTrialActive: true,
@@ -136,12 +139,14 @@ export class AsaasController {
         });
       }
 
+      const noticeReads = await planGuardService.getMonthlyNoticeReadUsage(req.user.id, 'free');
       return res.json({
         success: true,
         data: {
           plano: 'free',
           features: addonFeatures,
           addonsAtivos,
+          usage: { noticeReads },
           status: 'none',
           ativa: false,
           isTrialActive: false,
@@ -157,6 +162,7 @@ export class AsaasController {
     const isAtiva = ['active', 'trialing', 'past_due'].includes(sub.status) && !isExpired;
     const isTrialActive = isAtiva && (sub.status === 'trialing' || isUserTrialActive);
     const plano = isAtiva ? normalizePlanId(sub.plano) : (isUserTrialActive ? 'master' : 'free');
+    const noticeReads = await planGuardService.getMonthlyNoticeReadUsage(req.user.id, plano);
 
     return res.json({
       success: true,
@@ -165,6 +171,7 @@ export class AsaasController {
         nome: getPlanDefinition(plano).nome,
         features: Array.from(new Set([...getPlanDefinition(plano).features, ...addonFeatures])),
         addonsAtivos,
+        usage: { noticeReads },
         status: isExpired ? (sub.status === 'trialing' ? 'expired_trial' : 'expired') : sub.status,
         ativa: isAtiva || isUserTrialActive,
         isTrialActive,

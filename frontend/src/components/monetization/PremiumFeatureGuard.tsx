@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuthStore } from '@/store/auth.store';
 import { hasActivePaidPlan, isUserTrialActive } from '@/components/layout/Sidebar';
-import { PaywallModal } from './PaywallModal';
+import { BlurredModulePreview } from './BlurredModulePreview';
 
 interface PremiumFeatureGuardProps {
   children: React.ReactNode;
@@ -64,12 +64,10 @@ export const PremiumFeatureGuard: React.FC<PremiumFeatureGuardProps> = ({
 
   if (showModal) {
     return (
-      <div className="relative min-h-[calc(100vh-100px)] w-full">
-        <PaywallModal
-          isOpen={true}
-          moduleName={moduleName}
-        />
-      </div>
+      <BlurredModulePreview
+        moduleName={moduleName}
+        requiredFeature={requiredFeature}
+      />
     );
   }
 

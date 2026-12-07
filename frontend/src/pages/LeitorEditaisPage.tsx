@@ -167,6 +167,29 @@ const LeitorEditaisPage: React.FC = () => {
   const [fichaSpecs, setFichaSpecs] = useState<any>(null);
   const [cruzamentoEmpresa, setCruzamentoEmpresa] = useState<any>(null);
   const [carregandoEdital, setCarregandoEdital] = useState(false);
+  const [noticeReadUsage, setNoticeReadUsage] = useState<{
+    used: number;
+    limit: number | null;
+    remaining: number | null;
+    unlimited: boolean;
+    resetsAt?: string;
+  } | null>(null);
+  const [quotaExceededBanner, setQuotaExceededBanner] = useState<{
+    message: string;
+    used: number;
+    limit: number;
+    resetsAt?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    api
+      .get('/asaas/minha-assinatura')
+      .then((res) => {
+        const usage = res.data?.data?.usage?.noticeReads;
+        if (usage) setNoticeReadUsage(usage);
+      })
+      .catch(() => {});
+  }, []);
 
   const [sourceMode, setSourceMode] = useState<'PDF_ANEXO_REAL' | 'PDF_ESCANEADO_SEM_TEXTO' | 'APENAS_METADADOS_PNCP' | null>(null);
   const [arquivosOficiais, setArquivosOficiais] = useState<ArquivoOficial[]>([]);
@@ -399,12 +422,14 @@ const LeitorEditaisPage: React.FC = () => {
       });
 
     // 2. Leitura profunda dedicada (nunca bloqueada pelos metadados e nunca sobrescrita por null)
+    setQuotaExceededBanner(null);
     noticesApi
       .deepRead(selectedEditalId, false, selectedCompany?.id)
       .then((deepResp) => {
         if (!active) return;
         const dd = deepResp?.data?.data || deepResp?.data;
         if (!dd) return;
+        if (dd.noticeReadUsage) setNoticeReadUsage(dd.noticeReadUsage);
         aplicarDeepPayload(dd);
 
         if (dd.statusAprofundamento === 'EM_ANDAMENTO' && dd.status !== 'COMPLETO' && !dd.specs?.possuiArquivosReaisLidos) {
@@ -427,6 +452,7 @@ const LeitorEditaisPage: React.FC = () => {
               const pollResp = await noticesApi.deepRead(selectedEditalId, false, selectedCompany?.id);
               const pd = pollResp?.data?.data || pollResp?.data;
               if (!active || !pd) return;
+              if (pd.noticeReadUsage) setNoticeReadUsage(pd.noticeReadUsage);
               aplicarDeepPayload(pd);
               if (pd.status === 'COMPLETO' || pd.statusAprofundamento !== 'EM_ANDAMENTO' || pd.specs?.possuiArquivosReaisLidos) {
                 setStatusAprofundamento('CONCLUIDO');
@@ -442,15 +468,33 @@ const LeitorEditaisPage: React.FC = () => {
           setMensagemAprofundamento('');
         }
       })
-      .catch((err) => {
-        console.warn('[LeitorEditais] Falha no deepRead inicial, agendando nova tentativa:', err);
+      .catch((err: any) => {
         if (!active) return;
+        const status = err?.response?.status;
+        const errCode = err?.response?.data?.code;
+        if (status === 403 && (errCode === 'MONTHLY_QUOTA_EXCEEDED' || errCode === 'PLAN_UPGRADE_REQUIRED')) {
+          const detailsUsage = err?.response?.data?.details?.usage;
+          if (detailsUsage) setNoticeReadUsage(detailsUsage);
+          setQuotaExceededBanner({
+            message:
+              err?.response?.data?.message ||
+              'Você atingiu o limite de 4 leituras profundas de editais deste mês no Plano Avançado.',
+            used: detailsUsage?.used ?? 4,
+            limit: detailsUsage?.limit ?? 4,
+            resetsAt: detailsUsage?.resetsAt,
+          });
+          setStatusAprofundamento('CONCLUIDO');
+          setMensagemAprofundamento('');
+          return;
+        }
+        console.warn('[LeitorEditais] Falha no deepRead inicial, agendando nova tentativa:', err);
         setTimeout(async () => {
           if (!active) return;
           try {
             const retryResp = await noticesApi.deepRead(selectedEditalId, false, selectedCompany?.id);
             const rd = retryResp?.data?.data || retryResp?.data;
             if (!active || !rd) return;
+            if (rd.noticeReadUsage) setNoticeReadUsage(rd.noticeReadUsage);
             aplicarDeepPayload(rd);
             setStatusAprofundamento('CONCLUIDO');
             setMensagemAprofundamento('');
@@ -718,6 +762,68 @@ const LeitorEditaisPage: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {/* BARRA DE COTA MENSAL DO LEITOR DE EDITAIS (AVANÇADO = 4/MÊS | MASTER = ILIMITADO) */}
+        {noticeReadUsage && (
+          noticeReadUsage.unlimited ? (
+            <div className="px-4 py-2 rounded-lg bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold">
+                Leituras profundas ilimitadas ativas neste plano ({noticeReadUsage.used} edital(is) analisado(s) este mês)
+              </span>
+              <span className="text-[11px] font-black uppercase tracking-wider text-emerald-700">
+                Plano Master / Teste
+              </span>
+            </div>
+          ) : noticeReadUsage.limit && noticeReadUsage.limit > 0 ? (
+            <div className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
+              <div className="flex-1 min-w-[220px] space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-800">
+                    Cota mensal do Leitor de Editais: <strong className={noticeReadUsage.used >= noticeReadUsage.limit ? 'text-[#C2410C]' : 'text-[#0B192C]'}>{noticeReadUsage.used} de {noticeReadUsage.limit}</strong> editais lidos
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    Reabrir editais já lidos não consome cota
+                  </span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${noticeReadUsage.used >= noticeReadUsage.limit ? 'bg-[#EA580C]' : 'bg-[#0070C0]'}`}
+                    style={{ width: `${Math.min(100, Math.round((noticeReadUsage.used / noticeReadUsage.limit) * 100))}%` }}
+                  />
+                </div>
+              </div>
+              <Link
+                to="/fornecedor/planos"
+                className="px-3.5 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white font-black text-xs transition shrink-0"
+              >
+                Quero Ilimitado (Master)
+              </Link>
+            </div>
+          ) : null
+        )}
+
+        {/* BANNER DE LIMITE MENSAL ATINGIDO (UPGRADE PARA MASTER) */}
+        {quotaExceededBanner && (
+          <div className="p-5 rounded-2xl bg-gradient-to-r from-[#0A2540] to-[#133b63] text-white shadow-lg border border-orange-400/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <p className="text-[11px] font-black uppercase tracking-wider text-amber-300">
+                Limite mensal do Plano Avançado atingido ({quotaExceededBanner.used}/{quotaExceededBanner.limit} editais)
+              </p>
+              <h2 className="text-base font-black text-white">
+                Você usou suas {quotaExceededBanner.limit} leituras profundas deste mês
+              </h2>
+              <p className="text-xs text-slate-200 max-w-2xl leading-relaxed">
+                Você continua podendo consultar os {quotaExceededBanner.limit} editais já lidos normalmente. Para analisar novos editais sem limite — e ainda ganhar o <strong>Expertise Fiscal incluso</strong>, Engenharia & Obras, Concorrentes QSA e Pós-Vitória — migre agora para o <strong>Plano Master</strong>.
+              </p>
+            </div>
+            <Link
+              to="/fornecedor/planos"
+              className="px-5 py-3 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-black text-xs shadow-md transition shrink-0"
+            >
+              Migrar para o Plano Master →
+            </Link>
+          </div>
+        )}
 
         {/* FAIXA DE LEITURA PROGRESSIVA EM ANDAMENTO */}
         {selectedEditalId && statusAprofundamento === 'EM_ANDAMENTO' && (

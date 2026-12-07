@@ -139,6 +139,10 @@ export interface PlanLimitsConfig {
   maxAnalyses: number;
   /** Alias para compatibilidade com middlewares que leem maxMonthlyAnalyses */
   maxMonthlyAnalyses: number;
+  /** Limite mensal de leituras profundas de editais distintos no Leitor de Editais */
+  maxMonthlyNoticeReads: number;
+  /** Limite mensal de peças jurídicas geradas por IA (Impugnações/Recursos/Nulidades) */
+  maxMonthlyLegalPieces: number;
   /** Limite de editais monitorados simultaneamente */
   maxMonitoredNotices: number;
   /** Limite de usuários na equipe */
@@ -170,10 +174,12 @@ export const PLAN_FEATURES_CONFIG: Record<CommercialPlanKey, PlanConfiguration> 
     limits: {
       maxCnpjs: 5,
       maxCompanies: 5,
-      maxProposals: 15,
-      maxMonthlyProposals: 15,
-      maxAnalyses: 50,
-      maxMonthlyAnalyses: 50,
+      maxProposals: 0,
+      maxMonthlyProposals: 0,
+      maxAnalyses: 0,
+      maxMonthlyAnalyses: 0,
+      maxMonthlyNoticeReads: 0,
+      maxMonthlyLegalPieces: 0,
       maxMonitoredNotices: 15,
       maxUsers: 2,
     },
@@ -185,15 +191,17 @@ export const PLAN_FEATURES_CONFIG: Record<CommercialPlanKey, PlanConfiguration> 
     slug: 'pro',
     prismaPlanType: 'MEDIUM',
     nome: 'Plano Avançado',
-    descricao: 'Operação completa de licitações: Dispensa Eletrônica, PCA, Carona/SRP, Credenciamento/SICAF, Leitor de Editais, Precificação, Propostas, Fornecedores, Kanban e Jurídico. Expertise Fiscal disponível como add-on (+R$ 99,99/mês).',
+    descricao: 'Operação completa de licitações: Dispensa Eletrônica, PCA, Carona/SRP, Credenciamento/SICAF, Leitor de Editais (4 editais/mês), Precificação, Propostas (15/mês), Fornecedores, Kanban e Jurídico (5 peças/mês). Expertise Fiscal disponível como add-on (+R$ 99,99/mês).',
     valorMensalCentavos: 19999,
     limits: {
       maxCnpjs: 10,
       maxCompanies: 10,
-      maxProposals: 50,
-      maxMonthlyProposals: 50,
-      maxAnalyses: 150,
-      maxMonthlyAnalyses: 150,
+      maxProposals: 15,
+      maxMonthlyProposals: 15,
+      maxAnalyses: 15,
+      maxMonthlyAnalyses: 15,
+      maxMonthlyNoticeReads: 4,
+      maxMonthlyLegalPieces: 5,
       maxMonitoredNotices: 50,
       maxUsers: 5,
     },
@@ -205,7 +213,7 @@ export const PLAN_FEATURES_CONFIG: Record<CommercialPlanKey, PlanConfiguration> 
     slug: 'master',
     prismaPlanType: 'MASTER',
     nome: 'Plano Master',
-    descricao: 'Alta performance total: tudo do Avançado + Expertise Fiscal INCLUSO, Engenharia & Obras, Inteligência de Concorrentes (Anticartel/QSA), Gestão Contratual, Aditivos, Garantias e Reequilíbrio.',
+    descricao: 'Alta performance total e ilimitada: tudo do Avançado sem travas de cota + Expertise Fiscal INCLUSO, Engenharia & Obras, Inteligência de Concorrentes (Anticartel/QSA), Gestão Contratual, Aditivos, Garantias e Reequilíbrio.',
     valorMensalCentavos: 49999,
     limits: {
       maxCnpjs: 20,
@@ -214,6 +222,8 @@ export const PLAN_FEATURES_CONFIG: Record<CommercialPlanKey, PlanConfiguration> 
       maxMonthlyProposals: Infinity,
       maxAnalyses: Infinity,
       maxMonthlyAnalyses: Infinity,
+      maxMonthlyNoticeReads: Infinity,
+      maxMonthlyLegalPieces: Infinity,
       maxMonitoredNotices: 200,
       maxUsers: 10,
     },

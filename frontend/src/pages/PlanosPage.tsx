@@ -88,7 +88,7 @@ const FALLBACK_PLANS: Plan[] = [
   {
     id: 'pro',
     nome: 'Avançado',
-    descricao: 'Tudo do Básico + Dispensa Eletrônica, PCA, SRP/Carona, Leitor de Editais, Viabilidade, Precificação, Propostas Automatizadas, Kanban e Defesa Jurídica. (Expertise Fiscal disponível como add-on)',
+    descricao: 'Tudo do Básico + Dispensa Eletrônica, PCA, SRP/Carona, Leitor de Editais (4 editais/mês), Viabilidade, Precificação, Propostas (15/mês), Kanban e Jurídico (5 peças/mês). (Expertise Fiscal disponível como add-on)',
     valor: 199.99,
     valorCentavos: 19999,
     destaque: true,
@@ -113,8 +113,8 @@ const FALLBACK_PLANS: Plan[] = [
       maxCompanies: 10,
       maxUsers: 5,
       maxMonitoredNotices: 50,
-      maxNullityAnalysesMonth: 150,
-      maxProposalsMonth: 50,
+      maxNullityAnalysesMonth: 5,
+      maxProposalsMonth: 15,
     },
   },
   {

@@ -13,6 +13,7 @@ import { gerarEsqueletoImpugnacao } from '../services/impugnacao.service';
 import { preencherTextoEditalAutomaticamente, obterTextoEAnexosOficiais, obterBufferArquivoOficial, ResultadoExtracaoEdital } from '../services/pncp-parser.service';
 import { EditalDeepAnalyzerService } from '../services/edital-deep-analyzer.service';
 import { cruzarEditalComEmpresa } from '../services/edital-company-matcher.service';
+import { planGuardService, PlanLimitError } from '../services/plans/plan-guard.service';
 
 const inFlightDeepReads = new Set<string>();
 const MAX_RSS_BYTES_FOR_BACKGROUND_OCR = 360 * 1024 * 1024;
@@ -549,6 +550,29 @@ export class NoticesController {
       const force = req.query.force === 'true' || req.body?.force === true;
       const companyIdParam = String(req.query.companyId || req.body?.companyId || '').trim() || req.user?.companyId || null;
       const userIdParam = req.user?.id || null;
+
+      // Controle rigoroso de cota mensal por plano (Avançado = 4 editais distintos/mês; Master/Trial = ilimitado)
+      let noticeReadUsage: Awaited<ReturnType<typeof planGuardService.assertAndRecordNoticeRead>> | null = null;
+      if (userIdParam) {
+        const userRole = String((req.user as any)?.role || '').toLowerCase();
+        const userEmail = String((req.user as any)?.email || '').toLowerCase();
+        const isSuperAdmin = userRole === 'super_admin' || userEmail === 'kaciaraynara@gmail.com';
+        try {
+          noticeReadUsage = await planGuardService.assertAndRecordNoticeRead(userIdParam, notice.id, {
+            isSuperAdmin,
+          });
+        } catch (quotaErr) {
+          if (quotaErr instanceof PlanLimitError) {
+            return res.status(quotaErr.statusCode).json({
+              success: false,
+              code: quotaErr.code,
+              message: quotaErr.message,
+              details: quotaErr.details,
+            });
+          }
+          throw quotaErr;
+        }
+      }
       const meta = (notice.metadata as Record<string, any>) || {};
       const cacheTemPlaceholder = meta.extractedSpecsJson
         ? /Em an[aá]lise nos documentos oficiais|Analisando os documentos oficiais/i.test(
@@ -592,6 +616,7 @@ export class NoticesController {
             cruzamentoEmpresa,
             auditoriaDeterministica: auditoriaDone,
             specs: specsDone,
+            noticeReadUsage,
           },
         });
       }

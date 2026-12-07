@@ -10,6 +10,7 @@ import {
   type PlanId,
 } from './plan.constants';
 import {
+  getCommercialPlanConfig,
   getMinimumCommercialPlanForFeature,
   hasCommercialPlanFeature,
   resolveCommercialPlanKey,
@@ -253,6 +254,125 @@ export class PlanGuardService {
         maxUsers: limits.maxUsers,
       },
     );
+  }
+
+  async getMonthlyNoticeReadUsage(userId: string, overridePlanId?: PlanId) {
+    const planId = overridePlanId ?? (await this.resolveUserPlan(userId));
+    const now = new Date();
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0));
+    const nextMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 0, 0, 0));
+
+    const limitRaw =
+      planId === 'free'
+        ? 0
+        : getCommercialPlanConfig(planId).limits.maxMonthlyNoticeReads;
+    const unlimited = !Number.isFinite(limitRaw);
+
+    let readNoticeIds: string[] = [];
+    try {
+      const events = await prisma.auditEvent.findMany({
+        where: {
+          userId,
+          scope: 'leitor_editais',
+          action: 'LEITOR_DEEP_READ',
+          outcome: 'SUCCESS',
+          createdAt: { gte: monthStart },
+        },
+        select: { entityId: true },
+      });
+      readNoticeIds = Array.from(
+        new Set(
+          events
+            .map((e) => String(e.entityId || '').trim())
+            .filter(Boolean),
+        ),
+      );
+    } catch {
+      readNoticeIds = [];
+    }
+
+    const used = readNoticeIds.length;
+    const limit = unlimited ? null : limitRaw;
+    const remaining = unlimited ? null : Math.max(0, limitRaw - used);
+
+    return {
+      planId,
+      used,
+      limit,
+      remaining,
+      unlimited,
+      readNoticeIds,
+      resetsAt: nextMonthStart.toISOString(),
+    };
+  }
+
+  async assertAndRecordNoticeRead(
+    userId: string,
+    noticeId: string,
+    options?: { isSuperAdmin?: boolean; overridePlanId?: PlanId },
+  ) {
+    const usage = await this.getMonthlyNoticeReadUsage(userId, options?.overridePlanId);
+
+    if (options?.isSuperAdmin || usage.unlimited) {
+      return usage;
+    }
+
+    if (usage.limit !== null && usage.limit <= 0) {
+      throw new PlanLimitError(
+        'PLAN_UPGRADE_REQUIRED',
+        'O Leitor Profundo de Editais está disponível a partir do Plano Avançado (4 editais/mês) e ilimitado no Plano Master.',
+        403,
+        {
+          feature: 'leitor_editais',
+          requiredPlan: 'pro',
+          usage,
+        },
+      );
+    }
+
+    // Releitura do mesmo edital já analisado no mês não consome nova cota
+    if (usage.readNoticeIds.includes(noticeId)) {
+      return usage;
+    }
+
+    if (usage.limit !== null && usage.used >= usage.limit) {
+      throw new PlanLimitError(
+        'MONTHLY_QUOTA_EXCEEDED',
+        `Você atingiu o limite de ${usage.limit} leituras profundas de editais neste mês no Plano Avançado. Faça upgrade para o Plano Master para leituras ilimitadas + Expertise Fiscal incluso.`,
+        403,
+        {
+          feature: 'leitor_editais',
+          requiredPlan: 'master',
+          usage,
+        },
+      );
+    }
+
+    // Registra leitura distinta no mês corrente
+    try {
+      await prisma.auditEvent.create({
+        data: {
+          userId,
+          scope: 'leitor_editais',
+          action: 'LEITOR_DEEP_READ',
+          outcome: 'SUCCESS',
+          entityType: 'ProcurementNotice',
+          entityId: noticeId,
+          metadata: { planId: usage.planId },
+        },
+      });
+    } catch {
+      // Não derruba a leitura se o log falhar
+    }
+
+    const nextUsed = usage.used + 1;
+    const nextReadNoticeIds = [...usage.readNoticeIds, noticeId];
+    return {
+      ...usage,
+      used: nextUsed,
+      remaining: usage.limit !== null ? Math.max(0, usage.limit - nextUsed) : null,
+      readNoticeIds: nextReadNoticeIds,
+    };
   }
 
   async getUserPlanContext(userId: string) {
