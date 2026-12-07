@@ -271,9 +271,9 @@ export const STRATEGIC_HUBS: StrategicHubConfig[] = [
     icon: RadarIcon,
     items: [
       { path: FORNECEDOR_ROUTES.radar, label: 'Radar de Licitações', icon: RadarIcon, requiredFeature: 'radar_editais' },
-      { path: FORNECEDOR_ROUTES.leitor_editais, label: 'Leitor de Editais', icon: LeitorIcon },
-      { path: FORNECEDOR_ROUTES.dispensa_eletronica, label: 'Dispensa Eletrônica', icon: DispensaIcon, requiredFeature: 'radar_editais' },
-      { path: '/fornecedor/pca', label: 'Planos de Contratações', icon: PcaIcon, requiredFeature: 'radar_editais' },
+      { path: FORNECEDOR_ROUTES.leitor_editais, label: 'Leitor de Editais', icon: LeitorIcon, requiredFeature: 'leitor_editais' },
+      { path: FORNECEDOR_ROUTES.dispensa_eletronica, label: 'Dispensa Eletrônica', icon: DispensaIcon, requiredFeature: 'dispensa_eletronica' },
+      { path: '/fornecedor/pca', label: 'Planos de Contratações', icon: PcaIcon, requiredFeature: 'pca_planejamento' },
       { path: FORNECEDOR_ROUTES.score_viabilidade, label: 'Análise de Viabilidade', icon: ViabilidadeIcon, requiredFeature: 'score_oportunidade' },
     ],
   },
@@ -296,8 +296,8 @@ export const STRATEGIC_HUBS: StrategicHubConfig[] = [
     subtitle: 'Custos, Propostas & Lances',
     icon: QuadroDisputasIcon,
     items: [
-      { path: FORNECEDOR_ROUTES.precificacao_estrategica, label: 'Precificação Estratégica', icon: PrecificacaoIcon },
-      { path: FORNECEDOR_ROUTES.engenharia_obras, label: 'Engenharia & Obras', icon: EngenhariaIcon, requiredFeature: 'precificacao_estrategica' },
+      { path: FORNECEDOR_ROUTES.precificacao_estrategica, label: 'Precificação Estratégica', icon: PrecificacaoIcon, requiredFeature: 'precificacao_estrategica' },
+      { path: FORNECEDOR_ROUTES.engenharia_obras, label: 'Engenharia & Obras', icon: EngenhariaIcon, requiredFeature: 'engenharia_obras' },
       { path: '/fornecedor/propostas/criar', label: 'Criar Proposta', icon: PropostaIcon, requiredFeature: 'fabrica_propostas' },
       { path: FORNECEDOR_ROUTES.catalogo, label: 'Catálogo de Produtos & Preços', icon: CatalogoIcon, requiredFeature: 'catalogo_produtos' },
       { path: '/fornecedor/fornecedores', label: 'Rede de Fornecedores', icon: CatalogoIcon, requiredFeature: 'catalogo_produtos' },
@@ -313,9 +313,9 @@ export const STRATEGIC_HUBS: StrategicHubConfig[] = [
     icon: ContratosIcon,
     items: [
       { path: FORNECEDOR_ROUTES.gestao_contratual, label: 'Gestão Contratual & Aditivos', icon: ContratosIcon, requiredFeature: 'gestao_contratual' },
-      { path: FORNECEDOR_ROUTES.gestao_pos_vitoria, label: 'Garantias & Cauções Retidas', icon: GarantiasIcon, requiredFeature: 'gestao_contratual' },
+      { path: FORNECEDOR_ROUTES.gestao_pos_vitoria, label: 'Garantias & Cauções Retidas', icon: GarantiasIcon, requiredFeature: 'gestao_garantias' },
       { path: FORNECEDOR_ROUTES.srp, label: 'Registro de Preços', icon: SrpIcon, requiredFeature: 'srp_carona' },
-      { path: FORNECEDOR_ROUTES.expertise_fiscal, label: 'Notas Fiscais e Impostos', icon: FiscalIcon, requiredFeature: 'gestao_contratual' },
+      { path: FORNECEDOR_ROUTES.expertise_fiscal, label: 'Expertise Fiscal (NF-e e Impostos)', icon: FiscalIcon, requiredFeature: 'expertise_fiscal' },
       { path: FORNECEDOR_ROUTES.relatorios_estrategicos, label: 'Relatórios e Resultados', icon: RelatoriosIcon, requiredFeature: 'relatorios_estrategicos' },
     ],
   },
@@ -460,6 +460,8 @@ export interface SidebarProps {
 export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
   const location = useLocation();
   const user = useAuthStore((state) => state.user);
+  const activePlanFeatures = useAuthStore((state) => state.activePlanFeatures);
+  const planAccessLoaded = useAuthStore((state) => state.planAccessLoaded);
   const { selectedCompany } = useCompany();
   const cnaeTexto = [selectedCompany?.cnaePrincipal, ...(Array.isArray((selectedCompany as any)?.cnaesSecundarios) ? (selectedCompany as any).cnaesSecundarios : [])].filter(Boolean).join(' ').toLowerCase();
   const isEmpresaEngenharia = /(?:^|\D)(41|42|43|71)\d{2}/.test(cnaeTexto) || /(engenharia|constru|obra|alvenaria|arquitetura|paviment|eletric|saneamento|manutencao predial)/.test(cnaeTexto);
@@ -549,16 +551,28 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
     }
   }, [location.pathname]);
 
-  const visibleHubs = useMemo(() => STRATEGIC_HUBS, []);
-
-  const isDashboardActive =
-    location.pathname === FORNECEDOR_ROUTES.dashboard ||
-    location.pathname === '/dashboard';
-
   const isSuperAdmin = useMemo(() => {
     const role = String((user as any)?.role || '').toLowerCase();
     return role === 'super_admin' || String((user as any)?.email || '').toLowerCase() === 'kaciaraynara@gmail.com';
   }, [user]);
+
+  const visibleHubs = useMemo(() => {
+    if (isSuperAdmin || isTrialActive || !planAccessLoaded) {
+      return STRATEGIC_HUBS;
+    }
+    return STRATEGIC_HUBS
+      .map((hub) => ({
+        ...hub,
+        items: hub.items.filter(
+          (item) => !item.requiredFeature || activePlanFeatures.includes(item.requiredFeature),
+        ),
+      }))
+      .filter((hub) => hub.items.length > 0);
+  }, [isSuperAdmin, isTrialActive, planAccessLoaded, activePlanFeatures]);
+
+  const isDashboardActive =
+    location.pathname === FORNECEDOR_ROUTES.dashboard ||
+    location.pathname === '/dashboard';
 
   const footerItems = useMemo(
     () => [

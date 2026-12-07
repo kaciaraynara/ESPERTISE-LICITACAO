@@ -42,16 +42,20 @@ export const PremiumFeatureGuard: React.FC<PremiumFeatureGuardProps> = ({
 
   const isTrialActive = isUserTrialActive(user);
 
-  // Durante os 15 dias de Trial (isTrialActive = true), o utilizador tem acesso total e irrestrito
-  // às 4 Centrais Estratégicas sem qualquer modal de bloqueio.
-  if (isTrialActive) {
+  const isSuperAdmin =
+    String((user as any)?.role || '').toLowerCase() === 'super_admin' ||
+    String((user as any)?.email || '').toLowerCase() === 'kaciaraynara@gmail.com';
+
+  // Durante o Trial ou para SuperAdmin, acesso total liberado
+  if (isTrialActive || isSuperAdmin) {
     return <>{children}</>;
   }
 
   const hasPaidPlan = hasActivePaidPlan(user, activePlanId);
-  const hasAccess = requiredFeature
-    ? activePlanFeatures.includes(requiredFeature) || hasPaidPlan
+  const hasFeatureInPlan = requiredFeature
+    ? activePlanFeatures.includes(requiredFeature)
     : hasPaidPlan;
+  const hasAccess = hasPaidPlan && hasFeatureInPlan;
   const showModal = planAccessLoaded && (!hasAccess || forcePaywall);
 
   if (!planAccessLoaded) {

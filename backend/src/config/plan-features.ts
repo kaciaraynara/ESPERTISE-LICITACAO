@@ -13,35 +13,22 @@ export type LegacyPlanTypeKey = 'BASIC' | 'MEDIUM' | 'MASTER';
 export type PlanSlugKey = 'free' | 'basic' | 'avancado' | 'pro' | 'master';
 
 /**
- * 1. Funcionalidades do Plano Básico
+ * 1. Funcionalidades do Plano Básico (Essencial Mínimo)
+ * Apenas: Radar de Licitações, Alerta de Prazo, Sala de Disputa e Lances,
+ * Academia do Licitante, Habilitação e Documentos (13 Certidões), Dados da Empresa
+ * e Resumo Diário de Oportunidades.
  */
 export const BASIC_PLAN_FEATURES = [
   'radar_editais',
-  'resumo_edital_basico',
-  'precheck_juridico',
-  'fabrica_propostas',
-  'catalogo_produtos',
-  'cofre_documentos',
+  'dados_empresa',
   'habilitacao',
   'certidoes',
+  'cofre_documentos',
   'prazos_alertas',
-  'crm_kanban',
-  'dispensa_eletronica',
-  'academia_licitante',
-  'gestao_contratual',
-  'credenciamento',
-  'credenciamento_srp_consulta',
-  'calculadora_custos_basica',
-  'score_oportunidade',
-  'analise_viabilidade',
   'robo_lances',
-  'pricing.strategy',
-  'precificacao_estrategica',
-  // Aliases técnicos legados das rotas
-  'notices.basic_summary',
-  'notices.legal_precheck',
-  'notices.opportunity_score',
-  'proposal.factory',
+  'academia_licitante',
+  'resumo_diario_oportunidades',
+  // Alias técnico legado da Sala de Disputa
   'bid.robot',
 ] as const;
 
@@ -50,32 +37,41 @@ export const BASIC_PLAN_FEATURES = [
  * (O Plano Avançado herda 100% do BASIC_PLAN_FEATURES + estas funcionalidades)
  */
 export const ADVANCED_EXTRA_FEATURES = [
-  'radar_erros_edital',
+  'dispensa_eletronica',
+  'pca_planejamento',
+  'credenciamento',
+  'credenciamento_srp_consulta',
+  'srp_carona',
+  'leitor_editais',
+  'resumo_edital_basico',
   'resumo_edital_completo',
+  'precheck_juridico',
   'score_oportunidade',
-  'estrategia_proposta',
-  'precificacao_estrategica',
   'analise_viabilidade',
+  'precificacao_estrategica',
+  'calculadora_custos_basica',
+  'calculadora_custos_avancada',
+  'fabrica_propostas',
+  'estrategia_proposta',
+  'catalogo_produtos',
+  'crm_kanban',
   'impugnacao_edital',
   'recursos_administrativos',
-  'historico_concorrentes',
-  'robo_lances',
-  'srp_carona',
+  'radar_erros_edital',
   'lex_ia_avancada',
-  'gestao_contratual_financeira',
-  'calculadora_custos_avancada',
   'relatorios_estrategicos',
-  'alertas_vencimento_contrato',
   // Aliases técnicos legados das rotas
+  'notices.basic_summary',
+  'notices.legal_precheck',
   'notices.full_summary',
   'notices.opportunity_score',
+  'proposal.factory',
   'proposal.strategy',
   'pricing.strategy',
   'impugnation.simple',
   'reports.strategic',
   'notices.error_radar',
   'lex.advanced',
-  'bid.robot',
 ] as const;
 
 export const ADVANCED_PLAN_FEATURES = [
@@ -85,13 +81,20 @@ export const ADVANCED_PLAN_FEATURES = [
 
 /**
  * 3. Funcionalidades exclusivas do Plano Master
- * (O Plano Master herda 100% do ADVANCED_PLAN_FEATURES + estas funcionalidades exclusivas)
+ * (O Plano Master herda 100% do ADVANCED_PLAN_FEATURES + exclusivos + EXPERTISE FISCAL INCLUSO)
  */
 export const MASTER_EXCLUSIVE_FEATURES = [
+  'engenharia_obras',
+  'historico_concorrentes',
+  'inteligencia_concorrentes',
+  'auditoria_anticartel',
   'malha_fina_qsa',
+  'gestao_contratual',
+  'gestao_contratual_financeira',
   'gestao_garantias',
   'painel_financeiro_consolidado',
   'gestao_contratual_pos_vitoria',
+  'alertas_vencimento_contrato',
   'robo_lances_ampliado',
   'automacao_propostas',
   'robo_reajuste',
@@ -99,8 +102,15 @@ export const MASTER_EXCLUSIVE_FEATURES = [
   'assistente_reequilibrio',
   'revisao_assistida_contratos',
   'franquia_apoio_juridico',
-  'inteligencia_concorrentes',
-  'auditoria_anticartel',
+  // Expertise Fiscal INCLUSO no Plano Master (opcional por fora no Básico e Avançado)
+  'expertise_fiscal',
+  'expertise_fiscal.retencoes_in1234',
+  'expertise_fiscal.retencao_inss_cprb',
+  'expertise_fiscal.segregacao_monofasica',
+  'expertise_fiscal.reforma_tributaria_cbs_ibs',
+  'expertise_fiscal.reequilibrio_tributario',
+  'expertise_fiscal.livro_razao_contratual',
+  'expertise_fiscal.recuperacao_creditos',
   // Aliases técnicos legados das rotas
   'investigation.cartel_signals',
   'investigation.competitor_intelligence',
@@ -155,7 +165,7 @@ export const PLAN_FEATURES_CONFIG: Record<CommercialPlanKey, PlanConfiguration> 
     slug: 'basic',
     prismaPlanType: 'BASIC',
     nome: 'Plano Básico',
-    descricao: 'Para licitantes iniciando a operação estruturada com até 5 CNPJs e 15 propostas mensais.',
+    descricao: 'Essencial mínimo para começar: Radar de Licitações, Resumo Diário, Prazos & Alertas, Sala de Disputa & Lances, Habilitação, Dados da Empresa e Academia. Expertise Fiscal disponível como add-on (+R$ 99,99/mês).',
     valorMensalCentavos: 9999,
     limits: {
       maxCnpjs: 5,
@@ -175,7 +185,7 @@ export const PLAN_FEATURES_CONFIG: Record<CommercialPlanKey, PlanConfiguration> 
     slug: 'pro',
     prismaPlanType: 'MEDIUM',
     nome: 'Plano Avançado',
-    descricao: 'Para licitantes recorrentes com até 10 CNPJs, 50 propostas mensais e precificação estratégica.',
+    descricao: 'Operação completa de licitações: Dispensa Eletrônica, PCA, Carona/SRP, Credenciamento/SICAF, Leitor de Editais, Precificação, Propostas, Fornecedores, Kanban e Jurídico. Expertise Fiscal disponível como add-on (+R$ 99,99/mês).',
     valorMensalCentavos: 19999,
     limits: {
       maxCnpjs: 10,
@@ -195,7 +205,7 @@ export const PLAN_FEATURES_CONFIG: Record<CommercialPlanKey, PlanConfiguration> 
     slug: 'master',
     prismaPlanType: 'MASTER',
     nome: 'Plano Master',
-    descricao: 'Operação completa de alta performance com até 20 CNPJs, propostas ilimitadas, Malha Fina QSA, Robô de Reajuste e Assistente de Repactuação.',
+    descricao: 'Alta performance total: tudo do Avançado + Expertise Fiscal INCLUSO, Engenharia & Obras, Inteligência de Concorrentes (Anticartel/QSA), Gestão Contratual, Aditivos, Garantias e Reequilíbrio.',
     valorMensalCentavos: 49999,
     limits: {
       maxCnpjs: 20,
@@ -213,7 +223,7 @@ export const PLAN_FEATURES_CONFIG: Record<CommercialPlanKey, PlanConfiguration> 
 
 /**
  * 4. Add-on Oficial de Inteligência Tributária: EXPERTISE FISCAL (+R$ 99,99/mês)
- * Pode ser contratado como complemento por qualquer assinante (Básico, Avançado ou Master).
+ * INCLUSO gratuitamente no Plano Master; pode ser contratado à parte nos planos Básico e Avançado.
  */
 export interface AddonConfiguration {
   slug: string;
@@ -226,9 +236,10 @@ export interface AddonConfiguration {
 export const EXPERTISE_FISCAL_ADDON: AddonConfiguration = {
   slug: 'expertise_fiscal',
   nome: 'Expertise Fiscal',
-  descricao: 'Inteligência tributária avançada para licitantes: auditoria de retenções IN 1.234/12, INSS 11%/CPRB, segregação monofásica e simulador Reforma Tributária (CBS/IBS LC 214/2025).',
+  descricao: 'Inteligência tributária avançada para licitantes (incluso no Plano Master; opcional por +R$ 99,99/mês nos planos Básico e Avançado): auditoria de retenções IN 1.234/12, INSS 11%/CPRB, segregação monofásica e simulador Reforma Tributária (CBS/IBS LC 214/2025).',
   priceCents: 9999, // R$ 99,99/mês
   features: [
+    'expertise_fiscal',
     'expertise_fiscal.retencoes_in1234',
     'expertise_fiscal.retencao_inss_cprb',
     'expertise_fiscal.segregacao_monofasica',
