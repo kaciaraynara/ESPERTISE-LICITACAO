@@ -552,7 +552,7 @@ export const ScoreOportunidadesPage: React.FC = () => {
     exportarDossieEditalPdf(dadosPdf);
   };
 
-  const handleDownloadOriginal = async (editalId: string, numeroEdital?: string) => {
+  const handleDownloadOriginal = async (editalId: string, numeroEdital?: string, linkPortal?: string) => {
     try {
       toast.loading('Baixando edital original publicado pelo órgão...', { id: 'down-orig' });
       const res = await api.get(`/notices/${encodeURIComponent(editalId)}/download-original`, { responseType: 'blob' });
@@ -578,6 +578,7 @@ export const ScoreOportunidadesPage: React.FC = () => {
       } catch {
         // Ignora falha ao ler blob de erro
       }
+      if (!fallbackUrl && linkPortal && /^https?:\/\//i.test(linkPortal)) { fallbackUrl = linkPortal; }
       if (fallbackUrl) {
         window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
         toast.success('Download direto indisponível no PNCP; abrindo o Portal Oficial para baixar o edital.', { id: 'down-orig' });
@@ -1097,7 +1098,7 @@ export const ScoreOportunidadesPage: React.FC = () => {
 
                     <button
                       type="button"
-                      onClick={() => void handleDownloadOriginal(idEdital, String(item.edital.numeroControlePNCP || idEdital).replace(/\//g, '_'))}
+                      onClick={() => void handleDownloadOriginal(idEdital, String(item.edital.numeroControlePNCP || idEdital).replace(/\//g, '_'), item.linkPortal)}
                       className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-bold text-[#081C3A] transition cursor-pointer"
                       title="Baixar arquivo original publicado pelo órgão diretamente"
                     >
