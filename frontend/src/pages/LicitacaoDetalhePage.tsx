@@ -415,8 +415,29 @@ export default function LicitacaoDetalhePage() {
       link.parentNode?.removeChild(link);
       window.URL.revokeObjectURL(blobUrl);
       toast.success('Download do edital concluído!', { id: 'down-edital' });
-    } catch {
-      toast.error('Não foi possível transferir o edital diretamente.', { id: 'down-edital' });
+    } catch (err: any) {
+      let fallbackUrl: string | null = null;
+      try {
+        const errBlob = err?.response?.data;
+        if (errBlob instanceof Blob) {
+          const parsedErr = JSON.parse(await errBlob.text());
+          if (typeof parsedErr?.fallbackUrl === 'string' && /^https?:\/\//i.test(parsedErr.fallbackUrl)) {
+            fallbackUrl = parsedErr.fallbackUrl;
+          }
+        }
+      } catch {
+        // Ignora falha ao ler blob de erro
+      }
+      if (!fallbackUrl) {
+        const directUrl = String((lic as any)?.url || (lic as any)?.link_sistema_origem || '').trim();
+        if (/^https?:\/\//i.test(directUrl)) fallbackUrl = directUrl;
+      }
+      if (fallbackUrl) {
+        window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
+        toast.success('Download direto indisponível no PNCP; abrindo a página oficial do órgão para baixar o edital.', { id: 'down-edital' });
+      } else {
+        toast.error('Não foi possível transferir o edital diretamente.', { id: 'down-edital' });
+      }
     } finally {
       setBaixandoOriginal(false);
     }
