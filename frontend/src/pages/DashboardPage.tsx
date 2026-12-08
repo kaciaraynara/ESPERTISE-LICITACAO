@@ -218,7 +218,7 @@ export const DashboardPage: React.FC = () => {
             },
             {
               passo: '5',
-              titulo: 'Sala de Disputa',
+              titulo: 'Robô de Lance',
               detalhe: 'Piso mínimo protegido',
               to: FORNECEDOR_ROUTES.robo_lances,
               concluido: kpis.disputasAtivasCount > 0,
@@ -698,7 +698,7 @@ export const DashboardPage: React.FC = () => {
               <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                 <strong className="text-slate-900 block font-bold">3. Gere a Proposta e Dispute com Segurança</strong>
                 <p className="text-[11px] text-slate-600">
-                  Emita a proposta oficial em minutos e acompanhe os lances na Sala de Disputa sem ter prejuízo.
+                  Emita a proposta oficial em minutos e acompanhe os lances no Robô de Lance sem ter prejuízo.
                 </p>
               </div>
             </div>

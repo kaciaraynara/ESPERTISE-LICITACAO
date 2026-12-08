@@ -17,6 +17,7 @@ import {
   Loader2,
   Globe,
   Download,
+  Bookmark,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -236,6 +237,54 @@ export const ScoreOportunidadesPage: React.FC = () => {
 
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
+  const [editaisSalvosIds, setEditaisSalvosIds] = useState<Record<string, boolean>>({});
+  const [salvandoEditalId, setSalvandoEditalId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let ativo = true;
+    api.get('/monitored-notices', { params: { limite: 200, companyId: selectedCompany?.id } })
+      .then((res) => {
+        if (!ativo) return;
+        const lista = Array.isArray(res.data?.data) ? res.data.data : (Array.isArray(res.data) ? res.data : []);
+        const mapa: Record<string, boolean> = {};
+        lista.forEach((m: any) => {
+          const chaves = [m.noticeId, m.id, m.externalId, m.numeroControlePNCP, m.notice?.id, m.notice?.externalId].filter(Boolean);
+          chaves.forEach((ch) => { mapa[String(ch)] = true; });
+        });
+        setEditaisSalvosIds(mapa);
+      })
+      .catch(() => undefined);
+    return () => { ativo = false; };
+  }, [selectedCompany?.id]);
+
+  const handleSalvarEditalViabilidade = async (item: EditalViabilidade) => {
+    const rawId = String(item.edital.numeroControlePNCP || item.edital.id || '').trim();
+    if (!rawId) return;
+    if (editaisSalvosIds[rawId]) {
+      toast.success('Este edital já está salvo na sua lista para disputar.');
+      return;
+    }
+    setSalvandoEditalId(rawId);
+    try {
+      await api.post('/monitored-notices', {
+        noticeId: item.edital.id || rawId,
+        externalId: item.edital.numeroControlePNCP || rawId,
+        companyId: selectedCompany?.id,
+        objeto: item.edital.objeto,
+        orgao: item.edital.nomeOrgao || item.edital.orgao,
+        uf: item.edital.uf,
+        valorEstimado: item.valor,
+        dataEncerramento: item.edital.dataEncerramentoProposta || item.edital.dataEncerramento || null,
+        url: item.linkPortal,
+      });
+      setEditaisSalvosIds((prev) => ({ ...prev, [rawId]: true, [String(item.edital.id || rawId)]: true }));
+      toast.success('Edital salvo! Ele já está disponível em Criar Proposta, Prazos e Robô de Lance.');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Não foi possível salvar este edital agora.');
+    } finally {
+      setSalvandoEditalId(null);
+    }
+  };
   const [avaliacoesBackend, setAvaliacoesBackend] = useState<EditalViabilidade[]>([]);
   const [abaAtiva, setAbaAtiva] = useState<'TODOS' | NivelViabilidade>('TODOS');
   const [estadoFiltro, setEstadoFiltro] = useState<string>('TODOS');
@@ -1108,7 +1157,24 @@ export const ScoreOportunidadesPage: React.FC = () => {
                       Baixar Edital
                     </button>
 
-                    <button
+                                        <button
+                      type="button"
+                      disabled={salvandoEditalId === String(item.edital.numeroControlePNCP || item.edital.id || '')}
+                      onClick={() => void handleSalvarEditalViabilidade(item)}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+                        editaisSalvosIds[String(item.edital.numeroControlePNCP || item.edital.id || '')] || editaisSalvosIds[String(item.edital.id || '')]
+                          ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                          : 'border-slate-200 bg-white text-[#081C3A] hover:border-emerald-400 hover:bg-emerald-50/40'
+                      }`}
+                    >
+                      <Bookmark className="h-3.5 w-3.5" />
+                      {salvandoEditalId === String(item.edital.numeroControlePNCP || item.edital.id || '')
+                        ? 'Salvando...'
+                        : editaisSalvosIds[String(item.edital.numeroControlePNCP || item.edital.id || '')] || editaisSalvosIds[String(item.edital.id || '')]
+                          ? 'Edital Salvo ✓'
+                          : 'Salvar Edital'}
+                    </button>
+<button
                       type="button"
                       onClick={() => navigate(`/fornecedor/propostas/criar?edital=${idEdital}`)}
                       className="inline-flex items-center gap-1.5 rounded-full bg-[#FF6600] hover:bg-[#e55b00] px-4 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer"

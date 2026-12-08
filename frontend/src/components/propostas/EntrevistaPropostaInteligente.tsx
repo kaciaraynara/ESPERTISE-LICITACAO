@@ -341,7 +341,7 @@ export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligen
                 {totalRespondidas} de {totalPerguntas} respondidas · {progressoPct}%
               </span>
             </div>
-            <h2 className="text-sm sm:text-base font-bold mt-1">
+            <h2 className="text-sm sm:text-base font-bold mt-1 text-white">
               Entrevista Guiada Inteligente para sua Proposta
             </h2>
             <p className="text-xs text-slate-300 mt-0.5">

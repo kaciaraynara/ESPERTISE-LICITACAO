@@ -693,7 +693,7 @@ export const TradingTerminal: React.FC = () => {
         };
         setItens([itemUnico]);
         setItemSelecionadoId(itemUnico.id);
-        toast.success('Edital carregado na Sala de Disputa.');
+        toast.success('Edital carregado no Robô de Lance.');
       }
     } catch {
       toast.error('Não foi possível carregar os itens do edital.');
@@ -849,7 +849,7 @@ export const TradingTerminal: React.FC = () => {
         <div className="rounded-2xl border border-blue-200/80 bg-gradient-to-r from-slate-900 to-[#0B192C] text-white p-4 shadow-sm">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-orange-400">Como operar esta Sala de Disputa</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-orange-400">Como usar o Robô de Lance na hora do pregão</span>
               <div className="mt-1.5 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-200">
                 <div className="bg-white/5 rounded-xl p-2.5 border border-white/10">
                   <strong className="text-white block">1. Escolha o Edital e confira o Piso</strong>
@@ -876,7 +876,7 @@ export const TradingTerminal: React.FC = () => {
               </span>
               <div>
                 <h1 className="text-lg sm:text-xl font-black text-[#081C3A] leading-tight">
-                  Sala de Disputa & Lances
+                  Robô de Lance
                 </h1>
                 <p className="text-xs text-slate-500">
                   Controle estratégico de lances, Piso Mínimo (Proteção de Lucro) e conformidade na Lei 14.133/2021.

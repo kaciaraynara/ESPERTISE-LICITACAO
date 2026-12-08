@@ -1426,9 +1426,9 @@ export const CriarPropostaPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-white border border-slate-200 rounded-xl p-3">
+                <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 text-xs bg-white border border-slate-200 rounded-xl p-3.5">
                   <div>
-                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">
+                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500 whitespace-nowrap">
                       <span>Piso Zero Prejuízo</span>
                       <InfoTooltip text="Menor valor possível para pagar fornecedor, frete e impostos sem perder dinheiro." />
                     </span>
@@ -1437,7 +1437,7 @@ export const CriarPropostaPage: React.FC = () => {
                     </span>
                   </div>
                   <div>
-                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">
+                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500 whitespace-nowrap">
                       <span>Lucro Mínimo 10%</span>
                       <InfoTooltip text="Preço que garante 10% de lucro líquido real após pagar fornecedor, frete e impostos." />
                     </span>
@@ -1446,7 +1446,7 @@ export const CriarPropostaPage: React.FC = () => {
                     </span>
                   </div>
                   <div>
-                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">
+                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500 whitespace-nowrap">
                       <span>Competitivo 20%</span>
                       <InfoTooltip text="Preço recomendado para disputar com segurança e sobrar 20% limpo no caixa." />
                     </span>
@@ -1455,7 +1455,7 @@ export const CriarPropostaPage: React.FC = () => {
                     </span>
                   </div>
                   <div>
-                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">
+                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500 whitespace-nowrap">
                       <span>Teto do Edital</span>
                       <InfoTooltip text="Valor máximo que o órgão aceita pagar pela soma de todos os itens." />
                     </span>
