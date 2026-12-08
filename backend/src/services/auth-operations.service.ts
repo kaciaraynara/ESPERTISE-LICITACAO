@@ -117,16 +117,16 @@ export class AuthOperationsService {
       : null;
 
     const fallbackTrialEndsAt = user.createdAt
-      ? new Date(new Date(user.createdAt).getTime() + 10 * 24 * 60 * 60 * 1000)
+      ? new Date(new Date(user.createdAt).getTime() + 5 * 24 * 60 * 60 * 1000)
       : null;
     const rawTrialEndsAt = user.trialEndsAt || primaryCompany?.trialEndsAt || fallbackTrialEndsAt;
     const isTrialActive = Boolean(rawTrialEndsAt && new Date(rawTrialEndsAt) > new Date());
     const trialEndsAtIso = rawTrialEndsAt ? new Date(rawTrialEndsAt).toISOString() : null;
     const daysLeftTrial = isTrialActive
-      ? Math.min(10, Math.max(1, Math.ceil((new Date(rawTrialEndsAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24))))
+      ? Math.min(5, Math.max(1, Math.ceil((new Date(rawTrialEndsAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24))))
       : 0;
 
-    // Se o trial estiver ativo (15 dias de teste), o usuário possui plano Master completo com todas as ferramentas
+    // Se o trial estiver ativo (5 dias de teste), o usuário possui acesso completo com todas as ferramentas
     const effectivePlan = isTrialActive ? 'master' : (user.planType || user.plano);
     const planConfig = getCommercialPlanConfig(effectivePlan);
 
@@ -347,8 +347,8 @@ export class AuthOperationsService {
           slug: `workspace-${randomUUID()}`,
         },
       });
-      // Janela oficial de Free Trial de 10 dias (plano Master)
-      const trialEndsAt = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+      // Janela oficial de Teste Gratuito de 5 dias com acesso completo
+      const trialEndsAt = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
 
       const user = await tx.user.create({
         data: {

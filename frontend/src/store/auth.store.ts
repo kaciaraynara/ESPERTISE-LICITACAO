@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { User } from '@/types';
 
-const TRIAL_WINDOW_DAYS = 10;
+const TRIAL_WINDOW_DAYS = 5;
 const TRIAL_WINDOW_MS = TRIAL_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 const KEEP_LOGGED_IN_KEY = '@Expertise:keepLoggedIn';
 

@@ -121,7 +121,7 @@ export function requirePlanLimit(resource: TrackedResource) {
       const effectiveTrialEndsAt =
         user.trialEndsAt ??
         (user.createdAt
-          ? new Date(new Date(user.createdAt).getTime() + 15 * 24 * 60 * 60 * 1000)
+          ? new Date(new Date(user.createdAt).getTime() + 5 * 24 * 60 * 60 * 1000)
           : null);
       const isTrialActive = Boolean(effectiveTrialEndsAt && new Date(effectiveTrialEndsAt) > now);
 
@@ -288,7 +288,7 @@ export function requirePlanFeatureAccess(requiredFeature: PlanFeatureName | stri
       const effectiveTrialEndsAt =
         user.trialEndsAt ??
         (user.createdAt
-          ? new Date(new Date(user.createdAt).getTime() + 15 * 24 * 60 * 60 * 1000)
+          ? new Date(new Date(user.createdAt).getTime() + 5 * 24 * 60 * 60 * 1000)
           : null);
       const isTrialActive = Boolean(effectiveTrialEndsAt && new Date(effectiveTrialEndsAt) > now);
 

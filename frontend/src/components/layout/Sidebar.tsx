@@ -52,7 +52,7 @@ import { getUserDisplayName } from '@/utils';
 
 export type CommercialPlanTier = 'BASICO' | 'AVANCADO' | 'MASTER';
 
-export const TRIAL_DURATION_DAYS = 10;
+export const TRIAL_DURATION_DAYS = 5;
 export const TRIAL_DURATION_MS = TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000;
 
 const ROUTE_PREFETCH_MAP: Record<string, () => Promise<unknown>> = {
@@ -321,32 +321,6 @@ export const STRATEGIC_HUBS: StrategicHubConfig[] = [
   },
 ];
 
-const MASTER_ONLY_FEATURES = new Set([
-  'engenharia_obras',
-  'analise_concorrentes',
-  'gestao_garantias',
-  'gestao_contratual',
-]);
-
-function getLockedFeatureBadge(requiredFeature?: string): { label: string; className: string } {
-  if (requiredFeature === 'expertise_fiscal') {
-    return {
-      label: 'EXTRA',
-      className: 'bg-amber-500/20 text-amber-300 border border-amber-400/30',
-    };
-  }
-  if (requiredFeature && MASTER_ONLY_FEATURES.has(requiredFeature)) {
-    return {
-      label: 'MASTER',
-      className: 'bg-orange-500/20 text-orange-300 border border-orange-400/30',
-    };
-  }
-  return {
-    label: 'PRO',
-    className: 'bg-sky-500/20 text-sky-300 border border-sky-400/30',
-  };
-}
-
 interface NavigationSubLinkProps {
   item: StrategicSubItem;
   isCollapsed: boolean;
@@ -361,7 +335,6 @@ function NavigationSubLink({ item, isCollapsed, isLocked = false, onNavigate }: 
     : location.pathname === item.path || location.pathname.startsWith(`${item.path}/`);
 
   const Icon = item.icon;
-  const badge = isLocked ? getLockedFeatureBadge(item.requiredFeature) : null;
 
   return (
     <Link
@@ -369,7 +342,7 @@ function NavigationSubLink({ item, isCollapsed, isLocked = false, onNavigate }: 
       onClick={onNavigate}
       onMouseEnter={() => { if (!isLocked) prefetchRoute(item.path); }}
       aria-current={active ? 'page' : undefined}
-      title={isCollapsed ? `${item.label}${isLocked ? ` (${badge?.label})` : ''}` : undefined}
+      title={isCollapsed ? item.label : undefined}
       className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2 py-2.5' : 'px-3 py-2 gap-2.5'
         } rounded-lg text-xs font-semibold transition-all duration-150 ${active
           ? 'bg-brand-orange/15 text-white font-bold border-l-2 border-brand-orange'
@@ -393,11 +366,11 @@ function NavigationSubLink({ item, isCollapsed, isLocked = false, onNavigate }: 
           {item.label}
         </span>
       )}
-      {!isCollapsed && isLocked && badge && (
-        <span className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-black tracking-wider ${badge.className}`}>
-          <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-          {badge.label}
-        </span>
+      {!isCollapsed && isLocked && (
+        <Lock
+          className="h-3.5 w-3.5 shrink-0 text-slate-400/80 group-hover:text-slate-200 transition-colors"
+          aria-label="Disponível em outro plano"
+        />
       )}
     </Link>
   );

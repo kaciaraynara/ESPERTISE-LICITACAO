@@ -22,7 +22,7 @@ const ALIAS_PLANOS: Record<string, AsaasPlanId> = {
 
 const GRACE_PERIOD_MS = 3 * 24 * 60 * 60 * 1000;
 const ANUAL_MULTIPLIER = 9.6; // 12 meses com 20% de desconto no anual
-const TRIAL_DAYS_MS = 10 * 24 * 60 * 60 * 1000;
+const TRIAL_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
 
 function resolvePlanKey(input?: string | null): AsaasPlanId | null {
   const key = String(input || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -123,7 +123,7 @@ export class AsaasController {
           success: true,
           data: {
             plano: 'master',
-            nome: 'Master (Teste 10 Dias)',
+            nome: 'Teste Gratuito (5 Dias)',
             features: Array.from(new Set([...masterDef.features, ...addonFeatures])),
             addonsAtivos,
             usage: { noticeReads },

@@ -92,7 +92,7 @@ export class PlanGuardService {
       const effectiveTrialEndsAt =
         user.trialEndsAt ??
         (user.createdAt
-          ? new Date(new Date(user.createdAt).getTime() + 15 * 24 * 60 * 60 * 1000)
+          ? new Date(new Date(user.createdAt).getTime() + 5 * 24 * 60 * 60 * 1000)
           : null);
       if (effectiveTrialEndsAt && new Date(effectiveTrialEndsAt) > now) {
         resolvedPlan = 'master';
