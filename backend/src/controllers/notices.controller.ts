@@ -207,7 +207,8 @@ export class NoticesController {
 
   async baixarArquivoPrincipal(req: AuthRequest, res: Response) {
     try {
-      const noticeId = req.params.id;
+      let noticeId = String(req.params.id || '');
+      try { noticeId = decodeURIComponent(noticeId); } catch {}
       const arquivo = await obterBufferArquivoOficial(noticeId, 'principal');
 
       if (!arquivo) {

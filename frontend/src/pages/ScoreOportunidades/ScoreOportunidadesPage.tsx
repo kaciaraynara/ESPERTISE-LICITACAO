@@ -555,7 +555,9 @@ export const ScoreOportunidadesPage: React.FC = () => {
   const handleDownloadOriginal = async (editalId: string, numeroEdital?: string, linkPortal?: string) => {
     try {
       toast.loading('Baixando edital original publicado pelo órgão...', { id: 'down-orig' });
-      const res = await api.get(`/notices/${encodeURIComponent(editalId)}/download-original`, { responseType: 'blob' });
+      let rawId = String(editalId || '');
+      try { rawId = decodeURIComponent(rawId); } catch {}
+      const res = await api.get(`/notices/${encodeURIComponent(rawId)}/download-original`, { responseType: 'blob' });
       const blobUrl = window.URL.createObjectURL(new Blob([res.data]));
       const link = document.createElement('a');
       link.href = blobUrl;

@@ -411,7 +411,8 @@ export async function obterBufferArquivoOficial(
   edital_id: string,
   sequencialArquivoAlvo?: number | string,
 ): Promise<BufferArquivoOficialResultado | null> {
-  const cleanId = String(edital_id || '').trim();
+  let cleanId = String(edital_id || '').trim();
+  try { cleanId = decodeURIComponent(cleanId); } catch {}
   const PNCP_BASE = process.env.PNCP_FILES_BASE_URL || 'https://pncp.gov.br/api/pncp/v1';
 
   let notice = await prisma.procurementNotice.findFirst({
@@ -592,7 +593,8 @@ export async function preencherTextoEditalAutomaticamente(
   const skipVisualOcr = Boolean(options.skipVisualOcr ?? fastOnly);
   const maxWaitMs = Number(options.maxWaitMs || (fastOnly ? 6500 : 0));
   const startedAt = Date.now();
-  const cleanId = String(edital_id || '').trim();
+  let cleanId = String(edital_id || '').trim();
+  try { cleanId = decodeURIComponent(cleanId); } catch {}
   if (!cleanId) return '';
 
   try {
@@ -934,7 +936,8 @@ export async function preencherTextoEditalAutomaticamente(
  * com links seguros para download direto dentro da plataforma Expertise.
  */
 export async function obterTextoEAnexosOficiais(edital_id: string): Promise<ResultadoExtracaoEdital> {
-  const cleanId = String(edital_id || '').trim();
+  let cleanId = String(edital_id || '').trim();
+  try { cleanId = decodeURIComponent(cleanId); } catch {}
   const PNCP_BASE = process.env.PNCP_FILES_BASE_URL || 'https://pncp.gov.br/api/pncp/v1';
 
   let notice: any = null;
