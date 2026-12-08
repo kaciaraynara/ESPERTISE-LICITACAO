@@ -1,0 +1,29 @@
+{
+  "name": "expertise-robo-de-lance",
+  "version": "1.0.0",
+  "description": "Expertise Licitatória - Robô de Lance Multiplataforma (Windows, macOS e Linux)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win nsis",
+    "build:mac": "electron-builder --mac dmg --universal",
+    "build:linux": "electron-builder --linux AppImage deb"
+  },
+  "build": {
+    "appId": "br.com.expertiselicitatoria.robolance",
+    "productName": "Expertise Robô de Lance",
+    "win": { "target": ["nsis"] },
+    "mac": { "category": "public.app-category.business", "target": ["dmg", "zip"] },
+    "linux": { "category": "Office", "target": ["AppImage", "deb"] },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  }
+}

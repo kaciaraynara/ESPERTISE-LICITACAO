@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Expertise Licitatória — Robô de Lance</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; }
+    body { background: #081C3A; color: #fff; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 14px; background: #081C3A; border-bottom: 1px solid rgba(255,255,255,0.12);
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 13px; }
+    .brand-badge { background: #EA580C; color: #fff; padding: 4px 8px; border-radius: 8px; font-size: 11px; font-weight: 900; }
+    .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    select, input[type="text"] {
+      background: #0F294A; color: #fff; border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 8px; padding: 6px 10px; font-size: 12px; outline: none;
+    }
+    input[type="text"] { width: 220px; }
+    button { border: none; border-radius: 8px; padding: 7px 12px; font-size: 12px; font-weight: 700; cursor: pointer; transition: .15s; }
+    .btn-go { background: #0070C0; color: #fff; }
+    .btn-auth { background: #10B981; color: #052e16; }
+    .btn-stop { background: #EF4444; color: #fff; }
+    .status-pill {
+      font-size: 11px; font-weight: 800; padding: 5px 10px; border-radius: 999px;
+      background: rgba(245, 158, 11, 0.2); color: #FCD34D; border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+    .status-pill.active { background: rgba(16, 185, 129, 0.2); color: #6EE7B7; border-color: rgba(16, 185, 129, 0.5); }
+    .workspace {
+      flex: 1; display: grid; grid-template-columns: 55% 45%; gap: 2px; background: #1e293b; min-height: 0;
+    }
+    .workspace.split-50 { grid-template-columns: 50% 50%; }
+    .workspace.focus-portal { grid-template-columns: 1fr 0fr; }
+    .workspace.focus-robo { grid-template-columns: 0fr 1fr; }
+    @media (max-width: 1024px) {
+      .workspace { grid-template-columns: 1fr; grid-template-rows: 50% 50%; }
+      .workspace.focus-portal { grid-template-rows: 1fr 0fr; }
+      .workspace.focus-robo { grid-template-rows: 0fr 1fr; }
+      input[type="text"] { width: 150px; }
+    }
+    .pane { display: flex; flex-direction: column; background: #fff; min-height: 0; overflow: hidden; }
+    .pane-header {
+      background: #0F294A; color: #cbd5e1; font-size: 11px; font-weight: 700;
+      padding: 5px 12px; display: flex; justify-content: space-between; align-items: center;
+    }
+    webview { flex: 1; width: 100%; height: 100%; background: #fff; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">EXPERTISE</span>
+      <span>Robô de Lance · Multiplataforma</span>
+    </div>
+
+    <div class="controls">
+      <select id="portalSelect" title="Escolher portal de disputa">
+        <option value="https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/public/compras">Compras.gov.br (Federal)</option>
+        <option value="https://www.portaldecompraspublicas.com.br/">Portal de Compras Públicas</option>
+        <option value="https://bllcompras.com/">BLL Compras</option>
+        <option value="https://bnccompras.com/">BNC — Bolsa Nacional</option>
+      </select>
+      <input id="portalUrlInput" type="text" placeholder="Ou cole o link direto da disputa..." />
+      <button class="btn-go" id="btnAbrirUrl">Ir</button>
+      <select id="layoutSelect" title="Proporção da tela espelhada">
+        <option value="default">Tela 55% / 45%</option>
+        <option value="split-50">Tela 50% / 50%</option>
+        <option value="focus-portal">Foco no Portal</option>
+        <option value="focus-robo">Foco no Robô</option>
+      </select>
+    </div>
+
+    <div class="controls">
+      <span id="authStatus" class="status-pill">Aguardando Login no Portal</span>
+      <button id="btnAutorizar" class="btn-auth">Já fiz login · Autorizar Robô</button>
+      <button id="btnPausar" class="btn-stop" style="display:none;">PAUSAR TUDO</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="pane">
+      <div class="pane-header">
+        <span>1. PORTAL OFICIAL (Faça login com Gov.br ou Certificado aqui)</span>
+        <span id="portalHostLabel">Compras.gov.br</span>
+      </div>
+      <webview
+        id="portalView"
+        src="https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/public/compras"
+        partition="persist:portal"
+        allowpopups
+      ></webview>
+    </section>
+
+    <section class="pane">
+      <div class="pane-header">
+        <span>2. ROBÔ DE LANCE — EXPERTISE LICITATÓRIA</span>
+        <span>Controle do Empresário</span>
+      </div>
+      <webview
+        id="expertiseView"
+        src="https://www.expertiselicitatoria.com.br/fornecedor/robo-lances"
+        partition="persist:expertise"
+        allowpopups
+      ></webview>
+    </section>
+  </main>
+
+  <script>
+    const portalView = document.getElementById('portalView');
+    const expertiseView = document.getElementById('expertiseView');
+    const portalSelect = document.getElementById('portalSelect');
+    const portalUrlInput = document.getElementById('portalUrlInput');
+    const btnAbrirUrl = document.getElementById('btnAbrirUrl');
+    const btnAutorizar = document.getElementById('btnAutorizar');
+    const btnPausar = document.getElementById('btnPausar');
+    const authStatus = document.getElementById('authStatus');
+    const portalHostLabel = document.getElementById('portalHostLabel');
+    const layoutSelect = document.getElementById('layoutSelect');
+    const workspaceEl = document.querySelector('.workspace');
+
+    layoutSelect.addEventListener('change', () => {
+      workspaceEl.className = 'workspace' + (layoutSelect.value === 'default' ? '' : ' ' + layoutSelect.value);
+    });
+
+    portalSelect.addEventListener('change', () => {
+      portalView.loadURL(portalSelect.value);
+      portalHostLabel.textContent = portalSelect.options[portalSelect.selectedIndex].text;
+    });
+
+    btnAbrirUrl.addEventListener('click', () => {
+      const raw = portalUrlInput.value.trim();
+      if (!raw) return;
+      const url = /^https?:\/\//i.test(raw) ? raw : 'https://' + raw;
+      portalView.loadURL(url);
+    });
+
+    btnAutorizar.addEventListener('click', async () => {
+      await window.expertiseDesktop.setAutorizacao(true);
+      authStatus.textContent = 'Robô Autorizado (Trava de Piso Ativa)';
+      authStatus.classList.add('active');
+      btnAutorizar.style.display = 'none';
+      btnPausar.style.display = 'inline-block';
+
+      expertiseView.executeJavaScript(`
+        window.postMessage({
+          source: 'EXPERTISE_CHROME_EXTENSION',
+          type: 'HEARTBEAT',
+          connected: true,
+          portalName: ${JSON.stringify(portalHostLabel.textContent)},
+          itens: []
+        }, '*');
+      `).catch(() => {});
+    });
+
+    btnPausar.addEventListener('click', async () => {
+      await window.expertiseDesktop.setAutorizacao(false);
+      authStatus.textContent = 'Pausado pelo Empresário';
+      authStatus.classList.remove('active');
+      btnPausar.style.display = 'none';
+      btnAutorizar.style.display = 'inline-block';
+
+      expertiseView.executeJavaScript(`
+        window.postMessage({
+          source: 'EXPERTISE_CHROME_EXTENSION',
+          type: 'HEARTBEAT',
+          connected: false,
+          portalName: ''
+        }, '*');
+      `).catch(() => {});
+    });
+  </script>
+</body>
+</html>
