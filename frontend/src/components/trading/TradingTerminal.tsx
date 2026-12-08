@@ -1611,12 +1611,19 @@ export const TradingTerminal: React.FC = () => {
         </div>
       </div>
 
-      {/* MODAL DE CONEXÃO COM O PORTAL DE COMPRAS */}
+      {/* MODAL DE CONEXÃO COM O PORTAL DE COMPRAS E TELA ESPELHADA */}
       {modalExtensaoAberta && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 space-y-3.5 text-xs">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="font-black text-sm text-[#081C3A]">Operação Ao Vivo com o Portal de Compras</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4 text-xs">
+            <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+              <div>
+                <h3 className="font-black text-sm text-[#081C3A]">
+                  Conector Oficial & Tela Espelhada — Robô de Lance
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Leitura ao vivo e disparo autorizado pela Expertise com controle total do empresário.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setModalExtensaoAberta(false)}
@@ -1625,27 +1632,58 @@ export const TradingTerminal: React.FC = () => {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="text-slate-600 leading-relaxed">
-              Use a <strong>Sala de Disputa</strong> em tela dividida ao lado do Compras.gov.br, BLL, BNC ou Portal de Compras Públicas para disputar com segurança máxima e nunca dar lance abaixo do seu Piso Mínimo.
-            </p>
-            <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-950 space-y-2 text-[11px]">
-              <strong className="block text-[#081C3A]">Como operar na prática durante o pregão:</strong>
-              <ol className="list-decimal pl-4 space-y-1 leading-relaxed">
-                <li>Defina seu <strong>Piso Mínimo</strong> e sua <strong>Meta de Lucro</strong> em cada item antes da abertura.</li>
-                <li>Informe o menor valor atual do concorrente — a Expertise calcula o lance ideal em 1 clique e trava automaticamente qualquer lance que dê prejuízo.</li>
-                <li>Clique em <strong>Copiar lance ótimo</strong> e cole no portal do governo, usando os modelos prontos de chat do pregoeiro sempre que precisar.</li>
-              </ol>
+
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-[11px] text-slate-700">
+              <strong className="block text-[#081C3A]">1. Instale o Conector Oficial no Google Chrome (1 vez):</strong>
+              <p className="leading-relaxed">
+                Após fazer login no portal oficial (Compras.gov.br, BLL, BNC ou Portal de Compras Públicas) com sua conta Gov.br ou certificado, o conector permite espelhar a disputa e enviar lances direto da Expertise com sua autorização.
+              </p>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <a
+                  href="/downloads/expertise-robo-lance-chrome.zip"
+                  download="expertise-robo-lance-chrome.zip"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#EA580C] hover:bg-orange-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition"
+                >
+                  Baixar Conector Chrome (v1.2)
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const metade = Math.max(600, Math.floor(window.screen.availWidth / 2));
+                    const altura = window.screen.availHeight || 900;
+                    window.open(
+                      'https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/public/compras',
+                      'PortalDisputaEspelhado',
+                      `width=${metade},height=${altura},left=${metade},top=0,resizable=yes,scrollbars=yes`
+                    );
+                    toast.success('Portal oficial aberto em Tela Espelhada ao lado do Robô de Lance.');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#081C3A] hover:bg-slate-800 px-3.5 py-2 text-xs font-bold text-white transition cursor-pointer"
+                >
+                  Abrir Portal em Tela Espelhada
+                </button>
+              </div>
+              <p className="text-[10px] text-slate-500 pt-1">
+                Instalação rápida: extraia o arquivo baixado, abra <strong>chrome://extensions</strong>, ative o <strong>Modo do desenvolvedor</strong> e clique em <strong>Carregar sem compactação</strong> escolhendo a pasta extraída.
+              </p>
             </div>
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-[11px] leading-relaxed">
-              <strong>Extensão Chrome Oficial:</strong> nosso conector de leitura automática para a Chrome Web Store está em fase final de homologação pelo Google e será liberado com instalação em 1 clique para todos os assinantes.
+
+            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 space-y-1.5 text-[11px]">
+              <strong className="block text-emerald-900">2. Segurança Estratégica — O Robô nunca age às cegas:</strong>
+              <ul className="list-disc pl-4 space-y-1 leading-relaxed">
+                <li><strong>Modo Assistido (Padrão Seguro):</strong> lê o menor lance em tempo real, calcula seu lance ótimo com margem líquida e aguarda sua confirmação em 1 clique para disparar.</li>
+                <li><strong>Modo Automático Autorizado:</strong> só dispara quando você ativa explicitamente o item e trava seu <strong>Piso Mínimo</strong> inegociável (nunca dá lance com prejuízo).</li>
+                <li><strong>Decisão sempre sua:</strong> você pode pausar tudo, alterar estratégia ou assumir o controle manual em qualquer segundo da disputa.</li>
+              </ul>
             </div>
+
             <div className="flex justify-end pt-1">
               <button
                 type="button"
                 onClick={() => setModalExtensaoAberta(false)}
                 className="px-4 py-2 bg-[#081C3A] hover:bg-slate-800 text-white font-bold rounded-lg text-xs cursor-pointer"
               >
-                Entendi, operar agora
+                Voltar ao Robô de Lance
               </button>
             </div>
           </div>
