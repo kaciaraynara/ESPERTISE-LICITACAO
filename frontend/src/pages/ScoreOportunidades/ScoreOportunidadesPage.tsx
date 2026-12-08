@@ -666,10 +666,10 @@ export const ScoreOportunidadesPage: React.FC = () => {
             <Coins className="h-5 w-5 text-[#0070C0]" />
           </div>
           <p className="text-2xl font-black text-[#081C3A] mt-2">
-            {formatarMoedaCompacta(totalVolumeEstimado)}
+            {carregando && avaliacoes.length === 0 ? 'Calculando...' : formatarMoedaCompacta(totalVolumeEstimado)}
           </p>
           <p className="text-xs text-slate-500 mt-1">
-            {avaliacoes.length} oportunidades monitoradas
+            {carregando && avaliacoes.length === 0 ? 'Sincronizando oportunidades...' : String(avaliacoes.length) + ' oportunidades monitoradas'}
           </p>
         </div>
 

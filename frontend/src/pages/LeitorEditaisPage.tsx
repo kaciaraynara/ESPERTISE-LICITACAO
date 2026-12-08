@@ -188,7 +188,7 @@ const LeitorEditaisPage: React.FC = () => {
         const usage = res.data?.data?.usage?.noticeReads;
         if (usage) setNoticeReadUsage(usage);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const [sourceMode, setSourceMode] = useState<'PDF_ANEXO_REAL' | 'PDF_ESCANEADO_SEM_TEXTO' | 'APENAS_METADADOS_PNCP' | null>(null);
@@ -682,7 +682,7 @@ const LeitorEditaisPage: React.FC = () => {
 
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
         {/* TOPO ÚNICO E COMPACTO: SELETOR À ESQUERDA + AÇÕES À DIREITA */}
-        <div className="bg-white rounded-xl border border-slate-200 px-4 py-3.5 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="bg-white rounded-xl border border-slate-200 px-4 py-3.5 shadow-2xs flex flex-col gap-3">
           <div className="flex-1 min-w-0">
             <EditalSelector
               value={selectedEditalId}
@@ -1665,7 +1665,7 @@ const LeitorEditaisPage: React.FC = () => {
                                     </span>
                                   </div>
                                   <p className="font-medium text-slate-800 break-words leading-relaxed">
-                                    {it.descricao ?? it.descricaoCompleta ?? it.description}
+                                    {textoLimpo(String(it.descricao ?? it.descricaoCompleta ?? it.description ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim())}
                                   </p>
                                   <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200/70">
                                     <div>
@@ -1704,7 +1704,7 @@ const LeitorEditaisPage: React.FC = () => {
                                         {it.itemNumero ?? it.numeroItem ?? it.itemNumber ?? idx + 1}
                                       </td>
                                       <td className="py-2.5 px-3 font-medium text-slate-800">
-                                        {it.descricao ?? it.descricaoCompleta ?? it.description}
+                                        {textoLimpo(String(it.descricao ?? it.descricaoCompleta ?? it.description ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim())}
                                       </td>
                                       <td className="py-2.5 px-3 text-center font-semibold">
                                         {it.quantidade ?? it.quantity ?? 1} {it.unidade ?? it.unidadeMedida ?? 'UN'}

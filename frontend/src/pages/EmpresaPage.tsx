@@ -63,28 +63,30 @@ export default function EmpresaPage() {
         const lista = Array.isArray(response.data?.data) ? response.data.data : [];
         const empresaAtiva =
           (selectedCompany?.id ? lista.find((item: any) => item.id === selectedCompany.id) : null) ||
-          lista[0];
+          lista[0] ||
+          (selectedCompany as any);
+        const sc = (selectedCompany as any) || {};
         if (!cancelled && empresaAtiva) {
           setEmpresa(empresaAtiva);
-          setCnpj(formatCnpjMask(empresaAtiva.cnpj));
-          const kw = Array.isArray(empresaAtiva.palavras_chave)
-            ? empresaAtiva.palavras_chave.join(', ')
-            : '';
+          const cnpjResolvido = empresaAtiva.cnpj || sc.cnpj || '';
+          setCnpj(cnpjResolvido ? formatCnpjMask(cnpjResolvido) : '');
+          const kwRaw = empresaAtiva.palavras_chave || empresaAtiva.palavrasChave || sc.palavrasChave || [];
+          const kw = Array.isArray(kwRaw) ? kwRaw.join(', ') : String(kwRaw || '');
           setFormFields({
-            razao_social: empresaAtiva.razao_social || empresaAtiva.razaoSocial || '',
-            nome_fantasia: empresaAtiva.nome_fantasia || empresaAtiva.nomeFantasia || '',
-            cep: empresaAtiva.cep || '',
-            logradouro: empresaAtiva.logradouro || '',
-            bairro: empresaAtiva.bairro || '',
-            municipio: empresaAtiva.municipio || '',
-            uf: empresaAtiva.uf || '',
-            cnae_principal: empresaAtiva.cnae_principal || empresaAtiva.cnaePrincipal || '',
-            porte: empresaAtiva.porte || '',
-            regime_tributario: empresaAtiva.regime_tributario || empresaAtiva.regimeTributario || 'SIMPLES_NACIONAL',
-            telefone: empresaAtiva.telefone || '',
-            email: empresaAtiva.email || '',
+            razao_social: empresaAtiva.razao_social || empresaAtiva.razaoSocial || sc.razaoSocial || '',
+            nome_fantasia: empresaAtiva.nome_fantasia || empresaAtiva.nomeFantasia || sc.nomeFantasia || '',
+            cep: empresaAtiva.cep || sc.cep || '',
+            logradouro: empresaAtiva.logradouro || sc.logradouro || '',
+            bairro: empresaAtiva.bairro || sc.bairro || '',
+            municipio: empresaAtiva.municipio || empresaAtiva.cidade || sc.municipio || sc.cidade || '',
+            uf: empresaAtiva.uf || empresaAtiva.estado || sc.uf || '',
+            cnae_principal: empresaAtiva.cnae_principal || empresaAtiva.cnaePrincipal || sc.cnaePrincipal || '',
+            porte: empresaAtiva.porte || sc.porte || '',
+            regime_tributario: empresaAtiva.regime_tributario || empresaAtiva.regimeTributario || sc.regimeTributario || 'SIMPLES_NACIONAL',
+            telefone: empresaAtiva.telefone || sc.telefone || '',
+            email: empresaAtiva.email || sc.email || '',
             palavras_chave: kw,
-            status: empresaAtiva.status || 'ATIVA',
+            status: empresaAtiva.status || sc.status || 'ATIVA',
           });
         }
       })

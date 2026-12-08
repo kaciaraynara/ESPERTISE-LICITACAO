@@ -431,7 +431,7 @@ export const DispensaEletronicaPage: React.FC = () => {
                 Dispensas Encontradas
               </p>
               <p className="text-xl font-black text-slate-900">
-                {totalRegistros.toLocaleString('pt-BR')} abertas
+                {(formatoFiltro !== 'TODOS' ? dispensasFiltradas.length : totalRegistros).toLocaleString('pt-BR')} abertas
               </p>
               <p className="text-[11px] text-slate-500 font-bold">
                 {somenteCompativeis && temPerfilEmpresa && !busca ? 'Filtradas pela sua atividade' : 'Base nacional atualizada'}
@@ -675,7 +675,7 @@ export const DispensaEletronicaPage: React.FC = () => {
               >
                 <span>
                   Exibindo {dispensasFiltradas.length.toLocaleString('pt-BR')} de{' '}
-                  {Math.max(totalRegistros, dispensasFiltradas.length).toLocaleString('pt-BR')} dispensas abertas
+                  {(formatoFiltro !== 'TODOS' ? dispensasFiltradas.length : Math.max(totalRegistros, dispensasFiltradas.length)).toLocaleString('pt-BR')} dispensas abertas
                 </span>
                 {carregandoMais && (
                   <span className="inline-flex items-center gap-1.5 text-[#EA580C] font-bold">

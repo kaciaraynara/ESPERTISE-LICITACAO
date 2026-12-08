@@ -356,7 +356,7 @@ export const PrecificacaoPage: React.FC = () => {
                 {editalData.notice?.objeto || editalData.notice?.object || 'Contratação Pública'}
               </h3>
               <p className="text-xs text-slate-600 mt-0.5">
-                {editalData.notice?.orgao || editalData.notice?.buyerName || 'Órgão Licitante'} • {editalData.itens.length} {editalData.itens.length === 1 ? 'item oficial' : 'itens oficiais'} carregados do PNCP
+                {editalData.notice?.orgao || editalData.notice?.buyerName || 'Órgão Licitante'} • {editalData.itens.length} {editalData.itens.length === 1 ? 'item oficial carregado' : 'itens oficiais carregados'} do PNCP
               </p>
             </div>
             <div className="flex items-center gap-3">
