@@ -481,35 +481,51 @@ export async function obterBufferArquivoOficial(
     arquivoAlvo = arquivos[0];
   }
 
-  const seqArq = getSeqDocumento(arquivoAlvo) || 1;
-  const urlDownload = `${PNCP_BASE}/orgaos/${cnpj}/compras/${ano}/${sequencial}/arquivos/${seqArq}`;
+  const candidatos = (!sequencialArquivoAlvo || sequencialArquivoAlvo === 'principal' || sequencialArquivoAlvo === 'edital')
+    ? arquivos
+    : [arquivoAlvo];
 
-  try {
-    const responseFile = await axios.get(urlDownload, {
-      responseType: 'arraybuffer',
-      timeout: 30000,
-      maxContentLength: 25 * 1024 * 1024,
-      maxBodyLength: 25 * 1024 * 1024,
-    });
+  for (const cand of candidatos) {
+    const seqArq = getSeqDocumento(cand) || 1;
+    const urlsTentativa = [
+      `${PNCP_BASE}/orgaos/${cnpj}/compras/${ano}/${sequencial}/arquivos/${seqArq}`,
+      typeof cand?.uri === 'string' && /^https?:\/\//i.test(cand.uri) ? cand.uri : null,
+      typeof cand?.url === 'string' && /^https?:\/\//i.test(cand.url) ? cand.url : null,
+    ].filter(Boolean) as string[];
 
-    const buffer = Buffer.from(responseFile.data);
-    let fileName = String(arquivoAlvo.titulo || arquivoAlvo.nome || 'edital.pdf').trim();
-    if (!/\.[a-zA-Z0-9]+$/.test(fileName)) {
-      fileName += '.pdf';
+    for (const urlDownload of urlsTentativa) {
+      try {
+        const responseFile = await axios.get(urlDownload, {
+          responseType: 'arraybuffer',
+          timeout: 30000,
+          maxContentLength: 25 * 1024 * 1024,
+          maxBodyLength: 25 * 1024 * 1024,
+        });
+
+        const buffer = Buffer.from(responseFile.data);
+        const headText = buffer.slice(0, 64).toString('utf8').trim().toLowerCase();
+        if (buffer.length === 0 || headText.startsWith('<!doctype') || headText.startsWith('<html')) {
+          continue;
+        }
+
+        let fileName = String(cand.titulo || cand.nome || 'edital.pdf').trim();
+        if (!/\.[a-zA-Z0-9]+$/.test(fileName)) {
+          fileName += '.pdf';
+        }
+        const mimeType = String(responseFile.headers['content-type'] || 'application/pdf');
+
+        return {
+          buffer,
+          fileName,
+          mimeType,
+          tamanhoBytes: buffer.length,
+        };
+      } catch (downloadErr: any) {
+        console.warn(`[PNCP Parser] Falha ao baixar ${urlDownload}:`, downloadErr.message);
+      }
     }
-
-    const mimeType = String(responseFile.headers['content-type'] || 'application/pdf');
-
-    return {
-      buffer,
-      fileName,
-      mimeType,
-      tamanhoBytes: buffer.length,
-    };
-  } catch (downloadErr: any) {
-    console.error(`[PNCP Parser] Falha ao baixar arquivo oficial ${urlDownload}:`, downloadErr.message);
-    return null;
   }
+  return null;
 }
 
 /**

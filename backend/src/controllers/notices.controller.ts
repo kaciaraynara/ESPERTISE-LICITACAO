@@ -211,7 +211,28 @@ export class NoticesController {
       const arquivo = await obterBufferArquivoOficial(noticeId, 'principal');
 
       if (!arquivo) {
-        return res.status(404).json({ success: false, message: 'Edital original não encontrado no portal oficial.' });
+        const noticeFallback = await prisma.procurementNotice.findFirst({
+          where: {
+            OR: [
+              { id: /^[0-9a-fA-F-]{36}$/.test(noticeId) ? noticeId : undefined },
+              { externalId: noticeId },
+              { dedupeKey: `pncp-${noticeId}` },
+              { dedupeKey: noticeId },
+            ].filter(Boolean) as any,
+          },
+          select: { url: true, externalId: true, rawPayload: true },
+        }).catch(() => null);
+        const raw = (noticeFallback?.rawPayload as any) || {};
+        const fallbackUrl =
+          noticeFallback?.url ||
+          raw?.linkSistemaOrigem ||
+          raw?.urlOrigem ||
+          null;
+        return res.status(404).json({
+          success: false,
+          message: 'Edital original indisponível para download direto no PNCP.',
+          fallbackUrl,
+        });
       }
 
       const isPdfPrincipal =

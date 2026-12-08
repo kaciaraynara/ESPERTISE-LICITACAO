@@ -562,9 +562,26 @@ const LeitorEditaisPage: React.FC = () => {
       link.remove();
       window.URL.revokeObjectURL(blobUrl);
       toast.success('Download concluído!', { id: loadingToast });
-    } catch (err) {
+    } catch (err: any) {
       console.error('Erro no download:', err);
-      toast.error('Arquivo indisponível diretamente no portal oficial para este registro.', { id: loadingToast });
+      let fallbackUrl: string | null = null;
+      try {
+        const errBlob = err?.response?.data;
+        if (errBlob instanceof Blob) {
+          const parsedErr = JSON.parse(await errBlob.text());
+          if (typeof parsedErr?.fallbackUrl === 'string' && /^https?:\/\//i.test(parsedErr.fallbackUrl)) {
+            fallbackUrl = parsedErr.fallbackUrl;
+          }
+        }
+      } catch {
+        // Ignora falha ao ler blob de erro
+      }
+      if (fallbackUrl) {
+        window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
+        toast.success('Download direto indisponível no PNCP; abrindo a página oficial do órgão para baixar o edital.', { id: loadingToast });
+      } else {
+        toast.error('Arquivo indisponível diretamente no portal oficial para este registro.', { id: loadingToast });
+      }
     } finally {
       setBaixandoArquivo(false);
     }
