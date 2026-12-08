@@ -1,4 +1,5 @@
 import { prisma } from '../database/prisma';
+import { invalidateUserPlanCache } from './plans/plan-guard.service';
 
 export class SuperAdminService {
   /**
@@ -95,61 +96,114 @@ export class SuperAdminService {
   }
 
   /**
-   * Concede ou revoga acesso gratuito total (Plano MASTER) a qualquer usuário.
+   * Concede ou revoga acesso gratuito (Básico, Avançado ou Master) a qualquer usuário.
+   * Usa upsert em (userId, categoria='plataforma') para evitar conflito de chave única.
    */
   async toggleFreeAccess(userId: string, grant: boolean, plan: 'BASIC' | 'MEDIUM' | 'MASTER' = 'MASTER') {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new Error('Usuário não encontrado');
 
+    const normalizedPlanType: 'BASIC' | 'MEDIUM' | 'MASTER' =
+      plan === 'BASIC' ? 'BASIC' : plan === 'MEDIUM' ? 'MEDIUM' : 'MASTER';
+    const planSlug =
+      normalizedPlanType === 'BASIC' ? 'basic' : normalizedPlanType === 'MEDIUM' ? 'pro' : 'master';
+
+    const now = new Date();
+    const oneYearFromNow = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+
     const updatedUser = await prisma.user.update({
       where: { id: userId },
       data: {
-        plano: grant ? plan.toLowerCase() : 'free',
-        planType: grant ? plan : 'BASIC',
+        plano: grant ? planSlug : 'free',
+        planType: grant ? normalizedPlanType : 'BASIC',
       },
     });
 
     if (grant) {
-      await prisma.subscription.create({
-        data: {
+      await prisma.subscription.upsert({
+        where: { userId_categoria: { userId, categoria: 'plataforma' } },
+        create: {
           userId,
           email: user.email,
-          plano: plan.toLowerCase(),
-          planType: plan,
+          categoria: 'plataforma',
+          plano: planSlug,
+          planType: normalizedPlanType,
           status: 'active',
-          periodoInicio: new Date(),
-          periodoFim: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000), // 1 ano de cortesia
+          periodoInicio: now,
+          periodoFim: oneYearFromNow,
+          pendingPlanId: null,
+          pendingPlanAt: null,
         },
-      });
-    }
-
-    return { success: true, user: updatedUser, granted: grant };
-  }
-
-  /**
-   * Ativa ou desativa o plano adicional Expertise Fiscal (R$ 99,99/mês).
-   */
-  async toggleExpertiseFiscal(userId: string, active: boolean) {
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new Error('Usuário não encontrado');
-
-    if (active) {
-      await prisma.subscription.create({
-        data: {
-          userId,
+        update: {
           email: user.email,
-          plano: 'expertise_fiscal_addon',
+          plano: planSlug,
+          planType: normalizedPlanType,
           status: 'active',
-          periodoInicio: new Date(),
-          periodoFim: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+          periodoInicio: now,
+          periodoFim: oneYearFromNow,
+          pendingPlanId: null,
+          pendingPlanAt: null,
         },
       });
     } else {
-      await prisma.subscription.deleteMany({
-        where: { userId, plano: 'expertise_fiscal_addon' },
+      await prisma.subscription.updateMany({
+        where: { userId, categoria: 'plataforma' },
+        data: { status: 'canceled' },
       });
     }
 
+    invalidateUserPlanCache(userId);
+    return { success: true, user: updatedUser, granted: grant, plano: grant ? planSlug : 'free' };
+  }
+
+  /**
+   * Ativa ou desativa o módulo adicional Expertise Fiscal (R$ 99,99/mês) em CompanyAddonSubscription.
+   */
+  async toggleExpertiseFiscal(userId: string, active: boolean) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: { companies: { select: { id: true, tenantId: true } } },
+    });
+    if (!user) throw new Error('Usuário não encontrado');
+
+    const now = new Date();
+    const oneYearFromNow = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+
+    if (user.companies.length === 0) {
+      throw new Error('Este usuário ainda não possui uma empresa (CNPJ) cadastrada para vincular o Expertise Fiscal.');
+    }
+
+    if (active) {
+      for (const company of user.companies) {
+        await prisma.companyAddonSubscription.upsert({
+          where: { companyId_addonSlug: { companyId: company.id, addonSlug: 'expertise_fiscal' } },
+          create: {
+            tenantId: company.tenantId,
+            companyId: company.id,
+            addonSlug: 'expertise_fiscal',
+            status: 'ACTIVE',
+            priceCents: 9999,
+            activatedAt: now,
+            expiresAt: oneYearFromNow,
+          },
+          update: {
+            status: 'ACTIVE',
+            activatedAt: now,
+            expiresAt: oneYearFromNow,
+          },
+        });
+      }
+    } else {
+      await prisma.companyAddonSubscription.updateMany({
+        where: {
+          companyId: { in: user.companies.map((c) => c.id) },
+          addonSlug: 'expertise_fiscal',
+        },
+        data: { status: 'CANCELED' },
+      });
+    }
+
+    invalidateUserPlanCache(userId);
     return { success: true, userId, expertiseFiscalActive: active };
   }
 
