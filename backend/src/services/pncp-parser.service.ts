@@ -433,23 +433,69 @@ export async function obterBufferArquivoOficial(
     }
   }
 
+  const browserHeaders = {
+    Accept: 'application/json, application/pdf, */*',
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+  };
+
+  const tentarUrlDireta = async (rawUrl?: string | null): Promise<BufferArquivoOficialResultado | null> => {
+    const u = String(rawUrl || '').trim();
+    if (!/^https?:\/\//i.test(u)) return null;
+    try {
+      const r = await axios.get(u, {
+        responseType: 'arraybuffer',
+        timeout: 20000,
+        maxContentLength: 25 * 1024 * 1024,
+        maxBodyLength: 25 * 1024 * 1024,
+        headers: browserHeaders,
+      });
+      const buf = Buffer.from(r.data);
+      const head = buf.slice(0, 16).toString('latin1');
+      if (head.startsWith('%PDF-') || head.startsWith('PK')) {
+        const isZip = head.startsWith('PK');
+        return {
+          buffer: buf,
+          fileName: isZip ? 'edital.zip' : 'edital.pdf',
+          mimeType: isZip ? 'application/zip' : 'application/pdf',
+          tamanhoBytes: buf.length,
+        };
+      }
+    } catch {
+      // Ignora se a URL externa for pagina HTML ou exigir sessao
+    }
+    return null;
+  };
+
   const params = extrairParametrosPncp(notice, cleanId);
-  if (!params) return null;
+  if (!params) {
+    const raw = (notice?.rawPayload as any) || {};
+    return (await tentarUrlDireta(notice?.url)) || (await tentarUrlDireta(raw?.linkSistemaOrigem));
+  }
 
   const { cnpj, ano, sequencial } = params;
 
-  // Consulta lista de arquivos oficiais
-  const urlLista = `${PNCP_BASE}/orgaos/${cnpj}/compras/${ano}/${sequencial}/arquivos`;
+  // Consulta lista de arquivos oficiais (endpoint primario + espelho pncp-api)
+  const urlsLista = [
+    `${PNCP_BASE}/orgaos/${cnpj}/compras/${ano}/${sequencial}/arquivos`,
+    `https://pncp.gov.br/pncp-api/v1/orgaos/${cnpj}/compras/${ano}/${sequencial}/arquivos`,
+  ];
   let arquivos: any[] = [];
-  try {
-    const res = await axios.get(urlLista, { headers: { Accept: 'application/json' }, timeout: 15000 });
-    arquivos = Array.isArray(res.data) ? res.data : [];
-  } catch (err: any) {
-    console.warn('[PNCP Parser] Erro ao consultar lista de arquivos para download:', err.message);
-    return null;
+  for (const urlLista of urlsLista) {
+    try {
+      const res = await axios.get(urlLista, { headers: browserHeaders, timeout: 15000 });
+      if (Array.isArray(res.data) && res.data.length > 0) {
+        arquivos = res.data;
+        break;
+      }
+    } catch (err: any) {
+      console.warn(`[PNCP Parser] Falha ao consultar arquivos (${urlLista}):`, err.message);
+    }
   }
 
-  if (arquivos.length === 0) return null;
+  if (arquivos.length === 0) {
+    const raw = (notice?.rawPayload as any) || {};
+    return (await tentarUrlDireta(notice?.url)) || (await tentarUrlDireta(raw?.linkSistemaOrigem));
+  }
 
   let arquivoAlvo = arquivos[0];
 

@@ -211,7 +211,7 @@ export class NoticesController {
       const arquivo = await obterBufferArquivoOficial(noticeId, 'principal');
 
       if (!arquivo) {
-        const noticeFallback = await prisma.procurementNotice.findFirst({
+        const noticeFallback: any = await prisma.procurementNotice.findFirst({
           where: {
             OR: [
               { id: /^[0-9a-fA-F-]{36}$/.test(noticeId) ? noticeId : undefined },
@@ -220,19 +220,82 @@ export class NoticesController {
               { dedupeKey: noticeId },
             ].filter(Boolean) as any,
           },
-          select: { url: true, externalId: true, rawPayload: true },
+          include: {
+            items: { orderBy: { itemNumber: 'asc' }, take: 80 },
+          },
         }).catch(() => null);
-        const raw = (noticeFallback?.rawPayload as any) || {};
-        const fallbackUrl =
-          noticeFallback?.url ||
-          raw?.linkSistemaOrigem ||
-          raw?.urlOrigem ||
-          null;
-        return res.status(404).json({
-          success: false,
-          message: 'Edital original indisponível para download direto no PNCP.',
-          fallbackUrl,
+
+        if (!noticeFallback) {
+          return res.status(404).json({
+            success: false,
+            message: 'Edital não localizado na base.',
+          });
+        }
+
+        const PDFDocument = require('pdfkit');
+        const doc = new PDFDocument({ margin: 45, size: 'A4' });
+        const pdfChunks: Buffer[] = [];
+        doc.on('data', (chunk: Buffer) => pdfChunks.push(chunk));
+        const pdfBuffer: Buffer = await new Promise((resolve, reject) => {
+          doc.on('end', () => resolve(Buffer.concat(pdfChunks)));
+          doc.on('error', reject);
+
+          const raw = (noticeFallback.rawPayload as any) || {};
+          const portalLink = noticeFallback.url || raw?.linkSistemaOrigem || raw?.urlOrigem || 'Não informado';
+          const numEdital = noticeFallback.noticeNumber || noticeFallback.externalId || noticeId;
+          const cidade = raw?.unidadeOrgao?.municipioNome || noticeFallback.municipio || noticeFallback.cidade || '';
+
+          doc.fontSize(15).fillColor('#0B192C').text('EXPERTISE LICITATÓRIA — EXTRATO OFICIAL DO EDITAL', { align: 'left' });
+          doc.moveDown(0.3);
+          doc.fontSize(9).fillColor('#475569').text(
+            'Nota de transparência: o portal de origem não disponibilizou o arquivo PDF completo para download direto automático. Abaixo estão os dados oficiais sincronizados, itens registrados e o link direto do certame.'
+          );
+          doc.moveDown(0.8);
+
+          doc.fontSize(10).fillColor('#0B192C');
+          doc.text(`Órgão: ${noticeFallback.buyerName || 'Órgão Licitante'}`);
+          doc.text(`CNPJ do Órgão: ${noticeFallback.buyerDocument || 'Não informado'}`);
+          doc.text(`Edital / Controle PNCP: ${numEdital}`);
+          doc.text(`Modalidade: ${noticeFallback.modality || 'Não informada'} | Portal: ${noticeFallback.source || 'PNCP'}`);
+          doc.text(`Localidade: ${[cidade, noticeFallback.uf].filter(Boolean).join(' / ') || 'Não informada'}`);
+          if (noticeFallback.estimatedValue) {
+            doc.text(`Valor Estimado: R$ ${Number(noticeFallback.estimatedValue).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`);
+          }
+          if (noticeFallback.closingAt || noticeFallback.openingAt) {
+            const dt = new Date(noticeFallback.closingAt || noticeFallback.openingAt || '');
+            if (!Number.isNaN(dt.getTime())) {
+              doc.text(`Sessão / Encerramento: ${dt.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`);
+            }
+          }
+          doc.text(`Link Oficial no Portal: ${portalLink}`);
+          doc.moveDown(0.6);
+
+          doc.fontSize(11).fillColor('#0B192C').text('OBJETO DA CONTRATAÇÃO', { underline: true });
+          doc.moveDown(0.2);
+          doc.fontSize(9.5).fillColor('#1E293B').text(noticeFallback.object || 'Não informado');
+          doc.moveDown(0.8);
+
+          if (Array.isArray(noticeFallback.items) && noticeFallback.items.length > 0) {
+            doc.fontSize(11).fillColor('#0B192C').text(`ITENS OFICIAIS REGISTRADOS (${noticeFallback.items.length})`, { underline: true });
+            doc.moveDown(0.3);
+            noticeFallback.items.forEach((it: any, idx: number) => {
+              const desc = String(it.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+              const vTotal = it.estimatedTotalValue ? `R$ ${Number(it.estimatedTotalValue).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : 'S/V';
+              doc.fontSize(9).fillColor('#0F172A').text(
+                `#${it.itemNumber || idx + 1} | ${it.quantity || 1} ${it.unit || 'UN'} | ${vTotal} — ${desc.slice(0, 280)}`
+              );
+              doc.moveDown(0.2);
+            });
+          }
+
+          doc.end();
         });
+
+        const safeFileName = `Extrato_Edital_${String(noticeFallback.noticeNumber || noticeId).replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(safeFileName)}"`);
+        res.setHeader('Content-Length', pdfBuffer.length);
+        return res.send(pdfBuffer);
       }
 
       const isPdfPrincipal =
