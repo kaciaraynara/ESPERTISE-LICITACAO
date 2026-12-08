@@ -669,11 +669,116 @@ export class EditalDeepAnalyzerService {
         ? fallbackCampoTexto
         : limparFormatacaoTexto(val);
 
+    // Extração determinística de cláusulas operacionais, orçamentárias e contratuais críticas
+    const extrairNumeroClausulaProximo = (idx: number): string | null => {
+      if (idx < 0) return null;
+      const janela = textoCompleto.slice(Math.max(0, idx - 120), idx + 30);
+      const matches = [...janela.matchAll(/\b(\d{1,2}(?:\.\d{1,2}){1,3})\b/g)];
+      return matches.length > 0 ? `Item ${matches[matches.length - 1][1]}` : null;
+    };
+
+    const parseMoedaBr = (raw: string): number => {
+      const limpo = raw.replace(/\./g, '').replace(',', '.');
+      const n = Number(limpo);
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    };
+
+    const matchValorRef = textoCompleto.match(
+      /(?:valor\s+(?:de\s+refer[êe]ncia|global(?:\s+estimado)?|total\s+estimado)|montante\s+de)\s*(?:no\s+valor\s+de|de)?\s*R\$\s*(?:R\$\s*)?([\d.]+,\d{2})/i,
+    );
+    const valorGlobalExtraidoTexto = matchValorRef ? parseMoedaBr(matchValorRef[1]) : 0;
+    const valorGlobalResolvido = valorGlobal || (valorGlobalExtraidoTexto > 0 ? valorGlobalExtraidoTexto : null);
+
+    const matchMesesVigencia = textoCompleto.match(
+      /(?:prazo\s+de\s+execu[çc][ãa]o|vig[êe]ncia)[^.\n]{0,80}?(\d{1,2})\s*(?:\([^)]+\)\s*)?meses/i,
+    );
+    const mesesVigenciaNum = matchMesesVigencia ? Number(matchMesesVigencia[1]) : 0;
+    const mediaMensalReal =
+      valorGlobalResolvido && mesesVigenciaNum > 0
+        ? valorGlobalResolvido / mesesVigenciaNum
+        : null;
+
+    const dotacoesEncontradas: string[] = [];
+    const regexDotacao = /(?:gerenciamento\s+(?:d[aeo]\s+)?([^,\n;]+?)\s*,\s*no\(s\)\s*elemento[^R]{0,160}?R\$\s*([\d.]+,\d{2})|([A-Za-zÀ-ÿ0-9\s/-]{4,60}?)\s*[-–:]\s*R\$\s*([\d.]+,\d{2})\s*\/\s*ano)/gi;
+    for (const m of textoCompleto.matchAll(regexDotacao)) {
+      const unidadeNome = String(m[1] || m[3] || '').replace(/\s+/g, ' ').trim();
+      const valorUnidade = String(m[2] || m[4] || '').trim();
+      if (unidadeNome && valorUnidade) {
+        dotacoesEncontradas.push(`${unidadeNome}: R$ ${valorUnidade}/ano`);
+      }
+    }
+
+    const volumesMensais: string[] = [];
+    for (const m of textoCompleto.matchAll(/(?:m[ée]dia\s+mensal\s+(?:de\s+[a-zà-ÿ]+\s*:\s*|de\s+)|volume\s+estimado[^:\d]{0,40}:?\s*)([\d.]+\s*(?:prontu[áa]rios|p[áa]ginas|documentos|exames|usu[áa]rios|licen[çc]as|equipamentos)(?:\s*\/\s*m[êe]s|\s+por\s+m[êe]s)?)/gi)) {
+      const trechoVol = m[1].replace(/\s+/g, ' ').trim();
+      if (trechoVol && !volumesMensais.includes(trechoVol)) {
+        volumesMensais.push(trechoVol);
+      }
+    }
+
+    const matchMaoObraPresencial = textoCompleto.match(
+      /(?:no\s+m[íi]nimo\s+(?:de\s+)?\(?0?(\d+)\)?(?:\s*\([^)]+\)|\s+[a-zà-ÿ]+){0,2}\s+(?:profissionais|t[ée]cnicos|funcion[áa]rios|empregados)[^.\n]{0,180}?(?:presentes\s+diariamente|atua[çc][ãa]o\s+di[áa]ria|depend[êe]ncias\s+d[aeo]|unidade\s+de\s+sa[úu]de|presencial))/i,
+    );
+    const clausulaMaoObra = matchMaoObraPresencial?.index !== undefined
+      ? extrairNumeroClausulaProximo(matchMaoObraPresencial.index)
+      : null;
+    const alertaMaoObraPresencial = matchMaoObraPresencial
+      ? `Mão de obra presencial obrigatória (${clausulaMaoObra || 'Termo de Referência'}): exige mínimo de ${matchMaoObraPresencial[1]} profissional(is) qualificado(s) atuando diariamente nas dependências do órgão (considere custos de equipe local e deslocamento, sem operação 100% remota).`
+      : null;
+
+    const matchSubProibida = textoCompleto.match(
+      /(?:n[ãa]o\s+ser[áa]\s+admitida\s+a\s+subcontrata[çc][ãa]o|vedada\s+a\s+subcontrata[çc][ãa]o|proibida\s+a\s+subcontrata[çc][ãa]o)[^.\n]{0,120}/i,
+    );
+    const clausulaSub = matchSubProibida?.index !== undefined
+      ? extrairNumeroClausulaProximo(matchSubProibida.index)
+      : null;
+    const alertaSubcontratacao = matchSubProibida
+      ? `Subcontratação proibida (${clausulaSub || 'Cláusula de Subcontratação'}): "${matchSubProibida[0].trim()}". Toda a equipe e execução devem estar vinculadas diretamente à sua empresa.`
+      : null;
+
+    const matchEquipamentosProprios = textoCompleto.match(
+      /(?:manter\s+identificados\s+todos\s+os\s+materiais\s+e\s+equipamentos\s+de\s+sua\s+propriedade|fornecer\s+[àa]\s+sua\s+equipe\s+t[ée]cnica\s+todos\s+os\s+materiais\s+necess[áa]rios)[^.\n]{0,140}/i,
+    );
+    const clausulaEquip = matchEquipamentosProprios?.index !== undefined
+      ? extrairNumeroClausulaProximo(matchEquipamentosProprios.index)
+      : null;
+    const alertaEquipamentosInsumos = matchEquipamentosProprios
+      ? `Equipamentos e insumos por sua conta (${clausulaEquip || 'Obrigações da Contratada'}): a empresa deve fornecer todos os equipamentos e materiais necessários, devidamente identificados como patrimônio próprio para não confundir com bens do órgão.`
+      : null;
+
+    const matchPropIntelectual = textoCompleto.match(
+      /(?:ceder\s+os\s+direitos\s+de\s+propriedade\s+intelectual|direitos\s+autorais\s+sobre\s+os\s+(?:diversos\s+)?artefatos)[^.\n]{0,140}/i,
+    );
+    const clausulaPi = matchPropIntelectual?.index !== undefined
+      ? extrairNumeroClausulaProximo(matchPropIntelectual.index)
+      : null;
+    const alertaPropriedadeIntelectual = matchPropIntelectual
+      ? `Propriedade Intelectual (${clausulaPi || 'Obrigações da Contratada'}): o texto prevê cessão de direitos sobre artefatos, relatórios e documentação técnica produzidos. Na proposta e no contrato, deixe explícito que os dados/imagens e relatórios pertencem ao órgão, enquanto o software em nuvem (se SaaS) é fornecido apenas em regime de licenciamento de uso durante a vigência.`
+      : null;
+
+    const matchRecProv = textoCompleto.match(/provisoriamente[^.\n]{0,160}?em\s+at[ée]\s+(\d{1,2})\s*(?:\([^)]+\)\s*)?dias\s+[úu]teis/i);
+    const matchRecDef = textoCompleto.match(/definitivamente[^.\n]{0,160}?em\s+at[ée]\s+(\d{1,2})\s*(?:\([^)]+\)\s*)?dias\s+[úu]teis/i);
+    const matchPagDias = textoCompleto.match(/pagamento[^.\n]{0,180}?em\s+at[ée]\s+(\d{1,2})\s*(?:\([^)]+\)\s*)?dias\s+ap[óo]s[^.\n]{0,80}/i);
+    const detalheFluxoCaixa = (matchRecProv || matchRecDef || matchPagDias)
+      ? [
+          matchRecProv ? `Recebimento provisório em até ${matchRecProv[1]} dias úteis` : null,
+          matchRecDef ? `definitivo em até ${matchRecDef[1]} dias úteis` : null,
+          matchPagDias ? `pagamento em até ${matchPagDias[1]} dias após o atesto da Nota Fiscal` : null,
+        ].filter(Boolean).join(', ') + '. Preveja capital de giro para esse ciclo de validação e entregue relatórios mensais de produtividade para agilizar o atesto do fiscal.'
+      : null;
+
+    const percentuaisMulta = [...textoCompleto.matchAll(/multa\s+de\s+([\d,]+%[^.\n;]{0,110})/gi)]
+      .map((m) => m[1].replace(/\s+/g, ' ').trim())
+      .slice(0, 5);
+    const multasDetalhadasTexto = percentuaisMulta.length > 0
+      ? `Multas previstas: ${percentuaisMulta.join(' | ')}.`
+      : multasEPenalidades;
+    
     const secoes: SecaoResumoExplicado = {
       objetoContratacao: {
         oQueOrgaoQuer: `${objetoPrincipal} (Órgão contratante: ${orgao}).`,
         itensDetalhados: itensExtraidos,
-        valorGlobalEstimado: valorGlobal,
+        valorGlobalEstimado: valorGlobalResolvido,
       },
       disputaEPrazos: {
         portalDisputa: portalDisputaReal,
@@ -714,7 +819,7 @@ export class EditalDeepAnalyzerService {
         criterioReajuste: sanitizarCampo(criterioReajuste),
         garantiaProposta: garantiaProposta ? sanitizarCampo(garantiaProposta) : NAO_EXIGIDO_REAL,
         garantiaContratual: garantiaExec ? sanitizarCampo(garantiaExec) : NAO_EXIGIDO_REAL,
-        multasEPenalidades: sanitizarCampo(multasEPenalidades),
+        multasEPenalidades: sanitizarCampo(multasDetalhadasTexto),
       },
       beneficioMeEpp: {
         exclusivoOuCotaMeEpp,
@@ -723,6 +828,7 @@ export class EditalDeepAnalyzerService {
     };
 
     const isLoteUnico = /(?:lote\s+[uú]nico|menor\s+pre[cç]o\s+global|pre[cç]o\s+global)/i.test(textoCompleto);
+
     const prazoPropostaAjustada = extrairSentencaPorRegex(
       textoCompleto,
       /(?:proposta\s+(?:readequada|ajustada|atualizada)|envio\s+da\s+proposta\s+final)[^.\n]{0,140}/i,
@@ -749,31 +855,45 @@ export class EditalDeepAnalyzerService {
       pagamentoEContrato: [capPagamento?.formatado, capVigencia?.formatado, capSancoes?.formatado].filter(Boolean).join('\n\n') || null,
     };
 
+    const resumoFinanceiroObjeto = [
+      valorGlobalResolvido
+        ? `Valor de referência global: R$ ${valorGlobalResolvido.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}${mediaMensalReal ? ` (média de R$ ${mediaMensalReal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}/mês)` : ''}.`
+        : 'Valor estimado não informado nos documentos analisados.',
+      dotacoesEncontradas.length > 0 ? `Divisão orçamentária por unidade/dotação: ${dotacoesEncontradas.join('; ')}.` : null,
+      volumesMensais.length > 0 ? `Volumes operacionais previstos: ${volumesMensais.join(' | ')}.` : null,
+    ].filter(Boolean).join(' ');
+
+    const alertasOperacionaisTexto = [
+      alertaMaoObraPresencial,
+      alertaSubcontratacao,
+      alertaEquipamentosInsumos,
+    ].filter(Boolean).join(' ');
+
     const explicacaoProfessor: ExplicacaoProfessorCompleta = {
       bloco1ObjetoPratico: {
-        titulo: '1. O que o órgão quer contratar na prática',
-        resumoDidatico: `${orgao} pretende contratar: ${objetoPrincipal}. ${itensExtraidos.length > 0 ? `Foram mapeados ${itensExtraidos.length} item(ns) oficial(is).` : 'Itens não detalhados no registro oficial do portal.'} Critério: ${isLoteUnico ? 'Lote Único / Preço Global (exige cotação completa do grupo)' : (notice?.judgmentCriterion || 'Menor Preço por Item')}. Valor estimado: ${valorGlobal ? `R$ ${valorGlobal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : 'Sigiloso ou consultar Termo de Referência'}. Marca/Modelo: ${indicacaoMarca}`,
-        referenciaFonte: possuiArquivosReaisLidos ? 'Edital / Termo de Referência (Preâmbulo e Objeto)' : 'Metadados oficiais do PNCP (PDF não lido)',
+        titulo: '1. O que o órgão quer contratar na prática e divisão financeira',
+        resumoDidatico: `${orgao} pretende contratar: ${objetoPrincipal}. ${itensExtraidos.length > 0 ? `Foram mapeados ${itensExtraidos.length} item(ns) oficial(is).` : 'Itens descritos no corpo do Projeto Básico/Termo de Referência.'} Critério: ${isLoteUnico ? 'Lote Único / Preço Global (exige cotação completa do grupo)' : (notice?.judgmentCriterion || 'Menor Preço por Item')}. ${resumoFinanceiroObjeto} Marca/Modelo: ${indicacaoMarca}`,
+        referenciaFonte: possuiArquivosReaisLidos ? 'Edital / Projeto Básico (Objeto, Volumes e Dotação Orçamentária)' : 'Metadados oficiais do PNCP (PDF não lido)',
       },
       bloco2DisputaEPrazos: {
         titulo: '2. Como funciona a disputa e quais são os prazos fatais',
-        resumoDidatico: `Modalidade ${notice?.modality || 'Licitação'} no portal ${notice?.source || 'Oficial'} (${modoDisputaTexto}). Abertura: ${dataAberturaStr || 'Consultar edital'}. Prazo fatal para pedidos de esclarecimento e impugnação: até 3 dias úteis antes da abertura (Art. 164 da Lei 14.133/2021). Após a fase de lances, atenção ao envio de proposta ajustada/planilha: ${prazoPropostaAjustada}`,
+        resumoDidatico: `Modalidade ${notice?.modality || 'Licitação'} no portal ${notice?.source || 'Oficial'} (${modoDisputaTexto}). Abertura: ${dataAberturaStr || 'Não consta neste documento específico (se este arquivo for apenas o Projeto Básico/Termo de Referência, verifique a data da sessão no Aviso de Contratação do portal)'}. Prazo fatal para pedidos de esclarecimento e impugnação: até 3 dias úteis antes da abertura (Art. 164 da Lei 14.133/2021). Após a fase de lances, envio de proposta ajustada/planilha: ${prazoPropostaAjustada}`,
         referenciaFonte: capDisputa?.referencia || (possuiArquivosReaisLidos ? 'Capítulo da Sessão Pública / Lances' : 'Pendente leitura integral do PDF'),
       },
       bloco3HabilitacaoCompleta: {
         titulo: 'Requisitos de Habilitação',
         resumoDidatico: `Jurídica (Art. 66): ${docJuridica.join('; ')}. Fiscal/Trabalhista (Art. 68): ${docFiscal.join('; ')}. Econômico-Financeira (Art. 69): Balanço: ${balancoPatrimonial}; Índices/Capital: ${exigenciaIndicesContabeis}. Técnica (Art. 67): ${atestadoTecnico} (${limiteAtestadoPercentual}; ${tempoMinimoExperiencia}; Conselho/Alvará: ${registroConselhoOuAlvara}).`,
-        referenciaFonte: [capHabJuridica?.referencia, capEconomica?.referencia, capTecnica?.referencia].filter(Boolean).join(' · ') || (possuiArquivosReaisLidos ? 'Capítulo de Habilitação' : 'Pendente leitura integral do PDF'),
+        referenciaFonte: [capHabJuridica?.referencia, capFiscal?.referencia, capEconomica?.referencia, capTecnica?.referencia].filter(Boolean).join(' · ') || (possuiArquivosReaisLidos ? 'Capítulo de Habilitação' : 'Regra padrão Lei 14.133/2021 (confirmar no PDF)'),
       },
       bloco4GarantiasECustosOcultos: {
-        titulo: '4. Garantias financeiras, custos ocultos e exigências operacionais',
-        resumoDidatico: `Garantias: ${garantiaContratual}. Planilha de Custos / BDI: ${planilhaCustosInfo || (possuiArquivosReaisLidos ? 'Não há exigência expressa de planilha aberta de BDI localizada automaticamente' : NAO_ESPECIFICADO)}. Vistoria técnica: ${detalhesVistoria}. Amostra / Prova de Conceito: ${detalhesAmostra}. Catálogo: ${detalhesCatalogo}.`,
-        referenciaFonte: possuiArquivosReaisLidos ? 'Cláusulas de Garantia, Proposta e Termo de Referência' : 'Pendente leitura integral do PDF',
+        titulo: '4. Alertas operacionais, equipe, equipamentos e custos ocultos',
+        resumoDidatico: `${alertasOperacionaisTexto ? `${alertasOperacionaisTexto} ` : ''}Garantias: ${garantiaContratual}. Planilha de Custos / BDI: ${planilhaCustosInfo || (possuiArquivosReaisLidos ? 'Não há exigência expressa de planilha aberta de BDI localizada automaticamente' : NAO_ESPECIFICADO)}. Vistoria técnica: ${detalhesVistoria}. Amostra / Prova de Conceito: ${detalhesAmostra}. Catálogo: ${detalhesCatalogo}.`,
+        referenciaFonte: possuiArquivosReaisLidos ? 'Obrigações da Contratada, Subcontratação, Garantias e Termo de Referência' : 'Pendente leitura integral do PDF',
       },
       bloco5EntregaPagamentoVigenciaPenalidades: {
-        titulo: '5. Entrega, execução, pagamento, vigências e penalidades',
-        resumoDidatico: `Prazo de entrega/início: ${prazoEntregaExtraido}. Local: ${localEntregaExtraido}. Pagamento: ${condicoesPagamento}. Vigência: ${vigenciaContrato}. Reajuste: ${criterioReajuste}. Multas e sanções: ${multasEPenalidades}.`,
-        referenciaFonte: [capEntrega?.referencia, capPagamento?.referencia, capVigencia?.referencia, capSancoes?.referencia].filter(Boolean).join(' · ') || (possuiArquivosReaisLidos ? 'Termo de Referência e Minuta Contratual' : 'Pendente leitura integral do PDF'),
+        titulo: '5. Execução, recebimento, pagamento (fluxo de caixa), vigência e multas',
+        resumoDidatico: `Prazo de entrega/início: ${prazoEntregaExtraido}. Local: ${localEntregaExtraido}. ${detalheFluxoCaixa || `Pagamento: ${condicoesPagamento}.`} Vigência: ${vigenciaContrato}. Reajuste: ${criterioReajuste}. ${multasDetalhadasTexto}`,
+        referenciaFonte: [capEntrega?.referencia, capPagamento?.referencia, capVigencia?.referencia, capSancoes?.referencia].filter(Boolean).join(' · ') || (possuiArquivosReaisLidos ? 'Recebimento, Pagamento, Vigência e Sanções' : 'Pendente leitura integral do PDF'),
       },
       bloco6BeneficiosMeEppEstrategia: {
         titulo: '6. Benefícios ME/EPP e estratégia prática',
@@ -781,12 +901,16 @@ export class EditalDeepAnalyzerService {
         referenciaFonte: possuiArquivosReaisLidos ? 'Regras de Tratamento Diferenciado ME/EPP (LC 123/2006)' : 'Regra geral LC 123/2006 (confirmar no PDF)',
       },
       bloco7PontosCriticosEFormalismo: {
-        titulo: '7. Pontos críticos, armadilhas e formalismo moderado',
-        resumoDidatico: vicios.length > 0
-          ? `Atenção máxima: foram localizadas ${vicios.length} cláusula(s) potencialmente restritiva(s): ${vicios.map((v) => `${v.titulo} (${v.arquivoOrigem}, Pág. ${v.pagina})`).join('; ')}. Caso alguma falha documental formal ocorra na sessão, invoque o Art. 64 da Lei 14.133/2021 e o Acórdão 1.211/2021-TCU (diligência de condição pré-existente).`
-          : (possuiArquivosReaisLidos
-            ? 'Nenhuma das 7 irregularidades automáticas clássicas foi disparada, mas confira atentamente o Termo de Referência quanto a prazos curtos, exigências de marca e planilhas. Em falhas formais sanáveis na sessão, invoque o Art. 64 da Lei 14.133/2021 e o Acórdão 1.211/2021-TCU.'
-            : 'Auditoria jurídica completa pendente: anexe o PDF integral do edital e do Termo de Referência antes de precificar para não assumir riscos ocultos.'),
+        titulo: '7. Pontos críticos, propriedade intelectual e formalismo moderado',
+        resumoDidatico: [
+          alertaPropriedadeIntelectual,
+          vicios.length > 0
+            ? `Atenção máxima: foram localizadas ${vicios.length} cláusula(s) potencialmente restritiva(s): ${vicios.map((v) => `${v.titulo} (${v.arquivoOrigem}, Pág. ${v.pagina})`).join('; ')}.`
+            : (possuiArquivosReaisLidos
+              ? 'Nenhuma das 7 irregularidades automáticas clássicas foi disparada, mas confira atentamente o Termo de Referência quanto a prazos, equipe presencial e exigências operacionais.'
+              : 'Auditoria jurídica completa pendente: anexe o PDF integral do edital e do Termo de Referência antes de precificar para não assumir riscos ocultos.'),
+          'Em falhas formais sanáveis na sessão, invoque o Art. 64 da Lei 14.133/2021 e o Acórdão 1.211/2021-TCU (diligência de condição pré-existente).',
+        ].filter(Boolean).join(' '),
         referenciaFonte: vicios.length > 0 ? vicios.map((v) => `${v.arquivoOrigem} | Pág. ${v.pagina}`).join(' · ') : (possuiArquivosReaisLidos ? 'Auditoria Integral dos Documentos' : 'Leitura Pendente'),
       },
     };
@@ -1223,9 +1347,9 @@ export class EditalDeepAnalyzerService {
         const prompt = `Você é um professor especialista em licitações públicas brasileiras (Lei 14.133/2021 e LC 123/2006) orientando um empresário antes da disputa.
 Extraia EXCLUSIVAMENTE as informações literais presentes no texto oficial abaixo, traduzindo o juridiquês para a prática do licitante sem inventar nada.
 REGRAS INEGOCIAVEIS:
-1. PROIBIDO inventar, presumir ou usar texto genérico.
-2. Se uma informação NÃO estiver expressa neste bloco de texto, escreva exatamente: "Não especificado nos arquivos analisados". Só escreva "Não exigido" se o edital expressamente dispensar o requisito.
-3. Cite números exatos, prazos exatos, nomes de documentos exatos e SEMPRE informe Arquivo, Página e Item/Cláusula onde encontrou (ex: "Edital.pdf | Pág. 12 | Item 9.4").
+1. PROIBIDO inventar, presumir, resumir superficialmente ou responder "consulte o edital" / "verifique no anexo". Extraia tudo que o empresário precisa saber de forma prática e definitiva.
+2. Se uma informação NÃO estiver expressa neste bloco de texto (por exemplo, se o arquivo for apenas o Projeto Básico sem a data da sessão), diga exatamente o que falta no documento em vez de chutar. Só escreva "Não exigido" se o edital expressamente dispensar o requisito.
+3. Cite SEMPRE valores globais, médias mensais, divisão orçamentária por unidade/dotação, volumes mensais/anuais, exigência de equipe presencial diária, proibição de subcontratação, fornecimento/identificação de equipamentos próprios, cessão de propriedade intelectual (ressalvando licenciamento SaaS vs. dados do órgão), recebimento provisório + definitivo + pagamento após atesto (fluxo de caixa), percentuais exatos de multas e sempre o Item/Cláusula (ex: "Item 1.4", "Item 8.1", "Item 14.1").
 
 Retorne exatamente este JSON:
 {
