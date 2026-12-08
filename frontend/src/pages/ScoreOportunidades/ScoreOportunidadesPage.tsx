@@ -242,18 +242,28 @@ export const ScoreOportunidadesPage: React.FC = () => {
 
   useEffect(() => {
     let ativo = true;
-    api.get('/monitored-notices', { params: { limite: 200, companyId: selectedCompany?.id } })
-      .then((res) => {
-        if (!ativo) return;
-        const lista = Array.isArray(res.data?.data) ? res.data.data : (Array.isArray(res.data) ? res.data : []);
-        const mapa: Record<string, boolean> = {};
-        lista.forEach((m: any) => {
-          const chaves = [m.noticeId, m.id, m.externalId, m.numeroControlePNCP, m.notice?.id, m.notice?.externalId].filter(Boolean);
-          chaves.forEach((ch) => { mapa[String(ch)] = true; });
-        });
-        setEditaisSalvosIds(mapa);
-      })
-      .catch(() => undefined);
+    Promise.all([
+      api.get('/licitacoes/salvos').catch(() => ({ data: [] })),
+      api.get('/monitored-notices', { params: { limite: 200, companyId: selectedCompany?.id } }).catch(() => ({ data: [] })),
+    ]).then(([resSalvos, resMon]) => {
+      if (!ativo) return;
+      const listaSalvos = Array.isArray(resSalvos.data?.data) ? resSalvos.data.data : (Array.isArray(resSalvos.data) ? resSalvos.data : []);
+      const listaMon = Array.isArray(resMon.data?.data) ? resMon.data.data : (Array.isArray(resMon.data) ? resMon.data : []);
+      const mapa: Record<string, boolean> = {};
+      [...listaSalvos, ...listaMon].forEach((m: any) => {
+        const chaves = [
+          m.noticeId,
+          m.id,
+          m.externalId,
+          m.numeroControlePNCP,
+          m.numero_controle_pncp,
+          m.notice?.id,
+          m.notice?.externalId,
+        ].filter(Boolean);
+        chaves.forEach((ch) => { mapa[String(ch)] = true; });
+      });
+      setEditaisSalvosIds(mapa);
+    });
     return () => { ativo = false; };
   }, [selectedCompany?.id]);
 
@@ -266,16 +276,19 @@ export const ScoreOportunidadesPage: React.FC = () => {
     }
     setSalvandoEditalId(rawId);
     try {
-      await api.post('/monitored-notices', {
+      await api.post('/licitacoes/salvar', {
+        id: item.edital.id || rawId,
         noticeId: item.edital.id || rawId,
-        externalId: item.edital.numeroControlePNCP || rawId,
-        companyId: selectedCompany?.id,
-        objeto: item.edital.objeto,
-        orgao: item.edital.nomeOrgao || item.edital.orgao,
-        uf: item.edital.uf,
-        valorEstimado: item.valor,
-        dataEncerramento: item.edital.dataEncerramentoProposta || item.edital.dataEncerramento || null,
-        url: item.linkPortal,
+        numeroControlePNCP: item.edital.numeroControlePNCP || rawId,
+        orgao: item.edital.nomeOrgao || item.edital.orgao || 'Órgão Licitante',
+        cnpjOrgao: (item.edital as any).cnpjOrgao || (item.edital as any).cnpj || null,
+        objeto: item.edital.objeto || 'Objeto conforme edital',
+        valorEstimado: item.valor ?? null,
+        dataLimite: item.edital.dataEncerramentoProposta || item.edital.dataEncerramento || null,
+        urlOficialPncp: item.linkPortal || 'https://pncp.gov.br',
+        modalidade: item.edital.modalidadeNome || item.edital.modalidade || 'Pregão Eletrônico',
+        uf: item.edital.uf || '',
+        municipio: item.edital.municipio || '',
       });
       setEditaisSalvosIds((prev) => ({ ...prev, [rawId]: true, [String(item.edital.id || rawId)]: true }));
       toast.success('Edital salvo! Ele já está disponível em Criar Proposta, Prazos e Robô de Lance.');
