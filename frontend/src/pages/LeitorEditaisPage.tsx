@@ -290,22 +290,26 @@ const LeitorEditaisPage: React.FC = () => {
   }, [urlEditalId]);
 
   useEffect(() => {
+    // Limpa imediatamente o edital anterior ao trocar de licitação (evita misturar órgão, veredito e anexos)
+    setSelectedEditalData(null);
+    setFichaSpecs(null);
+    setCruzamentoEmpresa(null);
+    setSourceMode(null);
+    setArquivosOficiais([]);
+    setArquivosInventario([]);
+    setAnexoLadoUrl('');
+    setAnexoBlobUrl(null);
+    setAnexoEhPdfReal(true);
+    setPaginaPdfLado(null);
+    setPontoDestacadoLado(null);
+    setAuditoria(null);
+    setStatusAprofundamento(null);
+    setMensagemAprofundamento('');
+    setEditalTexto('');
+    setMostrarTextoBruto(false);
+    setQuotaExceededBanner(null);
+
     if (!selectedEditalId) {
-      setSelectedEditalData(null);
-      setFichaSpecs(null);
-      setCruzamentoEmpresa(null);
-      setSourceMode(null);
-      setArquivosOficiais([]);
-      setArquivosInventario([]);
-      setAnexoLadoUrl('');
-      setAnexoBlobUrl(null);
-      setPaginaPdfLado(null);
-      setPontoDestacadoLado(null);
-      setAuditoria(null);
-      setStatusAprofundamento(null);
-      setMensagemAprofundamento('');
-      setEditalTexto('');
-      setMostrarTextoBruto(false);
       return;
     }
 
