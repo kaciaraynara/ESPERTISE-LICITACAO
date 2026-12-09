@@ -213,7 +213,7 @@ export const CertidoesPage: React.FC = () => {
         <div className="rounded-2xl border border-blue-200 bg-blue-50/80 px-5 py-4 text-xs leading-relaxed text-blue-950 flex items-start gap-3">
           <ShieldCheck className="w-5 h-5 text-[#0070c0] shrink-0 mt-0.5" />
           <div>
-            <strong className="font-bold text-[#081c3a]">Orientação da Luli:</strong> As 5 certidões de regularidade (Receita Federal/INSS, FGTS, Trabalhista CNDT, Estadual e Municipal) garantem que sua empresa possa assinar contratos públicos sem surpresas. Para microempresas e EPPs com pendência fiscal momentânea, a Lei 14.133/2021 assegura o direito de apresentar a certidão regularizada em até 5 dias úteis após a vitória.
+            <strong className="font-bold text-[#081c3a]">Orientação da Luli:</strong> As 6 certidões de regularidade (Receita Federal/INSS, FGTS, Trabalhista CNDT, Estadual, Municipal e Falência/Concordata) garantem que sua empresa possa assinar contratos públicos sem surpresas. Para microempresas e EPPs com pendência fiscal momentânea, a Lei 14.133/2021 assegura o direito de apresentar a certidão regularizada em até 5 dias úteis após a vitória.
           </div>
         </div>
 

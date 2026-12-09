@@ -6,7 +6,7 @@ import { useCompany } from '@/contexts/CompanyContext';
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll';
 
 const UFS_BRASIL = [
-  { sigla: '', nome: 'Todas as UFs (Brasil)' },
+  { sigla: '', nome: 'Todas as UFs' },
   { sigla: 'AC', nome: 'Acre (AC)' },
   { sigla: 'AL', nome: 'Alagoas (AL)' },
   { sigla: 'AP', nome: 'Amapá (AP)' },
@@ -288,7 +288,7 @@ export const PcaPage: React.FC = () => {
           aria-label="Ano do PCA"
           className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#081C3A]"
         >
-          <option value="">Todos os anos disponíveis</option>
+          <option value="">Todos os anos</option>
           <option value="2026">PCA 2026</option>
           <option value="2027">PCA 2027</option>
           <option value="2025">PCA 2025 (Histórico)</option>
@@ -344,11 +344,11 @@ export const PcaPage: React.FC = () => {
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <span className="text-xs font-semibold text-slate-500">Janela Imediata (&le;30 dias)</span>
-          <div className="mt-1 text-xl sm:text-2xl font-extrabold text-rose-600">{imediatos}</div>
+          <div className="mt-1 text-xl sm:text-2xl font-extrabold text-rose-600 tabular-nums">{imediatos.toLocaleString('pt-BR')}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <span className="text-xs font-semibold text-slate-500">Preparação (31–90 dias)</span>
-          <div className="mt-1 text-xl sm:text-2xl font-extrabold text-amber-600">{estrategicos}</div>
+          <div className="mt-1 text-xl sm:text-2xl font-extrabold text-amber-600 tabular-nums">{estrategicos.toLocaleString('pt-BR')}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <span className="text-xs font-semibold text-slate-500">Demanda Futura Estimada</span>

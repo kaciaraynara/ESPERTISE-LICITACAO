@@ -186,7 +186,7 @@ export const DashboardPage: React.FC = () => {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5">
           {[
             {
               passo: '1',
@@ -243,8 +243,8 @@ export const DashboardPage: React.FC = () => {
                 {etapa.passo}
               </span>
               <div className="min-w-0">
-                <p className="truncate text-xs font-extrabold text-[#0B192C]">{etapa.titulo}</p>
-                <p className="truncate text-[10px] font-medium text-slate-500">{etapa.detalhe}</p>
+                <p className="text-xs font-extrabold text-[#0B192C] leading-snug">{etapa.titulo}</p>
+                <p className="text-[11px] font-medium text-slate-500 leading-snug">{etapa.detalhe}</p>
               </div>
             </Link>
           ))}
@@ -573,7 +573,7 @@ export const DashboardPage: React.FC = () => {
                       {item.link && (
                         <Link
                           to={item.link}
-                          className="font-bold text-[#0B192C] hover:underline"
+                          className="font-bold text-[#0B192C] hover:underline whitespace-nowrap shrink-0"
                         >
                           Ver certame ↗
                         </Link>
