@@ -139,6 +139,28 @@ export class AsaasController {
         });
       }
 
+      const resolvedUserPlan = await planGuardService.resolveUserPlan(req.user.id);
+      if (resolvedUserPlan !== 'free') {
+        const planDef = getPlanDefinition(resolvedUserPlan);
+        const noticeReads = await planGuardService.getMonthlyNoticeReadUsage(req.user.id, resolvedUserPlan);
+        return res.json({
+          success: true,
+          data: {
+            plano: resolvedUserPlan,
+            nome: planDef.nome,
+            features: Array.from(new Set([...planDef.features, ...addonFeatures])),
+            addonsAtivos,
+            usage: { noticeReads },
+            status: 'active',
+            ativa: true,
+            isTrialActive: false,
+            gateway: 'direct',
+            pendingPlanId: null,
+            pendingPlanAt: null,
+          },
+        });
+      }
+
       const noticeReads = await planGuardService.getMonthlyNoticeReadUsage(req.user.id, 'free');
       return res.json({
         success: true,
@@ -161,7 +183,10 @@ export class AsaasController {
     const isExpired = fimComCarencia ? fimComCarencia < now : false;
     const isAtiva = ['active', 'trialing', 'past_due'].includes(sub.status) && !isExpired;
     const isTrialActive = isAtiva && (sub.status === 'trialing' || isUserTrialActive);
-    const plano = isAtiva ? normalizePlanId(sub.plano) : (isUserTrialActive ? 'master' : 'free');
+    const resolvedFromGuard = await planGuardService.resolveUserPlan(req.user.id);
+    const plano = isTrialActive
+      ? 'master'
+      : (isAtiva ? normalizePlanId(sub.plano) : resolvedFromGuard);
     const noticeReads = await planGuardService.getMonthlyNoticeReadUsage(req.user.id, plano);
 
     return res.json({

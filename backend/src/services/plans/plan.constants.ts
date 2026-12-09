@@ -91,21 +91,30 @@ export const PLAN_LIMITS = {
 } as const;
 
 export function normalizePlanId(plan?: string | null): PlanId {
-  const normalized = String(plan || 'free').trim().toLowerCase();
+  const normalized = String(plan || 'free')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/^plano[\s_-]+/, '')
+    .replace(/[\s_-]+(mensal|anual|trimestral|semestral|monthly|yearly|annual)$/i, '')
+    .trim();
 
   const aliases: Record<string, PlanId> = {
     gratuito: 'free',
     gratis: 'free',
+    free: 'free',
     starter: 'basic',
     basico: 'basic',
-    básico: 'basic',
+    basic: 'basic',
     avancado: 'pro',
-    avançado: 'pro',
     medium: 'pro',
     medio: 'pro',
-    médio: 'pro',
+    pro: 'pro',
     profissional: 'pro',
+    professional: 'pro',
     premium: 'pro',
+    master: 'master',
     enterprise: 'master',
   };
 
@@ -113,7 +122,47 @@ export function normalizePlanId(plan?: string | null): PlanId {
     return normalized;
   }
 
-  return aliases[normalized] ?? 'free';
+  if (aliases[normalized]) {
+    return aliases[normalized];
+  }
+
+  if (normalized.includes('master') || normalized.includes('enterprise')) {
+    return 'master';
+  }
+  if (
+    normalized.includes('avancado') ||
+    normalized.includes('medium') ||
+    normalized.includes('medio') ||
+    normalized.includes('profissional') ||
+    normalized.includes('professional') ||
+    normalized.includes('premium')
+  ) {
+    return 'pro';
+  }
+  if (normalized.includes('basico') || normalized.includes('basic') || normalized.includes('starter')) {
+    return 'basic';
+  }
+
+  return 'free';
+}
+
+const PLAN_RANK: Record<PlanId, number> = {
+  free: 0,
+  basic: 1,
+  pro: 2,
+  master: 3,
+};
+
+export function pickHighestPlan(...candidates: Array<string | null | undefined>): PlanId {
+  let best: PlanId = 'free';
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    const normalized = normalizePlanId(candidate);
+    if (PLAN_RANK[normalized] > PLAN_RANK[best]) {
+      best = normalized;
+    }
+  }
+  return best;
 }
 
 export function isPlanId(plan: string): plan is PlanId {

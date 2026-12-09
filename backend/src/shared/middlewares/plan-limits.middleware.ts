@@ -2,6 +2,7 @@ import { Response, NextFunction } from 'express';
 import { PlanType } from '@prisma/client';
 import { prisma } from '../../database/prisma';
 import { AuthRequest } from './auth.middleware';
+import { planGuardService } from '../../services/plans/plan-guard.service';
 import {
   PLAN_FEATURES_CONFIG,
   getCommercialPlanConfig,
@@ -117,23 +118,8 @@ export function requirePlanLimit(resource: TrackedResource) {
         });
       }
 
-      const now = new Date();
-      const effectiveTrialEndsAt =
-        user.trialEndsAt ??
-        (user.createdAt
-          ? new Date(new Date(user.createdAt).getTime() + 5 * 24 * 60 * 60 * 1000)
-          : null);
-      const isTrialActive = Boolean(effectiveTrialEndsAt && new Date(effectiveTrialEndsAt) > now);
-
-      const activeSubscription = user.subscriptions[0];
-      const hasActiveSubscription =
-        isTrialActive ||
-        Boolean(
-          activeSubscription &&
-          (!activeSubscription.periodoFim || activeSubscription.periodoFim >= now),
-        );
-
-      if (!hasActiveSubscription) {
+      const resolvedPlanId = await planGuardService.resolveUserPlan(userId);
+      if (resolvedPlanId === 'free') {
         return res.status(403).json({
           success: false,
           code: 'NO_ACTIVE_SUBSCRIPTION',
@@ -142,9 +128,7 @@ export function requirePlanLimit(resource: TrackedResource) {
         });
       }
 
-      const planType = isTrialActive
-        ? PlanType.MASTER
-        : normalizePlanType(activeSubscription?.plano);
+      const planType = normalizePlanType(resolvedPlanId);
       const limits = PLAN_LIMITS[planType] || PLAN_LIMITS.BASIC;
 
       if (resource === 'analyses') {
@@ -284,19 +268,7 @@ export function requirePlanFeatureAccess(requiredFeature: PlanFeatureName | stri
         });
       }
 
-      const now = new Date();
-      const effectiveTrialEndsAt =
-        user.trialEndsAt ??
-        (user.createdAt
-          ? new Date(new Date(user.createdAt).getTime() + 5 * 24 * 60 * 60 * 1000)
-          : null);
-      const isTrialActive = Boolean(effectiveTrialEndsAt && new Date(effectiveTrialEndsAt) > now);
-
-      const activeSub = user.subscriptions?.[0];
-      const subValid =
-        activeSub && (!activeSub.periodoFim || new Date(activeSub.periodoFim) >= now);
-
-      const currentPlan = isTrialActive ? 'master' : (subValid ? activeSub.plano : 'free');
+      const currentPlan = await planGuardService.resolveUserPlan(userId);
       const currentPlanConfig =
         currentPlan === 'free' ? null : getCommercialPlanConfig(currentPlan);
 

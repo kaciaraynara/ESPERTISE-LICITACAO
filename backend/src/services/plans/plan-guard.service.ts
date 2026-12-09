@@ -5,6 +5,7 @@ import {
   getPlanDefinition,
   getPlanLimits,
   normalizePlanId,
+  pickHighestPlan,
   planHasFeature,
   type PlanFeature,
   type PlanId,
@@ -20,6 +21,7 @@ interface UserPlanSource {
   plano?: string | null;
   plan?: string | null;
   planType?: string | null;
+  role?: string | null;
   trialEndsAt?: Date | string | null;
   createdAt?: Date | string | null;
 }
@@ -82,21 +84,32 @@ export class PlanGuardService {
       );
     }
 
+    const normalizedRole = String(user.role || '').trim().toUpperCase();
+    const isAdminRole = normalizedRole === 'ADMIN' || normalizedRole === 'SUPER_ADMIN';
+
     const activeSubscription = await this.loadActiveSubscription(userId, now);
     const subscriptionPlan = this.getPlanValue(activeSubscription);
 
+    const effectiveTrialEndsAt =
+      user.trialEndsAt ??
+      (user.createdAt
+        ? new Date(new Date(user.createdAt).getTime() + 5 * 24 * 60 * 60 * 1000)
+        : null);
+    const isTrialActive = Boolean(effectiveTrialEndsAt && new Date(effectiveTrialEndsAt) > now);
+
+    // Respeita planos explicitamente atribuídos no cadastro do usuário (ex: Master/Avançado via Admin ou cortesia)
+    // sem liberar 'basic' indevidamente quando o campo planType estiver apenas no default BASIC após trial expirado.
+    const explicitUserPlanType =
+      user.planType && normalizePlanId(user.planType) !== 'basic' ? user.planType : null;
+    const explicitUserPlano =
+      user.plano && normalizePlanId(user.plano) !== 'free' ? user.plano : null;
+    const directUserPlan = pickHighestPlan(explicitUserPlanType, explicitUserPlano);
+
     let resolvedPlan: PlanId = 'free';
-    if (subscriptionPlan) {
-      resolvedPlan = normalizePlanId(subscriptionPlan);
+    if (isAdminRole || isTrialActive) {
+      resolvedPlan = 'master';
     } else {
-      const effectiveTrialEndsAt =
-        user.trialEndsAt ??
-        (user.createdAt
-          ? new Date(new Date(user.createdAt).getTime() + 5 * 24 * 60 * 60 * 1000)
-          : null);
-      if (effectiveTrialEndsAt && new Date(effectiveTrialEndsAt) > now) {
-        resolvedPlan = 'master';
-      }
+      resolvedPlan = pickHighestPlan(subscriptionPlan, directUserPlan);
     }
 
     if (this.enableCache) {
@@ -177,7 +190,7 @@ export class PlanGuardService {
   private async loadUserPlanSource(userId: string): Promise<UserPlanSource | null> {
     return prisma.user.findUnique({
       where: { id: userId },
-      select: { plano: true, trialEndsAt: true, createdAt: true },
+      select: { plano: true, planType: true, role: true, trialEndsAt: true, createdAt: true },
     }) as Promise<UserPlanSource | null>;
   }
 
@@ -467,7 +480,7 @@ export class PlanGuardService {
     }
 
     if (minimumPlan === 'pro') {
-      return 'Este recurso está disponível a partir do plano Pro. Faça upgrade para continuar.';
+      return 'Este recurso está disponível a partir do Plano Avançado. Faça upgrade para continuar.';
     }
 
     if (minimumPlan === 'basic') {
