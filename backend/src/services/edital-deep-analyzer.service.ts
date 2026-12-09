@@ -758,12 +758,13 @@ export class EditalDeepAnalyzerService {
 
     const matchRecProv = textoCompleto.match(/provisoriamente[^.\n]{0,160}?em\s+at[ée]\s+(\d{1,2})\s*(?:\([^)]+\)\s*)?dias\s+[úu]teis/i);
     const matchRecDef = textoCompleto.match(/definitivamente[^.\n]{0,160}?em\s+at[ée]\s+(\d{1,2})\s*(?:\([^)]+\)\s*)?dias\s+[úu]teis/i);
-    const matchPagDias = textoCompleto.match(/pagamento[^.\n]{0,180}?em\s+at[ée]\s+(\d{1,2})\s*(?:\([^)]+\)\s*)?dias\s+ap[óo]s[^.\n]{0,80}/i);
+    const matchPagDias = textoCompleto.match(/pagamento[^.\n]{0,180}?em\s+at[ée]\s+(\d{1,2})\s*(?:\([^)]+\)\s*)?dias(?:\s+([úu]teis|corridos))?\s*(?:ap[óo]s|contados)[^.\n]{0,80}/i);
+    const pagEhUteis = Boolean(matchPagDias?.[2] && /[úu]teis/i.test(matchPagDias[2]));
     const detalheFluxoCaixa = (matchRecProv || matchRecDef || matchPagDias)
       ? [
           matchRecProv ? `Recebimento provisório em até ${matchRecProv[1]} dias úteis` : null,
           matchRecDef ? `definitivo em até ${matchRecDef[1]} dias úteis` : null,
-          matchPagDias ? `pagamento em até ${matchPagDias[1]} dias após o atesto da Nota Fiscal` : null,
+          matchPagDias ? `pagamento em até ${matchPagDias[1]} dias${pagEhUteis ? ' úteis' : ''} após o atesto da Nota Fiscal` : null,
         ].filter(Boolean).join(', ') + '. Preveja capital de giro para esse ciclo de validação e entregue relatórios mensais de produtividade para agilizar o atesto do fiscal.'
       : null;
 
@@ -1039,6 +1040,26 @@ export class EditalDeepAnalyzerService {
           'O edital preve abertura para diligencia e saneamento de falhas formais ou documentacao complementar que comprove condicao preexistente.',
           'Usar esta cláusula como defesa caso haja erro formal sanável na habilitação.'
         );
+
+        const diasUteisTotaisCaixa =
+          (matchRecProv ? Number(matchRecProv[1]) : 0) +
+          (matchRecDef ? Number(matchRecDef[1]) : 0) +
+          (matchPagDias ? (pagEhUteis ? Number(matchPagDias[1]) : Math.round(Number(matchPagDias[1]) * 0.72)) : 0);
+        const diasCorridosEstCaixa = Math.round(diasUteisTotaisCaixa * 1.4);
+        if (diasCorridosEstCaixa >= 45) {
+          pushInvestigacao(
+            new RegExp('(?:pagamento[^.\\n]{0,140}?dias|recebimento\\s+definitivo[^.\\n]{0,140}?dias)', 'i'),
+            `Risco Financeiro: Ciclo Longo de Caixa (~${diasCorridosEstCaixa} dias corridos até o pagamento)`,
+            'ALTO',
+            'Art. 92, V e VI da Lei nº 14.133/2021',
+            `Somando recebimento provisório, definitivo e pagamento (${[
+              matchRecProv ? `${matchRecProv[1]}d úteis provisório` : null,
+              matchRecDef ? `${matchRecDef[1]}d úteis definitivo` : null,
+              matchPagDias ? `${matchPagDias[1]}d${pagEhUteis ? ' úteis' : ''} pagamento` : null,
+            ].filter(Boolean).join(' + ')}), o recebimento da primeira fatura pode levar cerca de ${diasCorridosEstCaixa} dias corridos após o mês executado.`,
+            'Provisionar capital de giro mínimo de 2 a 3 meses de operação na planilha de BDI/custos antes de dar lance.'
+          );
+        }
 
         return [
           ...vicios.map((v) => ({

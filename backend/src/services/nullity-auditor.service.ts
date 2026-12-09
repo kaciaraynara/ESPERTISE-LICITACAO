@@ -659,6 +659,258 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
             'Solicitar esclarecimento ou impugnar a exigência requerendo a dispensa do balanço patrimonial nos termos do Art. 70, III da Lei nº 14.133/2021.',
         });
       }
+
+      // 24. Conselho profissional incompatível com o objeto (CRA em TI/fornecimento/serviços comuns ou CREA/CAU sem obra/engenharia)
+      const cabecalhoObjeto = textoCompleto.slice(0, 8000);
+      const ehObjetoSemAdmPrivativa = /(?:software|sistema\s+de\s+gest[ãa]o|tecnologia\s+da\s+informa[çc][ãa]o|hospedagem\s+em\s+nuvem|saas|inform[áa]tica|fornecimento\s+de\s+(?:materiais|equipamentos|m[óo]veis|medicamentos|g[êe]neros)|aquisi[çc][aã]o\s+de|limpeza|vigil[âa]ncia|manuten[çc][aã]o\s+predial)/i.test(cabecalhoObjeto);
+      const ehObjetoSemEngenharia = /(?:fornecimento\s+de\s+(?:equipamentos|computadores|m[óo]veis|materiais|bens)|aquisi[çc][aã]o\s+de|software|sistema\s+de\s+gest[ãa]o|licenciamento\s+de\s+uso|saas)/i.test(cabecalhoObjeto) &&
+        !/(?:obra\s+de\s+engenharia|servi[çc]o\s+de\s+engenharia|reforma\s+predial|pavimenta[çc][aã]o|constru[çc][aã]o\s+civil|projeto\s+estrutural|arquitet[ôo]nico)/i.test(cabecalhoObjeto);
+
+      if (
+        ehObjetoSemAdmPrivativa &&
+        /(?:\bcra\b|conselho\s+regional\s+de\s+administra[çc][ãa]o)/i.test(para) &&
+        /(?:registro|inscri[çc][ãa]o|certid[ãa]o|averb|atestado|respons[áa]vel\s+t[eé]cnico|comprova)/i.test(para)
+      ) {
+        registerOnce({
+          id: 'vicio-cra-incompativel-objeto',
+          titulo: 'Exigência Ilegal de Registro/Averbação no CRA Incompatível com o Objeto',
+          gravidade: 'ALTO',
+          arquivoOrigem: seg.arquivo,
+          pagina: seg.pagina,
+          clausula,
+          trechoLiteral: quote,
+          fundamentoLegal: 'Art. 67, I e V da Lei nº 14.133/2021; Lei nº 6.839/1980; Acórdãos 473/2004, 1.452/2015 e 2.912/2021-TCU Plenário',
+          explicacaoSimples:
+            'O edital exige registro da empresa, averbação de atestado ou responsável técnico no Conselho Regional de Administração (CRA) para objeto cuja atividade-fim não é privativa de administrador (ex.: TI/software, fornecimento ou serviços operacionais). O TCU considera ilegal essa exigência.',
+          acaoRecomendada:
+            'Protocolar Impugnação requerendo a exclusão da exigência de registro/averbação no CRA por restrição indevida à competitividade.',
+        });
+      }
+
+      if (
+        ehObjetoSemEngenharia &&
+        /(?:\bcrea\b|\bcau\b|conselho\s+regional\s+de\s+engenharia)/i.test(para) &&
+        /(?:registro|inscri[çc][ãa]o|certid[ãa]o|acervo\s+t[eé]cnico|\bcat\b|art\b|rrt\b)/i.test(para)
+      ) {
+        registerOnce({
+          id: 'vicio-crea-cau-sem-engenharia',
+          titulo: 'Exigência de CREA/CAU em Objeto sem Obra ou Serviço de Engenharia',
+          gravidade: 'ALTO',
+          arquivoOrigem: seg.arquivo,
+          pagina: seg.pagina,
+          clausula,
+          trechoLiteral: quote,
+          fundamentoLegal: 'Art. 67, I e V da Lei nº 14.133/2021; Lei nº 5.194/1966 e Lei nº 6.839/1980',
+          explicacaoSimples:
+            'O certame exige registro ou certidão no CREA/CAU para contratação cujo objeto principal é fornecimento de bens ou software sem natureza de obra/serviço de engenharia.',
+          acaoRecomendada:
+            'Impugnar a exigência de CREA/CAU quando o objeto não envolver atividade privativa de engenharia ou arquitetura.',
+        });
+      }
+
+      // 25. Exigência restritiva de código CNAE específico na habilitação
+      if (
+        /(?:cnae\s+(?:principal\s+)?compat[ií]vel\s+ou\s+id[êe]ntico|cnae\s+espec[ií]fico|possuir\s+(?:o\s+)?cnae\s+\d{4}|inabilita[çc][aã]o\s+caso\s+o\s+cnae|ramo\s+de\s+atividade\s+exatamente\s+igual)/i.test(para) &&
+        !/(?:basta\s+pertin[êe]ncia|objeto\s+social\s+compat[ií]vel)/i.test(para)
+      ) {
+        registerOnce({
+          id: 'vicio-cnae-restritivo',
+          titulo: 'Exigência Restritiva de Código CNAE Específico na Habilitação',
+          gravidade: 'ALTO',
+          arquivoOrigem: seg.arquivo,
+          pagina: seg.pagina,
+          clausula,
+          trechoLiteral: quote,
+          fundamentoLegal: 'Art. 66 da Lei nº 14.133/2021; Acórdãos 1.203/2011 e 42/2014-TCU Plenário',
+          explicacaoSimples:
+            'A cláusula condiciona a habilitação jurídica a um código CNAE específico ou principal idêntico ao objeto. Conforme jurisprudência do TCU, basta que o contrato social preveja atividade pertinente e compatível com o objeto licitado.',
+          acaoRecomendada:
+            'Protocolar Impugnação ou Esclarecimento defendendo a aceitação de qualquer CNAE/objeto social pertinente ao objeto.',
+        });
+      }
+
+      // 26. Exigência de titulação acadêmica (Mestrado/Doutorado) na habilitação técnica
+      if (
+        /(?:t[ií]tulo\s+de\s+(?:mestre|doutor)|mestrado|doutorado)/i.test(para) &&
+        /(?:habilita[çc][aã]o|qualifica[çc][aã]o\s+t[eé]cnica|comprova[çc][aã]o|respons[áa]vel\s+t[eé]cnico|equipe\s+t[eé]cnica|experi[êe]ncia\s+m[ií]nima)/i.test(para) &&
+        !/(?:pontua[çc][aã]o|t[eé]cnica\s+e\s+pre[çc]o|nota\s+t[eé]cnica|desempate)/i.test(para)
+      ) {
+        registerOnce({
+          id: 'vicio-titulacao-academica-excessiva',
+          titulo: 'Exigência Desproporcional de Titulação Acadêmica (Mestrado/Doutorado) na Habilitação',
+          gravidade: 'ALTO',
+          arquivoOrigem: seg.arquivo,
+          pagina: seg.pagina,
+          clausula,
+          trechoLiteral: quote,
+          fundamentoLegal: 'Art. 37, XXI da CF/88 e Art. 67 da Lei nº 14.133/2021 (Súmula nº 272 e Acórdão 1.214/2013-TCU)',
+          explicacaoSimples:
+            'A qualificação técnica de habilitação impõe titulação de Mestre ou Doutor como condição eliminatória. Em licitações do tipo menor preço, exigir titulação acadêmica avançada extrapola o mínimo indispensável e restringe a disputa.',
+          acaoRecomendada:
+            'Impugnar o subitem para limitar a exigência à formação profissional compatível e experiência operacional pertinente.',
+        });
+      }
+
+      // 27. Exigência de firma reconhecida ou autenticação em cartório
+      if (
+        /(?:firma\s+reconhecida|reconhecimento\s+de\s+firma|autentica[çc][aã]o\s+em\s+cart[oó]rio)/i.test(para) &&
+        !/(?:dispensad[oa]|desnecess[áa]ri[oa]|n[ãa]o\s+ser[áa]\s+exigid[oa]|assinatura\s+(?:eletr[ôo]nica|digital)|icp-brasil|gov\.br)/i.test(para)
+      ) {
+        registerOnce({
+          id: 'vicio-firma-reconhecida-cartorio',
+          titulo: 'Exigência Ilegal de Firma Reconhecida / Autenticação Cartorária',
+          gravidade: 'MEDIO',
+          arquivoOrigem: seg.arquivo,
+          pagina: seg.pagina,
+          clausula,
+          trechoLiteral: quote,
+          fundamentoLegal: 'Lei nº 13.726/2018 (Art. 3º, I) e Art. 12, incisos IV e V da Lei nº 14.133/2021',
+          explicacaoSimples:
+            'O edital exige reconhecimento de firma em cartório sem prever aceitação alternativa de assinatura eletrônica ou conferência administrativa, contrariando a Lei da Desburocratização e a Lei nº 14.133/2021.',
+          acaoRecomendada:
+            'Protocolar Esclarecimento ou Impugnação exigindo a aceitação de assinatura digital (ICP-Brasil / Gov.br) ou conferência simples.',
+        });
+      }
+
+      // 28. Citação à Lei revogada nº 8.666/1993 em edital da Lei 14.133/2021
+      if (
+        /14\.?133/i.test(textoCompleto.slice(0, 6000)) &&
+        /(?:lei\s+(?:federal\s+)?(?:n[º°.]?\s*)?8\.?666\s*\/\s*(?:19)?93)/i.test(para) &&
+        !/(?:revogad[ao]|substitu[íi]d[ao]|transi[çc][aã]o|anteriormente)/i.test(para)
+      ) {
+        registerOnce({
+          id: 'vicio-lei-8666-revogada',
+          titulo: 'Citação Indevida à Lei Revogada nº 8.666/1993 (Erro de "Copia e Cola")',
+          gravidade: 'MEDIO',
+          arquivoOrigem: seg.arquivo,
+          pagina: seg.pagina,
+          clausula,
+          trechoLiteral: quote,
+          fundamentoLegal: 'Art. 193, inciso II da Lei nº 14.133/2021 (Lei nº 8.666/1993 revogada em 30/12/2023)',
+          explicacaoSimples:
+            'Embora o edital seja regido pela Nova Lei de Licitações (14.133/2021), esta cláusula fundamenta obrigação ou vedação na revogada Lei nº 8.666/1993, indicando uso de minuta desatualizada.',
+          acaoRecomendada:
+            'Solicitar Esclarecimento ou Impugnação para retificação da base legal conforme a Lei nº 14.133/2021.',
+        });
+      }
+
+      // 29. Restrição geográfica / sede ou filial local obrigatória na habilitação
+      if (
+        /(?:sede\s+ou\s+filial\s+(?:n[ao]\s+munic[ií]pio|local|n[ao]\s+estado)|escrit[óo]rio\s+local\s+j[áa]\s+instalado|dist[âa]ncia\s+m[áa]xima\s+de\s+\d+\s*km)/i.test(para) &&
+        !/(?:ap[óo]s\s+a\s+assinatura|na\s+execu[çc][aã]o\s+contratual|declara[çc][aã]o\s+de\s+compromisso\s+de\s+instala[çc][aã]o)/i.test(para)
+      ) {
+        registerOnce({
+          id: 'vicio-restricao-geografica-sede',
+          titulo: 'Restrição Geográfica Ilegal (Sede, Filial ou Distância Máxima Prévia)',
+          gravidade: 'ALTO',
+          arquivoOrigem: seg.arquivo,
+          pagina: seg.pagina,
+          clausula,
+          trechoLiteral: quote,
+          fundamentoLegal: 'Art. 9º, inciso I, "b" da Lei nº 14.133/2021 e Súmula nº 272 do TCU',
+          explicacaoSimples:
+            'A exigência de sede, filial ou estrutura instalada previamente em determinado raio geográfico como condição de participação/habilitação fere a isonomia e restringe a ampla competitividade.',
+          acaoRecomendada:
+            'Protocolar Impugnação requerendo a substituição por declaração de instalação após a assinatura do contrato, se aplicável.',
+        });
+      }
+
+      // 30. Exigência cumulativa de Capital Social Mínimo E Patrimônio Líquido Mínimo
+      if (
+        /(?:capital\s+social\s+m[ií]nimo|capital\s+integralizado)[^.\n]{0,100}\be\b[^.\n]{0,100}patrim[ôo]nio\s+l[ií]quido\s+m[ií]nimo/i.test(para) &&
+        !/(?:ou\s+patrim[ôo]nio\s+l[ií]quido|alternativamente)/i.test(para)
+      ) {
+        registerOnce({
+          id: 'vicio-capital-patrimonio-cumulativos',
+          titulo: 'Exigência Cumulativa Ilegal de Capital Social e Patrimônio Líquido Mínimos',
+          gravidade: 'ALTO',
+          arquivoOrigem: seg.arquivo,
+          pagina: seg.pagina,
+          clausula,
+          trechoLiteral: quote,
+          fundamentoLegal: 'Art. 69, § 4º da Lei nº 14.133/2021 e Súmula nº 275 do TCU',
+          explicacaoSimples:
+            'A lei permite exigir capital mínimo OU patrimônio líquido mínimo (limitados a 10% do valor estimado), mas veda a exigência cumulativa de ambos simultaneamente.',
+          acaoRecomendada:
+            'Protocolar Impugnação requerendo que a exigência passe a ser alternativa (Capital Social OU Patrimônio Líquido).',
+        });
+      }
+
+      // 31. Escopo aberto sem quantitativo (cabeamento sem metragem ou fornecimento de peças/materiais sem limite)
+      if (
+        (
+          /(?:cabeamento\s+estruturado|passagem\s+de\s+cabos|instala[çc][aã]o\s+f[ií]sica\s+de\s+rede)/i.test(para) &&
+          !/(?:\d+\s*(?:metros?|m\b|pontos?\s+de\s+rede|caixas?))/i.test(para)
+        ) ||
+        /(?:fornecimento\s+de\s+(?:todas\s+as\s+)?pe[çc]as\s+e\s+materiais\s+(?:necess[áa]rios\s+)?sem\s+[ôo]nus|quaisquer\s+materiais\s+necess[áa]rios\s+sem\s+custo\s+adicional)/i.test(para)
+      ) {
+        registerOnce({
+          id: 'vicio-escopo-aberto-sem-quantitativo',
+          titulo: 'Escopo Aberto sem Quantitativo Definido (Risco Financeiro Oculto)',
+          gravidade: 'ALTO',
+          arquivoOrigem: seg.arquivo,
+          pagina: seg.pagina,
+          clausula,
+          trechoLiteral: quote,
+          fundamentoLegal: 'Art. 6º, XXIII, "a" e "i", e Art. 40, § 1º da Lei nº 14.133/2021',
+          explicacaoSimples:
+            'O edital prevê serviços de infraestrutura/cabeamento ou fornecimento de peças e materiais sem metragem, limite ou planilha quantitativa definida, transferindo risco imprevisível de custo ao contratado.',
+          acaoRecomendada:
+            'Protocolar Esclarecimento formal exigindo o detalhamento quantitativo de pontos, metragens ou teto de peças antes da disputa.',
+        });
+      }
+    }
+  }
+
+  // Verificações cruzadas universais no documento completo
+  const temVedacaoSub = /(?:n[ãa]o\s+ser[áa]\s+admitida|vedada|proibida)\s+a\s+subcontrata[çc][aã]o/i.test(textoCompleto);
+  const matchPermissaoSub = textoCompleto.match(/(?:poder[áa]\s+subcontratar|admitida\s+a\s+subcontrata[çc][aã]o\s+(?:parcial|de\s+at[ée])|subcontrata[çc][aã]o\s+(?:at[ée]\s+o\s+limite|limitada)\s+(?:de|a))[^.\n]{0,100}(\d{1,2}\s*%)/i);
+  if (temVedacaoSub && matchPermissaoSub && matchPermissaoSub.index !== undefined) {
+    const segSub = segments.find((s) => s.texto.includes(matchPermissaoSub[0].slice(0, 30))) || segments[0];
+    registerOnce({
+      id: 'vicio-contradicao-subcontratacao',
+      titulo: `Contradição Interna sobre Subcontratação (Vedação Total vs. Permissão de ${matchPermissaoSub[1]})`,
+      gravidade: 'MEDIO',
+      arquivoOrigem: segSub?.arquivo || 'Edital / Minuta do Contrato',
+      pagina: segSub?.pagina || 'Conforme documento',
+      clausula: null,
+      trechoLiteral: buildTrimmedQuote(matchPermissaoSub[0]),
+      fundamentoLegal: 'Art. 5º e Art. 122 da Lei nº 14.133/2021 (Vinculação ao Edital e Clareza)',
+      explicacaoSimples:
+        `Uma seção do processo veda integralmente a subcontratação, enquanto outra cláusula admite subcontratar até ${matchPermissaoSub[1]}. Essa contradição impacta diretamente a formação de preço e a execução contratual.`,
+      acaoRecomendada:
+        'Protocolar Esclarecimento solicitando que o órgão confirme formalmente qual regra prevalecerá no contrato.',
+    });
+  }
+
+  // Remissão dinâmica a qualquer Anexo I..XV citado no corpo mas ausente como capítulo/documento
+  const romanosAnexos = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
+  const anexosCitados = [...textoCompleto.matchAll(/\banexo\s+(XV|XIV|XIII|XII|XI|X|IX|VIII|VII|VI|V|IV|III|II|I)\b/gi)]
+    .map((m) => m[1].toUpperCase());
+  const anexosPresentes = new Set(
+    [...textoCompleto.matchAll(/(?:^|\n)\s*anexo\s+(XV|XIV|XIII|XII|XI|X|IX|VIII|VII|VI|V|IV|III|II|I)\s*[-–—:]/gim)]
+      .map((m) => m[1].toUpperCase()),
+  );
+  if (anexosPresentes.size >= 2) {
+    const maxPresenteIdx = Math.max(...Array.from(anexosPresentes).map((r) => romanosAnexos.indexOf(r)));
+    const faltante = anexosCitados.find((r) => !anexosPresentes.has(r) && romanosAnexos.indexOf(r) > maxPresenteIdx);
+    if (faltante) {
+      const mAnexo = textoCompleto.match(new RegExp(`\\banexo\\s+${faltante}\\b[^.\\n]{0,120}`, 'i'));
+      const segAx = mAnexo ? (segments.find((s) => s.texto.includes(mAnexo[0].slice(0, 25))) || segments[0]) : segments[0];
+      registerOnce({
+        id: 'vicio-anexo-ausente-referenciado',
+        titulo: `Remissão a Anexo Não Localizado no Pacote do Edital (ANEXO ${faltante})`,
+        gravidade: 'MEDIO',
+        arquivoOrigem: segAx?.arquivo || 'Edital',
+        pagina: segAx?.pagina || 'Conforme documento',
+        clausula: null,
+        trechoLiteral: mAnexo ? buildTrimmedQuote(mAnexo[0]) : `ANEXO ${faltante}`,
+        fundamentoLegal: 'Art. 25 e Art. 54 da Lei nº 14.133/2021 (Publicidade e Integridade do Edital)',
+        explicacaoSimples:
+          `O corpo do edital faz remissão expressa ao ANEXO ${faltante}, porém esse documento não consta como seção ou anexo nos arquivos publicados.`,
+        acaoRecomendada:
+          'Solicitar ao pregoeiro a disponibilização do anexo faltante ou confirmação formal de erro material de numeração.',
+      });
     }
   }
 
