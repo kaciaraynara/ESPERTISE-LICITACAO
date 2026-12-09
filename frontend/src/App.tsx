@@ -341,7 +341,9 @@ export default function App() {
             {/* Rotas Institucionais */}
             <Route path="/" element={<LandingPage />} />
             <Route path="/termos" element={<TermosDeUsoPage />} />
+            <Route path="/termos-de-uso" element={<TermosDeUsoPage />} />
             <Route path="/privacidade" element={<PoliticaPrivacidadePage />} />
+            <Route path="/politica-de-privacidade" element={<PoliticaPrivacidadePage />} />
 
             {/* Rotas de Autenticação */}
             <Route path="/parceiro/academia" element={<ParceiroAcademiaPage />} />

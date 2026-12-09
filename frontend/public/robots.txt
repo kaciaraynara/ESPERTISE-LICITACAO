@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://www.expertiselicitatoria.com.br/sitemap.xml

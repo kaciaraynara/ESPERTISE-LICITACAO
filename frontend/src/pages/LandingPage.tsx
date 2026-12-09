@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Check,
+  CheckCircle2,
   ChevronDown,
   ClipboardCheck,
   FileStack,
@@ -86,18 +87,88 @@ const STEPS = [
   },
 ];
 
+const SUPPORT_EMAIL =
+  (import.meta.env.VITE_SUPPORT_EMAIL as string | undefined)?.trim() ||
+  'suporte@expertiselicitatoria.com.br';
+const SUPPORT_WHATSAPP =
+  (import.meta.env.VITE_COMMERCIAL_WHATSAPP as string | undefined)?.replace(/\D/g, '') || '';
+const COMPANY_LEGAL_NAME =
+  (import.meta.env.VITE_COMPANY_LEGAL_NAME as string | undefined)?.trim() ||
+  'Expertise Licitatória Tecnologia';
+const COMPANY_CNPJ =
+  (import.meta.env.VITE_COMPANY_CNPJ as string | undefined)?.trim() || '';
+
+const PUBLIC_PLANS = [
+  {
+    id: 'basico',
+    nome: 'Plano Básico',
+    mensal: '99,99',
+    anual: '79,99',
+    destaque: false,
+    resumo: 'Essencial para acompanhar oportunidades e manter sua habilitação em dia.',
+    itens: [
+      'Até 5 empresas na mesma conta',
+      'Até 2 usuários na equipe',
+      '15 editais monitorados simultâneos',
+      'Radar de Licitações e Resumo Diário por e-mail',
+      'Habilitação com 13 documentos e alertas de vencimento',
+      'Prazos críticos, Sala de Disputa Assistida e Academia',
+    ],
+  },
+  {
+    id: 'avancado',
+    nome: 'Plano Avançado',
+    mensal: '199,99',
+    anual: '159,99',
+    destaque: true,
+    resumo: 'Operação completa de análise de editais, precificação e propostas.',
+    itens: [
+      'Tudo do Plano Básico',
+      'Até 10 empresas e 5 usuários na equipe',
+      '50 editais monitorados simultâneos',
+      'Leitor de Editais com 4 leituras profundas por mês',
+      'Até 15 propostas comerciais geradas por mês',
+      'Dispensa Eletrônica, Planos de Contratações, Precificação e Jurídico',
+    ],
+  },
+  {
+    id: 'master',
+    nome: 'Plano Master',
+    mensal: '499,99',
+    anual: '399,99',
+    destaque: false,
+    resumo: 'Operação ilimitada de alta performance com Expertise Fiscal incluso.',
+    itens: [
+      'Tudo do Plano Avançado sem limites de leitura ou proposta',
+      'Até 20 empresas e 10 usuários na equipe',
+      '200 editais monitorados simultâneos',
+      'Expertise Fiscal incluso sem custo adicional',
+      'Engenharia e Obras, Auditoria de Concorrentes e Gestão Contratual',
+      'Garantias Retidas, Aditivos e Reequilíbrio Financeiro',
+    ],
+  },
+];
+
 const FAQS = [
   {
     q: 'Como a Expertise Licitatória ajuda a não perder prazos e certidões?',
-    a: 'O sistema acompanha suas certidões e as datas de cada licitação salva, avisando com antecedência para você não ser pego de surpresa.',
+    a: 'O sistema acompanha suas certidões e as datas de cada licitação salva, avisando com antecedência por painel e e-mail para você não ser pego de surpresa.',
   },
   {
     q: 'Posso cadastrar mais de uma empresa ou CNPJ na mesma conta?',
-    a: 'Sim. Você pode gerenciar suas empresas e alternar entre elas com um clique no topo da plataforma.',
+    a: 'Sim. Você pode gerenciar várias empresas na mesma conta e alternar entre elas com um clique no topo da plataforma.',
   },
   {
-    q: 'Como funciona o apoio da Assistente Luli?',
-    a: 'A Luli orienta você passo a passo dentro de cada tela, explicando prazos, documentos e detalhes do edital em linguagem simples.',
+    q: 'Como funciona o teste gratuito de 5 dias e o cancelamento?',
+    a: 'Você testa todos os recursos por 5 dias sem precisar informar cartão de crédito. Não há fidelidade nem comissão sobre contratos ganhos: você pode cancelar a qualquer momento e seus dados continuam protegidos conforme a Política de Privacidade.',
+  },
+  {
+    q: 'Como funciona o apoio da Assistente Luli e o suporte humano?',
+    a: 'A Luli orienta você dentro da plataforma em linguagem simples sobre o edital aberto, prazos e documentos. Para atendimento humano, nossa equipe responde pelo e-mail de suporte de segunda a sexta, das 8h às 18h.',
+  },
+  {
+    q: 'A plataforma segue a Nova Lei de Licitações nº 14.133/2021?',
+    a: 'Sim. Todos os cálculos de prazo de impugnação, patrimônio líquido mínimo, garantia, inexequibilidade, dispensa eletrônica e modelos de peças seguem a Lei nº 14.133/2021.',
   },
 ];
 
@@ -106,6 +177,7 @@ export default function LandingPage() {
   const [activeStep, setActiveStep] = useState(0);
   const [autoStep, setAutoStep] = useState(true);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [cicloAnual, setCicloAnual] = useState(false);
 
   useEffect(() => {
     if (!autoStep) return;
@@ -140,7 +212,7 @@ export default function LandingPage() {
             <a href="#inicio" className="hover:text-[#0070C0]">Início</a>
             <a href="#solucoes" className="hover:text-[#0070C0]">Soluções</a>
             <a href="#como-funciona" className="hover:text-[#0070C0]">Como funciona</a>
-            <a href="#teste-gratis" className="hover:text-[#0070C0]">Teste grátis</a>
+            <a href="#planos" className="hover:text-[#0070C0]">Planos</a>
             <a href="#duvidas" className="hover:text-[#0070C0]">Dúvidas</a>
           </nav>
 
@@ -174,7 +246,8 @@ export default function LandingPage() {
               { href: '#inicio', label: 'Início' },
               { href: '#solucoes', label: 'Soluções' },
               { href: '#como-funciona', label: 'Como funciona' },
-              { href: '#pre-lancamento', label: 'Pré-lançamento' },
+              { href: '#planos', label: 'Planos e Preços' },
+              { href: '#teste-gratis', label: 'Teste grátis' },
               { href: '#duvidas', label: 'Dúvidas' },
             ].map((l) => (
               <a
@@ -198,38 +271,77 @@ export default function LandingPage() {
         )}
       </header>
 
-      {/* Hero com a imagem oficial do Lovable */}
-      <section id="inicio" className="relative min-h-[520px] overflow-hidden bg-[#F4F7FB]">
-        <img
-          src="/assets/platform-scene.jpg"
-          alt="Plataforma Expertise Licitatória em computador e celular"
-          className="absolute inset-0 h-full w-full object-cover object-center"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#F4F7FB] via-[#F4F7FB]/90 to-transparent lg:via-[#F4F7FB]/70" />
-
-        <div className="relative z-10 mx-auto max-w-6xl px-5 py-16 lg:py-24">
-          <div className="max-w-lg">
-            <p className="mb-3 text-sm font-bold text-[#0070C0]">Expertise Licitatória</p>
-            <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight text-[#081C3A] lg:text-5xl">
+      {/* Hero moderno com painel vivo atualizado — sem maquete antiga */}
+      <section id="inicio" className="relative overflow-hidden bg-gradient-to-br from-[#F4F7FB] via-white to-[#EEF4FA]">
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-16 lg:grid-cols-12 lg:py-22">
+          <div className="lg:col-span-6">
+            <span className="inline-flex items-center rounded-full bg-blue-50 px-3.5 py-1 text-xs font-bold text-[#0070C0]">
+              Lei nº 14.133/2021 • Plataforma completa para licitantes
+            </span>
+            <h1 className="mt-4 text-4xl font-extrabold leading-[1.08] tracking-tight text-[#081C3A] lg:text-5xl">
               Transforme licitações em oportunidades de crescimento
             </h1>
-            <p className="mt-5 max-w-md text-base leading-relaxed text-slate-600">
-              Encontre compras do governo, acompanhe oportunidades e organize o trabalho da sua empresa em um só lugar.
+            <p className="mt-5 max-w-lg text-base leading-relaxed text-slate-600">
+              Encontre compras do governo pelo Portal Nacional de Contratações Públicas, leia editais com base legal, acompanhe prazos e monte propostas com margem protegida em um só lugar.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 to="/register"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#FF6600] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#e55b00]"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#C2410C] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#9A3412]"
               >
-                Conhecer a plataforma
+                Testar grátis por 5 dias
                 <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link
-                to="/login"
+              <a
+                href="#planos"
                 className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-bold text-[#081C3A] transition hover:border-[#0070C0]"
               >
-                Já tenho conta
-              </Link>
+                Ver planos e preços
+              </a>
+            </div>
+            <p className="mt-4 text-xs font-medium text-slate-500">
+              Sem cartão de crédito no teste • Sem fidelidade • Sem comissão sobre contratos ganhos
+            </p>
+          </div>
+
+          <div className="lg:col-span-6">
+            <div className="rounded-3xl border border-slate-200 bg-[#081C3A] p-6 text-white shadow-2xl">
+              <div className="flex items-center justify-between border-b border-white/10 pb-4">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-orange-400">
+                    Painel Operacional • Lei nº 14.133/2021
+                  </p>
+                  <p className="mt-0.5 text-sm font-extrabold text-white">
+                    Visão consolidada da sua operação licitatória
+                  </p>
+                </div>
+                <span className="rounded-full bg-emerald-500/20 px-3 py-1 text-[11px] font-bold text-emerald-300">
+                  Dados oficiais
+                </span>
+              </div>
+
+              <div className="mt-5 grid grid-cols-2 gap-3">
+                <div className="rounded-2xl bg-white/5 p-4 border border-white/10">
+                  <p className="text-[11px] font-semibold text-slate-300">Leitor de Editais</p>
+                  <p className="mt-1 text-lg font-extrabold text-white">Análise em minutos</p>
+                  <p className="mt-1 text-[11px] text-slate-300">Patrimônio líquido, garantia, inexequibilidade e cláusulas críticas</p>
+                </div>
+                <div className="rounded-2xl bg-white/5 p-4 border border-white/10">
+                  <p className="text-[11px] font-semibold text-slate-300">Prazos e Habilitação</p>
+                  <p className="mt-1 text-lg font-extrabold text-white">Zero descuido</p>
+                  <p className="mt-1 text-[11px] text-slate-300">Alertas de sessão, impugnação em 3 dias úteis e 13 documentos</p>
+                </div>
+                <div className="rounded-2xl bg-white/5 p-4 border border-white/10">
+                  <p className="text-[11px] font-semibold text-slate-300">Precificação Real</p>
+                  <p className="mt-1 text-lg font-extrabold text-white">Margem protegida</p>
+                  <p className="mt-1 text-[11px] text-slate-300">Custo, frete, regime tributário e piso seguro antes da disputa</p>
+                </div>
+                <div className="rounded-2xl bg-white/5 p-4 border border-white/10">
+                  <p className="text-[11px] font-semibold text-slate-300">Proposta e Pós-Vitória</p>
+                  <p className="mt-1 text-lg font-extrabold text-white">Ciclo completo</p>
+                  <p className="mt-1 text-[11px] text-slate-300">Exportação oficial, contratos, aditivos e Expertise Fiscal</p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -340,6 +452,108 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* Planos e Preços Públicos — 100% transparentes antes do cadastro */}
+      <section id="planos" className="bg-white py-16 border-t border-slate-100">
+        <div className="mx-auto max-w-6xl px-5">
+          <div className="text-center max-w-2xl mx-auto">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#0070C0]">Planos transparentes</p>
+            <h2 className="mt-2 text-3xl font-extrabold text-[#081C3A]">
+              Escolha o plano ideal para o ritmo da sua empresa
+            </h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Todos os planos começam com 5 dias de teste gratuito. Sem fidelidade, sem multa de cancelamento e sem comissão sobre contratos.
+            </p>
+
+            <div className="mt-6 inline-flex items-center gap-1 rounded-full bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => setCicloAnual(false)}
+                className={`rounded-full px-4 py-2 text-xs font-bold transition cursor-pointer ${
+                  !cicloAnual ? 'bg-[#081C3A] text-white shadow-xs' : 'text-slate-600 hover:text-[#081C3A]'
+                }`}
+              >
+                Mensal
+              </button>
+              <button
+                type="button"
+                onClick={() => setCicloAnual(true)}
+                className={`rounded-full px-4 py-2 text-xs font-bold transition cursor-pointer ${
+                  cicloAnual ? 'bg-[#C2410C] text-white shadow-xs' : 'text-slate-600 hover:text-[#081C3A]'
+                }`}
+              >
+                Anual com 20% de economia
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-10 grid gap-6 lg:grid-cols-3">
+            {PUBLIC_PLANS.map((plan) => (
+              <div
+                key={plan.id}
+                className={`flex flex-col justify-between rounded-3xl p-7 transition ${
+                  plan.destaque
+                    ? 'bg-[#081C3A] text-white shadow-2xl ring-2 ring-[#C2410C]'
+                    : 'border border-slate-200 bg-[#F8FAFC] text-[#081C3A]'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xl font-extrabold">{plan.nome}</h3>
+                    {plan.destaque && (
+                      <span className="rounded-full bg-[#C2410C] px-3 py-1 text-[10px] font-black uppercase tracking-wider text-white">
+                        Mais escolhido
+                      </span>
+                    )}
+                  </div>
+                  <p className={`mt-2 text-xs leading-relaxed ${plan.destaque ? 'text-slate-300' : 'text-slate-600'}`}>
+                    {plan.resumo}
+                  </p>
+                  <div className="mt-5 flex items-baseline gap-1">
+                    <span className="text-sm font-bold">R$</span>
+                    <span className="text-4xl font-black tracking-tight">
+                      {cicloAnual ? plan.anual : plan.mensal}
+                    </span>
+                    <span className={`text-xs font-semibold ${plan.destaque ? 'text-slate-300' : 'text-slate-500'}`}>
+                      /mês
+                    </span>
+                  </div>
+                  <p className={`mt-1 text-[11px] ${plan.destaque ? 'text-slate-300' : 'text-slate-500'}`}>
+                    {cicloAnual ? 'Cobrança anual com 20% de desconto' : 'Pagamento por Pix ou Cartão'}
+                  </p>
+
+                  <ul className="mt-6 space-y-2.5 text-xs">
+                    {plan.itens.map((item) => (
+                      <li key={item} className="flex items-start gap-2">
+                        <CheckCircle2
+                          className={`mt-0.5 h-4 w-4 shrink-0 ${plan.destaque ? 'text-orange-400' : 'text-emerald-600'}`}
+                        />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <Link
+                  to="/register"
+                  className={`mt-7 inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-xs font-extrabold uppercase tracking-wider transition ${
+                    plan.destaque
+                      ? 'bg-[#C2410C] text-white hover:bg-[#9A3412]'
+                      : 'bg-[#081C3A] text-white hover:bg-[#133b63]'
+                  }`}
+                >
+                  Começar teste grátis de 5 dias
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            ))}
+          </div>
+
+          <p className="mt-6 text-center text-xs text-slate-600">
+            O módulo adicional <strong>Expertise Fiscal</strong> custa R$ 99,99 por mês por empresa no plano mensal ou R$ 79,99 no anual, e já está incluso gratuitamente no Plano Master.
+          </p>
+        </div>
+      </section>
+
       {/* Teste Gratuito */}
       <section id="teste-gratis" className="bg-[#F8FAFC] py-16">
         <div className="mx-auto max-w-6xl px-5">
@@ -404,14 +618,59 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Rodapé */}
-      <footer className="bg-[#081C3A] py-10 text-white">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 text-xs text-slate-300 sm:flex-row">
-          <span className="font-bold text-white">EXPERTISE LICITATÓRIA</span>
-          <div className="flex flex-wrap items-center gap-4">
-            <Link to="/termos-de-uso" className="hover:text-white transition">Termos de Uso</Link>
-            <Link to="/politica-de-privacidade" className="hover:text-white transition">Política de Privacidade</Link>
+      {/* Rodapé Institucional com Suporte Humano e Documentos Legais */}
+      <footer className="bg-[#081C3A] py-12 text-white">
+        <div className="mx-auto max-w-6xl px-5 space-y-8">
+          <div className="grid gap-8 md:grid-cols-3 border-b border-white/10 pb-8">
+            <div className="space-y-2">
+              <span className="text-sm font-black tracking-tight text-white">EXPERTISE LICITATÓRIA</span>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Plataforma operacional brasileira para empresas que vendem ao governo sob a Lei nº 14.133/2021.
+              </p>
+              <p className="text-xs text-slate-400">
+                {COMPANY_LEGAL_NAME}{COMPANY_CNPJ ? ` • CNPJ ${COMPANY_CNPJ}` : ''}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs font-black uppercase tracking-wider text-orange-400">Suporte Humano</p>
+              <p className="text-xs text-slate-300">
+                Atendimento de segunda a sexta, das 8h às 18h.
+              </p>
+              <p className="text-xs text-white font-semibold">
+                E-mail:{' '}
+                <a href={`mailto:${SUPPORT_EMAIL}`} className="underline hover:text-orange-300 transition">
+                  {SUPPORT_EMAIL}
+                </a>
+              </p>
+              {SUPPORT_WHATSAPP && (
+                <p className="text-xs text-white font-semibold">
+                  WhatsApp:{' '}
+                  <a
+                    href={`https://wa.me/${SUPPORT_WHATSAPP}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline hover:text-emerald-300 transition"
+                  >
+                    Atendimento comercial
+                  </a>
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs font-black uppercase tracking-wider text-orange-400">Transparência e Legal</p>
+              <div className="flex flex-col gap-2 text-xs text-slate-300">
+                <Link to="/termos" className="hover:text-white transition">Termos de Uso</Link>
+                <Link to="/privacidade" className="hover:text-white transition">Política de Privacidade</Link>
+                <a href="#planos" className="hover:text-white transition">Planos e Preços</a>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col items-center justify-between gap-3 text-xs text-slate-400 sm:flex-row">
             <span>© {new Date().getFullYear()} Expertise Licitatória. Todos os direitos reservados.</span>
+            <span>Cancelamento sem fidelidade • Dados protegidos conforme a legislação brasileira</span>
           </div>
         </div>
       </footer>
