@@ -225,7 +225,7 @@ export default function LandingPage() {
             </Link>
             <Link
               to="/register"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#C2410C] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#9A3412] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070C0]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF6600] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#e55b00] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070C0]"
             >
               Criar conta grátis
             </Link>
@@ -271,78 +271,44 @@ export default function LandingPage() {
         )}
       </header>
 
-      {/* Hero moderno com painel vivo atualizado — sem maquete antiga */}
-      <section id="inicio" className="relative overflow-hidden bg-gradient-to-br from-[#F4F7FB] via-white to-[#EEF4FA]">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-16 lg:grid-cols-12 lg:py-22">
-          <div className="lg:col-span-6">
-            <span className="inline-flex items-center rounded-full bg-blue-50 px-3.5 py-1 text-xs font-bold text-[#0070C0]">
-              Lei nº 14.133/2021 • Plataforma completa para licitantes
-            </span>
-            <h1 className="mt-4 text-4xl font-extrabold leading-[1.08] tracking-tight text-[#081C3A] lg:text-5xl">
+      {/* Hero com a imagem oficial de fundo da plataforma */}
+      <section id="inicio" className="relative min-h-[540px] overflow-hidden bg-[#F4F7FB]">
+        <img
+          src="/assets/platform-scene.jpg"
+          alt="Plataforma Expertise Licitatória em computador e celular"
+          className="absolute inset-0 h-full w-full object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#F4F7FB] via-[#F4F7FB]/85 to-transparent lg:via-[#F4F7FB]/65" />
+
+        <div className="relative z-10 mx-auto max-w-6xl px-5 py-16 lg:py-24">
+          <div className="max-w-lg">
+            <p className="mb-3 text-sm font-bold text-[#0070C0]">
+              Expertise Licitatória • Lei nº 14.133/2021
+            </p>
+            <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight text-[#081C3A] lg:text-5xl">
               Transforme licitações em oportunidades de crescimento
             </h1>
-            <p className="mt-5 max-w-lg text-base leading-relaxed text-slate-600">
-              Encontre compras do governo pelo Portal Nacional de Contratações Públicas, leia editais com base legal, acompanhe prazos e monte propostas com margem protegida em um só lugar.
+            <p className="mt-5 max-w-md text-base leading-relaxed text-slate-600">
+              Encontre compras do governo, leia editais com base legal, acompanhe prazos e organize o trabalho da sua empresa em um só lugar.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 to="/register"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#C2410C] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#9A3412]"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#FF6600] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#e55b00]"
               >
                 Testar grátis por 5 dias
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <a
                 href="#planos"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-bold text-[#081C3A] transition hover:border-[#0070C0]"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white/95 px-6 py-3.5 text-sm font-bold text-[#081C3A] transition hover:border-[#0070C0]"
               >
                 Ver planos e preços
               </a>
             </div>
-            <p className="mt-4 text-xs font-medium text-slate-500">
+            <p className="mt-4 text-xs font-medium text-slate-600">
               Sem cartão de crédito no teste • Sem fidelidade • Sem comissão sobre contratos ganhos
             </p>
-          </div>
-
-          <div className="lg:col-span-6">
-            <div className="rounded-3xl border border-slate-200 bg-[#081C3A] p-6 text-white shadow-2xl">
-              <div className="flex items-center justify-between border-b border-white/10 pb-4">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-orange-400">
-                    Painel Operacional • Lei nº 14.133/2021
-                  </p>
-                  <p className="mt-0.5 text-sm font-extrabold text-white">
-                    Visão consolidada da sua operação licitatória
-                  </p>
-                </div>
-                <span className="rounded-full bg-emerald-500/20 px-3 py-1 text-[11px] font-bold text-emerald-300">
-                  Dados oficiais
-                </span>
-              </div>
-
-              <div className="mt-5 grid grid-cols-2 gap-3">
-                <div className="rounded-2xl bg-white/5 p-4 border border-white/10">
-                  <p className="text-[11px] font-semibold text-slate-300">Leitor de Editais</p>
-                  <p className="mt-1 text-lg font-extrabold text-white">Análise em minutos</p>
-                  <p className="mt-1 text-[11px] text-slate-300">Patrimônio líquido, garantia, inexequibilidade e cláusulas críticas</p>
-                </div>
-                <div className="rounded-2xl bg-white/5 p-4 border border-white/10">
-                  <p className="text-[11px] font-semibold text-slate-300">Prazos e Habilitação</p>
-                  <p className="mt-1 text-lg font-extrabold text-white">Zero descuido</p>
-                  <p className="mt-1 text-[11px] text-slate-300">Alertas de sessão, impugnação em 3 dias úteis e 13 documentos</p>
-                </div>
-                <div className="rounded-2xl bg-white/5 p-4 border border-white/10">
-                  <p className="text-[11px] font-semibold text-slate-300">Precificação Real</p>
-                  <p className="mt-1 text-lg font-extrabold text-white">Margem protegida</p>
-                  <p className="mt-1 text-[11px] text-slate-300">Custo, frete, regime tributário e piso seguro antes da disputa</p>
-                </div>
-                <div className="rounded-2xl bg-white/5 p-4 border border-white/10">
-                  <p className="text-[11px] font-semibold text-slate-300">Proposta e Pós-Vitória</p>
-                  <p className="mt-1 text-lg font-extrabold text-white">Ciclo completo</p>
-                  <p className="mt-1 text-[11px] text-slate-300">Exportação oficial, contratos, aditivos e Expertise Fiscal</p>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       </section>
