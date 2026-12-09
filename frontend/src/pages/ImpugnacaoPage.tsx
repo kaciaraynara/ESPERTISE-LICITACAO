@@ -587,47 +587,52 @@ NÃO use marcadores soltos como "- -" ou "---" antes dos títulos. Preserve a ac
     <div className="mx-auto max-w-7xl space-y-8 p-6 md:p-8 lg:p-12 font-sans">
       {/* SELETOR DE EDITAL E LEITURA FUNDAMENTADA */}
       <section className="bg-white rounded-3xl border border-slate-200 p-6 md:p-8 shadow-sm space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
-          <div className="flex items-center gap-3">
-            <span className="p-2.5 bg-orange-600 text-white rounded-2xl shadow-md">
-              <ShieldAlert size={24} />
-            </span>
-            <div>
-              <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">
-                Impugnação de Editais & Auditoria Preventiva
-              </h1>
-              <p className="text-xs text-slate-500 font-medium">
-                Audite ilegalidades, cláusulas restritivas e calcule tempestividade recursal sob a Lei 14.133/2021.
-              </p>
+        <div className="flex flex-col gap-4 border-b border-slate-100 pb-5">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
+              <span className="p-2.5 bg-orange-600 text-white rounded-2xl shadow-md shrink-0">
+                <ShieldAlert size={24} />
+              </span>
+              <div className="min-w-0">
+                <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">
+                  Impugnação de Editais & Auditoria Preventiva
+                </h1>
+                <p className="text-xs text-slate-500 font-medium">
+                  Audite ilegalidades, cláusulas restritivas e calcule tempestividade recursal sob a Lei 14.133/2021.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto lg:justify-end">
+              <select
+                value={tipoPeca}
+                onChange={(e) => setTipoPeca(e.target.value as TipoPecaJuridica)}
+                className="w-full sm:w-auto max-w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-[#0B192C]"
+              >
+                <option value="IMPUGNACAO">Impugnação Consolidada — Art. 164</option>
+                <option value="ESCLARECIMENTO">Pedido de Esclarecimento — Art. 164</option>
+                <option value="IMPUGNACAO_SUSPENSIVA">Impugnação com Pedido de Suspensão e Republicação — Art. 55, § 1º</option>
+                <option value="RECURSO_ADMINISTRATIVO">Recurso Administrativo — Art. 165, I</option>
+                <option value="CONTRARRAZOES">Contrarrazões de Recurso — Art. 165, § 4º</option>
+                <option value="REPRESENTACAO_TCU">Representação ao Tribunal de Contas — Art. 170, § 4º</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => executarAnaliseImpugnacao()}
+                disabled={analisando || !editalSelecionado}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#EA580C] hover:bg-orange-600 px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white transition active:scale-95 disabled:opacity-50 shadow-md cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                {analisando ? <Loader2 size={16} className="animate-spin" /> : <Gavel size={16} />}
+                {analisando ? 'Auditando Edital...' : 'Auditar Impugnação'}
+              </button>
             </div>
           </div>
 
-          <select
-            value={tipoPeca}
-            onChange={(e) => setTipoPeca(e.target.value as TipoPecaJuridica)}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-[#0B192C]"
-          >
-            <option value="IMPUGNACAO">Impugnação Consolidada — Art. 164</option>
-            <option value="ESCLARECIMENTO">Pedido de Esclarecimento — Art. 164</option>
-            <option value="IMPUGNACAO_SUSPENSIVA">Impugnação com Pedido de Suspensão e Republicação — Art. 55, § 1º</option>
-            <option value="RECURSO_ADMINISTRATIVO">Recurso Administrativo — Art. 165, I</option>
-            <option value="CONTRARRAZOES">Contrarrazões de Recurso — Art. 165, § 4º</option>
-            <option value="REPRESENTACAO_TCU">Representação ao Tribunal de Contas — Art. 170, § 4º</option>
-          </select>
           {editalSelecionado && (
-            <div className="mt-2 w-full basis-full max-w-full rounded-lg border border-amber-200 bg-amber-50/90 px-3 py-2 text-[11px] leading-relaxed text-amber-950 break-words whitespace-normal">
+            <div className="w-full max-w-full rounded-lg border border-amber-200 bg-amber-50/90 px-3 py-2 text-[11px] leading-relaxed text-amber-950 break-words whitespace-normal">
               <span className="font-extrabold">Recomendação Estratégica: {recomendacaoJuridica.tituloCurto}</span> — {recomendacaoJuridica.justificativa}
             </div>
           )}
-          <button
-            type="button"
-            onClick={() => executarAnaliseImpugnacao()}
-            disabled={analisando || !editalSelecionado}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#EA580C] hover:bg-orange-600 px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white transition active:scale-95 disabled:opacity-50 shadow-md cursor-pointer"
-          >
-            {analisando ? <Loader2 size={16} className="animate-spin" /> : <Gavel size={16} />}
-            {analisando ? 'Auditando Edital...' : 'Auditar Impugnação'}
-          </button>
         </div>
 
         <EditalSelector

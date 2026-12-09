@@ -232,7 +232,7 @@ const LeitorEditaisPage: React.FC = () => {
     setCarregandoPdfLado(true);
     const normalizedUrl = anexoLadoUrl.replace(/^\/api\/v1\//, '/');
     const previewUrl = normalizedUrl.includes('?') ? `${normalizedUrl}&previewPdf=1` : `${normalizedUrl}?previewPdf=1`;
-    api.get(previewUrl, { responseType: 'blob' })
+    api.get(previewUrl, { responseType: 'blob', timeout: 25000 })
       .then(async (res) => {
         if (!active) return;
         const contentType = String(res.headers?.['content-type'] || res.data?.type || '');
@@ -2125,12 +2125,12 @@ const LeitorEditaisPage: React.FC = () => {
                             {arquivosParaConferencia.map((arq: any, idx: number) => (
                               <div
                                 key={idx}
-                                className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition"
+                                className={`p-3.5 flex flex-col justify-between gap-3 hover:bg-slate-50/70 transition ${ladoALado ? 'items-stretch' : 'sm:flex-row sm:items-center'}`}
                               >
-                                <div className="flex items-start sm:items-center gap-3 min-w-0">
+                                <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
                                   <FileText className="w-4 h-4 text-slate-500 shrink-0 mt-0.5 sm:mt-0" />
-                                  <div className="min-w-0">
-                                    <span className="font-bold text-[#0B192C] block truncate max-w-[260px] sm:max-w-[360px]" title={arq.titulo || arq.nome}>
+                                  <div className="min-w-0 flex-1">
+                                    <span className="font-bold text-[#0B192C] block truncate" title={arq.titulo || arq.nome}>
                                       {arq.titulo}
                                     </span>
                                     <span className="text-[11px] text-slate-500 block">
@@ -2146,7 +2146,7 @@ const LeitorEditaisPage: React.FC = () => {
                                   </div>
                                 </div>
 
-                                <div className="flex items-center gap-2 shrink-0">
+                                <div className="flex flex-wrap items-center gap-2 shrink-0">
                                   <button
                                     type="button"
                                     onClick={() => {
