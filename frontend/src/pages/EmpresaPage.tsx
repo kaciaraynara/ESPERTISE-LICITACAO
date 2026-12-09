@@ -118,6 +118,7 @@ export default function EmpresaPage() {
         municipio: dados.cidade || prev.municipio,
         uf: dados.uf || prev.uf,
         cnae_principal: dados.cnaePrincipal || prev.cnae_principal,
+        porte: dados.porte || prev.porte,
         status: dados.status || prev.status || 'ATIVA',
       }));
       setEmpresa((prev: any) => ({
@@ -131,6 +132,7 @@ export default function EmpresaPage() {
         municipio: dados.cidade,
         uf: dados.uf,
         cnae_principal: dados.cnaePrincipal,
+        porte: dados.porte || '',
         status: dados.status || 'ATIVA',
       }));
     },

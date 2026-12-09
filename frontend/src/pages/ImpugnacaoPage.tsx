@@ -639,7 +639,7 @@ NÃO use marcadores soltos como "- -" ou "---" antes dos títulos. Preserve a ac
         {/* PAINEL DE LEITURA FUNDAMENTADA */}
         {(isAuditStreaming || streamingAuditText) && (
           <div className="bg-white border border-slate-300 rounded-2xl p-6 sm:p-8 shadow-md text-[#0F172A] space-y-4 animate-in fade-in">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="p-1.5 bg-orange-50 border border-orange-200 rounded-lg">
                   <Scale className="w-5 h-5 text-orange-600" />
@@ -654,7 +654,7 @@ NÃO use marcadores soltos como "- -" ou "---" antes dos títulos. Preserve a ac
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 max-w-full">
                 {isAuditStreaming ? (
                   <span className="flex items-center gap-1.5 text-[10px] text-orange-600 font-bold bg-orange-50 text-orange-800 px-2.5 py-1 rounded-full border border-orange-200">
                     <span className="h-2 w-2 rounded-full bg-orange-500 animate-ping" />

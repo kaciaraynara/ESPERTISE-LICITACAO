@@ -18,6 +18,7 @@ export interface BrasilApiCnpjRawResponse {
   cnae_fiscal_descricao?: string;
   descricao_situacao_cadastral?: string;
   porte?: string;
+  descricao_porte?: string;
 }
 
 export interface BrasilApiCnpjNormalizedData {
@@ -30,6 +31,7 @@ export interface BrasilApiCnpjNormalizedData {
   cidade: string;
   uf: string;
   cnaePrincipal: string;
+  porte: string;
   status: string;
 }
 
@@ -80,7 +82,16 @@ export function normalizeBrasilApiCnpjResponse(
   const cnaeDesc = raw.cnae_fiscal_descricao ? String(raw.cnae_fiscal_descricao).trim() : '';
   const cnaePrincipal = cnaeCode && cnaeDesc ? `${cnaeCode} - ${cnaeDesc}` : cnaeDesc || cnaeCode;
 
-  const status = String(raw.descricao_situacao_cadastral || raw.porte || 'ATIVA').trim();
+  const rawPorte = String(raw.descricao_porte || raw.porte || '').trim().toUpperCase();
+  const porte =
+    rawPorte.includes('MICRO EMPREENDEDOR') || rawPorte === 'MEI'
+      ? 'MEI'
+      : rawPorte.includes('PEQUENO PORTE') || rawPorte === 'EPP'
+      ? 'EPP'
+      : rawPorte.includes('MICROEMPRESA') || rawPorte === 'ME'
+      ? 'ME'
+      : rawPorte;
+  const status = String(raw.descricao_situacao_cadastral || 'ATIVA').trim();
 
   return {
     cnpj: sanitizedCnpj,
@@ -92,6 +103,7 @@ export function normalizeBrasilApiCnpjResponse(
     cidade,
     uf,
     cnaePrincipal,
+    porte,
     status,
   };
 }

@@ -352,7 +352,7 @@ export const PcaPage: React.FC = () => {
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <span className="text-xs font-semibold text-slate-500">Demanda Futura Estimada</span>
-          <div className="mt-1 text-base sm:text-lg font-extrabold text-emerald-700 break-words">{formatarMoeda(valorTotal)}</div>
+          <div className="mt-1 text-sm sm:text-base lg:text-lg font-extrabold text-emerald-700 whitespace-nowrap tabular-nums overflow-x-auto">{formatarMoeda(valorTotal)}</div>
         </div>
       </div>
 
