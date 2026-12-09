@@ -58,15 +58,29 @@ export async function cruzarEditalComEmpresa(
   if (!company) return null;
 
   const now = new Date();
-  const docs = await prisma.document.findMany({
-    where: { companyId: company.id },
-    select: {
-      nome: true,
-      tipo: true,
-      status: true,
-      validade: true,
-    },
-  });
+  const [docs, certs] = await Promise.all([
+    prisma.document.findMany({
+      where: { companyId: company.id },
+      orderBy: { atualizadoEm: 'desc' },
+      select: {
+        nome: true,
+        tipo: true,
+        status: true,
+        validade: true,
+        atualizadoEm: true,
+      },
+    }),
+    prisma.companyCertificate.findMany({
+      where: { companyId: company.id },
+      orderBy: { updatedAt: 'desc' },
+      select: {
+        type: true,
+        status: true,
+        expirationDate: true,
+        updatedAt: true,
+      },
+    }),
+  ]);
 
   // 1. Compatibilidade rigorosa de CNAE (Principal + Secundários + Objeto + Itens do Edital)
   const searchableTextNorm = extractNoticeSearchableText({
@@ -95,25 +109,63 @@ export async function cruzarEditalComEmpresa(
     }
   }
 
-  // 3. Checklist Real de Documentos da Empresa vs Exigências do Edital
-  const checkDoc = (matchTerms: string[]): { status: 'PRONTO' | 'VENCIDO' | 'FALTANDO'; nome?: string; validade?: string | null } => {
-    const found = docs.find((d) => {
+  // 3. Checklist Real de Documentos da Empresa vs Exigências do Edital (fonte unificada: Document + CompanyCertificate)
+  const checkDoc = (
+    matchTerms: string[],
+    certType?: 'RECEITA' | 'FGTS' | 'TRABALHISTA' | 'ESTADUAL' | 'MUNICIPAL',
+    exigeValidadeObrigatoria = false,
+  ): { status: 'PRONTO' | 'VENCIDO' | 'FALTANDO'; nome?: string; validade?: string | null } => {
+    const foundDoc = docs.find((d) => {
       const txt = `${d.nome} ${d.tipo}`.toLowerCase();
       return matchTerms.some((t) => txt.includes(t));
     });
-    if (!found) return { status: 'FALTANDO' };
-    const vencidoPorData = found.validade ? new Date(found.validade) < now : false;
-    if (found.status !== 'valido' || vencidoPorData) {
+    const foundCert = certType
+      ? certs.find((c) => String(c.type || '').toUpperCase() === certType)
+      : undefined;
+
+    if (!foundDoc && !foundCert) return { status: 'FALTANDO' };
+
+    const docVal = foundDoc?.validade ? new Date(foundDoc.validade) : null;
+    const certVal = foundCert?.expirationDate ? new Date(foundCert.expirationDate) : null;
+
+    let validadeEfetiva: Date | null = docVal;
+    if (certVal) {
+      if (!validadeEfetiva) {
+        validadeEfetiva = certVal;
+      } else {
+        const docTs = foundDoc?.atualizadoEm ? new Date(foundDoc.atualizadoEm).getTime() : 0;
+        const certTs = foundCert?.updatedAt ? new Date(foundCert.updatedAt).getTime() : 0;
+        if (certTs > docTs || certVal.getTime() < validadeEfetiva.getTime()) {
+          validadeEfetiva = certVal;
+        }
+      }
+    }
+
+    const validadeStr = validadeEfetiva ? validadeEfetiva.toLocaleDateString('pt-BR') : null;
+    const vencidoPorData = validadeEfetiva ? validadeEfetiva < now : false;
+    const certExpirada = foundCert?.status === 'EXPIRED';
+    const docInvalido = foundDoc ? foundDoc.status !== 'valido' : false;
+
+    if (vencidoPorData || docInvalido || (certExpirada && (!docVal || docVal < now))) {
       return {
         status: 'VENCIDO',
-        nome: found.nome,
-        validade: found.validade ? new Date(found.validade).toLocaleDateString('pt-BR') : null,
+        nome: foundDoc?.nome || `Certidão ${certType || ''}`.trim(),
+        validade: validadeStr,
       };
     }
+
+    if (exigeValidadeObrigatoria && !validadeEfetiva) {
+      return {
+        status: 'FALTANDO',
+        nome: foundDoc?.nome,
+        validade: null,
+      };
+    }
+
     return {
       status: 'PRONTO',
-      nome: found.nome,
-      validade: found.validade ? new Date(found.validade).toLocaleDateString('pt-BR') : null,
+      nome: foundDoc?.nome || `Certidão ${certType || ''}`.trim(),
+      validade: validadeStr,
     };
   };
 
@@ -122,7 +174,7 @@ export async function cruzarEditalComEmpresa(
   // Jurídica e CNPJ
   const resCnpj = checkDoc(['cnpj', 'contrato social', 'estatuto', 'ato constitutivo']);
   checklist.push({
-    requisito: 'Habilitação Jurídica (CNPJ / Contrato Social)',
+    requisito: 'Habilitação Jurídica — CNPJ e Contrato Social',
     categoria: 'JURIDICA',
     status: resCnpj.status,
     documentoEmpresa: resCnpj.nome,
@@ -130,34 +182,34 @@ export async function cruzarEditalComEmpresa(
   });
 
   // Fiscal Federal, FGTS e Trabalhista
-  const resFed = checkDoc(['federal', 'pgfn', 'receita', 'conjunta']);
+  const resFed = checkDoc(['federal', 'pgfn', 'receita', 'conjunta'], 'RECEITA', true);
   checklist.push({
-    requisito: 'Certidão Conjunta Federal (RFB/PGFN)',
+    requisito: 'Certidão Conjunta Federal RFB e PGFN',
     categoria: 'FISCAL',
     status: resFed.status,
     documentoEmpresa: resFed.nome,
     validade: resFed.validade,
   });
 
-  const resFgts = checkDoc(['fgts', 'crf']);
+  const resFgts = checkDoc(['fgts', 'crf'], 'FGTS', true);
   checklist.push({
-    requisito: 'Regularidade do FGTS (CRF)',
+    requisito: 'Regularidade do FGTS',
     categoria: 'FISCAL',
     status: resFgts.status,
     documentoEmpresa: resFgts.nome,
     validade: resFgts.validade,
   });
 
-  const resCndt = checkDoc(['cndt', 'trabalhista']);
+  const resCndt = checkDoc(['cndt', 'trabalhista'], 'TRABALHISTA', true);
   checklist.push({
-    requisito: 'Certidão Negativa de Débitos Trabalhistas (CNDT)',
+    requisito: 'Certidão Negativa de Débitos Trabalhistas',
     categoria: 'FISCAL',
     status: resCndt.status,
     documentoEmpresa: resCndt.nome,
     validade: resCndt.validade,
   });
 
-  const resEst = checkDoc(['estadual', 'sefaz', 'fazenda estadual']);
+  const resEst = checkDoc(['estadual', 'sefaz', 'fazenda estadual'], 'ESTADUAL', true);
   checklist.push({
     requisito: 'Regularidade Fiscal Estadual',
     categoria: 'FISCAL',
@@ -166,7 +218,7 @@ export async function cruzarEditalComEmpresa(
     validade: resEst.validade,
   });
 
-  const resMun = checkDoc(['municipal', 'prefeitura', 'fazenda municipal']);
+  const resMun = checkDoc(['municipal', 'prefeitura', 'fazenda municipal'], 'MUNICIPAL', true);
   checklist.push({
     requisito: 'Regularidade Fiscal Municipal',
     categoria: 'FISCAL',

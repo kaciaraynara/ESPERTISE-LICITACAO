@@ -1063,6 +1063,32 @@ const LeitorEditaisPage: React.FC = () => {
                     )}
                   </div>
 
+                  {/* ALERTA VISÍVEL DE SESSÃO ENCERRADA OU SUSPENSA */}
+                  {(() => {
+                    const dataLimiteRaw = selectedEditalData?.closingAt || selectedEditalData?.openingAt;
+                    const dataLimiteDt = dataLimiteRaw ? parseDataBrOuIso(dataLimiteRaw) : null;
+                    const statusRaw = String(selectedEditalData?.status || '').toLowerCase();
+                    const statusEncerrado = /encerrad|suspens|revogad|anulad|cancelad|homologad|fracassad|desert|concluid|fechad/.test(statusRaw);
+                    const prazoVencido = Boolean(dataLimiteDt && dataLimiteDt.getTime() < Date.now());
+                    if (!prazoVencido && !statusEncerrado) return null;
+                    return (
+                      <div className="mx-4 sm:mx-6 mt-4 rounded-xl border-2 border-rose-300 bg-rose-50 px-4 py-3 flex items-start gap-3">
+                        <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                        <div className="space-y-0.5 text-xs sm:text-sm">
+                          <div className="font-black text-rose-900 uppercase tracking-wide">
+                            Sessão Encerrada — Edital apenas para consulta histórica
+                          </div>
+                          <p className="text-rose-800 leading-relaxed">
+                            {dataLimiteDt
+                              ? `O prazo de envio de propostas ou abertura deste certame encerrou em ${formatPncpDateBR(dataLimiteDt.toISOString(), true)}.`
+                              : 'Este certame consta como encerrado ou suspenso no portal oficial.'}{' '}
+                            Você ainda pode estudar o edital como referência, mas não é mais possível protocolar proposta nesta disputa.
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   {/* CONTEÚDO DA SEÇÃO SELECIONADA */}
                   <div className="p-4 sm:p-6 text-sm text-slate-700 leading-relaxed break-words">
                     {/* 1. VISÃO GERAL E OBJETO */}
@@ -1092,7 +1118,7 @@ const LeitorEditaisPage: React.FC = () => {
                               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                 <div>
                                   <h3 className="text-sm font-black uppercase tracking-wider text-[#0B192C]">
-                                    Explicação Completa do Edital (Aula Prática do Certame)
+                                    Explicação Completa do Edital — Aula Prática do Certame
                                   </h3>
                                   <p className="text-xs text-slate-500 mt-0.5">
                                     Tradução didática de todas as regras do certame baseada exclusivamente nos documentos oficiais lidos.
@@ -1561,7 +1587,7 @@ const LeitorEditaisPage: React.FC = () => {
 
                           <div className="space-y-1">
                             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                              {/concorr/i.test(String(selectedEditalData?.modality || '')) ? 'Data e Hora da Sessão (Disputa)' : 'Data e Hora do Pregão (Disputa)'}
+                              {/concorr/i.test(String(selectedEditalData?.modality || '')) ? 'Data e Hora da Sessão de Disputa' : 'Data e Hora do Pregão'}
                             </span>
                             <p className="text-sm font-bold text-[#0B192C]">
                               {(() => {

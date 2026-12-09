@@ -82,7 +82,7 @@ export const EditalSelector: React.FC<EditalSelectorProps> = ({
                 orgao: ed.orgao || 'Órgão Licitante',
                 cnpjOrgao: ed.cnpjOrgao,
                 modalidade: ed.modalidade || 'Pregão Eletrônico',
-                dataCertame: ed.dataLimite ? String(ed.dataLimite).slice(0, 10) : ed.dataAbertura ? String(ed.dataAbertura).slice(0, 10) : undefined,
+                dataCertame: ed.dataLimite ? String(ed.dataLimite) : ed.dataAbertura ? String(ed.dataAbertura) : undefined,
                 objeto: ed.objeto,
                 valorEstimado: ed.valorEstimado != null ? Number(ed.valorEstimado) : undefined,
                 urlOficialPncp: ed.urlOficialPncp,
@@ -124,7 +124,7 @@ export const EditalSelector: React.FC<EditalSelectorProps> = ({
                   orgao: org,
                   cnpjOrgao: ed.buyerDocument || ed.cnpjOrgao,
                   modalidade: ed.modality || ed.modalidade || 'Pregão Eletrônico',
-                  dataCertame: ed.closingAt ? ed.closingAt.slice(0, 10) : ed.openingAt ? ed.openingAt.slice(0, 10) : ed.dataAbertura ? ed.dataAbertura.slice(0, 10) : undefined,
+                  dataCertame: ed.closingAt ? String(ed.closingAt) : ed.openingAt ? String(ed.openingAt) : ed.dataAbertura ? String(ed.dataAbertura) : undefined,
                   objeto: ed.object || ed.objeto,
                   valorEstimado: ed.estimatedValue ? Number(ed.estimatedValue) : undefined,
                   fonte: 'salvo',
@@ -267,9 +267,9 @@ export const EditalSelector: React.FC<EditalSelectorProps> = ({
               cnpjOrgao: rawEd.cnpjOrgao || rawEd.buyerDocument,
               modalidade: rawEd.modalidade || rawEd.modality || 'Pregão Eletrônico',
               dataCertame: rawEd.dataLimite
-                ? String(rawEd.dataLimite).slice(0, 10)
+                ? String(rawEd.dataLimite)
                 : rawEd.dataAbertura
-                  ? String(rawEd.dataAbertura).slice(0, 10)
+                  ? String(rawEd.dataAbertura)
                   : undefined,
               objeto: rawEd.objeto || rawEd.object,
               valorEstimado: rawEd.valorEstimado != null ? Number(rawEd.valorEstimado) : undefined,
@@ -346,8 +346,13 @@ export const EditalSelector: React.FC<EditalSelectorProps> = ({
   const isEncerrado = (ed: EditalOption) => {
     if (!ed.dataCertame) return false;
     try {
-      const dataSessao = new Date(ed.dataCertame);
+      const raw = String(ed.dataCertame).trim();
+      const temHora = /[T ]\d{2}:\d{2}/.test(raw);
+      const dataSessao = new Date(raw);
       if (isNaN(dataSessao.getTime())) return false;
+      if (temHora) {
+        return dataSessao.getTime() < Date.now();
+      }
       const hoje = new Date();
       hoje.setHours(0, 0, 0, 0);
       return dataSessao < hoje;

@@ -634,7 +634,7 @@ export const MesaOperacionalDisputa: React.FC<MesaOperacionalDisputaProps> = ({ 
         if (it.itemNumero === itemNumero) {
           const novoEstado = !it.autoLanceAtivo;
           if (novoEstado) {
-            toast.success(`Disputa automática ativada no Item #${itemNumero} (Mínimo: R$ ${it.stopLossMinimo.toFixed(2)})`);
+            toast.success(`Assistente de lances ativado no Item #${itemNumero} — piso mínimo R$ ${it.stopLossMinimo.toFixed(2)}`);
             socketRef.current?.emit('iniciar_robo', {
               pregaoId: editalAtivo?.id || 'arena-geral',
               itemNumero,
@@ -644,7 +644,7 @@ export const MesaOperacionalDisputa: React.FC<MesaOperacionalDisputaProps> = ({ 
               estrategia: modoEstrategia === 'SNIPER' ? 'sniper' : 'agressivo',
             });
           } else {
-            toast(`Disputa automática pausada no Item #${itemNumero}`);
+            toast(`Assistente de lances pausado no Item #${itemNumero}`);
             socketRef.current?.emit('pausar_robo', { itemNumero });
           }
           return { ...it, autoLanceAtivo: novoEstado };
@@ -656,7 +656,7 @@ export const MesaOperacionalDisputa: React.FC<MesaOperacionalDisputaProps> = ({ 
 
   const handleToggleAutomacaoGlobal = () => {
     if (itens.length === 0) {
-      toast.error('Selecione um edital antes de ativar a disputa automática.');
+      toast.error('Selecione um edital antes de ativar o assistente de lances.');
       return;
     }
 
@@ -672,7 +672,7 @@ export const MesaOperacionalDisputa: React.FC<MesaOperacionalDisputaProps> = ({ 
     );
 
     if (novoEstado) {
-      toast.success(`Disputa automática ativada em todos os ${itens.length} itens.`);
+      toast.success(`Assistente de lances ativado em todos os ${itens.length} itens.`);
       socketRef.current?.emit('iniciar_robo', {
         pregaoId: editalAtivo?.id || 'arena-geral',
         valorInicial: itens[0]?.melhorLanceAtual || 0,
@@ -681,7 +681,7 @@ export const MesaOperacionalDisputa: React.FC<MesaOperacionalDisputaProps> = ({ 
         estrategia: modoEstrategia === 'SNIPER' ? 'sniper' : 'agressivo',
       });
     } else {
-      toast('Disputa automática pausada em todos os itens.');
+      toast('Assistente de lances pausado em todos os itens.');
       socketRef.current?.emit('pausar_robo');
     }
   };
@@ -992,7 +992,7 @@ export const MesaOperacionalDisputa: React.FC<MesaOperacionalDisputaProps> = ({ 
               }`}
             >
               <Zap className="h-3.5 w-3.5 fill-current" />
-              <span>{automacaoGlobalAtiva ? 'Disputa Automática Ativa' : 'Ativar Disputa Automática'}</span>
+              <span>{automacaoGlobalAtiva ? 'Assistente de Lances Ativo' : 'Ativar Assistente de Lances'}</span>
             </button>
           </div>
 
@@ -1141,7 +1141,7 @@ export const MesaOperacionalDisputa: React.FC<MesaOperacionalDisputaProps> = ({ 
                               className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
                                 item.autoLanceAtivo ? 'bg-emerald-600' : 'bg-slate-300'
                               }`}
-                              title={item.autoLanceAtivo ? 'Disputa automática ligada' : 'Disputa automática desligada'}
+                              title={item.autoLanceAtivo ? 'Assistente de lances ligado' : 'Assistente de lances desligado'}
                             >
                               <span
                                 className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition duration-200 ${

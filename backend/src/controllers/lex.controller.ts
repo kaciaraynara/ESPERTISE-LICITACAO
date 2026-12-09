@@ -66,7 +66,7 @@ const EXPERTISE_TOOLS_MAP = `
 - Inteligencia Competitiva e Historico de Concorrentes: acompanha concorrentes por CNPJ, taxa de vitoria, regioes e padroes de lance.
 - Radar de Nulidades / Analise de Irregularidades: cruza dados publicos (PNCP, Receita/QSA, TCU, CGU) para apontar indicios de risco e linhas de defesa.
 - Luli Central Investigativa: chat estrategico para ler links do PNCP, investigar CNPJs/socios, montar propostas (-8% sobre referencia), impugnacoes e recursos.
-- Robo de Lances: monitoramento de disputa e estrategia de margem minima.
+- Sala de Disputa Assistida: monitoramento de disputa e estratégia de margem mínima para apoio ao pregoeiro/licitante.
 - SRP e Gestao de Atas: controle de Atas de Registro de Precos, saldo e adesoes (carona).
 - Academia do Licitante: trilhas praticas de capacitacao em licitacoes e Lei 14.133/2021.
 `;
@@ -546,7 +546,7 @@ ${companyRadar ? `\nDados reais da empresa ativa neste momento:\n${companyRadar}
             route: '/fornecedor/precificacao',
           });
           actions.push({
-            label: 'Abrir Robô de Lances',
+            label: 'Abrir Sala de Disputa Assistida',
             type: 'navigate',
             route: '/fornecedor/robo-lances',
           });

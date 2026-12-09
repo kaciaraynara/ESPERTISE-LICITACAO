@@ -153,9 +153,23 @@ export class DashboardController {
             .map((t: any) => String(t).trim())
             .filter((t: string) => t.length >= 4 && !stopDashboard.has(t.toLowerCase()));
 
-          // Condição rigorosa de data futura (ZERO EDITAL VENCIDO)
+          // Condição rigorosa de data futura e status ativo (ZERO EDITAL VENCIDO OU ENCERRADO)
+          const excluirStatusEncerrados = [
+            { status: { contains: 'encerrad', mode: 'insensitive' as const } },
+            { status: { contains: 'suspens', mode: 'insensitive' as const } },
+            { status: { contains: 'revogad', mode: 'insensitive' as const } },
+            { status: { contains: 'anulad', mode: 'insensitive' as const } },
+            { status: { contains: 'cancelad', mode: 'insensitive' as const } },
+            { status: { contains: 'homologad', mode: 'insensitive' as const } },
+            { status: { contains: 'adjudicad', mode: 'insensitive' as const } },
+            { status: { contains: 'fracassad', mode: 'insensitive' as const } },
+            { status: { contains: 'desert', mode: 'insensitive' as const } },
+            { status: { contains: 'fechad', mode: 'insensitive' as const } },
+            { status: { contains: 'concluid', mode: 'insensitive' as const } },
+          ];
           const whereAbertosSegmento: any = {
             publishedAt: { lte: now },
+            NOT: excluirStatusEncerrados,
             AND: [
               {
                 OR: [
@@ -282,11 +296,12 @@ export class DashboardController {
                 procurementNotice: { select: { id: true, noticeNumber: true, object: true } },
               },
             }),
-            // Painel Lateral A: Próximas sessões de editais monitorados
+            // Painel Lateral A: Próximas sessões de editais monitorados (somente editais ativos e com sessão futura)
             prisma.companyMonitoredNotice.findMany({
               where: {
                 companyId: company.id,
                 procurementNotice: {
+                  NOT: excluirStatusEncerrados,
                   OR: [
                     { openingAt: { gte: now } },
                     { closingAt: { gte: now } },
@@ -323,55 +338,55 @@ export class DashboardController {
             })
             .slice(0, 8)
             .map((ed: any) => {
-            const closeDate = ed.closingAt ? new Date(ed.closingAt) : null;
-            const openDate = ed.openingAt ? new Date(ed.openingAt) : null;
-            const dataSessao = closeDate && closeDate >= now
-              ? ed.closingAt
-              : (openDate && openDate >= now ? ed.openingAt : null);
+              const closeDate = ed.closingAt ? new Date(ed.closingAt) : null;
+              const openDate = ed.openingAt ? new Date(ed.openingAt) : null;
+              const dataSessao = closeDate && closeDate >= now
+                ? ed.closingAt
+                : (openDate && openDate >= now ? ed.openingAt : null);
 
-            let diasRestantes: number | null = null;
-            let prazoLabel = 'Data a consultar';
+              let diasRestantes: number | null = null;
+              let prazoLabel = 'Data a consultar';
 
-            if (dataSessao) {
-              const sessaoDate = new Date(dataSessao);
-              const fmtDiaBr = (d: Date) =>
-                new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d);
-              const hojeBr = fmtDiaBr(now);
-              const sessaoBr = fmtDiaBr(sessaoDate);
+              if (dataSessao) {
+                const sessaoDate = new Date(dataSessao);
+                const fmtDiaBr = (d: Date) =>
+                  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d);
+                const hojeBr = fmtDiaBr(now);
+                const sessaoBr = fmtDiaBr(sessaoDate);
 
-              if (sessaoBr <= hojeBr) {
-                diasRestantes = 0;
-                prazoLabel = 'Encerra hoje';
-              } else {
-                const diffDays = Math.round(
-                  (new Date(`${sessaoBr}T00:00:00Z`).getTime() - new Date(`${hojeBr}T00:00:00Z`).getTime()) /
-                    (1000 * 60 * 60 * 24),
-                );
-                diasRestantes = Math.max(1, diffDays);
-                if (diasRestantes === 1) {
-                  prazoLabel = 'Encerra amanhã';
+                if (sessaoBr <= hojeBr) {
+                  diasRestantes = 0;
+                  prazoLabel = 'Encerra hoje';
                 } else {
-                  prazoLabel = `Encerra em ${diasRestantes} dias`;
+                  const diffDays = Math.round(
+                    (new Date(`${sessaoBr}T00:00:00Z`).getTime() - new Date(`${hojeBr}T00:00:00Z`).getTime()) /
+                    (1000 * 60 * 60 * 24),
+                  );
+                  diasRestantes = Math.max(1, diffDays);
+                  if (diasRestantes === 1) {
+                    prazoLabel = 'Encerra amanhã';
+                  } else {
+                    prazoLabel = `Encerra em ${diasRestantes} dias`;
+                  }
                 }
               }
-            }
 
-            const portal = detectarPortalDisputa(ed);
+              const portal = detectarPortalDisputa(ed);
 
-            return {
-              id: ed.id,
-              orgao: ed.buyerName || 'Órgão Licitante Oficial',
-              localizacao: `${ed.municipality ? `${ed.municipality} - ` : ''}${ed.uf || 'Nacional'}`,
-              uf: ed.uf || 'BR',
-              objeto: ed.object,
-              valorEstimado: ed.estimatedValue && Number(ed.estimatedValue) <= 500000000 ? Number(ed.estimatedValue) : null,
-              modalidade: ed.modality || 'Pregão Eletrônico',
-              dataSessao,
-              diasRestantes,
-              prazoLabel,
-              portalDisputa: portal,
-            };
-          });
+              return {
+                id: ed.id,
+                orgao: ed.buyerName || 'Órgão Licitante Oficial',
+                localizacao: `${ed.municipality ? `${ed.municipality} - ` : ''}${ed.uf || 'Nacional'}`,
+                uf: ed.uf || 'BR',
+                objeto: ed.object,
+                valorEstimado: ed.estimatedValue && Number(ed.estimatedValue) <= 500000000 ? Number(ed.estimatedValue) : null,
+                modalidade: ed.modality || 'Pregão Eletrônico',
+                dataSessao,
+                diasRestantes,
+                prazoLabel,
+                portalDisputa: portal,
+              };
+            });
 
           // Consolidação real dos 13 documentos da Habilitação
           const itensHab = Array.isArray(habStatus?.itens) ? habStatus.itens : [];
@@ -424,10 +439,18 @@ export class DashboardController {
           for (const m of monitoredNoticesList) {
             const ed = m.procurementNotice;
             if (ed && (ed.openingAt || ed.closingAt)) {
-              const dataRef = ed.openingAt || ed.closingAt;
+              const openDt = ed.openingAt ? new Date(ed.openingAt) : null;
+              const closeDt = ed.closingAt ? new Date(ed.closingAt) : null;
+              const dataRef =
+                openDt && openDt >= now
+                  ? ed.openingAt
+                  : closeDt && closeDt >= now
+                    ? ed.closingAt
+                    : null;
+              if (!dataRef) continue;
               proximosPrazosMap.set(`session-${ed.id}`, {
                 id: ed.id,
-                titulo: `Sessão Pública - ${ed.buyerName || 'Órgão'}`,
+                titulo: `Sessão Pública — ${ed.buyerName || 'Órgão'}`,
                 data: dataRef,
                 tipo: 'Sessão de Lances',
                 edital: ed.noticeNumber || ed.id.slice(0, 8),
@@ -442,8 +465,8 @@ export class DashboardController {
 
           const documentosPendentes = totalDocumentos - documentosValidos;
           const documentosResumo = documentosPendentes > 0
-            ? `${documentosValidos} de ${totalDocumentos} documentos prontos (${documentosPendentes} pendentes)`
-            : `${documentosValidos} de ${totalDocumentos} documentos em dia (100% regular)`;
+            ? `${documentosValidos} de ${totalDocumentos} documentos prontos — ${documentosPendentes} pendentes`
+            : `${documentosValidos} de ${totalDocumentos} documentos em dia — 100% regular`;
 
           return {
             isContaNova: oportunidadesAbertasCount === 0 && propostasAtivasCount === 0 && totalDocumentos === 0,

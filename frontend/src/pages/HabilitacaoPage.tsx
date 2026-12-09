@@ -389,7 +389,7 @@ export const HabilitacaoPage: React.FC = () => {
               }`}
             >
               <FileCheck className="h-4 w-4" />
-              <span>Checklist Lei 14.133 (13 Itens)</span>
+              <span>Checklist Lei 14.133 — 13 Itens</span>
             </button>
             <button
               type="button"
@@ -401,7 +401,7 @@ export const HabilitacaoPage: React.FC = () => {
               }`}
             >
               <ShieldCheck className="h-4 w-4" />
-              <span>Certidões Automáticas</span>
+              <span>Monitoramento de Certidões</span>
             </button>
             <button
               type="button"
@@ -413,7 +413,7 @@ export const HabilitacaoPage: React.FC = () => {
               }`}
             >
               <FolderOpen className="h-4 w-4" />
-              <span>Arquivo Geral (Upload Livre)</span>
+              <span>Arquivo Geral da Empresa</span>
             </button>
           </div>
         </header>

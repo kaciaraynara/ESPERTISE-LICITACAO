@@ -300,9 +300,15 @@ export class HabilitacaoService {
   /**
    * Avalia a situação e os dias para vencer de um documento
    */
-  private calcularSituacao(validade?: Date | null): { situacao: SituacaoDocumento; texto: string; dias?: number } {
+  private calcularSituacao(
+    validade?: Date | null,
+    exigeValidadeObrigatoria = false,
+  ): { situacao: SituacaoDocumento; texto: string; dias?: number } {
     if (!validade) {
-      return { situacao: 'PRONTO', texto: 'Pronto (Permanente)' };
+      if (exigeValidadeObrigatoria) {
+        return { situacao: 'PENDENTE', texto: 'Sem validade informada — atualize o documento' };
+      }
+      return { situacao: 'PRONTO', texto: 'Pronto — documento permanente' };
     }
 
     const agora = new Date();
@@ -316,7 +322,7 @@ export class HabilitacaoService {
     if (diffDias <= 5) {
       return { situacao: 'VENCE_EM_BREVE', texto: `Vence em ${diffDias} ${diffDias === 1 ? 'dia' : 'dias'}`, dias: diffDias };
     }
-    return { situacao: 'PRONTO', texto: `Pronto (Válido até ${validade.toLocaleDateString('pt-BR')})`, dias: diffDias };
+    return { situacao: 'PRONTO', texto: `Válido até ${validade.toLocaleDateString('pt-BR')}`, dias: diffDias };
   }
 
   /**
@@ -350,11 +356,33 @@ export class HabilitacaoService {
     const municipio = empresa.municipio || 'São Paulo';
     const configEstado = MAPA_ESTADOS_BRASIL[uf] || MAPA_ESTADOS_BRASIL['SP'];
 
-    // Busca documentos salvos no banco para esta empresa
-    const documentosDb = await prisma.document.findMany({
-      where: { companyId: empresa.id },
-      orderBy: { atualizadoEm: 'desc' },
-    });
+    // Busca documentos e certidões salvos no banco para esta empresa (fonte única da verdade)
+    const [documentosDb, certidoesDb] = await Promise.all([
+      prisma.document.findMany({
+        where: { companyId: empresa.id },
+        orderBy: { atualizadoEm: 'desc' },
+      }),
+      prisma.companyCertificate.findMany({
+        where: { companyId: empresa.id },
+        orderBy: { updatedAt: 'desc' },
+      }),
+    ]);
+
+    const mapaCertPorTipo: Record<string, any> = {};
+    for (const cert of certidoesDb) {
+      const t = String(cert.type || '').toUpperCase().trim();
+      if (t && !mapaCertPorTipo[t]) {
+        mapaCertPorTipo[t] = cert;
+      }
+    }
+
+    const CODIGO_PARA_CERT_TYPE: Record<number, string> = {
+      4: 'RECEITA',
+      5: 'FGTS',
+      6: 'TRABALHISTA',
+      7: 'ESTADUAL',
+      8: 'MUNICIPAL',
+    };
 
     const mapaDocsPorTipo: Record<string, any> = {};
     for (const doc of documentosDb) {
@@ -567,7 +595,11 @@ export class HabilitacaoService {
           return false;
         });
 
-      if (!docEncontrado) {
+      const certTipo = CODIGO_PARA_CERT_TYPE[item.codigo];
+      const certMonitorada = certTipo ? mapaCertPorTipo[certTipo] : null;
+      const exigeValidadeObrigatoria = item.codigo >= 4 && item.codigo <= 9;
+
+      if (!docEncontrado && !certMonitorada) {
         pendentesCount++;
         return {
           codigo: item.codigo,
@@ -589,7 +621,23 @@ export class HabilitacaoService {
         };
       }
 
-      const { situacao, texto, dias } = this.calcularSituacao(docEncontrado.validade);
+      // Cruzamento real entre cofre (Document) e monitoramento (CompanyCertificate):
+      // jamais exibir PRONTO se houver certidão vencida registrada para o mesmo tipo.
+      let validadeEfetiva: Date | null = docEncontrado?.validade ? new Date(docEncontrado.validade) : null;
+      if (certMonitorada?.expirationDate) {
+        const certExp = new Date(certMonitorada.expirationDate);
+        if (!validadeEfetiva) {
+          validadeEfetiva = certExp;
+        } else {
+          const docAtualizado = docEncontrado?.atualizadoEm ? new Date(docEncontrado.atualizadoEm).getTime() : 0;
+          const certAtualizado = certMonitorada.updatedAt ? new Date(certMonitorada.updatedAt).getTime() : 0;
+          if (certAtualizado > docAtualizado || certExp.getTime() < validadeEfetiva.getTime()) {
+            validadeEfetiva = certExp;
+          }
+        }
+      }
+
+      const { situacao, texto, dias } = this.calcularSituacao(validadeEfetiva, exigeValidadeObrigatoria);
       if (situacao === 'PRONTO') prontosCount++;
       else if (situacao === 'VENCE_EM_BREVE') vencendoCount++;
       else if (situacao === 'VENCIDO') vencidosCount++;
@@ -607,11 +655,11 @@ export class HabilitacaoService {
         exigePortalGoverno: item.exigePortalGoverno,
         situacao,
         situacaoTexto: texto,
-        dataValidade: docEncontrado.validade ? docEncontrado.validade.toISOString() : null,
+        dataValidade: validadeEfetiva ? validadeEfetiva.toISOString() : null,
         diasParaVencer: dias ?? null,
-        arquivoUrl: `/api/v1/documentos/${docEncontrado.id}/download`,
-        arquivoNome: docEncontrado.arquivoNome || `${item.nome}.pdf`,
-        documentoId: docEncontrado.id,
+        arquivoUrl: docEncontrado ? `/api/v1/documentos/${docEncontrado.id}/download` : (certMonitorada?.documentUrl || null),
+        arquivoNome: docEncontrado ? (docEncontrado.arquivoNome || `${item.nome}.pdf`) : null,
+        documentoId: docEncontrado?.id || null,
       };
     });
 

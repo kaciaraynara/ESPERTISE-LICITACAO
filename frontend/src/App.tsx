@@ -380,7 +380,7 @@ export default function App() {
               <Route path={FORNECEDOR_ROUTES.leitor_editais} element={protectFeature('leitor_editais', 'Leitor Inteligente de Editais', <LeitorEditaisPage />)} />
               <Route path={FORNECEDOR_ROUTES.impugnacao} element={protectFeature('impugnacao_edital', 'Impugnação Inteligente', <ImpugnacaoPage />)} />
               <Route path={FORNECEDOR_ROUTES.score_viabilidade} element={protectFeature('score_oportunidade', 'Análise de Viabilidade', <ScoreOportunidadesPage />)} />
-              <Route path={FORNECEDOR_ROUTES.robo_lances} element={protectFeature('robo_lances', 'Envio Automático de Lances', <RoboPage />)} />
+              <Route path={FORNECEDOR_ROUTES.robo_lances} element={protectFeature('robo_lances', 'Sala de Disputa Assistida', <RoboPage />)} />
               <Route path={FORNECEDOR_ROUTES.disputa_ao_vivo} element={protectFeature('robo_lances', 'Disputa ao Vivo', <DisputaAoVivoPage />)} />
               <Route path="/fornecedor/robo" element={<Navigate to={FORNECEDOR_ROUTES.robo_lances} replace />} />
               <Route path="/fornecedor/disputa" element={<Navigate to={FORNECEDOR_ROUTES.disputa_ao_vivo} replace />} />
