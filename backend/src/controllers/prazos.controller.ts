@@ -211,14 +211,13 @@ export class PrazosController {
       dueAt: parsedDueAt,
       source: 'manual',
       procurementNoticeId: procurementNoticeId ? String(procurementNoticeId).trim() : null,
-      responsibleUserId: responsibleUserId ? String(responsibleUserId).trim() : userId,
+      // Anti-IDOR cross-tenant: sempre vincular ao usuário autenticado
+      responsibleUserId: userId,
+      userId,
     };
 
     if (date !== undefined || dueAt === undefined) {
       deadlineData.date = parsedDueAt;
-    }
-    if (req.body?.userId !== undefined) {
-      deadlineData.userId = String(req.body.userId).trim();
     }
     if (status !== undefined) {
       deadlineData.status = resolveDeadlineStatus(status);

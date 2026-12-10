@@ -452,7 +452,7 @@ export class AsaasController {
       const now = new Date();
 
       const paymentId = String(payment.id || '').trim();
-      const idempotencyKey = paymentId ? `${paymentId}:${event}` : '';
+      const idempotencyKey = (paymentId || asaasSubId) ? `${paymentId || asaasSubId}:${event}` : '';
       if (idempotencyKey) {
         const alreadyProcessed = await prisma.auditEvent.findFirst({
           where: { scope: 'asaas_webhook', entityId: idempotencyKey, outcome: 'SUCCESS' },
@@ -465,9 +465,11 @@ export class AsaasController {
 
       if (externalRef.startsWith('addon:')) {
         const [, refUserId, refCompanyId, addonSlug, refCiclo] = externalRef.split(':');
-        const targetCompany = refCompanyId
-          ? await prisma.company.findUnique({ where: { id: refCompanyId }, select: { id: true, tenantId: true } })
-          : await prisma.company.findFirst({ where: { userId: refUserId }, select: { id: true, tenantId: true } });
+        const targetCompany = refCompanyId && refUserId
+          ? await prisma.company.findFirst({ where: { id: refCompanyId, userId: refUserId }, select: { id: true, tenantId: true } })
+          : refUserId
+            ? await prisma.company.findFirst({ where: { userId: refUserId }, select: { id: true, tenantId: true } })
+            : null;
 
         if (targetCompany) {
           const isYearly = refCiclo === 'YEARLY';

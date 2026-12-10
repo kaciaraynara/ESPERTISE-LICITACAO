@@ -202,6 +202,11 @@ export class AuthController {
         }),
       ]);
 
+      // Se a senha foi alterada, revoga todos os refresh tokens ativos do usuário
+      if (dataToUpdate.passwordHash) {
+        await prisma.refreshToken.deleteMany({ where: { userId } }).catch(() => {});
+      }
+
       return res.json({ success: true, data: authOperationsService.buildPublicUser(updatedUser, primaryCompany), message: 'Perfil atualizado com sucesso' });
     } catch (err) {
       console.error('[AUTH] updateProfile error:', err);
@@ -380,11 +385,11 @@ export class AuthController {
         ...getAuditContext(req),
       });
 
-      // PASSO 5: [RESPOSTA DA API] — mesma mensagem para manter proteção anti-enumeração
+      // PASSO 5: [RESPOSTA DA API] — mesma mensagem para manter proteção anti-enumeração (nunca vazar devToken fora de testes automatizados)
       return res.status(200).json({
         success: true,
         message: 'Se o e-mail estiver cadastrado, as instruções foram enviadas.',
-        ...(process.env.NODE_ENV !== 'production' ? { devToken: tokenOriginal } : {}),
+        ...(process.env.NODE_ENV === 'test' ? { devToken: tokenOriginal } : {}),
       });
     } catch (err: any) {
       console.error('[AUTH-FORGOT] Erro inesperado em forgotPassword:', err);

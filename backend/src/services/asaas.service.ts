@@ -51,13 +51,21 @@ export const asaasService = {
   validateWebhookToken(headerToken?: string | string[]) {
     const expected = (process.env.ASAAS_WEBHOOK_TOKEN || '').trim();
     if (!expected) {
-      if (process.env.NODE_ENV === 'production') {
-        throw new AsaasWebhookAuthError('ASAAS_WEBHOOK_TOKEN não configurado em produção.');
+      if (process.env.NODE_ENV === 'test') {
+        return;
       }
-      return;
+      throw new AsaasWebhookAuthError('ASAAS_WEBHOOK_TOKEN não configurado no servidor.');
     }
     const received = Array.isArray(headerToken) ? headerToken[0] : headerToken;
-    if (!received || received.trim() !== expected) {
+    if (!received || !received.trim()) {
+      throw new AsaasWebhookAuthError();
+    }
+    // Comparação em tempo constante via SHA-256 + timingSafeEqual (anti-timing attack)
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const crypto = require('crypto') as typeof import('crypto');
+    const expectedHash = crypto.createHash('sha256').update(expected, 'utf8').digest();
+    const receivedHash = crypto.createHash('sha256').update(received.trim(), 'utf8').digest();
+    if (!crypto.timingSafeEqual(expectedHash, receivedHash)) {
       throw new AsaasWebhookAuthError();
     }
   },

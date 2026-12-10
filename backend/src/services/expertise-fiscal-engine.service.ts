@@ -1381,8 +1381,8 @@ export class ExpertiseFiscalEngineService {
     let totalCreditoAprovado = 0;
 
     for (const creditId of creditOpportunityIds) {
-      const credit = await prisma.taxCreditOpportunity.findUnique({
-        where: { id: creditId },
+      const credit = await prisma.taxCreditOpportunity.findFirst({
+        where: { id: creditId, companyId },
       });
 
       if (!credit) continue;

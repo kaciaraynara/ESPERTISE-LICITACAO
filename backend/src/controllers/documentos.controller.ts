@@ -32,9 +32,40 @@ const documentosUploadParser = multer({
   },
 }).single('arquivo');
 
+function hasValidDocumentMagicBytes(buffer: Buffer, mimeType: string): boolean {
+  if (!buffer || buffer.length < 4) return false;
+  // PDF: %PDF-
+  if (mimeType === 'application/pdf') {
+    return buffer.subarray(0, 5).toString('latin1') === '%PDF-';
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (mimeType === 'image/png') {
+    return (
+      buffer.length >= 8 &&
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47
+    );
+  }
+  // JPEG: FF D8 FF
+  if (mimeType === 'image/jpeg') {
+    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  return false;
+}
+
 export const documentosUpload: RequestHandler = (req, res, next) => {
   documentosUploadParser(req, res, (err) => {
     if (!err) {
+      const file = (req as any).file as Express.Multer.File | undefined;
+      if (file?.buffer && !hasValidDocumentMagicBytes(file.buffer, file.mimetype)) {
+        res.status(400).json({
+          success: false,
+          message: 'O conteúdo real do arquivo não corresponde a um PDF, PNG ou JPG válido.',
+        });
+        return;
+      }
       next();
       return;
     }

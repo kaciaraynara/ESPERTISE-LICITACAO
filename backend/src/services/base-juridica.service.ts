@@ -126,12 +126,16 @@ export async function buscarContextoJuridico(
     FROM base_juridica
     WHERE ativo = true
       AND embedding IS NOT NULL
-      ${options?.autoridade ? `AND autoridade = '${options.autoridade.replace(/'/g, "''")}'` : ''}
+      ${options?.autoridade ? 'AND autoridade = $3' : ''}
     ORDER BY embedding <=> CAST($1 AS vector(768)) ASC
     LIMIT $2;
   `;
 
-  const rows = await prisma.$queryRawUnsafe<any[]>(querySql, vectorLiteral, limite);
+  const params: any[] = [vectorLiteral, limite];
+  if (options?.autoridade) {
+    params.push(options.autoridade);
+  }
+  const rows = await prisma.$queryRawUnsafe<any[]>(querySql, ...params);
 
   return (rows || []).map((row) => ({
     id: String(row.id),

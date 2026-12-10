@@ -68,14 +68,15 @@ export async function closeSecurityRedisClient(): Promise<void> {
  * injetado pela borda da Cloudflare, mitigando ataques de IP Spoofing em `X-Forwarded-For`.
  */
 export function extractTrustedClientIp(req: Request): string {
-  const cfConnectingIp = req.headers['cf-connecting-ip'];
-
-  if (typeof cfConnectingIp === 'string' && cfConnectingIp.trim()) {
-    return cfConnectingIp.trim();
-  }
-
-  if (Array.isArray(cfConnectingIp) && cfConnectingIp[0]?.trim()) {
-    return cfConnectingIp[0].trim();
+  // Só confiar em cf-connecting-ip se a infraestrutura estiver explicitamente atrás de Cloudflare verificada
+  if (process.env.TRUST_CLOUDFLARE_HEADERS === 'true') {
+    const cfConnectingIp = req.headers['cf-connecting-ip'];
+    if (typeof cfConnectingIp === 'string' && cfConnectingIp.trim()) {
+      return cfConnectingIp.trim();
+    }
+    if (Array.isArray(cfConnectingIp) && cfConnectingIp[0]?.trim()) {
+      return cfConnectingIp[0].trim();
+    }
   }
 
   return req.ip || req.socket?.remoteAddress || 'unknown-ip';

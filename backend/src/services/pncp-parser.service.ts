@@ -339,17 +339,28 @@ async function extrairBufferRecursivo(
         return `\n[Documento Word: ${nome}]\n${docxText}`;
       }
 
-      // Se for arquivo ZIP com vários documentos internos
+      // Se for arquivo ZIP com vários documentos internos (limites rígidos anti-ZIP Bomb / OOM)
+      const MAX_ZIP_ENTRIES = 50;
+      const MAX_ENTRY_BYTES = 20 * 1024 * 1024;
+      const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
+      let totalDescomprimido = 0;
+      let processados = 0;
+
       const parts: string[] = [];
       const entries = Object.keys(zip.files).sort();
 
       for (const entryName of entries) {
+        if (processados >= MAX_ZIP_ENTRIES || totalDescomprimido >= MAX_TOTAL_BYTES) break;
         const entry = zip.files[entryName];
         if (entry.dir) continue;
 
         const entryLower = entryName.toLowerCase();
         if (/\.(pdf|docx|txt|csv|xlsx)$/i.test(entryLower)) {
+          processados += 1;
           const innerBuf = entry.asNodeBuffer();
+          if (innerBuf.length > MAX_ENTRY_BYTES) continue;
+          totalDescomprimido += innerBuf.length;
+          if (totalDescomprimido > MAX_TOTAL_BYTES) break;
           const innerTxt = await extrairBufferRecursivo(innerBuf, entryName, depth + 1);
           if (innerTxt && innerTxt.length >= 30) {
             parts.push(`=== ARQUIVO INTERNO DO PACOTE: ${entryName} ===\n${innerTxt}`);
@@ -443,9 +454,14 @@ export async function obterBufferArquivoOficial(
     const u = String(rawUrl || '').trim();
     if (!/^https?:\/\//i.test(u)) return null;
     try {
+      const { isSafeExternalUrl } = await import('../shared/ssrf-guard');
+      if (!(await isSafeExternalUrl(u))) {
+        return null;
+      }
       const r = await axios.get(u, {
         responseType: 'arraybuffer',
         timeout: 20000,
+        maxRedirects: 2,
         maxContentLength: 25 * 1024 * 1024,
         maxBodyLength: 25 * 1024 * 1024,
         headers: browserHeaders,
