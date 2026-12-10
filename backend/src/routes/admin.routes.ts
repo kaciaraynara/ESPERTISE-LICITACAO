@@ -211,18 +211,13 @@ const adminLoginHandler: RequestHandler = async (req: Request, res: Response) =>
     const { publicUser, tokens } = await authOperationsService.loginUser(email, senha, auditContext);
     const adminUserCandidate = publicUser as Record<string, any>;
     const candidateRole = String(adminUserCandidate.role || '').toLowerCase();
-    const candidatePerms = Array.isArray(adminUserCandidate.permissions)
-      ? adminUserCandidate.permissions
-      : Array.isArray(adminUserCandidate.permissoes)
-        ? adminUserCandidate.permissoes
-        : [];
 
+    // Validação estrita: apenas roles administrativas reais (jamais aceitar permissões comerciais do plano!)
     const isAuthorizedAdmin =
       adminUserCandidate.isAdmin === true ||
       adminUserCandidate.is_admin === true ||
       candidateRole === 'admin' ||
-      candidateRole === 'super_admin' ||
-      candidatePerms.length > 0;
+      candidateRole === 'super_admin';
 
     if (!isAuthorizedAdmin) {
       AuditService.logAction('LOGIN_FAILED', ipAddress, userAgent, publicUser.id, {

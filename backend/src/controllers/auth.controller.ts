@@ -107,13 +107,11 @@ export class AuthController {
         });
       }
 
-      console.error('[AUTH] Erro detalhado ao registrar usuário:', err);
+      console.error('[AUTH] Erro ao registrar usuário:', err?.code || err?.name || 'UNKNOWN_ERROR');
       return res.status(503).json({
         success: false,
         code: 'AUTH_SERVICE_UNAVAILABLE',
         message: 'O serviço de autenticação está temporariamente indisponível.',
-        debug_error: err?.message,
-        debug_stack: err?.stack
       });
     }
   }

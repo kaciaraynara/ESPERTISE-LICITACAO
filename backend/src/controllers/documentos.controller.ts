@@ -3,6 +3,7 @@ import path from 'path';
 import multer from 'multer';
 import { documentoSchema } from '../shared/validations';
 import { AuthRequest } from '../shared/middlewares/auth.middleware';
+import { prisma } from '../database/prisma';
 import { documentosService } from '../services/documentos.service';
 
 const allowedMimeTypes = new Set(['application/pdf', 'image/png', 'image/jpeg']);
@@ -143,18 +144,41 @@ export class DocumentosController {
 
   async downloadLocal(req: AuthRequest, res: Response) {
     try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ success: false, message: 'Usuário não autenticado' });
+      }
+
       const storageKey = req.params[0] || (req.params as any).storageKey;
       if (!storageKey) {
         return res.status(400).json({ success: false, message: 'Chave de armazenamento não informada' });
       }
 
+      const decodedKey = decodeURIComponent(storageKey).trim();
+      if (!decodedKey || decodedKey.includes('..') || decodedKey.includes('\0') || decodedKey.includes('\\')) {
+        return res.status(400).json({ success: false, message: 'Chave de armazenamento inválida' });
+      }
+
+      // Validação rigorosa de posse (anti-IDOR cross-tenant) antes de servir qualquer arquivo
+      const docAutorizado = await prisma.document.findFirst({
+        where: {
+          storageKey: decodedKey,
+          company: { userId },
+        },
+        select: { id: true, arquivoNome: true },
+      });
+
+      if (!docAutorizado) {
+        return res.status(404).json({ success: false, message: 'Documento não encontrado ou acesso não autorizado' });
+      }
+
       const { storageService } = await import('../services/storage.service');
-      const decodedKey = decodeURIComponent(storageKey);
       const fileContent = await storageService.getFileBuffer(decodedKey);
-      const fileName = path.basename(decodedKey);
+      const rawFileName = docAutorizado.arquivoNome || path.basename(decodedKey);
+      const safeFileName = rawFileName.replace(/[\r\n"\\/]+/g, '_');
 
       res.setHeader('Content-Type', fileContent.mimeType || 'application/pdf');
-      res.setHeader('Content-Disposition', `inline; filename="${fileName}"`);
+      res.setHeader('Content-Disposition', `attachment; filename="${safeFileName}"; filename*=UTF-8''${encodeURIComponent(safeFileName)}`);
       return res.send(fileContent.buffer);
     } catch (error) {
       console.error('[Documentos] Erro no download local:', error);

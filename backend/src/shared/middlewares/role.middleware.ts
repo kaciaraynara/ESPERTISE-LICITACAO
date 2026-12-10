@@ -8,17 +8,17 @@ export function requireRole(...roles: UserRole[]) {
     const role = req.user?.role;
 
     if (!role) {
-      return res.status(401).json({ success: false, message: 'Usuario nao autenticado' });
+      return res.status(401).json({ success: false, message: 'Usuário não autenticado' });
     }
 
-    if (req.user?.isAdmin || role === 'admin' || role === 'super_admin') {
+    if (role === 'super_admin') {
       return next();
     }
 
     if (!roles.includes(role)) {
       return res.status(403).json({
         success: false,
-        message: 'Permissao insuficiente para acessar este recurso',
+        message: 'Permissão insuficiente para acessar este recurso',
       });
     }
 

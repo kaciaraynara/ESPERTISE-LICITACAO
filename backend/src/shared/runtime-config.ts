@@ -34,19 +34,23 @@ export function isOriginAllowed(origin?: string): boolean {
   }
 
   const normalizedOrigin = origin.trim().replace(/\/$/, '');
+  const inProd = isProduction();
 
-  // Sempre permitir conexões locais (localhost e 127.0.0.1 em qualquer porta)
-  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalizedOrigin)) {
+  // Permitir conexões locais (localhost e 127.0.0.1) apenas fora de produção
+  if (!inProd && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalizedOrigin)) {
     return true;
   }
 
-  // Sempre permitir o domínio oficial e todos os subdomínios (incluindo www)
-  if (/^https?:\/\/([a-z0-9-]+\.)*expertiselicitatoria\.com\.br$/i.test(normalizedOrigin)) {
+  // Permitir o domínio oficial (exigindo HTTPS em produção)
+  const domainPattern = inProd
+    ? /^https:\/\/([a-z0-9-]+\.)*expertiselicitatoria\.com\.br$/i
+    : /^https?:\/\/([a-z0-9-]+\.)*expertiselicitatoria\.com\.br$/i;
+  if (domainPattern.test(normalizedOrigin)) {
     return true;
   }
 
-  // Permitir deploys e previews da Vercel (*.vercel.app)
-  if (/^https?:\/\/([a-z0-9-]+\.)*vercel\.app$/i.test(normalizedOrigin)) {
+  // Permitir apenas o projeto oficial específico na Vercel (sem curinga *.vercel.app)
+  if (/^https:\/\/espertise-licitacao-53xf\.vercel\.app$/i.test(normalizedOrigin)) {
     return true;
   }
 

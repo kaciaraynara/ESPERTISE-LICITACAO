@@ -217,7 +217,7 @@ const fornecedorOuAdvogado =
   requireRole('fornecedor') as RequestHandler;
 
 const superAdminOnly =
-  requireRole('admin', 'super_admin') as RequestHandler;
+  requireRole('super_admin') as RequestHandler;
 
 const auditReadOnly =
   requireAuditRead as RequestHandler;

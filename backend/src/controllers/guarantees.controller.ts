@@ -3,24 +3,30 @@ import { prisma } from '../database/prisma';
 
 export class GuaranteesController {
   /**
-   * Resolve o ID da empresa a partir do contexto ou busca a primeira vinculada ao usuário
+   * Resolve o ID da empresa verificando estritamente a posse pelo usuário autenticado (anti-IDOR)
    */
   private async resolveCompanyId(req: Request): Promise<string | null> {
+    const userId = (req as any).user?.id;
+    if (!userId) {
+      return null;
+    }
+
     const headerCompanyId = req.headers['x-company-id'] || req.headers['X-Company-Id'];
     if (headerCompanyId && typeof headerCompanyId === 'string') {
-      return headerCompanyId;
-    }
-
-    const userId = (req as any).user?.id;
-    if (userId) {
-      const company = await prisma.company.findFirst({
-        where: { userId },
+      const ownedCompany = await prisma.company.findFirst({
+        where: { id: headerCompanyId, userId },
         select: { id: true },
       });
-      return company?.id || null;
+      if (ownedCompany) {
+        return ownedCompany.id;
+      }
     }
 
-    return null;
+    const company = await prisma.company.findFirst({
+      where: { userId },
+      select: { id: true },
+    });
+    return company?.id || null;
   }
 
   /**
@@ -30,11 +36,25 @@ export class GuaranteesController {
   public list = async (req: Request, res: Response): Promise<Response> => {
     try {
       const companyId = await this.resolveCompanyId(req);
-
-      const whereClause = companyId ? { companyId } : {};
+      if (!companyId) {
+        return res.status(200).json({
+          success: true,
+          data: {
+            items: [],
+            metrics: {
+              totalValorGarantido: 0,
+              totalCaucaoDinheiroRetido: 0,
+              totalSeguroGarantia: 0,
+              totalFiancaBancaria: 0,
+              ativasCount: 0,
+              vencendo30dCount: 0,
+            },
+          },
+        });
+      }
 
       const items = await prisma.garantiaLicitacao.findMany({
-        where: whereClause,
+        where: { companyId },
         orderBy: [{ dataVencimento: 'asc' }, { createdAt: 'desc' }],
         include: {
           company: {
@@ -189,11 +209,30 @@ export class GuaranteesController {
    */
   public update = async (req: Request, res: Response): Promise<Response> => {
     try {
+      const companyId = await this.resolveCompanyId(req);
+      if (!companyId) {
+        return res.status(403).json({
+          success: false,
+          message: 'Empresa não autorizada para esta operação.',
+        });
+      }
+
       const { id } = req.params;
       const { status, observacoes, dataVencimento, valor } = req.body;
 
+      const existing = await prisma.garantiaLicitacao.findFirst({
+        where: { id, companyId },
+        select: { id: true },
+      });
+      if (!existing) {
+        return res.status(404).json({
+          success: false,
+          message: 'Garantia não encontrada para esta empresa.',
+        });
+      }
+
       const updated = await prisma.garantiaLicitacao.update({
-        where: { id },
+        where: { id: existing.id },
         data: {
           status: status !== undefined ? status : undefined,
           observacoes: observacoes !== undefined ? observacoes : undefined,
@@ -222,15 +261,23 @@ export class GuaranteesController {
   public getCertificateAlerts = async (req: Request, res: Response): Promise<Response> => {
     try {
       const companyId = await this.resolveCompanyId(req);
+      if (!companyId) {
+        return res.status(200).json({
+          success: true,
+          data: {
+            totalCriticos: 0,
+            hasCriticalAlerts: false,
+            alerts: [],
+          },
+        });
+      }
 
       const thresholdDate = new Date();
       thresholdDate.setDate(thresholdDate.getDate() + 15);
 
-      const whereCompany = companyId ? { companyId } : {};
-
       const certs = await prisma.companyCertificate.findMany({
         where: {
-          ...whereCompany,
+          companyId,
           OR: [
             { expirationDate: { lte: thresholdDate } },
             { status: { in: ['WARNING', 'EXPIRED'] } },

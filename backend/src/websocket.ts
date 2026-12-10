@@ -193,15 +193,21 @@ export default function setupSockets(httpServer: http.Server) {
           bidRecord,
         });
 
-        // Dispara para todos na sala de guerra (broadcasting de mercado)
-        const publicBidRecord: BidRecord = {
-          ...bidRecord,
-          isOwnBid: false,
-          status: 'LIDERANDO',
+        // Emite atualização de mercado apenas para o escopo privado do usuário (jamais vazar margens/lucros para outros tenants)
+        const roomKey = `user:${socketUser.id}`;
+        const publicBidSummary = {
+          id: bidRecord.id,
+          pregaoId: bidRecord.pregaoId,
+          itemNumero,
+          bid_amount: bidAmount,
+          licitanteNome: bidRecord.licitanteNome,
+          isOwnBid: true,
+          timestamp: bidRecord.timestamp,
+          status: 'LIDERANDO' as const,
         };
 
-        socket.broadcast.emit('bid_placed', publicBidRecord);
-        io.emit('market_update', {
+        socket.to(roomKey).emit('bid_placed', publicBidSummary);
+        socket.emit('market_update', {
           pregaoId: bidRecord.pregaoId,
           itemNumero,
           melhorLance: bidAmount,
@@ -220,9 +226,11 @@ export default function setupSockets(httpServer: http.Server) {
       }
     });
 
-    // Permite que o cliente entre em uma sala específica de pregão
+    // Permite que o cliente entre em sua sala isolada de pregão (escopo por usuário autenticado)
+    socket.join(`user:${socketUser.id}`);
     socket.on('join_war_room', (pregaoId: string) => {
-      socket.join(pregaoId);
+      const safeRoom = `user:${socketUser.id}:${String(pregaoId || 'arena-geral').slice(0, 80)}`;
+      socket.join(safeRoom);
       socket.emit('joined_room', { pregaoId, status: 'connected' });
     });
 

@@ -213,12 +213,23 @@ export class StorageService {
       };
     }
 
-    // Leitura local em modo fallback - busca em múltiplos caminhos candidatos
+    // Validação estrita anti-Path Traversal no modo fallback local
+    if (!storageKey || storageKey.includes('..') || storageKey.includes('\0') || storageKey.includes('\\')) {
+      throw new Error('STORAGE_INVALID_KEY:Chave de armazenamento inválida.');
+    }
+
+    const baseDirResolved = path.resolve(this.localFallbackDir);
+    const isInsideBaseDir = (candidate: string): boolean => {
+      const resolved = path.resolve(candidate);
+      return resolved.startsWith(`${baseDirResolved}${path.sep}`);
+    };
+
+    // Leitura local em modo fallback - busca em múltiplos caminhos candidatos confinados ao diretório base
     const candidatePaths = [
-      path.join(this.localFallbackDir, ...storageKey.split('/')),
-      path.join(this.localFallbackDir, ...storageKey.split('/').slice(1)),
-      path.join(this.localFallbackDir, path.basename(storageKey)),
-    ];
+      path.resolve(baseDirResolved, ...storageKey.split('/').filter(Boolean)),
+      path.resolve(baseDirResolved, ...storageKey.split('/').filter(Boolean).slice(1)),
+      path.resolve(baseDirResolved, path.basename(storageKey)),
+    ].filter(isInsideBaseDir);
 
     let foundPath: string | null = null;
     for (const p of candidatePaths) {
@@ -289,11 +300,16 @@ export class StorageService {
       return;
     }
 
-    const parts = storageKey.split('/');
-    const relativePath = parts.slice(1).join(path.sep);
-    const localFilePath = path.join(this.localFallbackDir, relativePath);
+    if (!storageKey || storageKey.includes('..') || storageKey.includes('\0') || storageKey.includes('\\')) {
+      return;
+    }
 
-    if (fs.existsSync(localFilePath)) {
+    const baseDirResolved = path.resolve(this.localFallbackDir);
+    const parts = storageKey.split('/').filter(Boolean);
+    const relativePath = parts.slice(1).join(path.sep);
+    const localFilePath = path.resolve(baseDirResolved, relativePath);
+
+    if (localFilePath.startsWith(`${baseDirResolved}${path.sep}`) && fs.existsSync(localFilePath)) {
       fs.unlinkSync(localFilePath);
     }
 
