@@ -279,6 +279,13 @@ function extrairGarantiaSeparada(
     }
     const trecho = limparFormatacaoTexto(texto.slice(start, end));
     if (trecho.length < 15) continue;
+    if (
+      tipo === 'CONTRATUAL' &&
+      /(?:garantia\s+(?:t[eé]cnica|do\s+fabricante|dos\s+(?:equipamentos|produtos|materiais|bens))|assist[êe]ncia\s+t[eé]cnica|on-?site)/i.test(trecho) &&
+      !/(?:cau[çc][ãa]o|seguro-?garantia|fian[cç]a\s+banc[aá]ria|%\s+do\s+valor\s+(?:do\s+contrato|contratual))/i.test(trecho)
+    ) {
+      continue;
+    }
 
     if (rxDispensa.test(trecho)) {
       if (!melhorDispensa) melhorDispensa = trecho;
@@ -626,6 +633,7 @@ export class EditalDeepAnalyzerService {
           valorTotalEstimado: Number(it.estimatedTotalValue ?? it.valorTotal) || null,
         });
       });
+      itensExtraidos.sort((a, b) => (Number(a.itemNumero) || 0) - (Number(b.itemNumero) || 0));
     }
 
     const objetoPrincipal = notice?.object || notice?.objeto || NAO_ESPECIFICADO;

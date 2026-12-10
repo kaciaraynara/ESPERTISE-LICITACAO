@@ -1795,11 +1795,23 @@ export const CriarPropostaPage: React.FC = () => {
                     <InfoTooltip text="Dinheiro limpo que sobra para sua empresa depois de pagar fornecedor, frete e impostos." />
                   </span>
                   <p
-                    className={`text-sm font-extrabold mt-1 tabular-nums ${precificacaoGlobal.lucroLiquidoReais >= 0 ? 'text-emerald-700' : 'text-rose-600'
-                      }`}
+                    className={`text-sm font-extrabold mt-1 tabular-nums ${
+                      precificacaoGlobal.valorCustoFornecedor <= 0
+                        ? 'text-slate-500'
+                        : precificacaoGlobal.lucroLiquidoReais >= 0
+                          ? 'text-emerald-700'
+                          : 'text-rose-600'
+                    }`}
                   >
-                    {formatMoeda(precificacaoGlobal.lucroLiquidoReais)}
+                    {precificacaoGlobal.valorCustoFornecedor <= 0
+                      ? 'R$ 0,00'
+                      : formatMoeda(precificacaoGlobal.lucroLiquidoReais)}
                   </p>
+                  {precificacaoGlobal.valorCustoFornecedor <= 0 && (
+                    <span className="text-[10px] font-medium text-slate-400 block mt-0.5">
+                      Informe o custo direto
+                    </span>
+                  )}
                 </div>
 
                 <div className="rounded-xl bg-[#0B192C] text-white p-3">

@@ -205,7 +205,7 @@ export async function streamChatWithProvider(
             `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
             {
               contents: [{ parts: [{ text: fullPrompt }] }],
-              generationConfig: { temperature: 0 },
+              generationConfig: { temperature: 0, maxOutputTokens: 4096 },
             },
             { headers: { 'x-goog-api-key': apiKey.trim() }, timeout: timeoutMs },
           );
@@ -215,7 +215,7 @@ export async function streamChatWithProvider(
         }
         const model = genAI.getGenerativeModel({
           model: modelName,
-          generationConfig: { temperature: 0 },
+          generationConfig: { temperature: 0, maxOutputTokens: 4096 },
         });
         const resultStream = await model.generateContentStream(fullPrompt);
         let accumulatedText = '';

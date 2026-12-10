@@ -133,7 +133,7 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
 
       // 1b. Prova de Conceito (POC) presencial obrigatoria em sistema web/SaaS ou prazo exíguo
       if (
-        /(?:prova\s+de\s+conceito|poc\b)/i.test(para) &&
+        /(?:prova\s+de\s+conceito|(?<![a-zà-ÿ.])poc\b)/i.test(para) && !/(?:\bspoc\b|single\s+point\s+of\s+contact|ponto\s+[úu]nico\s+de\s+contato)/i.test(para) &&
         /(?:presencial|depend[eê]ncias\s+da\s+prefeitura|sede\s+do\s+[oó]rg[aã]o|2[º°]\s*\(segundo\)\s*e\s*o?\s*3[º°]|prazo\s+de\s+at[eé]\s+0?2\s*\(duas\)\s*horas)/i.test(para)
       ) {
         registerOnce({

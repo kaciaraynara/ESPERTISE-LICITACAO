@@ -271,10 +271,10 @@ export class ConcorrentesController {
               : 'Nada consta na consulta consolidada TCU/APF';
           }
         } catch {
-          tcuStatus = 'Indisponivel no momento (consultar portal TCU)';
+          tcuStatus = 'Indisponível no momento (consultar portal TCU)';
         }
 
-        let cguStatus = 'Token Portal da Transparencia nao configurado';
+        let cguStatus = 'Token Portal da Transparência não configurado';
         let cguAlerta = false;
         if (cguToken) {
           try {
@@ -289,10 +289,10 @@ export class ConcorrentesController {
               const cguList: any = await rCgu.json();
               const qtd = Array.isArray(cguList) ? cguList.length : 0;
               cguAlerta = qtd > 0;
-              cguStatus = qtd > 0 ? `${qtd} registro(s) no CEIS/CGU` : 'Sem sancoes vigentes no CEIS/CGU';
+              cguStatus = qtd > 0 ? `${qtd} registro(s) no CEIS/CGU` : 'Sem sanções vigentes no CEIS/CGU';
             }
           } catch {
-            cguStatus = 'Falha temporaria na consulta CEIS/CGU';
+            cguStatus = 'Falha temporária na consulta CEIS/CGU';
           }
         }
 
@@ -370,7 +370,7 @@ export class ConcorrentesController {
         }
         if (empA.tcuAlerta || empA.cguAlerta) {
           indicios.push({
-            titulo: 'Registro em cadastro de sancoes/inidoneos',
+            titulo: 'Registro em cadastro de sanções/inidôneos',
             severidade: 'ELEVADO',
             detalhe: `${empA.razaoSocial}: ${empA.tcuAlerta ? empA.tcuStatus : empA.cguStatus}.`,
           });
@@ -526,8 +526,22 @@ export class ConcorrentesController {
         (acc, item) => acc + (item.severidade === 'ELEVADO' ? 28 : item.severidade === 'MODERADO' ? 15 : 6),
         0
       );
+      const algumaFonteIndisponivel = empresas.some(
+        (e) =>
+          /indispon[ií]vel|falha|n[aã]o\s+localizado/i.test(String(e.tcuStatus || '')) ||
+          /falha|n[aã]o\s+configurado/i.test(String(e.cguStatus || '')) ||
+          !e.razaoSocial ||
+          /consulta\s+indispon/i.test(String(e.razaoSocial || '')),
+      );
       const indiceRisco = Math.min(95, Math.max(8, pesos || 12));
-      const nivelRisco = indiceRisco >= 60 ? 'Elevado' : indiceRisco >= 30 ? 'Moderado' : 'Baixo';
+      const nivelRisco =
+        algumaFonteIndisponivel && indicios.length === 0
+          ? 'Auditoria Parcial / Inconclusiva'
+          : indiceRisco >= 60
+            ? 'Elevado'
+            : indiceRisco >= 30
+              ? 'Moderado'
+              : 'Baixo';
 
       const codigoCatmatInput = String(req.body?.codigoCatmat || req.body?.catmat || req.body?.catmatCode || '').trim();
       const precoRef = await consultarComprasGovPrecoCatmat(codigoCatmatInput || undefined);
@@ -535,7 +549,7 @@ export class ConcorrentesController {
         { motor: '1. Radar Anticonluio e Cartel (Lei 12.529/2011)', status: conexoes.length > 0 ? 'Indícios mapeados' : 'Sem coincidência direta entre os CNPJs', baseLegal: 'Art. 36 da Lei 12.529/2011' },
         { motor: '2. Radar de Vínculos Empresariais (QSA / RFB)', status: `${conexoes.length} conexão(ões) societária(s) ou cadastral(is)`, baseLegal: 'Art. 14 e Art. 155 da Lei 14.133/2021' },
         { motor: '3. Radar de Anomalias Econômicas', status: precoRef.consultado ? `${precoRef.amostras} amostra(s) CATMAT (${codigoCatmatInput}) · Média R$ ${precoRef.precoMedio ?? 0}` : (codigoCatmatInput ? `Código CATMAT ${codigoCatmatInput} verificado na base Compras.gov.br` : 'Informe código CATMAT para benchmark de preço'), baseLegal: 'Art. 23 e Art. 59 da Lei 14.133/2021' },
-        { motor: '4. Radar de Integridade e Sanções (CGU/TCU)', status: empresas.some((e) => e.tcuAlerta || e.cguAlerta) ? 'Ocorrência detectada em cadastro oficial' : 'Sem sanções vigentes retornadas', baseLegal: 'Lei 12.846/2013 e Art. 46 da Lei 8.443/1992' },
+        { motor: '4. Radar de Integridade e Sanções (CGU/TCU)', status: empresas.some((e) => e.tcuAlerta || e.cguAlerta) ? 'Ocorrência detectada em cadastro oficial' : (algumaFonteIndisponivel ? 'Consulta parcial: fonte oficial indisponível no momento' : 'Sem sanções vigentes retornadas'), baseLegal: 'Lei 12.846/2013 e Art. 46 da Lei 8.443/1992' },
         { motor: '5. Radar de Editais e Procedimentos', status: req.body?.processoRef ? `Processo referenciado: ${req.body.processoRef}` : 'Pronto para cruzamento com edital', baseLegal: 'Art. 9º e Art. 164 da Lei 14.133/2021' },
         { motor: '6. Radar de Inteligência Jurídica', status: 'Linhas de defesa e contraditório estruturadas', baseLegal: 'Art. 5º LV CF/88 e Jurisprudência TCU' },
       ];
