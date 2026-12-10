@@ -182,7 +182,8 @@ const STOPWORDS = new Set([
   'especificadas', 'especificado', 'anteriormente', 'multiplos', 'carteira',
   'sistema', 'sistemas', 'solucao', 'solucoes', 'gestao', 'controle', 'apoio',
   'prestacao', 'contratacao', 'especializada', 'acessorios', 'acessorio', 'diversos', 'diversas', 'pecas', 'itens', 'unidades',
-  'comercial', 'gerais', 'nacional', 'brasil',
+  'comercial', 'gerais', 'nacional', 'brasil', 'demais', 'natural', 'naturais',
+  'processamento', 'producao', 'extracao', 'distribuicao', 'especificados',
 ]);
 
 const ACCENT_QUERY_VARIANTS: Record<string, string[]> = {

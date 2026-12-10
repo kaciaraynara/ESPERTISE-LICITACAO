@@ -54,6 +54,8 @@ const STOPWORDS_ATIVIDADE = new Set([
   'compras', 'fornecimento', 'prestacao', 'manutencao', 'instalacao',
   'mesas', 'mesa', 'suprimentos', 'suprimento', 'mobiliario', 'moveis',
   'confeccao', 'confeccoes', 'roupa', 'roupas',
+  'fabricacao', 'producao', 'natural', 'naturais', 'processamento', 'demais',
+  'sistema', 'sistemas', 'extracao', 'distribuicao', 'apoio', 'gestao',
 ]);
 
 function extrairTagsEmpresaAtiva(company: any): { cnaeCodigo: string; tags: string[] } {

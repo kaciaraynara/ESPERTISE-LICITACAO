@@ -541,10 +541,10 @@ export class ConcorrentesController {
       ];
 
       const linhasDefesa = [
-        'Comprovacao de independencia operacional e elaboracao autonoma das propostas (Lei 14.133/2021).',
-        'Justificativa tecnica e economica dos precos ofertados mediante planilhas de custos e notas fiscais.',
-        'Demonstracao de regularidade fiscal, trabalhista e cadastral junto a Receita Federal, TCU e CGU.',
-        'Analise tecnica de eventual homonimia ou compartilhamento predial comercial sem gestao comum.',
+        'Comprovação de independência operacional e elaboração autônoma das propostas conforme a Lei 14.133/2021.',
+        'Justificativa técnica e econômica dos preços ofertados mediante planilhas de custos e notas fiscais.',
+        'Demonstração de regularidade fiscal, trabalhista e cadastral junto à Receita Federal, TCU e CGU.',
+        'Análise técnica de eventual homonímia ou compartilhamento predial comercial sem gestão comum.',
       ];
 
       const rfbAlgumaOk = empresas.some((e) => e.rfbConsultada);

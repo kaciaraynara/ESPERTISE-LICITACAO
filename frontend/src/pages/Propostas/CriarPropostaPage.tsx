@@ -997,8 +997,8 @@ export const CriarPropostaPage: React.FC = () => {
                 type="button"
                 onClick={() => setModoPreenchimento('automatico')}
                 className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${modoPreenchimento === 'automatico'
-                    ? 'bg-[#0B192C] text-white shadow-xs'
-                    : 'text-slate-600 hover:text-[#0B192C]'
+                  ? 'bg-[#0B192C] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-[#0B192C]'
                   }`}
               >
                 <FileCheck className="w-3.5 h-3.5 text-emerald-400" />
@@ -1008,8 +1008,8 @@ export const CriarPropostaPage: React.FC = () => {
                 type="button"
                 onClick={() => setModoPreenchimento('manual')}
                 className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${modoPreenchimento === 'manual'
-                    ? 'bg-[#0B192C] text-white shadow-xs'
-                    : 'text-slate-600 hover:text-[#0B192C]'
+                  ? 'bg-[#0B192C] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-[#0B192C]'
                   }`}
               >
                 <Edit3 className="w-3.5 h-3.5 text-[#F97316]" />
@@ -1273,42 +1273,42 @@ export const CriarPropostaPage: React.FC = () => {
               resumoTrExtraido.exigePocOuAmostra ||
               resumoTrExtraido.vigenciaTexto
             ) && (
-              <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-2 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-black text-emerald-900 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                    Regras do Termo de Referência (TR) Aplicadas Automaticamente
-                  </span>
+                <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-black text-emerald-900 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                      Regras do Termo de Referência (TR) Aplicadas Automaticamente
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-slate-700">
+                    {resumoTrExtraido.prazoEntregaTexto && (
+                      <p>
+                        <strong className="text-[#0B192C]">Entrega / Execução (TR):</strong> {resumoTrExtraido.prazoEntregaTexto}
+                      </p>
+                    )}
+                    {resumoTrExtraido.localEntregaTexto && (
+                      <p>
+                        <strong className="text-[#0B192C]">Local / Presencialidade:</strong> {resumoTrExtraido.localEntregaTexto}
+                      </p>
+                    )}
+                    {resumoTrExtraido.vigenciaTexto && (
+                      <p>
+                        <strong className="text-[#0B192C]">Vigência Contratual:</strong> {resumoTrExtraido.vigenciaTexto}
+                      </p>
+                    )}
+                    {resumoTrExtraido.alertaGarantia1Pct && (
+                      <p className="text-amber-900 font-semibold">
+                        <strong>Atenção — Garantia de Proposta (1% · Art. 58):</strong> aprox. {formatMoeda(resumoTrExtraido.alertaGarantia1Pct)} exigida antes da sessão.
+                      </p>
+                    )}
+                    {resumoTrExtraido.exigePocOuAmostra && (
+                      <p className="text-amber-900 font-semibold">
+                        <strong>Atenção — Amostra / Prova de Conceito (POC):</strong> prevista no Termo de Referência (considere custos de envio/deslocamento).
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-slate-700">
-                  {resumoTrExtraido.prazoEntregaTexto && (
-                    <p>
-                      <strong className="text-[#0B192C]">Entrega / Execução (TR):</strong> {resumoTrExtraido.prazoEntregaTexto}
-                    </p>
-                  )}
-                  {resumoTrExtraido.localEntregaTexto && (
-                    <p>
-                      <strong className="text-[#0B192C]">Local / Presencialidade:</strong> {resumoTrExtraido.localEntregaTexto}
-                    </p>
-                  )}
-                  {resumoTrExtraido.vigenciaTexto && (
-                    <p>
-                      <strong className="text-[#0B192C]">Vigência Contratual:</strong> {resumoTrExtraido.vigenciaTexto}
-                    </p>
-                  )}
-                  {resumoTrExtraido.alertaGarantia1Pct && (
-                    <p className="text-amber-900 font-semibold">
-                      <strong>Atenção — Garantia de Proposta (1% · Art. 58):</strong> aprox. {formatMoeda(resumoTrExtraido.alertaGarantia1Pct)} exigida antes da sessão.
-                    </p>
-                  )}
-                  {resumoTrExtraido.exigePocOuAmostra && (
-                    <p className="text-amber-900 font-semibold">
-                      <strong>Atenção — Amostra / Prova de Conceito (POC):</strong> prevista no Termo de Referência (considere custos de envio/deslocamento).
-                    </p>
-                  )}
-                </div>
-              </div>
-            )}
+              )}
 
             {cnpjOrgao && (
               <p className="text-[11px] font-mono text-slate-500">
@@ -1438,8 +1438,8 @@ export const CriarPropostaPage: React.FC = () => {
                         type="button"
                         onClick={() => handleAplicarMargemRapida('minimo')}
                         className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition-all cursor-pointer ${margemAplicada === 'minimo'
-                            ? 'bg-[#0B192C] text-white border-[#0B192C] shadow-xs'
-                            : 'bg-white text-[#0B192C] border-slate-300 hover:border-[#0B192C]'
+                          ? 'bg-[#0B192C] text-white border-[#0B192C] shadow-xs'
+                          : 'bg-white text-[#0B192C] border-slate-300 hover:border-[#0B192C]'
                           }`}
                       >
                         10% Lucro Mínimo
@@ -1448,8 +1448,8 @@ export const CriarPropostaPage: React.FC = () => {
                         type="button"
                         onClick={() => handleAplicarMargemRapida('competitivo')}
                         className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition-all cursor-pointer ${margemAplicada === 'competitivo'
-                            ? 'bg-[#F97316] text-white border-[#F97316] shadow-xs'
-                            : 'bg-white text-[#0B192C] border-slate-300 hover:border-[#F97316]'
+                          ? 'bg-[#F97316] text-white border-[#F97316] shadow-xs'
+                          : 'bg-white text-[#0B192C] border-slate-300 hover:border-[#F97316]'
                           }`}
                       >
                         20% Lucro Competitivo
@@ -1458,8 +1458,8 @@ export const CriarPropostaPage: React.FC = () => {
                         type="button"
                         onClick={() => handleAplicarMargemRapida('teto')}
                         className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition-all cursor-pointer ${margemAplicada === 'teto'
-                            ? 'bg-[#0B192C] text-white border-[#0B192C] shadow-xs'
-                            : 'bg-white text-[#0B192C] border-slate-300 hover:border-[#0B192C]'
+                          ? 'bg-[#0B192C] text-white border-[#0B192C] shadow-xs'
+                          : 'bg-white text-[#0B192C] border-slate-300 hover:border-[#0B192C]'
                           }`}
                       >
                         Preço Máximo do Edital
@@ -1670,8 +1670,8 @@ export const CriarPropostaPage: React.FC = () => {
                               handleAtualizarItem(idx, 'valorUnitarioProposto', Number(e.target.value));
                             }}
                             className={`w-full min-w-[126px] px-2 py-1.5 bg-white border rounded-lg text-xs font-bold text-right focus:outline-none tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${itemAbaixoDoCusto
-                                ? 'border-rose-400 text-rose-700 focus:border-rose-600'
-                                : 'border-emerald-300 text-emerald-700 focus:border-emerald-600'
+                              ? 'border-rose-400 text-rose-700 focus:border-rose-600'
+                              : 'border-emerald-300 text-emerald-700 focus:border-emerald-600'
                               }`}
                           />
                           <span
@@ -1850,14 +1850,18 @@ export const CriarPropostaPage: React.FC = () => {
                     <InfoTooltip text="Garante que o seu valor cobre os custos diretos, frete e impostos para evitar desclassificação por preço irrisório." />
                   </span>
                   <span
-                    className={`text-xs font-bold ${statusExequibilidade === 'Exequível (Sinal Verde)'
+                    className={`text-xs font-bold ${custoDiretoTotal <= 0
+                      ? 'text-amber-700'
+                      : statusExequibilidade === 'Exequível (Sinal Verde)'
                         ? 'text-emerald-700'
                         : 'text-rose-600'
                       }`}
                   >
-                    {statusExequibilidade === 'Exequível (Sinal Verde)'
-                      ? 'Preço Seguro'
-                      : 'Atenção · Abaixo do Custo'}
+                    {custoDiretoTotal <= 0
+                      ? 'Informe o custo direto'
+                      : statusExequibilidade === 'Exequível (Sinal Verde)'
+                        ? 'Preço Seguro'
+                        : 'Atenção · Abaixo do Custo'}
                   </span>
                 </div>
                 <div>
@@ -1968,8 +1972,8 @@ export const CriarPropostaPage: React.FC = () => {
                     target="_blank"
                     rel="noopener noreferrer"
                     className={`block rounded-xl border p-3.5 transition ${canal.destaque
-                        ? 'border-blue-300 bg-blue-50/40 hover:border-[#0070C0] hover:bg-blue-50'
-                        : 'border-slate-200 bg-slate-50/70 hover:border-[#0070C0] hover:bg-blue-50/40'
+                      ? 'border-blue-300 bg-blue-50/40 hover:border-[#0070C0] hover:bg-blue-50'
+                      : 'border-slate-200 bg-slate-50/70 hover:border-[#0070C0] hover:bg-blue-50/40'
                       }`}
                   >
                     <div className="flex items-center justify-between gap-2">

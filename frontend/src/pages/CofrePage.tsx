@@ -543,7 +543,7 @@ export default function CofrePage() {
         </div>
         <div className="flex items-center gap-4">
           <span className="rounded-full bg-slate-200 px-4 py-1.5 text-xs font-bold text-slate-600">
-            CNPJ: {company.cnpj}
+            CNPJ: {String(company.cnpj || '').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')}
           </span>
           <button
             type="button"

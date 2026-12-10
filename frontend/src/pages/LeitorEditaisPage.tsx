@@ -1717,7 +1717,7 @@ const LeitorEditaisPage: React.FC = () => {
                                     </span>
                                   </div>
                                   <p className="font-medium text-slate-800 break-words leading-relaxed">
-                                    {textoLimpo(String(it.descricao ?? it.descricaoCompleta ?? it.description ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim())}
+                                    {textoLimpo(String(it.descricao ?? it.descricaoCompleta ?? it.description ?? '').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&amp;/gi, '&').replace(/<[^>]*>?/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim())}
                                   </p>
                                   <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200/70">
                                     <div>
@@ -1756,7 +1756,7 @@ const LeitorEditaisPage: React.FC = () => {
                                         {it.itemNumero ?? it.numeroItem ?? it.itemNumber ?? idx + 1}
                                       </td>
                                       <td className="py-2.5 px-3 font-medium text-slate-800">
-                                        {textoLimpo(String(it.descricao ?? it.descricaoCompleta ?? it.description ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim())}
+                                        {textoLimpo(String(it.descricao ?? it.descricaoCompleta ?? it.description ?? '').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&amp;/gi, '&').replace(/<[^>]*>?/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim())}
                                       </td>
                                       <td className="py-2.5 px-3 text-center font-semibold">
                                         {it.quantidade ?? it.quantity ?? 1} {it.unidade ?? it.unidadeMedida ?? 'UN'}
