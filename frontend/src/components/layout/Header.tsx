@@ -194,7 +194,10 @@ export function Header({ onToggleMobileMenu, mobileMenuOpen }: HeaderProps) {
 
       {/* Lado Direito: Seletor de Empresa + Notificações em Tempo Real + Data + Usuário */}
       <div className="flex min-w-0 items-center gap-3">
-        <div data-tour="company-selector">
+        <div
+          data-tour="company-selector"
+          onClick={() => setNotificacoesOpen(false)}
+        >
           <CompanySelector />
         </div>
 
@@ -203,7 +206,7 @@ export function Header({ onToggleMobileMenu, mobileMenuOpen }: HeaderProps) {
           <button
             type="button"
             onClick={() => setNotificacoesOpen((v) => !v)}
-            aria-label={naoLidas > 0 ? `Notificações (${naoLidas} não lidas)` : 'Notificações e alertas'}
+            aria-label={naoLidas > 0 ? `Notificações — ${naoLidas} ${naoLidas === 1 ? 'não lida' : 'não lidas'}` : 'Notificações e alertas'}
             aria-expanded={notificacoesOpen}
             className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070C0] cursor-pointer"
           >

@@ -556,7 +556,7 @@ export const HabilitacaoPage: React.FC = () => {
                               <p className="mt-2 rounded-lg bg-amber-50/80 border border-amber-200 px-2.5 py-1.5 text-[11px] text-amber-950 leading-relaxed">
                                 <strong>Atenção por UF/Ramo:</strong>{' '}
                                 {String(selectedCompany?.uf || '').toUpperCase() === 'SP'
-                                  ? 'Em São Paulo (SP), exige-se 2 certidões: Débitos Não Inscritos (SEFAZ/SP) + Dívida Ativa (PGE/SP). '
+                                  ? 'Em São Paulo — SP, exigem-se 2 certidões: Débitos Não Inscritos na SEFAZ/SP e Dívida Ativa na PGE/SP. '
                                   : ''}
                                 Prestadores de serviço puro (sem Inscrição Estadual/ICMS) podem anexar <strong>Declaração de Não Contribuinte de ICMS</strong>.
                               </p>

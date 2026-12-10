@@ -42,7 +42,7 @@ export class NoticesController {
     try {
       const result = await this.service.getNoticeById(req.params.id, req.query, buildContext(req));
       if (!result) {
-        return res.status(404).json({ success: false, message: 'Edital nao encontrado' });
+        return res.status(404).json({ success: false, message: 'Edital não encontrado' });
       }
       return res.json({ success: true, data: result });
     } catch (error) {
@@ -79,7 +79,7 @@ export class NoticesController {
       // 3. Obtém chunks paginados
       const result = await this.service.listChunks(noticeId, req.query, buildContext(req));
       if (!result) {
-        return res.status(404).json({ success: false, message: 'Edital nao encontrado' });
+        return res.status(404).json({ success: false, message: 'Edital não encontrado' });
       }
 
       // 4. Cruzamento Automático com a Empresa Ativa ("Tudo de mão beijada")
@@ -368,7 +368,7 @@ export class NoticesController {
       if (!result) {
         return res.status(404).json({
           success: false,
-          message: 'Edital nao encontrado',
+          message: 'Edital não encontrado',
         });
       }
 
@@ -386,7 +386,7 @@ export class NoticesController {
     try {
       const result = await this.service.getNoticeSummary(req.params.id, buildContext(req));
       if (!result) {
-        return res.status(404).json({ success: false, message: 'Edital nao encontrado' });
+        return res.status(404).json({ success: false, message: 'Edital não encontrado' });
       }
       return res.json({ success: true, data: result });
     } catch (error) {
@@ -399,7 +399,7 @@ export class NoticesController {
     try {
       const result = await this.legalPrecheck.analyzeNotice(req.params.id, buildContext(req));
       if (!result) {
-        return res.status(404).json({ success: false, message: 'Edital nao encontrado' });
+        return res.status(404).json({ success: false, message: 'Edital não encontrado' });
       }
       return res.json({ success: true, data: result });
     } catch (error) {
@@ -412,7 +412,7 @@ export class NoticesController {
     try {
       const result = await this.errorRadar.analyzeNotice(req.params.id, buildContext(req));
       if (!result) {
-        return res.status(404).json({ success: false, message: 'Edital nao encontrado' });
+        return res.status(404).json({ success: false, message: 'Edital não encontrado' });
       }
       return res.json({ success: true, data: result });
     } catch (error) {
@@ -425,7 +425,7 @@ export class NoticesController {
     try {
       const result = await this.opportunityScore.scoreNotice(req.params.id, req.query, buildContext(req));
       if (!result) {
-        return res.status(404).json({ success: false, message: 'Edital nao encontrado' });
+        return res.status(404).json({ success: false, message: 'Edital não encontrado' });
       }
       return res.json({ success: true, data: result });
     } catch (error) {
@@ -479,7 +479,7 @@ export class NoticesController {
       const input = { ...(req.query ?? {}), ...(req.body ?? {}) };
       const result = await this.proposalStrategy.buildStrategy(req.params.id, input, buildContext(req));
       if (!result) {
-        return res.status(404).json({ success: false, message: 'Edital nao encontrado' });
+        return res.status(404).json({ success: false, message: 'Edital não encontrado' });
       }
       return res.json({ success: true, data: result });
     } catch (error) {
@@ -493,7 +493,7 @@ export class NoticesController {
       const input = { ...(req.query ?? {}), ...(req.body ?? {}) };
       const result = await this.pricingStrategy.buildPricingStrategy(req.params.id, input, buildContext(req));
       if (!result) {
-        return res.status(404).json({ success: false, message: 'Edital nao encontrado' });
+        return res.status(404).json({ success: false, message: 'Edital não encontrado' });
       }
       return res.json({ success: true, data: result });
     } catch (error) {

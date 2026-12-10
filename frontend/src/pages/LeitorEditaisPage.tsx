@@ -879,7 +879,7 @@ const LeitorEditaisPage: React.FC = () => {
           <div className="px-4 py-2.5 rounded-lg bg-amber-50/80 border border-amber-200 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-3">
             <span className="font-semibold flex items-center gap-2">
               <Scale className="w-4 h-4 text-[#EA580C] shrink-0" />
-              {auditoria.totalVicios} ponto(s) de atenção encontrados neste edital.
+              {auditoria.totalVicios} {auditoria.totalVicios === 1 ? 'ponto de atenção encontrado' : 'pontos de atenção encontrados'} neste edital.
             </span>
             <Link
               to={`/fornecedor/radar-nulidades?edital=${encodeURIComponent(selectedEditalId)}`}

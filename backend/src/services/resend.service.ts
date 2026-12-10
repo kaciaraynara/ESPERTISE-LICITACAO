@@ -1,7 +1,7 @@
 import { Resend } from 'resend';
 import nodemailer from 'nodemailer';
 
-const FROM_NAME = 'Expertise Licitatoria';
+const FROM_NAME = 'Expertise Licitatória';
 const DEFAULT_FROM_EMAIL = 'contato@expertiselicitatoria.com.br';
 const DEFAULT_APP_URL = 'https://expertiselicitatoria.com.br';
 
@@ -145,13 +145,13 @@ function templateBase(content: string): string {
 <body>
   <div class="container">
     <div class="header">
-      <img src="${logoUrl}" alt="Expertise Licitatoria" />
-      <p>Precisao em Dados, Eficiencia em Licitacoes</p>
+      <img src="${logoUrl}" alt="Expertise Licitatória" />
+      <p>Precisão em Dados, Eficiência em Licitações</p>
     </div>
     <div class="body">${content}</div>
     <div class="footer">
-      Expertise Licitatoria · <a href="${appUrl}" style="color:#0070C0;font-weight:700;">Acessar plataforma</a><br/>
-      Voce esta recebendo este e-mail por possuir cadastro ativo na plataforma.
+      Expertise Licitatória · <a href="${appUrl}" style="color:#0070C0;font-weight:700;">Acessar plataforma</a><br/>
+      Você está recebendo este e-mail por possuir cadastro ativo na plataforma.
     </div>
   </div>
 </body>
@@ -161,16 +161,16 @@ function templateBase(content: string): string {
 export async function enviarBoasVindas(params: { nome: string; email: string; plano: string }) {
   const appUrl = getAppUrl();
   const html = templateBase(`
-    <h2 style="font-size:22px;font-weight:800;margin-bottom:8px;color:#081C3A;">Bem-vindo a Expertise Licitatoria, ${params.nome}!</h2>
-    <p style="color:#475569;line-height:1.6;margin-bottom:16px;">Sua conta foi criada com sucesso. Voce ja pode acessar o Radar de Licitacoes e a Luli Central Investigativa.</p>
+    <h2 style="font-size:22px;font-weight:800;margin-bottom:8px;color:#081C3A;">Bem-vindo à Expertise Licitatória, ${params.nome}!</h2>
+    <p style="color:#475569;line-height:1.6;margin-bottom:16px;">Sua conta foi criada com sucesso. Você já pode acessar o Radar de Licitações e a Assistente Luli.</p>
     <div class="alert-box success">
       <strong>Plano ${params.plano} ativado</strong><br/>
-      <span style="font-size:13px;color:#334155;">Configure sua empresa e CNAEs para receber oportunidades diarias automaticamente.</span>
+      <span style="font-size:13px;color:#334155;">Configure sua empresa e CNAEs para receber oportunidades diárias automaticamente.</span>
     </div>
     <a href="${appUrl}/dashboard" class="btn">Acessar minha plataforma</a>
   `);
 
-  return sendEmail({ to: params.email, subject: `Bem-vindo a Expertise Licitatoria, ${params.nome}`, html });
+  return sendEmail({ to: params.email, subject: `Bem-vindo à Expertise Licitatória, ${params.nome}`, html });
 }
 
 export async function enviarAlertaCertidao(params: {
@@ -186,19 +186,19 @@ export async function enviarAlertaCertidao(params: {
   const isCritico = diasRestantes <= 7;
 
   const html = templateBase(`
-    <h2 style="font-size:20px;font-weight:800;margin-bottom:8px;color:#081C3A;">Atencao: certidao proxima do vencimento</h2>
-    <p style="color:#475569;margin-bottom:16px;">Ola, <strong>${params.nome}</strong>! Uma certidao da sua empresa precisa de renovacao.</p>
+    <h2 style="font-size:20px;font-weight:800;margin-bottom:8px;color:#081C3A;">Atenção: certidão próxima do vencimento</h2>
+    <p style="color:#475569;margin-bottom:16px;">Olá, <strong>${params.nome}</strong>! Uma certidão da sua empresa precisa de renovação.</p>
     <div class="alert-box ${isCritico ? 'danger' : ''}">
       <strong>${params.certidao}</strong><br/>
-      <span style="font-size:13px;">Validade: <strong>${new Date(params.validade).toLocaleDateString('pt-BR')}</strong> | <strong>${diasRestantes} dia(s) restante(s)</strong></span>
+      <span style="font-size:13px;">Validade: <strong>${new Date(params.validade).toLocaleDateString('pt-BR')}</strong> | <strong>${diasRestantes} ${diasRestantes === 1 ? 'dia restante' : 'dias restantes'}</strong></span>
     </div>
-    <a href="${params.linkRenovacao}" class="btn">Renovar certidao</a>
+    <a href="${params.linkRenovacao}" class="btn">Renovar certidão</a>
     <a href="${appUrl}/documentos" class="btn btn-blue" style="margin-left:8px;">Ver no Cofre</a>
   `);
 
   return sendEmail({
     to: params.email,
-    subject: `[Alerta] ${params.certidao} vence em ${diasRestantes} dias - Expertise Licitatoria`,
+    subject: `Alerta: ${params.certidao} vence em ${diasRestantes} ${diasRestantes === 1 ? 'dia' : 'dias'} — Expertise Licitatória`,
     html,
   });
 }
@@ -228,7 +228,7 @@ export async function enviarAlertaEdital(params: {
 
   return sendEmail({
     to: params.email,
-    subject: `Novo edital compativel: ${edital.objeto.substring(0, 50)} - Expertise Licitatoria`,
+    subject: `Novo edital compatível: ${edital.objeto.substring(0, 50)} — Expertise Licitatória`,
     html,
   });
 }
@@ -243,17 +243,17 @@ export async function enviarConfirmacaoPagamento(params: {
   const appUrl = getAppUrl();
   const html = templateBase(`
     <h2 style="font-size:20px;font-weight:800;margin-bottom:8px;color:#081C3A;">Pagamento confirmado</h2>
-    <p style="color:#475569;margin-bottom:16px;">Obrigado, <strong>${params.nome}</strong>! Sua assinatura esta ativa.</p>
+    <p style="color:#475569;margin-bottom:16px;">Obrigado, <strong>${params.nome}</strong>! Sua assinatura está ativa.</p>
     <div class="alert-box success">
       <strong>Plano ${params.plano}</strong><br/>
-      <span style="font-size:14px;">R$ ${params.valor}/mes · Proxima cobranca: ${new Date(params.proximaCobranca).toLocaleDateString('pt-BR')}</span>
+      <span style="font-size:14px;">R$ ${params.valor}/mês · Próxima cobrança: ${new Date(params.proximaCobranca).toLocaleDateString('pt-BR')}</span>
     </div>
     <a href="${appUrl}/planos" class="btn">Gerenciar assinatura</a>
   `);
 
   return sendEmail({
     to: params.email,
-    subject: `Pagamento confirmado - Plano ${params.plano} ativo`,
+    subject: `Pagamento confirmado — Plano ${params.plano} ativo`,
     html,
   });
 }
@@ -270,26 +270,26 @@ export async function enviarRecuperacaoSenha(params: {
   }
 
   const html = templateBase(`
-    <h2 style="font-size:20px;font-weight:800;margin-bottom:8px;color:#081C3A;">Recuperacao de Senha</h2>
+    <h2 style="font-size:20px;font-weight:800;margin-bottom:8px;color:#081C3A;">Recuperação de Senha</h2>
     <p style="color:#475569;margin-bottom:14px;line-height:1.6;">
-      Ola, <strong>${params.nome}</strong>. Recebemos uma solicitacao para redefinir a senha da sua conta na Expertise Licitatoria.
+      Olá, <strong>${params.nome}</strong>. Recebemos uma solicitação para redefinir a senha da sua conta na Expertise Licitatória.
     </p>
     <p style="color:#475569;margin-bottom:18px;line-height:1.6;">
-      Clique no botao abaixo para cadastrar uma nova senha. Este link e valido por <strong>1 hora</strong>.
+      Clique no botão abaixo para cadastrar uma nova senha. Este link é válido por <strong>1 hora</strong>.
     </p>
     <a href="${resetLink}" class="btn">Redefinir Minha Senha</a>
     <p style="color:#64748B;font-size:12px;margin-top:22px;line-height:1.5;">
-      Se o botao nao funcionar, copie e cole este link no navegador:<br/>
+      Se o botão não funcionar, copie e cole este link no navegador:<br/>
       <span style="color:#0070C0;word-break:break-all;">${resetLink}</span>
     </p>
     <p style="color:#94A3B8;font-size:12px;margin-top:16px;">
-      Se voce nao solicitou esta alteracao, ignore este e-mail.
+      Se você não solicitou esta alteração, ignore este e-mail.
     </p>
   `);
 
   const result = await sendEmail({
     to: params.email,
-    subject: 'Redefinicao de senha - Expertise Licitatoria',
+    subject: 'Redefinição de senha — Expertise Licitatória',
     html,
   });
 
@@ -322,21 +322,21 @@ export async function enviarAlertaPrazo(params: {
 
   const html = templateBase(`
     <span class="tag" style="background:#FEE2E2;color:#991B1B;border-color:#FECACA;">VENCE EM ${horasRestantes}H</span>
-    <h2 style="font-size:20px;font-weight:800;margin:12px 0 8px;color:#081C3A;">Atencao com seu prazo: ${params.prazoTitulo}</h2>
-    <p style="color:#475569;margin-bottom:16px;">Ola, <strong>${params.nome}</strong>! Voce possui um prazo licitatorio proximo do vencimento.</p>
+    <h2 style="font-size:20px;font-weight:800;margin:12px 0 8px;color:#081C3A;">Atenção com seu prazo: ${params.prazoTitulo}</h2>
+    <p style="color:#475569;margin-bottom:16px;">Olá, <strong>${params.nome}</strong>! Você possui um prazo licitatório próximo do vencimento.</p>
     <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-left:4px solid ${urgenciaCor};border-radius:8px;padding:16px;margin:16px 0;">
       <p style="font-size:14px;font-weight:700;color:#0F172A;margin-bottom:6px;">${params.prazoTitulo}</p>
       <p style="font-size:13px;color:#475569;"><strong>Tipo:</strong> ${params.tipo}</p>
       <p style="font-size:13px;color:#475569;"><strong>Limite:</strong> <span style="color:${urgenciaCor};font-weight:700;">${prazoFormatado}</span></p>
       ${params.editalNumero ? `<p style="font-size:13px;color:#475569;"><strong>Edital:</strong> ${params.editalNumero}</p>` : ''}
-      ${params.orgao ? `<p style="font-size:13px;color:#475569;"><strong>Orgao:</strong> ${params.orgao}</p>` : ''}
+      ${params.orgao ? `<p style="font-size:13px;color:#475569;"><strong>Órgão:</strong> ${params.orgao}</p>` : ''}
     </div>
     <a href="${params.link || `${appUrl}/prazos`}" class="btn" style="background:${urgenciaCor};">Ver detalhes agora</a>
   `);
 
   return sendEmail({
     to: params.email,
-    subject: `[Alerta ${horasRestantes}h] ${params.prazoTitulo} - Expertise Licitatoria`,
+    subject: `Alerta ${horasRestantes}h: ${params.prazoTitulo} — Expertise Licitatória`,
     html,
   });
 }
@@ -355,12 +355,13 @@ export async function enviarAlertaEditaisCnae(params: {
   }>;
 }) {
   const appUrl = getAppUrl();
+  const qtd = params.editais.length;
   const editaisHtml = params.editais
     .map(
       (item) => `
     <li style="margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid #E2E8F0;">
       <strong style="color:#081C3A;font-size:14px;display:block;margin-bottom:4px;">${item.titulo}</strong>
-      <span style="color:#475569;font-size:13px;display:block;margin-bottom:4px;">Orgao: <strong>${item.orgao}</strong></span>
+      <span style="color:#475569;font-size:13px;display:block;margin-bottom:4px;">Órgão: <strong>${item.orgao}</strong></span>
       ${item.valorEstimado ? `<span style="color:#16A34A;font-size:13px;font-weight:700;display:block;margin-bottom:4px;">Valor Estimado: ${item.valorEstimado}</span>` : ''}
       <a href="${item.link}" style="color:#0070C0;font-size:13px;font-weight:700;text-decoration:underline;">Abrir no Radar</a>
     </li>`
@@ -368,10 +369,10 @@ export async function enviarAlertaEditaisCnae(params: {
     .join('');
 
   const html = templateBase(`
-    <span class="tag">Resumo Diario · CNAE ${params.cnae}</span>
-    <h2 style="font-size:20px;font-weight:800;margin:12px 0 8px;color:#081C3A;">Oportunidades Compativeis com Sua Empresa</h2>
+    <span class="tag">Resumo Diário · CNAE ${params.cnae}</span>
+    <h2 style="font-size:20px;font-weight:800;margin:12px 0 8px;color:#081C3A;">Oportunidades Compatíveis com Sua Empresa</h2>
     <p style="color:#475569;line-height:1.6;margin-bottom:16px;">
-      Ola, equipe da <strong>${params.empresaNome}</strong>! Separamos <strong>${params.editais.length}</strong> licitacao(oes) aberta(s) no PNCP compativel(is) com o seu perfil:
+      Olá, equipe da <strong>${params.empresaNome}</strong>! Separamos <strong>${qtd}</strong> ${qtd === 1 ? 'licitação aberta' : 'licitações abertas'} no PNCP ${qtd === 1 ? 'compatível' : 'compatíveis'} com o seu perfil:
     </p>
     <ul style="list-style:none;padding-left:0;">${editaisHtml}</ul>
     <a href="${appUrl}/fornecedor/licitacoes" class="btn">Ver Radar Completo</a>
@@ -379,7 +380,7 @@ export async function enviarAlertaEditaisCnae(params: {
 
   return sendEmail({
     to: params.email,
-    subject: `Resumo Diario: ${params.editais.length} licitacao(oes) compativel(is) - Expertise Licitatoria`,
+    subject: `Resumo Diário: ${qtd} ${qtd === 1 ? 'licitação compatível' : 'licitações compatíveis'} — Expertise Licitatória`,
     html,
   });
 }

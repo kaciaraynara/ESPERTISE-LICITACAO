@@ -554,7 +554,7 @@ export class ConcorrentesController {
           indiceRisco,
           nivelRisco,
           avisoLegal:
-            'Os apontamentos abaixo representam indicios objetivos obtidos em bases publicas e exigem verificacao humana e contraditorio, nao constituindo acusacao formal.',
+            'Os apontamentos abaixo representam indícios objetivos obtidos em bases públicas e exigem verificação humana e contraditório, não constituindo acusação formal.',
           empresas,
           conexoes,
           indicios,
@@ -563,11 +563,11 @@ export class ConcorrentesController {
           precoReferencia: precoRef,
           linhasDefesa,
           fontesConsultadas: [
-            { orgao: 'Receita Federal / BrasilAPI', escopo: 'CNPJ, QSA, CNAE, endereco e situacao cadastral', status: rfbAlgumaOk ? 'Consultado' : 'Indisponível no momento' },
-            { orgao: 'TCU (APF Consolidada)', escopo: 'Certidoes publicas e inidoneos', status: empresas.some((e) => e.tcuStatus.includes('Nada consta') || e.tcuAlerta) ? 'Consultado' : 'Verificar portal' },
-            { orgao: 'CGU (CEIS/CNEP)', escopo: 'Sancoes e penalidades administrativas', status: cguToken ? 'Consultado' : 'Token pendente' },
-            { orgao: 'PNCP / Compras.gov.br', escopo: 'Editais, atas e contratos publicos', status: 'Integrado' },
-            { orgao: 'CADE / CARF', escopo: 'Referencias juridicas e linhas de defesa', status: 'Base normativa' },
+            { orgao: 'Base Pública da Receita Federal', escopo: 'CNPJ, quadro societário, CNAE, endereço e situação cadastral', status: rfbAlgumaOk ? 'Consultado' : 'Indisponível no momento' },
+            { orgao: 'TCU — Consulta Consolidada', escopo: 'Certidões públicas e inidôneos', status: empresas.some((e) => e.tcuStatus.includes('Nada consta') || e.tcuAlerta) ? 'Consultado' : 'Verificar portal' },
+            { orgao: 'CGU — CEIS e CNEP', escopo: 'Sanções e penalidades administrativas', status: cguToken ? 'Consultado' : 'Consulta sob demanda' },
+            { orgao: 'PNCP e Compras.gov.br', escopo: 'Editais, atas e contratos públicos', status: 'Integrado' },
+            { orgao: 'CADE e CARF', escopo: 'Referências jurídicas e linhas de defesa', status: 'Base normativa' },
           ],
           geradoEm: new Date().toISOString(),
         },
@@ -586,7 +586,7 @@ export class ConcorrentesController {
       ).slice(0, 6);
 
       if (cnpjs.length === 0) {
-        return res.status(400).json({ error: 'Informe ao menos um CNPJ valido.' });
+        return res.status(400).json({ error: 'Informe ao menos um CNPJ válido.' });
       }
 
       const userId = String(req.user?.id || 'system');
@@ -607,13 +607,13 @@ export class ConcorrentesController {
             cnpj,
             razaoSocial: emp?.razao_social || `Empresa ${cnpj}`,
             situacao: emp?.descricao_situacao_cadastral || 'Consultado',
-            cnaePrincipal: emp?.cnae_fiscal_descricao || 'Nao informado',
+            cnaePrincipal: emp?.cnae_fiscal_descricao || 'Não informado',
             uf: emp?.uf || '',
             municipio: emp?.municipio || '',
             estatisticas: dossieCompleto.estatisticas,
             contratos: dossieCompleto.contratos,
             fontes: [
-              { fonte: 'Receita Federal / BrasilAPI', status: emp ? 'OK' : 'Parcial', totalRegistros: emp ? 1 : 0 },
+              { fonte: 'Base Pública da Receita Federal', status: emp ? 'OK' : 'Parcial', totalRegistros: emp ? 1 : 0 },
               ...dossieCompleto.fontes,
             ],
             geradoEm: dossieCompleto.geradoEm,
@@ -625,7 +625,7 @@ export class ConcorrentesController {
 
       return res.json({ success: true, data: lista });
     } catch (err: any) {
-      return res.status(500).json({ error: err?.message || 'Erro ao consultar historico.' });
+      return res.status(500).json({ error: err?.message || 'Erro ao consultar histórico.' });
     }
   }
 

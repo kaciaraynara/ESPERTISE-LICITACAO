@@ -334,7 +334,7 @@ export const DashboardPage: React.FC = () => {
               <span className="text-xs font-bold block mt-0.5">
                 {kpis.documentosPendentes > 0 ? (
                   <span className="text-amber-700">
-                    {kpis.documentosPendentes} pendente(s) de atualização
+                    {kpis.documentosPendentes} {kpis.documentosPendentes === 1 ? 'pendente' : 'pendentes'} de atualização
                   </span>
                 ) : (
                   <span className="text-[#14532D]">{!metrics ? "Verificando documentação..." : "Regularidade fiscal confirmada"}</span>
@@ -367,7 +367,7 @@ export const DashboardPage: React.FC = () => {
                 )}
               </strong>
               <span className="text-xs font-medium text-slate-600 block mt-0.5">
-                {kpis.propostasAtivasCount} proposta(s) e {kpis.disputasAtivasCount} certame(s)
+                {kpis.propostasAtivasCount} {kpis.propostasAtivasCount === 1 ? 'proposta' : 'propostas'} e {kpis.disputasAtivasCount} {kpis.disputasAtivasCount === 1 ? 'certame' : 'certames'}
               </span>
             </div>
           </div>

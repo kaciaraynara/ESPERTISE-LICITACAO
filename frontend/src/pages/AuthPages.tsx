@@ -395,7 +395,8 @@ export function RegisterPage() {
       ].filter(Boolean);
       setCnaesLista(todosCnaes);
       if (dados.cnae_fiscal_descricao) setSetor(dados.cnae_fiscal_descricao);
-      setAvisoCnpj(`Empresa e ${todosCnaes.length || 1} CNAE(s) carregados automaticamente!`);
+      const qtdCnaes = todosCnaes.length || 1;
+      setAvisoCnpj(`Empresa e ${qtdCnaes} ${qtdCnaes === 1 ? 'CNAE carregado' : 'CNAEs carregados'} automaticamente!`);
     } catch {
       setErro('Não foi possível consultar o CNPJ agora. Preencha os dados da empresa manualmente.');
     } finally {

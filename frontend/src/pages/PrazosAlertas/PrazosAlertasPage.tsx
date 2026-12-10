@@ -201,7 +201,7 @@ export const PrazosAlertasPage: React.FC = () => {
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <span className="px-2.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-orange-100 text-[#EA580C] border border-orange-200">
-                  Gestão Governamental
+                  Painel do Fornecedor
                 </span>
                 <span className="text-xs text-slate-400 font-semibold">• Lei 14.133/2021</span>
               </div>

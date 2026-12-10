@@ -43,11 +43,24 @@ export function resolverPerfilTributarioEmpresa(
     objetoEdital,
   );
 
+  const razaoUpper = String(company?.razaoSocial || '').toUpperCase();
+  const ehSociedadeAnonima = /\bS\s*\/?\s*A\.?\b|SOCIEDADE\s+AN[ÔO]NIMA/i.test(razaoUpper);
+
+  if (reg.includes('REAL') || ehSociedadeAnonima) {
+    return {
+      aliquotaPercentual: 16.5,
+      regimeLabel: 'Lucro Real',
+      explicacaoDidatica: ehSociedadeAnonima
+        ? 'Sociedade Anônima enquadrada automaticamente no Lucro Real conforme a legislação tributária — alíquota estimada de 16,5%.'
+        : 'Estimativa de carga tributária efetiva no Lucro Real — ajuste conforme os créditos de PIS/COFINS da sua operação.',
+    };
+  }
+
   if (aliqEfetiva > 0 && aliqEfetiva <= 45) {
     return {
       aliquotaPercentual: Number(aliqEfetiva.toFixed(2)),
-      regimeLabel: `Simples Nacional (${formatarNomeAnexo(company?.anexoSimples)})`,
-      explicacaoDidatica: `Usamos automaticamente a alíquota efetiva cadastrada da sua empresa (${aliqEfetiva.toFixed(2)}% sobre a nota fiscal).`,
+      regimeLabel: `Simples Nacional — ${formatarNomeAnexo(company?.anexoSimples)}`,
+      explicacaoDidatica: `Usamos automaticamente a alíquota efetiva cadastrada da sua empresa — ${aliqEfetiva.toFixed(2).replace('.', ',')}% sobre a nota fiscal.`,
     };
   }
 
@@ -70,10 +83,7 @@ export function resolverPerfilTributarioEmpresa(
     };
   }
 
-  const razaoUpper = String(company?.razaoSocial || '').toUpperCase();
-  const ehSociedadeAnonima = /\bS\s*\/?\s*A\.?\b|SOCIEDADE\s+AN[ÔO]NIMA/i.test(razaoUpper);
-
-  if (reg.includes('REAL') || (!reg && ehSociedadeAnonima)) {
+  if (reg.includes('REAL')) {
     return {
       aliquotaPercentual: 16.5,
       regimeLabel: 'Lucro Real',
