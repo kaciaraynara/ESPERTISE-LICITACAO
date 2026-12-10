@@ -75,13 +75,45 @@ export function detectarPortalDisputa(notice: any): PortalDisputaInfo {
     };
   }
 
-  const pncpUrl = notice.numeroControlePncp || notice.externalId
-    ? `https://pncp.gov.br/app/editais/${notice.numeroControlePncp || notice.externalId}`
-    : notice.url || 'https://pncp.gov.br';
+  const buildPncpUrl = (rawId?: string | null): string | null => {
+    if (!rawId) return null;
+    const s = String(rawId).trim();
+    const m = s.match(/(\d{14})-\d+-(\d+)\/(\d{4})/);
+    if (m) {
+      return `https://pncp.gov.br/app/editais/${m[1]}/${m[3]}/${Number(m[2])}`;
+    }
+    if (/^https?:\/\/pncp\.gov\.br\/app\/editais\/\d{14}\/\d{4}\/\d+/i.test(s)) {
+      return s;
+    }
+    return null;
+  };
+
+  const pncpUrl =
+    buildPncpUrl(notice.numeroControlePncp) ||
+    buildPncpUrl(notice.externalId) ||
+    buildPncpUrl(notice.url) ||
+    (notice.url && /^https?:\/\//i.test(String(notice.url)) ? String(notice.url) : 'https://pncp.gov.br/app/editais');
+
+  const linkFinal = raw.linkSistemaOrigem || pncpUrl;
+  const linkFinalLower = String(linkFinal || '').toLowerCase();
+  const nomePortal =
+    linkFinalLower.includes('licitardigital')
+      ? 'Licitar Digital'
+      : linkFinalLower.includes('bnc.org') || linkFinalLower.includes('bnccompras')
+        ? 'BNC Compras'
+        : linkFinalLower.includes('bll.org') || linkFinalLower.includes('bllcompras')
+          ? 'BLL Compras'
+          : linkFinalLower.includes('licitanet')
+            ? 'LicitaNet'
+            : linkFinalLower.includes('portaldecompraspublicas')
+              ? 'Portal de Compras Públicas'
+              : linkFinalLower.includes('pncp.gov.br')
+                ? 'PNCP Oficial'
+                : 'Portal Oficial';
 
   return {
-    nome: 'PNCP Oficial',
-    link: raw.linkSistemaOrigem || pncpUrl,
+    nome: nomePortal,
+    link: linkFinal,
     isOficial: true,
   };
 }
@@ -329,7 +361,7 @@ export class DashboardController {
           const oportunidadesDestaque = editaisDestaqueRaw
             .filter((ed: any) => {
               const pncpKey = ed.numeroControlePncp ? `pncp:${ed.numeroControlePncp}` : '';
-              const compositeKey = `${String(ed.buyerDocument || ed.buyerName || '').trim().toLowerCase()}::${String(ed.object || '').trim().slice(0, 60).toLowerCase()}::${ed.estimatedValue ?? ''}`;
+              const compositeKey = `${String(ed.buyerDocument || ed.buyerName || '').trim().toLowerCase()}::${String(ed.object || '').trim().slice(0, 60).toLowerCase()}`;
               const key = pncpKey || compositeKey;
               if (seenDestaque.has(key) || seenDestaque.has(compositeKey)) return false;
               if (pncpKey) seenDestaque.add(pncpKey);

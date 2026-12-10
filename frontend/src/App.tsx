@@ -384,6 +384,9 @@ export default function App() {
               <Route path={FORNECEDOR_ROUTES.disputa_ao_vivo} element={protectFeature('robo_lances', 'Disputa ao Vivo', <DisputaAoVivoPage />)} />
               <Route path="/fornecedor/robo" element={<Navigate to={FORNECEDOR_ROUTES.robo_lances} replace />} />
               <Route path="/fornecedor/disputa" element={<Navigate to={FORNECEDOR_ROUTES.disputa_ao_vivo} replace />} />
+              <Route path="/fornecedor/contencioso" element={<Navigate to={FORNECEDOR_ROUTES.recursos} replace />} />
+              <Route path="/fornecedor/concorrentes" element={<Navigate to={FORNECEDOR_ROUTES.historico_concorrentes} replace />} />
+              <Route path="/fornecedor/pos-vitoria" element={<Navigate to={FORNECEDOR_ROUTES.gestao_pos_vitoria} replace />} />
               <Route path="/robo" element={<Navigate to={FORNECEDOR_ROUTES.robo_lances} replace />} />
               <Route
                 path={FORNECEDOR_ROUTES.pregao_eletronico}

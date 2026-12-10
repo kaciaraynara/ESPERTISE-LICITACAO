@@ -944,10 +944,10 @@ export default function ConfiguracoesPage() {
                   <Download size={14} aria-hidden="true" />
                   Baixar Cópia dos Meus Dados
                 </button>
-                <Link to="/termos-de-uso" className="text-xs font-bold text-[#0070C0] hover:underline">
+                <Link to="/termos" className="text-xs font-bold text-[#0070C0] hover:underline">
                   Termos de Uso
                 </Link>
-                <Link to="/politica-de-privacidade" className="text-xs font-bold text-[#0070C0] hover:underline">
+                <Link to="/privacidade" className="text-xs font-bold text-[#0070C0] hover:underline">
                   Política de Privacidade
                 </Link>
               </div>

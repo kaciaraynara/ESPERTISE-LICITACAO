@@ -578,7 +578,10 @@ export default function ExpertiseFiscalPage() {
             type="button"
             onClick={() => {
               setActiveTab('perdcomp_compensacao');
-              if (!perdcompBatchResult) void handleCarregarPerdcomp();
+              const temCreditosValidados = credits.some((c: any) => c.status === 'VALIDATED');
+              if (!perdcompBatchResult && temCreditosValidados) {
+                void handleCarregarPerdcomp();
+              }
             }}
             className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition cursor-pointer shrink-0 ${activeTab === 'perdcomp_compensacao'
               ? 'bg-brand-blue text-white shadow-sm'

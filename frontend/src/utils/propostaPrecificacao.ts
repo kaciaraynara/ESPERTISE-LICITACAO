@@ -70,7 +70,10 @@ export function resolverPerfilTributarioEmpresa(
     };
   }
 
-  if (reg.includes('REAL')) {
+  const razaoUpper = String(company?.razaoSocial || '').toUpperCase();
+  const ehSociedadeAnonima = /\bS\s*\/?\s*A\.?\b|SOCIEDADE\s+AN[ÔO]NIMA/i.test(razaoUpper);
+
+  if (reg.includes('REAL') || (!reg && ehSociedadeAnonima)) {
     return {
       aliquotaPercentual: 16.5,
       regimeLabel: 'Lucro Real',

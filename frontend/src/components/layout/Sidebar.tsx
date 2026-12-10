@@ -45,7 +45,6 @@ import BrandLogo from '@components/brand/BrandLogo';
 import { useLogout } from '@/hooks';
 import { FORNECEDOR_ROUTES } from '@/routes';
 import { useAuthStore } from '@/store/auth.store';
-import { useCompany } from '@/contexts/CompanyContext';
 import { useNavigationStore } from '@/store/navigation.store';
 import type { User } from '@/types';
 import { getUserDisplayName } from '@/utils';
@@ -477,9 +476,6 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
   const user = useAuthStore((state) => state.user);
   const activePlanFeatures = useAuthStore((state) => state.activePlanFeatures);
   const planAccessLoaded = useAuthStore((state) => state.planAccessLoaded);
-  const { selectedCompany } = useCompany();
-  const cnaeTexto = [selectedCompany?.cnaePrincipal, ...(Array.isArray((selectedCompany as any)?.cnaesSecundarios) ? (selectedCompany as any).cnaesSecundarios : [])].filter(Boolean).join(' ').toLowerCase();
-  const isEmpresaEngenharia = /(?:^|\D)(41|42|43|71)\d{2}/.test(cnaeTexto) || /(engenharia|constru|obra|alvenaria|arquitetura|paviment|eletric|saneamento|manutencao predial)/.test(cnaeTexto);
   const isTrialActive = isUserTrialActive(user);
   const trialDaysLeft = getTrialDaysLeft(user);
   const logout = useLogout();
@@ -713,7 +709,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
             {visibleHubs.map((hub) => (
               <StrategicHubNode
                 key={hub.id}
-                hub={{ ...hub, items: hub.items.filter((sub) => sub.path !== FORNECEDOR_ROUTES.engenharia_obras || isEmpresaEngenharia) }}
+                hub={hub}
                 isCollapsed={collapsedView}
                 isExpanded={Boolean(expandedHubs[hub.id])}
                 isItemLocked={isItemLocked}

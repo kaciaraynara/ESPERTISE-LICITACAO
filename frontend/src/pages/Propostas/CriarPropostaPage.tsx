@@ -13,6 +13,7 @@ import {
   ExternalLink,
   Calculator,
   AlertCircle,
+  AlertTriangle,
   Store,
   Copy,
   HelpCircle,
@@ -265,7 +266,7 @@ export const CriarPropostaPage: React.FC = () => {
                 ? ordenarItensPorNumero(
                   item.itens.map((it: any, idx: number) => {
                     const est = Number((Number(it.valorUnitarioEstimado ?? it.estimatedUnitPrice ?? 0) || 0).toFixed(2));
-                    const custoDir = Number((Number(it.custoDiretoUnitario ?? (est > 0 ? est * 0.65 : 0)) || 0).toFixed(2));
+                    const custoDir = Number((Number(it.custoDiretoUnitario ?? 0) || 0).toFixed(2));
                     return {
                       id: it.id,
                       numeroItem: Number(it.numeroItem ?? it.itemNumber ?? idx + 1),
@@ -364,7 +365,7 @@ export const CriarPropostaPage: React.FC = () => {
             const itensN: SavedEditalItem[] = Array.isArray(n.items)
               ? n.items.map((it: any, idx: number) => {
                 const est = Number((Number(it.unitValue ?? it.valorUnitarioEstimado ?? 0) || 0).toFixed(2));
-                const custoDir = est > 0 ? Number((est * 0.65).toFixed(2)) : 0;
+                const custoDir = 0;
                 return {
                   id: it.id,
                   numeroItem: Number(it.itemNumber ?? it.numeroItem ?? idx + 1),
@@ -498,7 +499,7 @@ export const CriarPropostaPage: React.FC = () => {
                 ) || 0
               ).toFixed(2)
             );
-            const custoDir = Number((Number(it.custoDiretoUnitario ?? (est > 0 ? est * 0.65 : 0)) || 0).toFixed(2));
+            const custoDir = Number((Number(it.custoDiretoUnitario ?? 0) || 0).toFixed(2));
             return {
               id: it.id,
               numeroItem: Number(it.numeroItem ?? it.itemNumber ?? idx + 1),
@@ -522,7 +523,7 @@ export const CriarPropostaPage: React.FC = () => {
             descricao: edital.objeto || 'Lote Único — Fornecimento conforme Termo de Referência',
             unidadeMedida: 'UN',
             quantidade: 1,
-            custoDiretoUnitario: valorRef > 0 ? Number((valorRef * 0.65).toFixed(2)) : 0,
+            custoDiretoUnitario: 0,
             valorUnitarioEstimado: valorRef,
             valorUnitarioProposto: valorRef > 0 ? Number((valorRef * 0.95).toFixed(2)) : 0,
             marcaModelo: '',
@@ -1181,6 +1182,47 @@ export const CriarPropostaPage: React.FC = () => {
                 className={`w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-medium text-[#334155] focus:outline-none focus:border-[#0B192C] ${isCampoSomenteLeitura ? 'bg-slate-100/80' : 'bg-white'
                   }`}
               />
+              {(() => {
+                const objNorm = String(objetoContratacao || '')
+                  .toLowerCase()
+                  .normalize('NFD')
+                  .replace(/[\u0300-\u036f]/g, '');
+                const cnaeBase = [
+                  selectedCompany?.cnaePrincipal,
+                  ...(Array.isArray((selectedCompany as any)?.cnaesSecundarios) ? (selectedCompany as any).cnaesSecundarios : []),
+                ]
+                  .filter(Boolean)
+                  .join(' ')
+                  .toLowerCase()
+                  .normalize('NFD')
+                  .replace(/[\u0300-\u036f]/g, '');
+                if (objNorm.trim().length < 15 || !cnaeBase.trim()) return null;
+                const stopCnae = new Set([
+                  'comercio', 'varejista', 'atacadista', 'servicos', 'servico', 'fabricacao',
+                  'atividade', 'atividades', 'principal', 'outros', 'outras', 'geral', 'gerais',
+                  'demais', 'natural', 'naturais', 'materiais', 'material', 'produtos', 'produto',
+                  'equipamentos', 'equipamento', 'fornecimento', 'aquisicao', 'contratacao',
+                  'prestacao', 'especializado', 'especializados', 'nao', 'especificados',
+                  'anteriormente', 'para', 'com', 'sem', 'entre', 'sobre', 'apoio', 'gestao',
+                ]);
+                const tokensCnae = cnaeBase
+                  .split(/[^a-z0-9]+/)
+                  .filter((w) => w.length >= 4 && !/^\d+$/.test(w) && !stopCnae.has(w));
+                if (tokensCnae.length === 0) return null;
+                const temAderencia = tokensCnae.some((t) => objNorm.includes(t));
+                if (temAderencia) return null;
+                return (
+                  <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 flex items-start gap-2">
+                    <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="font-bold block">Alerta de Compatibilidade de CNAE</strong>
+                      <span>
+                        O objeto informado não apresenta termos compatíveis com o ramo principal cadastrado da empresa — {selectedCompany?.cnaePrincipal}. Confira o contrato social antes de enviar a proposta para evitar inabilitação.
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 pt-2">

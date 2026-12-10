@@ -18,7 +18,7 @@ const CNAE_DIVISION_KEYWORDS: Array<{
     { min: 35, max: 35, keywords: ['energia', 'instalações elétricas', 'geração elétrica'] },
     { min: 36, max: 39, keywords: ['água', 'saneamento', 'resíduos', 'reciclagem', 'limpeza urbana'] },
     { min: 41, max: 43, keywords: ['obra', 'construção', 'engenharia', 'reforma', 'manutenção predial'] },
-    { min: 45, max: 47, keywords: ['materiais', 'equipamentos', 'suprimentos', 'fornecimento'] },
+    { min: 45, max: 47, keywords: ['comércio', 'revenda', 'distribuição'] },
     { min: 49, max: 53, keywords: ['transporte', 'logística', 'frete', 'armazenagem', 'entrega'] },
     { min: 55, max: 56, keywords: ['alimentação', 'refeições', 'hospedagem', 'serviços de alimentação'] },
     { min: 58, max: 63, keywords: ['software', 'tecnologia', 'sistemas', 'informática', 'telecomunicações'] },
@@ -35,7 +35,11 @@ const CNAE_DIVISION_KEYWORDS: Array<{
 const STOPWORDS = new Set([
   'de', 'da', 'do', 'das', 'dos', 'em', 'e', 'para', 'com', 'sem', 'ou',
   'a', 'o', 'as', 'os', 'comercio', 'servicos', 'atacadista', 'varejista',
-  'fabricacao', 'atividade', 'principal',
+  'fabricacao', 'atividade', 'principal', 'demais', 'natural', 'naturais',
+  'processamento', 'sistema', 'sistemas', 'geral', 'gerais', 'outros', 'outras',
+  'materiais', 'material', 'equipamentos', 'equipamento', 'produtos', 'produto',
+  'fornecimento', 'prestacao', 'aquisicao', 'contratacao', 'especializado',
+  'especializados', 'apoio', 'gestao', 'nao', 'especificados', 'anteriormente',
 ]);
 
 export interface TenantRadarProfile {
@@ -125,7 +129,8 @@ export function keywordsForCnae(cnae: string | null | undefined): string[] {
     .split(/[^a-z0-9]+/)
     .filter((term) => term.length > 3 && !STOPWORDS.has(term));
 
-  return [...new Set([...subgroupTerms, ...(mapping?.keywords ?? []), ...dictTerms, ...descriptionTerms])];
+  const divisionTerms = subgroupTerms.length > 0 ? [] : (mapping?.keywords ?? []);
+  return [...new Set([...subgroupTerms, ...divisionTerms, ...dictTerms, ...descriptionTerms])];
 }
 
 export async function getTenantRadarProfile(tenantId: string): Promise<TenantRadarProfile> {

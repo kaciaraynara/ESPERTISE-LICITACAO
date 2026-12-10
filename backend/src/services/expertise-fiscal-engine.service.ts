@@ -1975,7 +1975,7 @@ CNPJ: ${this.formatCnpj(params.empresaCnpj)}${repIdentificacao}`;
 
     if (validCredits.length === 0) {
       throw new Error(
-        'Nenhum crédito fiscal com status VALIDATED e apto para compensação foi encontrado. Valide os créditos informando o responsável técnico (CRC/OAB) antes de gerar o PER/DCOMP.',
+        'Nenhum crédito fiscal validado e apto para compensação foi encontrado. Valide os créditos informando o responsável técnico antes de gerar o pedido de compensação.',
       );
     }
 

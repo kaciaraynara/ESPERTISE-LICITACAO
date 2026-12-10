@@ -279,12 +279,14 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                 type="text"
                 value={val}
                 onChange={(e) => atualizarCnpj(idx, e.target.value)}
-                placeholder={`CNPJ Concorrente ${idx + 1} (00.000.000/0000-00)`}
+                placeholder={`CNPJ Concorrente ${idx + 1} — 00.000.000/0000-00`}
+                maxLength={18}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-[#081C3A]"
               />
               {cnpjs.length > 1 && (
                 <button
                   type="button"
+                  aria-label={`Remover concorrente ${idx + 1}`}
                   onClick={() => removerCampoCnpj(idx)}
                   className="rounded-xl border border-slate-200 p-2.5 text-slate-400 hover:text-rose-600"
                 >

@@ -638,7 +638,7 @@ const LeitorEditaisPage: React.FC = () => {
   const dossier = selectedEditalData?.dossier;
   const ficha = dossier?.fichaTecnica;
   const crono = dossier?.cronogramaPrazosFatais;
-  const itens =
+  const itensBrutos =
     Array.isArray(fichaSpecs?.secoes?.objetoContratacao?.itensDetalhados) &&
       fichaSpecs.secoes.objetoContratacao.itensDetalhados.length > 0
       ? fichaSpecs.secoes.objetoContratacao.itensDetalhados
@@ -647,6 +647,11 @@ const LeitorEditaisPage: React.FC = () => {
         : Array.isArray(selectedEditalData?.items)
           ? selectedEditalData.items
           : [];
+  const itens = [...itensBrutos].sort((a: any, b: any) => {
+    const na = Number(String(a?.numero ?? a?.itemNumber ?? a?.numeroItem ?? '999999').replace(/\D/g, '')) || 999999;
+    const nb = Number(String(b?.numero ?? b?.itemNumber ?? b?.numeroItem ?? '999999').replace(/\D/g, '')) || 999999;
+    return na - nb;
+  });
 
   const secoes = fichaSpecs?.secoes;
   const textoLimpo = (v?: string | null, fallback = 'Não especificado expressamente nos trechos analisados — confira no documento oficial ao lado.') => {

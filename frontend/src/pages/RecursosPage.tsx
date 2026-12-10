@@ -219,25 +219,31 @@ export default function RecursosPage() {
     const citaAtestado = /atestado|capacidade\s+t[ée]cnica|incompat[íi]vel|art\.?\s*67/i.test(motivosLimpos);
     const citaFormalismo = /firma|cart[óo]rio|autentica|dilig[êe]ncia|formalismo|art\.?\s*12|art\.?\s*64/i.test(motivosLimpos);
 
-    const tesesDinamicasRecurso: string[] = [];
-    if (motivosLimpos) {
-      tesesDinamicasRecurso.push(`Objeto específico do inconformismo recursal: ${motivosLimpos}`);
-    }
+    const tesesBrutas: string[] = [];
     if (citaInexequibilidade) {
-      tesesDinamicasRecurso.push(
-        'a) Inexequibilidade da Proposta e Dever de Comprovação Objetiva (Art. 59, inciso III e §§ 2º e 4º da Lei nº 14.133/2021; Súmula nº 262/TCU): A proposta manifestamente inexequível — sem demonstração documental por planilha de custos e formação de preços de sua viabilidade — viola a segurança contratual e impõe diligência obrigatória ou desclassificação.',
+      tesesBrutas.push(
+        'Inexequibilidade da Proposta e Dever de Comprovação Objetiva — Art. 59, inciso III e §§ 2º e 4º da Lei nº 14.133/2021; Súmula nº 262/TCU: A proposta manifestamente inexequível, sem demonstração documental por planilha de custos e formação de preços de sua viabilidade, viola a segurança contratual e impõe diligência obrigatória ou desclassificação.',
       );
     }
     if (citaAtestado) {
-      tesesDinamicasRecurso.push(
-        'b) Qualificação Técnica e Compatibilidade Real do Atestado (Art. 67 da Lei nº 14.133/2021; Súmula nº 263/TCU): A habilitação técnica exige demonstração de aptidão pertinente e compatível em características, quantidades e prazos com o objeto licitado, sendo ilegal aceitar atestado dissociado do objeto ou impor restrição acima de 50% das parcelas relevantes.',
+      tesesBrutas.push(
+        'Qualificação Técnica e Compatibilidade Real do Atestado — Art. 67 da Lei nº 14.133/2021; Súmula nº 263/TCU: A habilitação técnica exige demonstração de aptidão pertinente e compatível em características, quantidades e prazos com o objeto licitado, sendo ilegal aceitar atestado dissociado do objeto ou desprovido de autenticidade válida.',
       );
     }
-    if (citaFormalismo || tesesDinamicasRecurso.length <= 1) {
-      tesesDinamicasRecurso.push(
-        'c) Vinculação ao Edital, Desburocratização e Formalismo Moderado (Art. 5º, Art. 12, inciso III e Art. 64 da Lei nº 14.133/2021; Acórdãos 1.211/2021 e 2.443/2021-TCU-Plenário): É vedado afastar o julgamento objetivo ou desclassificar/inabilitar sem prévia diligência saneadora ou por exigências cartoriais dispensadas em lei.',
+    if (citaFormalismo || tesesBrutas.length === 0) {
+      tesesBrutas.push(
+        'Vinculação ao Edital, Julgamento Objetivo e Formalismo Moderado — Art. 5º, Art. 12, inciso III e Art. 64 da Lei nº 14.133/2021; Acórdãos 1.211/2021 e 2.443/2021-TCU-Plenário: É dever da Administração observar estritamente as regras do edital e realizar diligência saneadora sempre que houver dúvida objetiva sobre a regularidade da proposta ou habilitação.',
       );
     }
+
+    const letras = ['a)', 'b)', 'c)', 'd)'];
+    const tesesDinamicasRecurso: string[] = [];
+    if (motivosLimpos) {
+      tesesDinamicasRecurso.push(`Fatos e fundamentos específicos apresentados pela Recorrente: ${motivosLimpos}`);
+    }
+    tesesBrutas.forEach((tese, idx) => {
+      tesesDinamicasRecurso.push(`${letras[idx] || `${idx + 1}.`} ${tese}`);
+    });
 
     const fundamentosPadraoRecurso = [
       'A decisão combatida diverge da Lei Federal nº 14.133/2021 e da jurisprudência consolidada do Tribunal de Contas da União (TCU):',
