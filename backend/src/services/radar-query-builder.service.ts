@@ -222,13 +222,27 @@ export function buildRadarSqlQuery(input: RadarSqlQueryInput): BuiltRadarSqlQuer
     baseConditions.push(`source = ANY(${pSrc}::text[])`);
   }
 
+  const incluiQueridoDiarioExplicito = Boolean(
+    sources && sources.some((s) => s.toLowerCase().includes('querido')),
+  );
+
   if (input.apenasAbertos === true) {
     baseConditions.push(
       `NOT (COALESCE(status, '') ~* '(suspens|revogad|anulad|cancelad|encerrad|desert|fracassad|homologad)')`,
     );
-    baseConditions.push(
-      `(closing_at > NOW() OR (source = 'querido_diario' AND closing_at IS NULL AND published_at >= NOW() - INTERVAL '15 days') OR (modality ILIKE '%Credenciamento%' AND closing_at IS NULL AND published_at >= NOW() - INTERVAL '60 days'))`,
-    );
+    if (incluiQueridoDiarioExplicito) {
+      baseConditions.push(
+        `NOT (COALESCE(object, '') ~* '(resultado da licita|ratifica[çc][ãa]o|extrato de contrato|homologa[çc][ãa]o|resposta ao pedido de esclarecimento|aviso de suspens|termo aditivo)')`,
+      );
+      baseConditions.push(
+        `(closing_at > NOW() OR (source = 'querido_diario' AND closing_at IS NULL AND published_at >= NOW() - INTERVAL '15 days'))`,
+      );
+    } else {
+      baseConditions.push(`COALESCE(source, '') <> 'querido_diario'`);
+      baseConditions.push(
+        `(closing_at > NOW() OR (modality ILIKE '%Credenciamento%' AND closing_at IS NULL AND published_at >= NOW() - INTERVAL '60 days'))`,
+      );
+    }
   }
 
   if (input.baixaProcura === true) {

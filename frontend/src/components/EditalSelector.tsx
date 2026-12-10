@@ -82,7 +82,17 @@ export const EditalSelector: React.FC<EditalSelectorProps> = ({
                 orgao: ed.orgao || 'Órgão Licitante',
                 cnpjOrgao: ed.cnpjOrgao,
                 modalidade: ed.modalidade || 'Pregão Eletrônico',
-                dataCertame: ed.dataLimite ? String(ed.dataLimite) : ed.dataAbertura ? String(ed.dataAbertura) : undefined,
+                dataCertame: ed.closingAt
+                  ? String(ed.closingAt)
+                  : ed.dataEncerramento
+                    ? String(ed.dataEncerramento)
+                    : ed.dataLimite
+                      ? String(ed.dataLimite)
+                      : ed.openingAt
+                        ? String(ed.openingAt)
+                        : ed.dataAbertura
+                          ? String(ed.dataAbertura)
+                          : undefined,
                 objeto: ed.objeto,
                 valorEstimado: ed.valorEstimado != null ? Number(ed.valorEstimado) : undefined,
                 urlOficialPncp: ed.urlOficialPncp,
@@ -266,11 +276,17 @@ export const EditalSelector: React.FC<EditalSelectorProps> = ({
               orgao: rawEd.orgao || rawEd.buyerName || 'Órgão Licitante',
               cnpjOrgao: rawEd.cnpjOrgao || rawEd.buyerDocument,
               modalidade: rawEd.modalidade || rawEd.modality || 'Pregão Eletrônico',
-              dataCertame: rawEd.dataLimite
-                ? String(rawEd.dataLimite)
-                : rawEd.dataAbertura
-                  ? String(rawEd.dataAbertura)
-                  : undefined,
+              dataCertame: rawEd.closingAt
+                ? String(rawEd.closingAt)
+                : rawEd.dataEncerramento
+                  ? String(rawEd.dataEncerramento)
+                  : rawEd.dataLimite
+                    ? String(rawEd.dataLimite)
+                    : rawEd.openingAt
+                      ? String(rawEd.openingAt)
+                      : rawEd.dataAbertura
+                        ? String(rawEd.dataAbertura)
+                        : undefined,
               objeto: rawEd.objeto || rawEd.object,
               valorEstimado: rawEd.valorEstimado != null ? Number(rawEd.valorEstimado) : undefined,
               urlOficialPncp: rawEd.urlOficialPncp,
@@ -478,9 +494,28 @@ export const EditalSelector: React.FC<EditalSelectorProps> = ({
             {selectedItem.dataCertame && (
               <p>
                 <strong className="text-slate-800">Data da Sessão:</strong>{' '}
-                {/^\d{4}-\d{2}-\d{2}/.test(selectedItem.dataCertame)
-                  ? selectedItem.dataCertame.slice(0, 10).split('-').reverse().join('/')
-                  : selectedItem.dataCertame}
+                {(() => {
+                  const raw = String(selectedItem.dataCertame).trim();
+                  const mIso = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+                  if (mIso && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
+                    return `${mIso[3]}/${mIso[2]}/${mIso[1]}, ${mIso[4]}:${mIso[5]}`;
+                  }
+                  const d = new Date(raw);
+                  if (!isNaN(d.getTime())) {
+                    if (/[T ]\d{2}:\d{2}/.test(raw)) {
+                      return d.toLocaleString('pt-BR', {
+                        timeZone: 'America/Sao_Paulo',
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      });
+                    }
+                    return raw.slice(0, 10).split('-').reverse().join('/');
+                  }
+                  return raw;
+                })()}
               </p>
             )}
             {selectedItem.objeto && (

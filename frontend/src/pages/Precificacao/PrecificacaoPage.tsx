@@ -712,7 +712,7 @@ export const PrecificacaoPage: React.FC = () => {
           <div className="bg-amber-50 border border-amber-200 p-5 rounded-2xl flex items-start gap-4">
             <Zap className="text-amber-600 flex-shrink-0 mt-0.5" size={20} />
             <div className="text-xs">
-              <h4 className="font-bold text-amber-900">Parâmetro do Robô de Lance</h4>
+              <h4 className="font-bold text-amber-900">Parâmetro do Assistente de Lances</h4>
               <p className="text-amber-700 mt-1">
                 Piso de segurança calculado: <strong>{formatarMoeda(calculo.precoBreakeven)}</strong>.{' '}
                 <button
@@ -729,7 +729,7 @@ export const PrecificacaoPage: React.FC = () => {
                   }}
                   className="ml-2 inline-flex items-center px-3 py-1 rounded-lg bg-[#0B192C] hover:bg-slate-800 text-white font-bold cursor-pointer"
                 >
-                  Salvar Piso no Robô de Lance
+                  Salvar Piso no Assistente de Lances
                 </button>
               </p>
             </div>

@@ -92,9 +92,18 @@ export async function cruzarEditalComEmpresa(
   const cnaeCompativel = cnaeResult.cnaeCompativel;
   const mensagemCnae = cnaeResult.mensagemCnae;
 
-  // 2. Porte e ME/EPP (não presumir ME/EPP quando porte não estiver preenchido)
+  // 2. Porte e ME/EPP (jamais presumir ME/EPP quando porte não estiver preenchido ou em S/A)
   const porteStr = String(company.porte || '').trim().toUpperCase();
-  const ehMeEpp = porteStr.includes('ME') || porteStr.includes('EPP') || porteStr.includes('MICRO') || porteStr.includes('PEQUENO');
+  const razaoUpper = String(company.razaoSocial || '').trim().toUpperCase();
+  const ehSociedadeAnonima = /\bS\s*\/?\s*A\.?\b|SOCIEDADE\s+AN[ÔO]NIMA/i.test(razaoUpper);
+  const ehMeEpp =
+    !ehSociedadeAnonima &&
+    (porteStr.includes('MEI') ||
+      porteStr === 'ME' ||
+      /\bME\b/.test(porteStr) ||
+      porteStr.includes('EPP') ||
+      porteStr.includes('MICRO') ||
+      porteStr.includes('PEQUENO'));
   const editalTemExclusividadeMeEpp = Boolean(ficha?.secoes?.beneficioMeEpp?.exclusivoOuCotaMeEpp);
 
   let beneficioMeEppAplicavel = true;
@@ -395,8 +404,17 @@ export async function cruzarEditalComEmpresa(
     (ap) => `${ap.titulo} (${ap.fundamentoLegal}) — Ação sugerida: ${ap.acaoRecomendada}`,
   );
 
+  const porteTextoResumo = company.porte
+    ? ` — porte ${company.porte}`
+    : ehSociedadeAnonima
+      ? ' — Sociedade Anônima'
+      : ' — porte não informado';
+  const pendenciasTexto =
+    totalPendentes > 0
+      ? ` e ${totalPendentes} ${totalPendentes === 1 ? 'pendência' : 'pendências'} a regularizar`
+      : '';
   const resumoExecutivo = cnaeCompativel
-    ? `Para ${company.razaoSocial} (${company.porte || 'ME/EPP'}), o objeto é aderente ao CNAE. Você possui ${totalProntos} de ${checklist.length} requisitos documentais prontos no Cofre${totalPendentes > 0 ? ` e ${totalPendentes} pendência(s) a regularizar` : ''}.`
+    ? `Para ${company.razaoSocial}${porteTextoResumo}, o objeto é aderente ao CNAE. Você possui ${totalProntos} de ${checklist.length} requisitos documentais prontos no Cofre${pendenciasTexto}.`
     : `Atenção para ${company.razaoSocial}: há alerta de aderência de CNAE para o objeto deste certame. Confira os itens e o objeto antes de assumir compromisso.`;
 
   return {

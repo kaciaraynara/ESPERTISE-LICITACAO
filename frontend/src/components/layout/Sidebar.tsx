@@ -303,7 +303,7 @@ export const STRATEGIC_HUBS: StrategicHubConfig[] = [
       { path: '/fornecedor/fornecedores', label: 'Rede de Fornecedores', icon: CatalogoIcon, requiredFeature: 'catalogo_produtos' },
       { path: FORNECEDOR_ROUTES.disputas, label: 'Quadro de Etapas', icon: QuadroDisputasIcon, requiredFeature: 'crm_kanban' },
       { path: FORNECEDOR_ROUTES.prazos_alertas, label: 'Prazos & Alertas Críticos', icon: PrazosIcon, requiredFeature: 'prazos_alertas' },
-      { path: FORNECEDOR_ROUTES.robo_lances, label: 'Robô de Lance', icon: SalaDisputaIcon, requiredFeature: 'robo_lances' },
+      { path: FORNECEDOR_ROUTES.robo_lances, label: 'Sala de Disputa Assistida', icon: SalaDisputaIcon, requiredFeature: 'robo_lances' },
     ],
   },
   {

@@ -1296,6 +1296,9 @@ export async function listarLicitacoes(
     const now = new Date();
     const qdCutoff = new Date(Date.now() - 15 * 86_400_000);
     const credCutoff = new Date(Date.now() - 60 * 86_400_000);
+    const incluiQueridoDiarioExplicito = Boolean(
+      sourcesFilter && sourcesFilter.some((s) => s.toLowerCase().includes('querido')),
+    );
     and.push({
       NOT: {
         OR: [
@@ -1308,13 +1311,22 @@ export async function listarLicitacoes(
         ],
       },
     });
-    and.push({
-      OR: [
-        { closingAt: { gt: now } },
-        { AND: [{ closingAt: null }, { source: 'querido_diario' }, { publishedAt: { gte: qdCutoff } }] },
-        { AND: [{ closingAt: null }, { modality: { contains: 'Credenciamento', mode: 'insensitive' } }, { publishedAt: { gte: credCutoff } }] },
-      ],
-    });
+    if (incluiQueridoDiarioExplicito) {
+      and.push({
+        OR: [
+          { closingAt: { gt: now } },
+          { AND: [{ closingAt: null }, { source: 'querido_diario' }, { publishedAt: { gte: qdCutoff } }] },
+        ],
+      });
+    } else {
+      and.push({ NOT: { source: 'querido_diario' } });
+      and.push({
+        OR: [
+          { closingAt: { gt: now } },
+          { AND: [{ closingAt: null }, { modality: { contains: 'Credenciamento', mode: 'insensitive' } }, { publishedAt: { gte: credCutoff } }] },
+        ],
+      });
+    }
   }
 
   if (filtros.dataPublicacao && filtros.dataPublicacao.trim()) {

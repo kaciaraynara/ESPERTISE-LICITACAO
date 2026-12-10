@@ -57,7 +57,7 @@ const MENSAGEM_INICIAL: Mensagem = {
 };
 
 export function LexFloatingWidget() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const { selectedCompany } = useCompany();
 
@@ -193,6 +193,13 @@ export function LexFloatingWidget() {
 
       const contextoEdital = `Tela atual: ${contextoTela(pathname)}. ${empresaInfo} Responda como a Luli, de forma humana, natural e direta, sem jargões técnicos, ajudando com licitações (Lei 14.133/2021), disputas, contabilidade/impostos e parte jurídica.`;
 
+      const paramsUrl = new URLSearchParams(search);
+      const editalIdDaUrl =
+        paramsUrl.get('edital') ||
+        paramsUrl.get('noticeId') ||
+        paramsUrl.get('licitacaoId') ||
+        undefined;
+
       const resp: any = await lexApi.chat({
         messages: historicoAtual
           .filter((m) => m.id !== 'inicial')
@@ -202,9 +209,10 @@ export function LexFloatingWidget() {
             content: m.texto,
           })),
         contextoEdital,
+        noticeId: editalIdDaUrl,
         stream: false,
         companyId: selectedCompany?.id,
-        currentRoute: pathname,
+        currentRoute: `${pathname}${search}`,
       });
 
       const payload = resp?.data?.data || resp?.data || resp || {};
@@ -431,7 +439,7 @@ export function LexFloatingWidget() {
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-300">
-                    Consultora Licitatória (Lei 14.133/2021)
+                    Consultora Licitatória — Lei 14.133/2021
                   </p>
                 </div>
               </div>

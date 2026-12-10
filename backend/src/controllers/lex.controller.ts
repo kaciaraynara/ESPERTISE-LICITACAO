@@ -222,7 +222,7 @@ async function fetchEditalFullContext(identificadorOuTexto: string): Promise<str
         .join('\n');
     }
 
-    // Trechos de anexos do termo de referência
+    // Trechos de anexos do termo de referência e ficha estruturada (extractedSpecsJson)
     const anexosTextos = Array.isArray(notice.attachments) && notice.attachments.length > 0
       ? notice.attachments
           .filter((a: any) => a.extractedText && a.extractedText.trim().length > 20)
@@ -230,18 +230,33 @@ async function fetchEditalFullContext(identificadorOuTexto: string): Promise<str
           .join('\n\n')
       : '';
 
-    return `\n[DOSSIÊ TÉCNICO OFICIAL DO EDITAL - BASE DE DADOS DO GOVERNO / PNCP]
+    const metaObj = (notice.metadata && typeof notice.metadata === 'object' ? notice.metadata : {}) as Record<string, any>;
+    const specs = metaObj.extractedSpecsJson || metaObj.fichaSpecs || null;
+    const specsResumo = specs
+      ? `\n[RESUMO ESTRUTURADO DA LEITURA PROFUNDA DO EDITAL]\n` +
+        [
+          specs?.prazosECondicoes?.aberturaSessao ? `Abertura/Sessão: ${specs.prazosECondicoes.aberturaSessao}` : '',
+          specs?.prazosECondicoes?.prazoEntrega ? `Prazo de Entrega: ${specs.prazosECondicoes.prazoEntrega}` : '',
+          specs?.prazosECondicoes?.localEntrega ? `Local de Entrega: ${specs.prazosECondicoes.localEntrega}` : '',
+          specs?.prazosECondicoes?.validadeProposta ? `Validade da Proposta: ${specs.prazosECondicoes.validadeProposta}` : '',
+          specs?.disputaEExecucao?.modoDisputaTexto ? `Modo de Disputa: ${specs.disputaEExecucao.modoDisputaTexto}` : '',
+          specs?.resumoExplicado ? `Resumo: ${String(specs.resumoExplicado).slice(0, 1200)}` : '',
+        ].filter(Boolean).join('\n')
+      : '';
+
+    return `\n[DOSSIÊ TÉCNICO OFICIAL DO EDITAL ABERTO NA TELA - BASE DE DADOS DO GOVERNO / PNCP]
 Número do Edital / Compra: ${notice.noticeNumber || notice.numeroControlePncp || 'Edital Oficial'}
 Processo Administrativo: ${notice.processoAdministrativo || 'Processo Administrativo Oficial'}
 Número de Controle PNCP: ${notice.numeroControlePncp || 'Sincronizado'}
-Órgão Convocador: ${notice.buyerName || 'Órgão Licitante'} (CNPJ: ${notice.buyerDocument || 'Órgão Público'})
+Órgão Convocador: ${notice.buyerName || 'Órgão Licitante'} — CNPJ: ${notice.buyerDocument || 'Órgão Público'}
 Localização: ${[notice.municipality, notice.uf].filter(Boolean).join(' - ') || 'Nacional'}
-Modalidade: ${notice.modality || 'Pregão Eletrônico'} | Modo de Disputa: ${notice.modoDisputa || 'Aberto e Fechado'} | SRP: ${notice.srp ? 'Sim (Registro de Preços)' : 'Não (Contratação Imediata)'}
+Modalidade: ${notice.modality || 'Pregão Eletrônico'} | Modo de Disputa: ${notice.modoDisputa || 'Aberto e Fechado'} | SRP: ${notice.srp ? 'Sim — Registro de Preços' : 'Não — Contratação Imediata'}
+Data de Publicação: ${formatData(notice.publishedAt)} | Abertura: ${formatData(notice.openingAt)} | Encerramento/Sessão: ${formatData(notice.closingAt)}
 Amparo Legal: Lei Federal nº 14.133/2021
 OBJETO INTEGRAL:
 ${notice.object || 'Objeto constante no edital e termo de referência.'}
 
-VALOR ESTIMADO GLOBAL: ${valorEstimadoFmt}
+VALOR ESTIMADO GLOBAL: ${valorEstimadoFmt}${specsResumo}
 
 CRONOGRAMA OFICIAL:
 - Publicação: ${formatData(notice.publishedAt)}
@@ -442,9 +457,12 @@ export class LexController {
         return res.status(400).json({ success: false, message: 'Mensagens inválidas ou pergunta vazia.' });
       }
 
-      const resolvedId = noticeId || licitacaoId || edital_id;
-      const targetEditalId = resolvedId || req.body?.noticeId || req.body?.edital_id || '';
-      const editalRealData = await fetchEditalFullContext(targetEditalId ? `${targetEditalId} ${pergunta}` : pergunta);
+      const currentRouteStr = String((req.body as any)?.currentRoute || '');
+      const routeEditalMatch = currentRouteStr.match(/[?&](?:edital|noticeId|licitacaoId)=([^&#]+)/i);
+      const routeEditalId = routeEditalMatch?.[1] ? decodeURIComponent(routeEditalMatch[1]) : '';
+      const resolvedId = noticeId || licitacaoId || edital_id || routeEditalId || undefined;
+      const targetEditalId = resolvedId || '';
+      const editalRealData = await fetchEditalFullContext(targetEditalId ? targetEditalId : pergunta);
 
       const documentText = [contextoEdital, contexto, editalRealData].filter(Boolean).join('\n\n').trim().slice(0, 150000);
       const conversationContext = (messages || [])
@@ -475,6 +493,7 @@ Como você deve atender o usuário:
 - Seja 100% humana, acolhedora, clara e direta ao ponto da pergunta. Adapte a explicação ao nível de dificuldade do usuário: se ele tiver dúvida básica, explique de forma simples com exemplo prático; se pedir profundidade jurídica, contábil ou de engenharia, entregue com precisão técnica.
 - Responda exatamente ao que foi perguntado. Só faça o parecer completo em 6 blocos quando houver pedido explícito de análise/resumo de edital.
 - Se houver dados reais de edital ou da empresa ativa no contexto abaixo, use-os com precisão (número do edital, órgão, valores, prazos, CNAE e certidões). Nunca invente dados, datas, valores ou acórdãos.
+- REGRA DE OURO DO EDITAL ABERTO: quando existir o bloco [DADOS REAIS DO EDITAL ABERTO NA TELA], esse é o ÚNICO edital que o usuário está visualizando neste momento. Responda exclusivamente sobre ele (órgão, objeto, datas, itens e cláusulas), nunca confundindo com outros editais salvos no histórico da empresa.
 ${contextoEdital ? `\n[TELA E CONTEXTO ATUAL DO USUÁRIO]\n${contextoEdital}` : ''}${editalRealData ? `\n[DADOS REAIS DO EDITAL ABERTO NA TELA]\n${editalRealData.slice(0, 12000)}` : ''}
 - Ajude o usuário a resolver na prática dentro da plataforma, indicando o próximo passo nas ferramentas da Expertise (Radar de Licitações, Análise de Viabilidade, Precificação/Lances, Histórico de Concorrentes, Defesas/Recursos e Certidões).
 - Se for apenas saudação ("oi", "olá", "tudo bem"), responda em 1 ou 2 frases calorosas${userName ? `, chamando por ${userName}` : ''}.

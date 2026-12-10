@@ -22,7 +22,7 @@ const HEADER_TITLES: Record<string, string> = {
   '/fornecedor/investigacao': 'Inteligência Competitiva',
   '/fornecedor/disputas': 'Gestão de Disputas',
   '/fornecedor/propostas': 'Gerador de Propostas',
-  '/fornecedor/robo-lances': 'Robô de Lance',
+  '/fornecedor/robo-lances': 'Sala de Disputa Assistida',
   '/fornecedor/disputa-ao-vivo': 'Disputa Ao Vivo',
   '/fornecedor/srp': 'Registro de Preços',
   '/fornecedor/catalogo': 'Catálogo de Produtos',

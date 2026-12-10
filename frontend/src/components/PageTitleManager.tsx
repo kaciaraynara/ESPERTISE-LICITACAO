@@ -39,7 +39,7 @@ const TITLES: Array<[RegExp, string]> = [
   [/^\/(fornecedor\/)?radar-nulidades\/?$/, 'Radar de Nulidades'],
   [/^\/(fornecedor\/)?score-(viabilidade|oportunidades)\/?$/, 'Análise de Viabilidade'],
   [/^\/(fornecedor\/)?analise-viabilidade(\/.*)?$/, 'Análise de Viabilidade'],
-  [/^\/(fornecedor\/)?(robo-lances|estrategia-disputa)\/?$/, 'Robô de Lance'],
+  [/^\/(fornecedor\/)?(robo-lances|estrategia-disputa)\/?$/, 'Sala de Disputa Assistida'],
   [/^\/(fornecedor\/)?engenharia-obras\/?$/, 'Engenharia & Obras'],
   [/^\/(fornecedor\/)?disputa-ao-vivo\/?$/, 'Disputa ao Vivo'],
   [/^\/(fornecedor\/)?catalogo\/?$/, 'Catálogo de Produtos'],
