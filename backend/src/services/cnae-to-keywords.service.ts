@@ -18,7 +18,7 @@ const CNAE_DIVISION_KEYWORDS: Array<{
     { min: 35, max: 35, keywords: ['energia', 'instalações elétricas', 'geração elétrica'] },
     { min: 36, max: 39, keywords: ['água', 'saneamento', 'resíduos', 'reciclagem', 'limpeza urbana'] },
     { min: 41, max: 43, keywords: ['obra', 'construção', 'engenharia', 'reforma', 'manutenção predial'] },
-    { min: 45, max: 47, keywords: ['comércio', 'revenda', 'distribuição'] },
+    { min: 45, max: 47, keywords: [] },
     { min: 49, max: 53, keywords: ['transporte', 'logística', 'frete', 'armazenagem', 'entrega'] },
     { min: 55, max: 56, keywords: ['alimentação', 'refeições', 'hospedagem', 'serviços de alimentação'] },
     { min: 58, max: 63, keywords: ['software', 'tecnologia', 'sistemas', 'informática', 'telecomunicações'] },
@@ -39,7 +39,7 @@ const STOPWORDS = new Set([
   'processamento', 'sistema', 'sistemas', 'geral', 'gerais', 'outros', 'outras',
   'materiais', 'material', 'equipamentos', 'equipamento', 'produtos', 'produto',
   'fornecimento', 'prestacao', 'aquisicao', 'contratacao', 'especializado',
-  'especializados', 'apoio', 'gestao', 'nao', 'especificados', 'anteriormente',
+  'especializados', 'apoio', 'gestao', 'nao', 'especificados', 'anteriormente', 'acessorio', 'acessorios', 'peca', 'pecas', 'partes', 'revenda', 'distribuicao', 'varejo', 'atacado',
 ]);
 
 export interface TenantRadarProfile {
@@ -102,7 +102,43 @@ function extractSubgroupKeywords(cnae: string): string[] {
   }
   // Transporte, veículos, locação
   if (/^(49|52|53|771)/.test(digits)) {
-    return ['transporte', 'veículos', 'locação de veículos', 'frete', 'van', 'ônibus'];
+    return ['transporte', 'veículos', 'locação de veículos', 'frete', 'van', 'ônibus', 'ambulância'];
+  }
+  // Obras, engenharia civil e reformas
+  if (/^(41|42|43)/.test(digits)) {
+    return ['obra', 'engenharia', 'construção', 'reforma', 'pavimentação', 'manutenção predial', 'drenagem'];
+  }
+  // Veículos, autopeças, pneus e oficinas mecânicas
+  if (/^(45)/.test(digits)) {
+    return ['veículos', 'autopeças', 'pneus', 'manutenção de veículos', 'oficina mecânica', 'peças automotivas'];
+  }
+  // Combustíveis e lubrificantes
+  if (/^(4681|473)/.test(digits)) {
+    return ['combustível', 'gasolina', 'diesel', 'etanol', 'lubrificantes', 'abastecimento'];
+  }
+  // Materiais de construção, ferragens, elétrica e hidráulica
+  if (/^(467|474)/.test(digits)) {
+    return ['material de construção', 'ferragens', 'material elétrico', 'hidráulico', 'tintas', 'cimento'];
+  }
+  // Eletrodomésticos, eletrônicos e equipamentos de escritório/TI
+  if (/^(465|475)/.test(digits)) {
+    return ['eletrodomésticos', 'eletrônicos', 'ar condicionado', 'equipamentos de informática', 'áudio e vídeo'];
+  }
+  // Agropecuária, insumos agrícolas e veterinária
+  if (/^(01|02|03|462|4683|75)/.test(digits)) {
+    return ['agricultura', 'insumos agrícolas', 'sementes', 'fertilizantes', 'veterinária', 'ração'];
+  }
+  // Consultoria, contabilidade, jurídico, arquitetura e engenharia consultiva
+  if (/^(69|70|71)/.test(digits)) {
+    return ['consultoria', 'assessoria técnica', 'contabilidade', 'auditoria', 'projeto de engenharia', 'arquitetura'];
+  }
+  // Educação, cursos e treinamentos
+  if (/^(85)/.test(digits)) {
+    return ['educação', 'capacitação', 'treinamento', 'curso', 'ensino', 'palestra'];
+  }
+  // Eventos, gráfica, comunicação e publicidade
+  if (/^(73|823|90|93)/.test(digits)) {
+    return ['eventos', 'sonorização', 'iluminação', 'palco', 'comunicação', 'publicidade', 'gráfica'];
   }
 
   return [];
@@ -133,9 +169,13 @@ export function keywordsForCnae(cnae: string | null | undefined): string[] {
   return [...new Set([...subgroupTerms, ...divisionTerms, ...dictTerms, ...descriptionTerms])];
 }
 
-export async function getTenantRadarProfile(tenantId: string): Promise<TenantRadarProfile> {
+export async function getTenantRadarProfile(
+  tenantId: string,
+  companyId?: string | null,
+): Promise<TenantRadarProfile> {
+  const cleanCompanyId = companyId && companyId !== 'default' ? String(companyId).trim() : '';
   const companies = await prisma.company.findMany({
-    where: { tenantId },
+    where: cleanCompanyId ? { tenantId, id: cleanCompanyId } : { tenantId },
     select: {
       cnaePrincipal: true,
       palavrasChave: true,

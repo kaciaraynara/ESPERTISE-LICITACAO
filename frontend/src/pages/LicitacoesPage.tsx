@@ -163,7 +163,7 @@ function extrairPalavrasChaveCnaes(empresa: any, cnaesCache: string[] = []): str
   const stopWords = new Set([
     'comercio', 'varejista', 'atacadista', 'servicos', 'artigos', 'outros',
     'produtos', 'geral', 'ltda', 'eireli', 'nao', 'especificados',
-    'anteriormente', 'para', 'outras', 'atividades', 'exceto', 'partes', 'pecas',
+    'anteriormente', 'para', 'outras', 'atividades', 'exceto', 'partes', 'pecas', 'acessorio', 'acessorios', 'revenda', 'distribuicao', 'varejo', 'atacado',
   ]);
 
   const unicas: string[] = [];
@@ -1184,6 +1184,14 @@ export default function LicitacoesPage({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            {facets && (facets.semClassificacao ?? 0) > 0 && (
+              <span
+                title="Editais do PNCP ainda sem categoria de objeto (Bens/Serviços/Obras) informada pelo órgão — inclusos na aba Todas."
+                className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600"
+              >
+                + {(facets.semClassificacao ?? 0).toLocaleString('pt-BR')} em classificação
+              </span>
+            )}
             {facets && facets.novas24h > 0 && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
                 <span className="h-2 w-2 rounded-full bg-emerald-500" />

@@ -179,7 +179,7 @@ export class LicitacoesController {
       const activeCompanyId = String(req.headers['x-company-id'] || req.query.companyId || '').trim();
       const cacheKey = `radar:list:${userId || 'anon'}:${req.user?.tenantId || 'global'}:${activeCompanyId || 'default'}:${JSON.stringify(filtros)}`;
       const resultado = await scaleSingleflight(cacheKey, 20, () =>
-        listarLicitacoes(filtros, userId, req.user?.tenantId),
+        listarLicitacoes(filtros, userId, req.user?.tenantId, activeCompanyId || undefined),
       );
 
       return res.json({

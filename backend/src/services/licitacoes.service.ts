@@ -933,6 +933,7 @@ export async function listarLicitacoes(
   filtros: FiltrosBusca = {},
   userId?: string,
   tenantId?: string,
+  companyId?: string,
 ): Promise<ResultadoRadarPNCP & {
   totalPaginas: number;
   perfilRadar: { cnaes: string[]; palavras_chave: string[] } | null;
@@ -952,7 +953,7 @@ export async function listarLicitacoes(
 
   const page = filtros.pagina ? Math.max(1, Number(filtros.pagina)) : 1;
   const size = filtros.tamanhoPagina ? Math.max(1, Math.min(200, Number(filtros.tamanhoPagina))) : 100;
-  const tenantRadarProfile = tenantId ? await getCachedTenantRadarProfile(tenantId) : null;
+  const tenantRadarProfile = tenantId ? await getCachedTenantRadarProfile(tenantId, companyId) : null;
 
   let effectiveFilters: FiltrosBusca = { ...filtros };
   let buyerCnpjFilter: string | undefined;
@@ -1042,7 +1043,7 @@ export async function listarLicitacoes(
     const objLower = (rObj || '').toLowerCase();
     const matches = profile.cnaeKeywords.filter((kw) => objLower.includes(kw));
 
-    let scoreNicho = 15;
+    let scoreNicho = 0;
     if (matches.length >= 3) scoreNicho = 55;
     else if (matches.length === 2) scoreNicho = 45;
     else if (matches.length === 1) scoreNicho = 35;
@@ -1060,7 +1061,8 @@ export async function listarLicitacoes(
       else scoreValor = 20;
     }
 
-    const totalScore = Math.min(100, Math.max(10, scoreNicho + scoreRegiao + scoreValor));
+    const rawScore = scoreNicho + scoreRegiao + scoreValor;
+    const totalScore = matches.length === 0 ? Math.min(35, Math.max(10, rawScore)) : Math.min(100, Math.max(10, rawScore));
     const nivel = totalScore >= 75 ? 'alta' : totalScore >= 50 ? 'media' : 'baixa';
     return { pontuacao: totalScore, nivel };
   }

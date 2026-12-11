@@ -327,7 +327,7 @@ export function buildRadarSqlQuery(input: RadarSqlQueryInput): BuiltRadarSqlQuer
       );
     } else {
       const pLikeContent = addParam(`%${qTrim}%`);
-      baseConditions.push(`(search_vector @@ ${qTsQueryExpr} OR EXISTS (SELECT 1 FROM document_chunks dc WHERE dc.source_type = 'procurement_notice' AND dc.source_id = procurement_notices.id::text AND dc.content ILIKE ${pLikeContent}))`);
+      baseConditions.push(`(search_vector @@ ${qTsQueryExpr} OR public.immutable_unaccent(COALESCE(object, '')) ILIKE public.immutable_unaccent(${pLikeContent}) OR EXISTS (SELECT 1 FROM document_chunks dc WHERE dc.source_type = 'procurement_notice' AND dc.source_id = procurement_notices.id::text AND dc.content ILIKE ${pLikeContent}))`);
     }
   }
 
