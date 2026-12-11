@@ -463,7 +463,10 @@ export default function LicitacoesPage({
 
     setCarregando(true);
     setErroBusca(null);
-    if (paginaAlvo === 1) setEditais([]);
+    if (paginaAlvo === 1) {
+      setEditais([]);
+      setFacets(null);
+    }
 
     try {
       const params: Record<string, any> = {
@@ -504,7 +507,15 @@ export default function LicitacoesPage({
       const facetsResp: RadarFacets | null = resposta?.data?.meta?.facets ?? null;
       const avisoBackend = resposta?.data?.meta?.aviso || '';
 
-      setEditais(lista);
+      const vistosRadar = new Set<string>();
+      const listaUnica = lista.filter((it: any) => {
+        const chave = String(it?.numeroControlePNCP || it?.id || '').trim();
+        if (!chave) return true;
+        if (vistosRadar.has(chave)) return false;
+        vistosRadar.add(chave);
+        return true;
+      });
+      setEditais(listaUnica);
       setTotal(totalResp);
       setTotalPaginas(Math.max(1, totalPgsResp));
       setFacets(facetsResp);

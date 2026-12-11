@@ -966,22 +966,64 @@ export class LicitacoesController {
       }
 
       const { prisma } = require('../database/prisma');
-      const pipelines = await prisma.biddingPipeline.findMany({
-        where: { userId },
-        include: {
-          notice: {
-            include: {
-              items: true,
+      const [pipelines, monitored] = await Promise.all([
+        prisma.biddingPipeline.findMany({
+          where: { userId },
+          include: {
+            notice: {
+              include: {
+                items: true,
+              },
             },
           },
-        },
-        orderBy: { createdAt: 'desc' },
-      });
+          orderBy: { createdAt: 'desc' },
+        }),
+        prisma.companyMonitoredNotice.findMany({
+          where: { company: { userId } },
+          include: {
+            procurementNotice: {
+              include: {
+                items: true,
+              },
+            },
+          },
+          orderBy: { createdAt: 'desc' },
+        }).catch(() => []),
+      ]);
 
-      const data = pipelines
-        .filter((p: any) => Boolean(p.notice))
-        .map((p: any) => {
-          const n = p.notice;
+      const inferirModalidadeSalvo = (mod?: string | null, ref?: string | null, obj?: string | null) => {
+        if (mod && String(mod).trim()) return String(mod).trim();
+        const texto = `${ref || ''} ${obj || ''}`.toLowerCase();
+        if (texto.includes('dispensa')) return 'Dispensa Eletrônica';
+        if (texto.includes('inexigibilidade')) return 'Inexigibilidade';
+        if (texto.includes('concorrência') || texto.includes('concorrencia')) return 'Concorrência';
+        return 'Licitação';
+      };
+
+      const registrosCombinados: Array<{ pipelineId?: string; notice: any }> = [
+        ...pipelines
+          .filter((p: any) => Boolean(p.notice))
+          .map((p: any) => ({ pipelineId: p.id, notice: p.notice })),
+        ...(Array.isArray(monitored) ? monitored : [])
+          .filter((m: any) => Boolean(m.procurementNotice))
+          .map((m: any) => ({ pipelineId: undefined, notice: m.procurementNotice })),
+      ];
+
+      const vistosSalvos = new Set<string>();
+      const data = registrosCombinados
+        .filter((reg) => {
+          const n = reg.notice;
+          const keyId = String(n.id || '');
+          const keyCtrl = String(n.externalId || n.noticeNumber || '');
+          if ((keyId && vistosSalvos.has(keyId)) || (keyCtrl && vistosSalvos.has(keyCtrl))) {
+            return false;
+          }
+          if (keyId) vistosSalvos.add(keyId);
+          if (keyCtrl) vistosSalvos.add(keyCtrl);
+          return true;
+        })
+        .map((reg) => {
+          const n = reg.notice;
           const ctrl = n.externalId || n.noticeNumber || n.id;
           const parsed = parsePncpControlNumber(ctrl);
           const urlOficialPncp =
@@ -1003,13 +1045,13 @@ export class LicitacoesController {
 
           return {
             id: n.id,
-            pipelineId: p.id,
+            pipelineId: reg.pipelineId,
             noticeId: n.id,
             numeroControlePNCP: ctrl,
             numeroEdital: n.noticeNumber || ctrl,
             orgao: n.buyerName || 'Órgão Licitante',
             cnpjOrgao: n.buyerDocument || parsed?.cnpj || null,
-            modalidade: n.modality || 'Pregão Eletrônico',
+            modalidade: inferirModalidadeSalvo(n.modality, n.noticeNumber || ctrl, n.object),
             objeto: n.object || '',
             valorEstimado: n.estimatedValue ? Number(n.estimatedValue) : null,
             dataLimite: n.closingAt ? n.closingAt.toISOString() : null,

@@ -255,9 +255,14 @@ export const DispensaEletronicaPage: React.FC = () => {
 
         const res = await licitacoesApi.listar(params as any);
         const listaRaw = res.data?.data || res.data || [];
-        const cnaeDigits = String(perfilEmpresa?.cnaeCodigo || '').replace(/\D/g, '');
-        const ehVestuario = cnaeDigits.startsWith('14') || cnaeDigits.startsWith('4781') || cnaeDigits.startsWith('4642');
-        const reFalsoPositivoVestuario = /\b(moagem\s+uniforme|caf[eé]\s+em\s+p[oó]|m[aá]quina\s+de\s+lavar|lavadora\s+de\s+roupas?|utens[ií]lios?\s+de\s+cozinha|software|licen[cç]a\s+de\s+uso|sistema\s+informatizado|colete\s+bal[ií]stico)\b/i;
+        const cnaeDigits = String(perfilEmpresa?.cnaeCodigo || (selectedCompany as any)?.cnaePrincipal || '').replace(/\D/g, '');
+        const tagsStr = (perfilEmpresa?.tags || []).join(' ').toLowerCase();
+        const ehVestuario =
+          cnaeDigits.startsWith('14') ||
+          cnaeDigits.startsWith('4781') ||
+          cnaeDigits.startsWith('4642') ||
+          /vestu|roupa|confecc|uniforme/.test(tagsStr);
+        const reFalsoPositivoVestuario = /\b(moagem\s+uniforme|caf[eé]|poltronas?|cadeira\s+girat[óo]ria|mobili[áa]rio|m[óo]veis|m[aá]quina\s+de\s+lavar|lavadora\s+de\s+roupas?|utens[ií]lios?\s+de\s+cozinha|eletrodom[ée]stic|software|licen[cç]a\s+de\s+uso|sistema\s+informatizado|colete\s+bal[ií]stico)\b/i;
 
         const vistos = new Set<string>();
         const normalizados: DispensaItem[] = Array.isArray(listaRaw)

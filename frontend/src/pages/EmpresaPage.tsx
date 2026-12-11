@@ -84,7 +84,7 @@ export default function EmpresaPage() {
             porte: empresaAtiva.porte || sc.porte || '',
             regime_tributario: empresaAtiva.regime_tributario || empresaAtiva.regimeTributario || sc.regimeTributario || 'SIMPLES_NACIONAL',
             telefone: empresaAtiva.telefone || sc.telefone || '',
-            email: empresaAtiva.email || sc.email || '',
+            email: empresaAtiva.email || sc.email || (() => { try { const raw = localStorage.getItem('user') || localStorage.getItem('@Expertise:user'); return raw ? (JSON.parse(raw)?.email || '') : ''; } catch { return ''; } })(),
             palavras_chave: kw,
             status: empresaAtiva.status || sc.status || 'ATIVA',
           });
