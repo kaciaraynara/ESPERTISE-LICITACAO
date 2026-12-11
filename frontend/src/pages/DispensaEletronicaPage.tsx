@@ -299,10 +299,17 @@ export const DispensaEletronicaPage: React.FC = () => {
     new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(val) || 0);
 
   const dispensasFiltradas = useMemo(() => {
-    return dispensas.filter((d) => {
-      if (formatoFiltro !== 'TODOS' && d.formatoInfo.tipo !== formatoFiltro) return false;
-      return true;
-    });
+    const parseTime = (val?: string | null) => {
+      if (!val) return Number.POSITIVE_INFINITY;
+      const t = new Date(val).getTime();
+      return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t;
+    };
+    return dispensas
+      .filter((d) => {
+        if (formatoFiltro !== 'TODOS' && d.formatoInfo.tipo !== formatoFiltro) return false;
+        return true;
+      })
+      .sort((a, b) => parseTime(a.dataEncerramento) - parseTime(b.dataEncerramento));
   }, [dispensas, formatoFiltro]);
 
   const temMaisDispensas = paginaAtual < totalPaginas && dispensas.length < totalRegistros;
@@ -432,9 +439,13 @@ export const DispensaEletronicaPage: React.FC = () => {
               <p className="text-[10px] font-black uppercase text-slate-400 tracking-wider">
                 Dispensas Encontradas
               </p>
-              <p className="text-xl font-black text-slate-900">
-                {(formatoFiltro !== 'TODOS' ? dispensasFiltradas.length : totalRegistros).toLocaleString('pt-BR')} abertas
-              </p>
+              {loading ? (
+                <div className="my-1 h-6 w-28 animate-pulse rounded-lg bg-slate-200" />
+              ) : (
+                <p className="text-xl font-black text-slate-900">
+                  {(formatoFiltro !== 'TODOS' ? dispensasFiltradas.length : totalRegistros).toLocaleString('pt-BR')} abertas
+                </p>
+              )}
               <p className="text-[11px] text-slate-500 font-bold">
                 {somenteCompativeis && temPerfilEmpresa && !busca ? 'Filtradas pela sua atividade' : 'Base nacional atualizada'}
               </p>

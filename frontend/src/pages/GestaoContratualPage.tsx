@@ -614,7 +614,24 @@ export function GestaoContratualPage() {
                 <p className="mx-auto mt-1 max-w-xl text-sm font-medium text-slate-500">
                   Registre seus contratos ganhos com a Administração Pública para monitorar prazos de renovação, aniversários de reajuste anual e termos aditivos.
                 </p>
-                <button
+                <div className="mx-auto mt-6 grid max-w-3xl grid-cols-1 gap-2.5 text-left sm:grid-cols-5">
+                  {[
+                    { n: '1', t: 'Homologação', d: 'Aguarde a adjudicação e o empenho oficial.' },
+                    { n: '2', t: 'Assinatura / ARP', d: 'Formalize o termo ou Ata de Registro de Preços.' },
+                    { n: '3', t: 'Cadastro aqui', d: 'Registre vigência, valor e índice de reajuste.' },
+                    { n: '4', t: 'Entrega e NF', d: 'Acompanhe medições, liquidação e pagamento.' },
+                    { n: '5', t: 'Aditivos', d: 'Receba alerta 60 dias antes do vencimento.' },
+                  ].map((step) => (
+                    <div key={step.n} className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
+                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#0A2540] text-[10px] font-black text-white">
+                        {step.n}
+                      </span>
+                      <p className="mt-1.5 text-xs font-extrabold text-[#0A2540]">{step.t}</p>
+                      <p className="mt-0.5 text-[11px] leading-snug text-slate-500">{step.d}</p>
+                    </div>
+                  ))}
+                </div>
+                                <button
                   type="button"
                   onClick={() => setShowNewContractModal(true)}
                   className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#EA580C] px-5 py-3 text-xs font-black uppercase tracking-wider text-white shadow-sm transition hover:bg-orange-700 cursor-pointer"

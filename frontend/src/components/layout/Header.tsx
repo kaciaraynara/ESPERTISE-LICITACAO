@@ -150,7 +150,7 @@ export function Header({ onToggleMobileMenu, mobileMenuOpen }: HeaderProps) {
   ).toUpperCase();
 
   return (
-    <header className="z-30 flex h-20 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-5 shadow-sm sm:px-8 lg:px-8">
+    <header className="z-30 flex h-20 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 shadow-sm sm:px-6 xl:px-8">
       {/* Lado Esquerdo: Mobile Menu + Título Superior */}
       <div className="flex min-w-0 items-center gap-3">
         {onToggleMobileMenu && (

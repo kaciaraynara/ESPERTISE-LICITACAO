@@ -597,6 +597,10 @@ NÃO use marcadores soltos como "- -" ou "---" antes dos títulos. Preserve a ac
                 <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">
                   Impugnação de Editais & Auditoria Preventiva
                 </h1>
+          <div className="mt-2 inline-flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-1.5 text-[11px] font-semibold text-amber-950">
+            <span className="font-black uppercase tracking-wide text-amber-800">Regra do Art. 164 (Lei 14.133/2021):</span>
+            <span>Impugnações e pedidos de esclarecimento devem ser protocolados até <strong>3 dias úteis antes</strong> da data de abertura do certame.</span>
+          </div>
                 <p className="text-xs text-slate-500 font-medium">
                   Audite ilegalidades, cláusulas restritivas e calcule tempestividade recursal sob a Lei 14.133/2021.
                 </p>
