@@ -273,7 +273,7 @@ export const HabilitacaoPage: React.FC = () => {
             <div className="space-y-2">
               <div className="inline-flex items-center gap-2 rounded-full bg-slate-50 px-3 py-1 text-xs font-bold text-emerald-800 border border-slate-200 border-l-4 border-l-[#14532D]">
                 <FileCheck className="h-4 w-4 text-[#14532D]" />
-                {(dados?.documentosProntos || 0) >= (dados?.totalDocumentos || 13) && (dados?.documentosVencidos || 0) === 0 ? 'Conformidade Completa — Lei 14.133/2021' : `Checklist de Conformidade — ${dados?.documentosProntos ?? 0} de ${dados?.totalDocumentos ?? 13} prontos`}
+                {carregando && !dados ? 'Verificando documentos...' : (dados?.documentosProntos || 0) >= (dados?.totalDocumentos || 13) && (dados?.documentosVencidos || 0) === 0 ? 'Conformidade Completa — Lei 14.133/2021' : `Checklist de Conformidade — ${dados?.documentosProntos ?? 0} de ${dados?.totalDocumentos ?? 13} prontos`}
               </div>
               <h1 className="text-2xl sm:text-3xl font-black text-[#0B192C] tracking-tight">
                 Documentos de Habilitação
@@ -344,7 +344,7 @@ export const HabilitacaoPage: React.FC = () => {
           <div className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-4 space-y-2">
             <div className="flex flex-wrap items-center justify-between text-xs sm:text-sm font-extrabold text-[#0B192C]">
               <span>
-                Você já tem <strong className="text-[#14532D]">{dados?.documentosProntos || 0} de 13</strong> documentos prontos
+                {carregando && !dados ? 'Carregando status dos 13 documentos obrigatórios...' : <>Você já tem <strong className="text-[#14532D]">{dados?.documentosProntos || 0} de 13</strong> documentos prontos</>}
               </span>
               <span className="font-mono text-[#14532D]">{dados?.percentualConcluido || 0}% pronto</span>
             </div>
@@ -357,7 +357,7 @@ export const HabilitacaoPage: React.FC = () => {
             <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-600 pt-1">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-[#166534]" />
-                {dados?.documentosProntos || 0} Prontos
+                {carregando && !dados ? '—' : `${dados?.documentosProntos || 0} Prontos`}
               </span>
               {(dados?.documentosVencendo || 0) > 0 && (
                 <span className="inline-flex items-center gap-1.5 text-amber-700">

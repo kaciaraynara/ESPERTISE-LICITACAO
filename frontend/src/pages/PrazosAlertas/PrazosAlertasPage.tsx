@@ -345,7 +345,7 @@ export const PrazosAlertasPage: React.FC = () => {
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              Todos ({prazos.length})
+              Todos ({isLoading ? '...' : prazos.length})
             </button>
             <button
               type="button"

@@ -248,16 +248,31 @@ export const DispensaEletronicaPage: React.FC = () => {
         if (somenteCompativeis && temPerfilEmpresa && !termoAtual) {
           if (perfilEmpresa.cnaeCodigo) {
             params.cnae = perfilEmpresa.cnaeCodigo;
-          }
-          if (perfilEmpresa.tags.length > 0) {
+          } else if (perfilEmpresa.tags.length > 0) {
             params.palavras = perfilEmpresa.tags.slice(0, 6).join(',');
           }
         }
 
         const res = await licitacoesApi.listar(params as any);
         const listaRaw = res.data?.data || res.data || [];
+        const cnaeDigits = String(perfilEmpresa?.cnaeCodigo || '').replace(/\D/g, '');
+        const ehVestuario = cnaeDigits.startsWith('14') || cnaeDigits.startsWith('4781') || cnaeDigits.startsWith('4642');
+        const reFalsoPositivoVestuario = /\b(moagem\s+uniforme|caf[eé]\s+em\s+p[oó]|m[aá]quina\s+de\s+lavar|lavadora\s+de\s+roupas?|utens[ií]lios?\s+de\s+cozinha|software|licen[cç]a\s+de\s+uso|sistema\s+informatizado|colete\s+bal[ií]stico)\b/i;
+
+        const vistos = new Set<string>();
         const normalizados: DispensaItem[] = Array.isArray(listaRaw)
-          ? listaRaw.map((item: Record<string, unknown>) => normalizarDispensa(item))
+          ? listaRaw
+              .map((item: Record<string, unknown>) => normalizarDispensa(item))
+              .filter((item: DispensaItem) => {
+                const chave = String((item as any).numeroControlePNCP || item.id || '').trim();
+                if (chave && vistos.has(chave)) return false;
+                if (chave) vistos.add(chave);
+                if (somenteCompativeis && !termoAtual && ehVestuario) {
+                  const textoObj = String((item as any).objeto || '');
+                  if (reFalsoPositivoVestuario.test(textoObj)) return false;
+                }
+                return true;
+              })
           : [];
 
         const metaTotal = Number(res.data?.meta?.totalRegistros ?? res.data?.total ?? normalizados.length);

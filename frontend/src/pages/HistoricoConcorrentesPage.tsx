@@ -160,11 +160,27 @@ export const HistoricoConcorrentesPage: React.FC = () => {
     setCarregandoMercado(true);
     try {
       const cnpjLimpo = sanitizeCnpj(org);
-      const resp = await concorrentesApi.mercado({
+      let resp = await concorrentesApi.mercado({
         ...(cnpjLimpo.length === 14 ? { cnpjOrgao: cnpjLimpo } : { orgao: org || undefined }),
         objeto: obj || undefined,
       });
-      const dadosMercado = resp.data?.data || null;
+      let dadosMercado = resp.data?.data || null;
+
+      // Se o filtro estrito por objeto retornou 0 contratos e ha orgao informado, consulta o historico geral do orgao no PNCP
+      const qtdInicial =
+        Number(dadosMercado?.totalContratos ?? 0) +
+        (Array.isArray(dadosMercado?.contratos) ? dadosMercado.contratos.length : 0) +
+        (Array.isArray(dadosMercado?.fornecedores) ? dadosMercado.fornecedores.length : 0) +
+        (Array.isArray(dadosMercado?.vencedores) ? dadosMercado.vencedores.length : 0);
+
+      if (qtdInicial === 0 && org && obj) {
+        const respOrgao = await concorrentesApi.mercado({
+          ...(cnpjLimpo.length === 14 ? { cnpjOrgao: cnpjLimpo } : { orgao: org }),
+        });
+        if (respOrgao?.data?.data) {
+          dadosMercado = respOrgao.data.data;
+        }
+      }
       setMercadoResultado(dadosMercado);
       setUltimaConsultaMercado(
         new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }),
@@ -202,7 +218,21 @@ export const HistoricoConcorrentesPage: React.FC = () => {
   const handleSelecionarEditalConcorrentes = (edital: any) => {
     if (!edital) return;
     const orgAlvo = String(edital.cnpjOrgao || edital.orgao || '').trim();
-    const objAlvo = String(edital.objeto || '').trim().slice(0, 90);
+    const stop = new Set([
+      'contratacao', 'empresa', 'especializada', 'aquisicao', 'fornecimento', 'registro',
+      'precos', 'preco', 'para', 'com', 'dos', 'das', 'que', 'por', 'municipais', 'municipal',
+      'prefeitura', 'secretaria', 'servicos', 'servico', 'material', 'materiais', 'item', 'itens',
+      'destinado', 'destinados', 'atender', 'necessidades', 'conforme', 'termo', 'referencia', 'edital',
+    ]);
+    const palavrasObjeto = String(edital.objeto || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 4 && !stop.has(w))
+      .slice(0, 3);
+    const objAlvo = palavrasObjeto.join(' ');
     setOrgaoBusca(orgAlvo);
     setObjetoBusca(objAlvo);
     if (orgAlvo || objAlvo) {
