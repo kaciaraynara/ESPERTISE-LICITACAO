@@ -69,7 +69,10 @@ function formatBRL(v: number): string {
 }
 
 function roundDec(val: number): number {
-  return new Decimal(val || 0).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber();
+  const safe = Number(val);
+  if (!Number.isFinite(safe)) return 0;
+  const cents = Math.round(new Decimal(safe).times(100).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber());
+  return Number((cents / 100).toFixed(2));
 }
 
 function lerPisoPrecificacaoLocal(): number | null {
@@ -353,8 +356,17 @@ export const TradingTerminal: React.FC = () => {
 
         const docs: any[] = respDocs?.data?.data || (Array.isArray(respDocs?.data) ? respDocs.data : []);
         const propsList: any[] = respProp?.data?.data || (respProp?.data as any)?.items || [];
-        const propostaCadastrada = Array.isArray(propsList) && propsList.length > 0;
-        const nomeProposta = propostaCadastrada ? propsList[0]?.titulo || propsList[0]?.numeroProposta : undefined;
+        const propostaDoEdital = Array.isArray(propsList)
+          ? propsList.find((p: any) =>
+              Boolean(edital?.id) &&
+              (String(p?.noticeId || '') === String(edital?.id || '') ||
+                String(p?.licitacaoId || '') === String(edital?.id || ''))
+            )
+          : undefined;
+        const propostaCadastrada = Boolean(propostaDoEdital);
+        const nomeProposta = propostaDoEdital
+          ? propostaDoEdital.titulo || propostaDoEdital.numeroProposta || 'Proposta vinculada a este edital'
+          : undefined;
 
         setChecklistReal({
           certidoesValidas,
@@ -525,8 +537,23 @@ export const TradingTerminal: React.FC = () => {
           return false;
         }
 
-        const prop =
-          (edital?.id && list.find((p: any) => p.noticeId === edital.id || p.licitacaoId === edital.id)) || list[0];
+        if (!edital?.id) {
+          if (!silencioso) {
+            toast.error('Selecione primeiro o edital da disputa antes de importar uma proposta.');
+          }
+          return false;
+        }
+        const prop = list.find(
+          (p: any) =>
+            String(p?.noticeId || '') === String(edital.id) ||
+            String(p?.licitacaoId || '') === String(edital.id)
+        );
+        if (!prop) {
+          if (!silencioso) {
+            toast.error('Nenhuma proposta cadastrada para ESTE edital. Crie a proposta vinculada a este certame antes de importar.');
+          }
+          return false;
+        }
         const rawItens = Array.isArray(prop?.items) ? prop.items : [];
         if (rawItens.length === 0) {
           if (!silencioso) {
@@ -1189,7 +1216,7 @@ export const TradingTerminal: React.FC = () => {
                                   type="number"
                                   step="0.01"
                                   aria-label={`Meta de lucro do item ${it.itemNumero}`}
-                                  value={it.lanceAlvo}
+                                  value={roundDec(it.lanceAlvo)}
                                   onChange={(e) =>
                                     atualizarCampoItem(it.id, 'lanceAlvo', parseFloat(e.target.value) || 0)
                                   }
@@ -1202,7 +1229,7 @@ export const TradingTerminal: React.FC = () => {
                                   type="number"
                                   step="0.01"
                                   aria-label={`Piso mínimo do item ${it.itemNumero}`}
-                                  value={it.pisoMinimo}
+                                  value={roundDec(it.pisoMinimo)}
                                   onChange={(e) =>
                                     atualizarCampoItem(it.id, 'pisoMinimo', parseFloat(e.target.value) || 0)
                                   }
@@ -1473,7 +1500,7 @@ export const TradingTerminal: React.FC = () => {
                           )}
                         </button>
                       </div>
-                      <p className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed pt-1 border-t border-slate-200/60">
+                      <p className="text-[11px] text-slate-600 whitespace-pre-line leading-relaxed pt-1 border-t border-slate-200/60">
                         {msg.texto}
                       </p>
                     </div>

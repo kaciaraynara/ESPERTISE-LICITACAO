@@ -1009,19 +1009,35 @@ export default function ConfiguracoesPage() {
                   { key: 'alertaEmailDiario', label: 'Resumo Diário por E-mail', desc: 'Novos editais do seu ramo e prazos da semana enviados toda manhã' },
                   { key: 'alertaWhatsappUrgente', label: 'WhatsApp e SMS para Alertas Críticos', desc: 'Sessões iminentes e vencimento de certidões' },
                 ].map((ch) => {
-                  const ativo = Boolean((opsPrefs as any)[ch.key]);
+                  const whatsappDigits = (formData.whatsapp || '').replace(/\D/g, '');
+                  const isWhatsappChannel = ch.key === 'alertaWhatsappUrgente';
+                  const semNumeroWhatsapp = isWhatsappChannel && whatsappDigits.length < 10;
+                  const ativo = Boolean((opsPrefs as any)[ch.key]) && !semNumeroWhatsapp;
                   return (
                     <div key={ch.key} className="flex items-center justify-between gap-3 py-1.5 border-b border-slate-100 last:border-0">
                       <div>
                         <p className="text-xs font-bold text-slate-900">{ch.label}</p>
-                        <p className="text-xs text-slate-600">{ch.desc}</p>
+                        <p className="text-xs text-slate-600">
+                          {ch.desc}
+                          {semNumeroWhatsapp && (
+                            <span className="block text-[11px] font-bold text-amber-700 mt-0.5">
+                              Informe seu número de WhatsApp acima para ativar este canal.
+                            </span>
+                          )}
+                        </p>
                       </div>
                       <button
                         type="button"
                         role="switch"
                         aria-checked={ativo}
                         aria-label={ch.label}
-                        onClick={() => atualizarOps({ [ch.key]: !ativo } as any)}
+                        onClick={() => {
+                          if (semNumeroWhatsapp) {
+                            toast.error('Informe um número de WhatsApp válido com DDD acima antes de ativar os alertas críticos.');
+                            return;
+                          }
+                          atualizarOps({ [ch.key]: !ativo } as any);
+                        }}
                         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${ativo ? 'bg-[#0A2540]' : 'bg-slate-300'}`}
                       >
                         <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${ativo ? 'translate-x-6' : 'translate-x-1'}`} />

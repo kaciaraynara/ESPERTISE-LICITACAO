@@ -714,7 +714,7 @@ export const PrecificacaoPage: React.FC = () => {
             <div className="text-xs">
               <h4 className="font-bold text-amber-900">Parâmetro do Assistente de Lances</h4>
               <p className="text-amber-700 mt-1">
-                Piso de segurança calculado: <strong>{formatarMoeda(calculo.precoBreakeven)}</strong>.{' '}
+                Piso de segurança calculado: <strong>{calculoValido ? formatarMoeda(calculo.precoBreakeven) : '— (informe o custo direto)'}</strong>.{' '}
                 <button
                   type="button"
                   onClick={() => {
@@ -722,10 +722,10 @@ export const PrecificacaoPage: React.FC = () => {
                       localStorage.setItem('@Expertise:piso_precificacao', JSON.stringify({ breakeven: calculo.precoBreakeven, salvoEm: new Date().toISOString() }));
                     } catch { }
                     if (!calculo.precoBreakeven || calculo.precoBreakeven <= 0 || custos.custoProdutoServico <= 0) {
-                      toast.error('Informe o Custo direto do produto/serviço (maior que R$ 0,00) antes de salvar o piso no Robô de Lance.');
+                      toast.error('Informe o Custo direto do produto/serviço (maior que R$ 0,00) antes de salvar o piso no Assistente de Lances.');
                       return;
                     }
-                    toast.success(`Piso mínimo de ${formatarMoeda(calculo.precoBreakeven)} salvo para o Robô de Lance.`);
+                    toast.success(`Piso mínimo de ${formatarMoeda(calculo.precoBreakeven)} salvo para o Assistente de Lances.`);
                   }}
                   className="ml-2 inline-flex items-center px-3 py-1 rounded-lg bg-[#0B192C] hover:bg-slate-800 text-white font-bold cursor-pointer"
                 >

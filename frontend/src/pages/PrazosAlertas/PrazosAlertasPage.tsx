@@ -40,7 +40,7 @@ export interface PrazoItem {
 export const PrazosAlertasPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [filtroStatus, setFiltroStatus] = useState<'TODOS' | 'CRITICOS' | 'FUTUROS' | 'CONCLUIDOS'>('TODOS');
+  const [filtroStatus, setFiltroStatus] = useState<'TODOS' | 'VENCIDOS' | 'CRITICOS' | 'FUTUROS' | 'CONCLUIDOS'>('TODOS');
   
   const [newPrazo, setNewPrazo] = useState({ 
     title: '', 
@@ -117,13 +117,23 @@ export const PrazosAlertasPage: React.FC = () => {
   const prazos: PrazoItem[] = resp?.data || [];
 
   // Cálculo de dias restantes até o vencimento fatal
-  const getDiasRestantes = (dataLimite: string) => {
-    const hoje = new Date();
-    hoje.setHours(0, 0, 0, 0);
+  const isPrazoVencido = (dataLimite: string) => {
     const limite = new Date(dataLimite);
-    limite.setHours(0, 0, 0, 0);
-    const diffTime = limite.getTime() - hoje.getTime();
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    if (isNaN(limite.getTime())) return false;
+    return limite.getTime() < Date.now();
+  };
+
+  const getDiasRestantes = (dataLimite: string) => {
+    const agora = new Date();
+    const limite = new Date(dataLimite);
+    if (isNaN(limite.getTime())) return 0;
+    if (limite.getTime() < agora.getTime()) {
+      const diffPassado = Math.floor((limite.getTime() - agora.getTime()) / (1000 * 60 * 60 * 24));
+      return Math.min(-1, diffPassado);
+    }
+    const hoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+    const diaLimite = new Date(limite.getFullYear(), limite.getMonth(), limite.getDate());
+    return Math.ceil((diaLimite.getTime() - hoje.getTime()) / (1000 * 60 * 60 * 24));
   };
 
   const formatarData = (dataStr: string) => {
@@ -153,6 +163,7 @@ export const PrazosAlertasPage: React.FC = () => {
 
   // Contadores para os Cards de Resumo Executivo
   const metrics = useMemo(() => {
+    let vencidos = 0;
     let criticos = 0;
     let futuros = 0;
     let concluidos = 0;
@@ -162,16 +173,21 @@ export const PrazosAlertasPage: React.FC = () => {
       if (isDone) {
         concluidos++;
       } else {
-        const dias = getDiasRestantes(p.date || p.dueAt);
-        if (dias <= 2) {
-          criticos++;
+        const dataAlvo = p.date || p.dueAt;
+        if (isPrazoVencido(dataAlvo) || p.status === 'VENCIDO' || p.status === 'OVERDUE') {
+          vencidos++;
         } else {
-          futuros++;
+          const dias = getDiasRestantes(dataAlvo);
+          if (dias <= 2) {
+            criticos++;
+          } else {
+            futuros++;
+          }
         }
       }
     });
 
-    return { criticos, futuros, concluidos, total: prazos.length };
+    return { vencidos, criticos, futuros, concluidos, total: prazos.length };
   }, [prazos]);
 
   // Lista filtrada
@@ -180,8 +196,13 @@ export const PrazosAlertasPage: React.FC = () => {
       const isDone = p.status === 'CONCLUIDO' || p.status === 'DONE';
       if (filtroStatus === 'CONCLUIDOS') return isDone;
       if (isDone) return filtroStatus === 'TODOS';
-      
-      const dias = getDiasRestantes(p.date || p.dueAt);
+
+      const dataAlvo = p.date || p.dueAt;
+      const vencido = isPrazoVencido(dataAlvo) || p.status === 'VENCIDO' || p.status === 'OVERDUE';
+      if (filtroStatus === 'VENCIDOS') return vencido;
+      if (vencido) return filtroStatus === 'TODOS';
+
+      const dias = getDiasRestantes(dataAlvo);
       if (filtroStatus === 'CRITICOS') return dias <= 2;
       if (filtroStatus === 'FUTUROS') return dias > 2;
       return true;
@@ -239,7 +260,20 @@ export const PrazosAlertasPage: React.FC = () => {
       </header>
 
       {/* CARDS DE RESUMO ESTRATÉGICO */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div className="bg-white rounded-2xl p-5 border border-rose-200 shadow-sm flex items-center justify-between">
+          <div>
+            <span className="text-xs font-bold text-rose-500 uppercase tracking-wider block mb-1">
+              Prazos Vencidos
+            </span>
+            <span className="text-2xl font-black text-rose-700">
+              {metrics.vencidos}
+            </span>
+          </div>
+          <div className="p-3 bg-rose-100 text-rose-700 rounded-xl">
+            <AlertTriangle size={22} />
+          </div>
+        </div>
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">
@@ -312,6 +346,17 @@ export const PrazosAlertasPage: React.FC = () => {
               }`}
             >
               Todos ({prazos.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFiltroStatus('VENCIDOS')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                filtroStatus === 'VENCIDOS'
+                  ? 'bg-rose-700 text-white shadow-xs'
+                  : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+              }`}
+            >
+              Vencidos ({metrics.vencidos})
             </button>
             <button
               type="button"
