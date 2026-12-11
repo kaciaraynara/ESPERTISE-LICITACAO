@@ -102,6 +102,7 @@ export const DashboardPage: React.FC = () => {
 
   const oportunidadesDestaque: any[] = metrics?.oportunidadesDestaque || [];
   const proximosPrazos: any[] = metrics?.proximosPrazos || [];
+  const prazosVencidosCount = Number((metrics as any)?.prazosVencidosCount ?? 0);
   const documentosAtencao: any[] = metrics?.documentosAtencao || [];
 
   // Filtragem multi-portal
@@ -548,9 +549,19 @@ export const DashboardPage: React.FC = () => {
                   Próximos Prazos & Sessões
                 </h3>
               </div>
-              <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
-                {proximosPrazos.length} {proximosPrazos.length === 1 ? 'agendado' : 'agendados'}
-              </span>
+              <div className="flex items-center gap-1.5">
+                {prazosVencidosCount > 0 && (
+                  <a
+                    href="/fornecedor/prazos"
+                    className="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 px-2 py-0.5 rounded transition"
+                  >
+                    {prazosVencidosCount} {prazosVencidosCount === 1 ? 'vencido' : 'vencidos'}
+                  </a>
+                )}
+                <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                  {proximosPrazos.length} {proximosPrazos.length === 1 ? 'agendado' : 'agendados'}
+                </span>
+              </div>
             </div>
 
             {proximosPrazos.length > 0 ? (

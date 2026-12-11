@@ -325,7 +325,7 @@ export class DashboardController {
               orderBy: { dueAt: 'asc' },
               take: 5,
               include: {
-                procurementNotice: { select: { id: true, noticeNumber: true, object: true } },
+                procurementNotice: { select: { id: true, noticeNumber: true, object: true, openingAt: true, closingAt: true } },
               },
             }),
             // Painel Lateral A: Próximas sessões de editais monitorados (somente editais ativos e com sessão futura)
@@ -457,11 +457,43 @@ export class DashboardController {
           // Consolidação dos próximos prazos e sessões da empresa
           const proximosPrazosMap = new Map<string, any>();
 
+          const prazosVencidosCount = await prisma.deadline.count({
+            where: {
+              companyId: company.id,
+              status: { notIn: ['DONE', 'CONCLUIDO'] },
+              dueAt: { lt: now },
+            },
+          });
+
           for (const d of deadlinesList) {
+            let dueAtFinal = d.dueAt;
+            const tipoUpper = String((d as any).type || '').toUpperCase();
+            if ((tipoUpper === 'IMPUGNACAO' || tipoUpper === 'IMPUGNATION') && dueAtFinal && d.procurementNotice) {
+              const dueIso = new Date(dueAtFinal).toISOString();
+              const sessaoRaw = (d.procurementNotice as any).openingAt || (d.procurementNotice as any).closingAt;
+              if (dueIso.endsWith('T17:00:00.000Z') && sessaoRaw) {
+                const sessaoObj = new Date(sessaoRaw);
+                if (!isNaN(sessaoObj.getTime())) {
+                  const horaSessaoUtc = sessaoObj.toISOString().slice(11);
+                  if (horaSessaoUtc !== '00:00:00.000Z' && horaSessaoUtc !== '03:00:00.000Z') {
+                    const reconciliado = new Date(`${dueIso.slice(0, 10)}T${horaSessaoUtc}`);
+                    if (!isNaN(reconciliado.getTime())) {
+                      dueAtFinal = reconciliado;
+                      void prisma.deadline
+                        .update({
+                          where: { id: d.id },
+                          data: { dueAt: reconciliado, date: reconciliado } as any,
+                        })
+                        .catch(() => {});
+                    }
+                  }
+                }
+              }
+            }
             proximosPrazosMap.set(`deadline-${d.id}`, {
               id: d.id,
               titulo: d.title,
-              data: d.dueAt,
+              data: dueAtFinal,
               tipo: 'Prazo Legal',
               edital: d.procurementNotice?.noticeNumber || 'Certame',
               link: `/fornecedor/leitor-editais?edital=${d.procurementNotice?.id || ''}`,
@@ -529,6 +561,7 @@ export class DashboardController {
               .sort((a: any, b: any) => b._matches - a._matches)
               .slice(0, 4),
             proximosPrazos,
+            prazosVencidosCount,
             documentosAtencao,
           };
         },

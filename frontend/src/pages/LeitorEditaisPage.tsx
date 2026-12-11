@@ -1240,10 +1240,17 @@ const LeitorEditaisPage: React.FC = () => {
                             );
                             if (!valorEst || valorEst <= 0) return null;
                             const textoFinanceiro = `${secoes?.financeiroEContrato?.garantiaProposta || ''} ${secoes?.documentosExigidosHabilitacao?.balancoPatrimonial || ''} ${secoes?.documentosExigidosHabilitacao?.exigenciaIndicesContabeis || ''}`.toLowerCase();
-                            const rawGarantiaProp = String(secoes?.financeiroEContrato?.garantiaProposta || '');
-                            const negaGarantiaProp = /n[aã]o\s+(exig|h[aá]|se\s+aplica)|dispensad[ao]|sem\s+garantia/i.test(rawGarantiaProp);
-                            const mencionaGarantiaSemPct = !negaGarantiaProp && /garantia|cau[cç][aã]o|art\.?\s*58|verifique/i.test(rawGarantiaProp);
-                            const exigeGarantiaProp = !negaGarantiaProp && /obrigat[óo]ri|1%|cau[cç][aã]o\s+de\s+1/i.test(rawGarantiaProp);
+                            const rawGarantiaProp = String(secoes?.financeiroEContrato?.garantiaProposta || '').trim();
+          const negaGarantiaProp =
+            !rawGarantiaProp ||
+            /n[aã]o\s+(exig|h[aá]|se\s+aplica|consta|previst|localizad|informad|identificad|mencionad)|dispensad[ao]|sem\s+garantia|ausente|nenhuma|isent[ao]/i.test(rawGarantiaProp);
+          const exigeGarantiaProp =
+            !negaGarantiaProp &&
+            /obrigat[óo]ri|1%|cau[cç][aã]o\s+de\s+1|exigid[ao]/i.test(rawGarantiaProp);
+          const mencionaGarantiaSemPct =
+            !negaGarantiaProp &&
+            !exigeGarantiaProp &&
+            /garantia|cau[cç][aã]o|art\.?\s*58/i.test(rawGarantiaProp);
                             const plMatch = textoFinanceiro.match(/patrim[ôo]nio\s+l[íi]quido[^0-9]{0,30}(\d{1,2})\s*%/i);
                             const plPct = plMatch ? Math.min(10, Number(plMatch[1])) : 10;
                             const valorPl = valorEst * (plPct / 100);
@@ -2097,7 +2104,13 @@ const LeitorEditaisPage: React.FC = () => {
                           </p>
                           <p className="text-slate-800">
                             <strong>Garantia da Proposta (Caução - Art. 58):</strong>{' '}
-                            {textoLimpo((secoes?.financeiroEContrato as any)?.garantiaProposta, 'Não exigido nos arquivos analisados.')}
+                            {(() => {
+        const g = String((secoes?.financeiroEContrato as any)?.garantiaProposta || '').trim();
+        if (!g || /n[aã]o\s+(exig|h[aá]|se\s+aplica|consta|previst|localizad|informad|identificad|mencionad)|dispensad[ao]|sem\s+garantia|ausente|nenhuma|isent[ao]/i.test(g)) {
+          return 'Não exigida nos arquivos analisados.';
+        }
+        return textoLimpo(g, 'Não exigida nos arquivos analisados.');
+      })()}
                           </p>
                           <p className="text-slate-800">
                             <strong>Garantia Contratual (Art. 96):</strong>{' '}

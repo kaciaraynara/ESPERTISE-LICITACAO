@@ -1,3 +1,4 @@
+import { calcularPrazoDecadencialImpugnacao } from '../utils/prazos.util';
 import { Request, Response } from 'express';
 import { prisma } from '../database/prisma';
 import { AiGroundingService, AiGroundedResponse } from '../services/ai-grounding.service';
@@ -232,17 +233,57 @@ async function fetchEditalFullContext(identificadorOuTexto: string): Promise<str
 
     const metaObj = (notice.metadata && typeof notice.metadata === 'object' ? notice.metadata : {}) as Record<string, any>;
     const specs = metaObj.extractedSpecsJson || metaObj.fichaSpecs || null;
-    const specsResumo = specs
-      ? `\n[RESUMO ESTRUTURADO DA LEITURA PROFUNDA DO EDITAL]\n` +
-        [
-          specs?.prazosECondicoes?.aberturaSessao ? `Abertura/Sessão: ${specs.prazosECondicoes.aberturaSessao}` : '',
-          specs?.prazosECondicoes?.prazoEntrega ? `Prazo de Entrega: ${specs.prazosECondicoes.prazoEntrega}` : '',
-          specs?.prazosECondicoes?.localEntrega ? `Local de Entrega: ${specs.prazosECondicoes.localEntrega}` : '',
-          specs?.prazosECondicoes?.validadeProposta ? `Validade da Proposta: ${specs.prazosECondicoes.validadeProposta}` : '',
-          specs?.disputaEExecucao?.modoDisputaTexto ? `Modo de Disputa: ${specs.disputaEExecucao.modoDisputaTexto}` : '',
-          specs?.resumoExplicado ? `Resumo: ${String(specs.resumoExplicado).slice(0, 1200)}` : '',
-        ].filter(Boolean).join('\n')
+    // Fonte unica de prazo de impugnacao (Art. 164 - 3 dias uteis antes da abertura com horario real da sessao em Brasilia)
+    let impugnacaoOficialLinha = '';
+    const sessaoBaseRaw = notice.openingAt || notice.closingAt;
+    if (sessaoBaseRaw) {
+      const sessaoDt = new Date(sessaoBaseRaw);
+      if (!isNaN(sessaoDt.getTime())) {
+        const ymdSessao = sessaoDt.toISOString().slice(0, 10);
+        const impugCalc = calcularPrazoDecadencialImpugnacao(ymdSessao);
+        const horaUtc = sessaoDt.toISOString().slice(11);
+        const horaImpugUtc =
+          horaUtc === '00:00:00.000Z' || horaUtc === '03:00:00.000Z' ? '20:59:00.000Z' : horaUtc;
+        const impugDt = new Date(`${impugCalc.prazoDecadencial}T${horaImpugUtc}`);
+        if (!isNaN(impugDt.getTime())) {
+          const fmtImpug = impugDt.toLocaleString('pt-BR', {
+            timeZone: 'America/Sao_Paulo',
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          });
+          impugnacaoOficialLinha = `Prazo Limite Oficial de Impugnação e Esclarecimentos (Art. 164, Lei 14.133/2021 — 3 dias úteis antes da abertura): ${fmtImpug} (horário de Brasília)`;
+        }
+      }
+    }
+
+    const citacoesExtras = Array.isArray(specs?.citacoes || specs?.evidencias || specs?.fontes)
+      ? (specs?.citacoes || specs?.evidencias || specs?.fontes)
+          .slice(0, 8)
+          .map((ct: any) =>
+            typeof ct === 'string'
+              ? ct
+              : `${ct?.campo || ct?.topico || 'Trecho'} (Pág. ${ct?.pagina || 'N/I'}): ${String(ct?.trecho || ct?.texto || '').slice(0, 240)}`,
+          )
+          .join('\n')
       : '';
+
+    const specsResumo =
+      `\n[FONTE ÚNICA CONSOLIDADA E LEITURA PROFUNDA DO EDITAL]\n` +
+      [
+        impugnacaoOficialLinha,
+        specs?.prazosECondicoes?.aberturaSessao ? `Abertura/Sessão (Edital): ${specs.prazosECondicoes.aberturaSessao}` : '',
+        specs?.prazosECondicoes?.prazoEntrega ? `Prazo de Entrega: ${specs.prazosECondicoes.prazoEntrega}` : '',
+        specs?.prazosECondicoes?.localEntrega ? `Local de Entrega: ${specs.prazosECondicoes.localEntrega}` : '',
+        specs?.prazosECondicoes?.validadeProposta ? `Validade da Proposta: ${specs.prazosECondicoes.validadeProposta}` : '',
+        specs?.financeiroEContrato?.garantiaProposta ? `Garantia de Proposta (Art. 58): ${specs.financeiroEContrato.garantiaProposta}` : '',
+        specs?.financeiroEContrato?.garantiaContratual ? `Garantia Contratual (Art. 96): ${specs.financeiroEContrato.garantiaContratual}` : '',
+        specs?.disputaEExecucao?.modoDisputaTexto ? `Modo de Disputa: ${specs.disputaEExecucao.modoDisputaTexto}` : '',
+        citacoesExtras ? `Citações com Página e Trecho:\n${citacoesExtras}` : '',
+        specs?.resumoExplicado ? `Resumo: ${String(specs.resumoExplicado).slice(0, 1200)}` : '',
+      ].filter(Boolean).join('\n');
 
     return `\n[DOSSIÊ TÉCNICO OFICIAL DO EDITAL ABERTO NA TELA - BASE DE DADOS DO GOVERNO / PNCP]
 Número do Edital / Compra: ${notice.noticeNumber || notice.numeroControlePncp || 'Edital Oficial'}
