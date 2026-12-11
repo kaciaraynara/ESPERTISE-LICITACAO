@@ -1688,7 +1688,7 @@ export const CriarPropostaPage: React.FC = () => {
                             className={`block text-[10px] text-right mt-0.5 tabular-nums font-semibold ${calcItem.lucroLiquidoReais >= 0 ? 'text-emerald-700' : 'text-rose-600'
                               }`}
                           >
-                            {formatMoeda(it.valorUnitarioProposto)} · {Number((it as any).custoDireto ?? (it as any).custoUnitario ?? 0) <= 0 ? 'Informe o custo' : `${calcItem.margemLiquidaPercentual >= 0 ? '+' : ''}${calcItem.margemLiquidaPercentual.toFixed(1)}% líq.`}
+                            {formatMoeda(it.valorUnitarioProposto)} · {Number((it as any).custoDiretoUnitario ?? (it as any).custoDireto ?? (it as any).custoUnitario ?? 0) <= 0 ? 'Informe o custo' : `${calcItem.margemLiquidaPercentual >= 0 ? '+' : ''}${calcItem.margemLiquidaPercentual.toFixed(1)}% líq.`}
                           </span>
                         </td>
                         <td className="py-3 px-2.5 text-right font-bold text-[#0B192C] align-top pt-4 tabular-nums whitespace-nowrap">
@@ -1861,9 +1861,11 @@ export const CriarPropostaPage: React.FC = () => {
                     <InfoTooltip text="Percentual limpo que sobra para sua empresa após pagar fornecedor, frete e impostos." />
                   </span>
                   <span className="text-xs font-bold text-[#0B192C]">
-                    {margemLiquidaRealPercentual >= 0
-                      ? `+${margemLiquidaRealPercentual.toFixed(1)}% líquida · ${descontoPercentual.toFixed(1)}% abaixo do teto`
-                      : `${margemLiquidaRealPercentual.toFixed(1)}% · abaixo do custo`}
+                    {itensTabela.some((it: any) => Number(it?.custoDiretoUnitario || 0) <= 0)
+        ? 'Informe o custo direto para calcular a margem real'
+        : margemLiquidaRealPercentual >= 0
+          ? `+${margemLiquidaRealPercentual.toFixed(1)}% líquida · ${descontoPercentual.toFixed(1)}% abaixo do teto`
+          : `${margemLiquidaRealPercentual.toFixed(1)}% · abaixo do custo`}
                   </span>
                 </div>
                 <div>

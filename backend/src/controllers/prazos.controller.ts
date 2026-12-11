@@ -109,11 +109,39 @@ export class PrazosController {
           ],
         });
 
-        return prazos.map((p) => ({
-          ...p,
-          date: p.date || p.dueAt,
-          dueAt: p.dueAt || p.date,
-        }));
+        return prazos.map((p) => {
+          let dueAtFinal = p.dueAt || p.date;
+          const isImpug =
+            p.type === DeadlineType.IMPUGNACAO || p.type === DeadlineType.IMPUGNATION;
+          if (isImpug && dueAtFinal && p.procurementNotice) {
+            const dueIso = new Date(dueAtFinal).toISOString();
+            const noticeAny = p.procurementNotice as any;
+            const sessaoRaw = noticeAny.openingAt || noticeAny.closingAt;
+            if (dueIso.endsWith('T17:00:00.000Z') && sessaoRaw) {
+              const sessaoObj = new Date(sessaoRaw);
+              if (!isNaN(sessaoObj.getTime())) {
+                const horaSessaoUtc = sessaoObj.toISOString().slice(11);
+                if (horaSessaoUtc !== '00:00:00.000Z' && horaSessaoUtc !== '03:00:00.000Z') {
+                  const reconciliado = new Date(`${dueIso.slice(0, 10)}T${horaSessaoUtc}`);
+                  if (!isNaN(reconciliado.getTime())) {
+                    dueAtFinal = reconciliado;
+                    void prisma.deadline
+                      .update({
+                        where: { id: p.id },
+                        data: { dueAt: reconciliado, date: reconciliado } as any,
+                      })
+                      .catch(() => {});
+                  }
+                }
+              }
+            }
+          }
+          return {
+            ...p,
+            date: dueAtFinal,
+            dueAt: dueAtFinal,
+          };
+        });
       },
     );
 

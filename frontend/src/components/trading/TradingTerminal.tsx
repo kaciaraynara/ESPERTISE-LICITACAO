@@ -835,7 +835,13 @@ export const TradingTerminal: React.FC = () => {
     if (todosVencendo) {
       return { label: 'Vencendo', tone: 'emerald' as const };
     }
-    const dataSessaoRaw = (edital as any)?.dataSessao || (edital as any)?.dataAbertura || (edital as any)?.closingAt || null;
+    const dataSessaoRaw =
+      (edital as any)?.dataCertame ||
+      (edital as any)?.dataSessao ||
+      (edital as any)?.dataAbertura ||
+      (edital as any)?.openingAt ||
+      (edital as any)?.closingAt ||
+      null;
     const sessaoFutura = Boolean(dataSessaoRaw && !Number.isNaN(new Date(dataSessaoRaw).getTime()) && new Date(dataSessaoRaw).getTime() > Date.now());
     if (itens.some((it) => it.status === 'COBERTO' || it.status === 'PISO_ATINGIDO')) {
       return sessaoFutura
@@ -843,7 +849,7 @@ export const TradingTerminal: React.FC = () => {
         : { label: 'Coberto', tone: 'rose' as const };
     }
     return { label: 'Aguardando Início', tone: 'neutral' as const };
-  }, [isEmpresaMeEpp, itens, limiteEmpateMeEppPct]);
+  }, [edital, isEmpresaMeEpp, itens, limiteEmpateMeEppPct]);
 
   // Modelos formais para copiar em 1 clique
   const mensagensPregoeiroTemplates = [
@@ -1222,7 +1228,7 @@ export const TradingTerminal: React.FC = () => {
                                   aria-label={`Meta de lucro do item ${it.itemNumero}`}
                                   value={roundDec(it.lanceAlvo)}
                                   onChange={(e) =>
-                                    atualizarCampoItem(it.id, 'lanceAlvo', parseFloat(e.target.value) || 0)
+                                    atualizarCampoItem(it.id, 'lanceAlvo', roundDec(parseFloat(e.target.value) || 0))
                                   }
                                   onClick={(e) => e.stopPropagation()}
                                   className="min-w-[108px] w-28 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-right font-mono text-xs font-bold text-slate-900 focus:border-[#081C3A] focus:outline-none"
@@ -1696,6 +1702,7 @@ export const TradingTerminal: React.FC = () => {
                 <li><strong>Modo Assistido:</strong> calcula o lance ótimo preservando sua margem líquida para você copiar e protocolar com segurança no portal oficial.</li>
                 <li><strong>Piso Mínimo Inegociável:</strong> trava visual e alertas imediatos impedem que você ofereça valores com prejuízo no calor da disputa.</li>
                 <li><strong>Controle Total:</strong> ajuste decrementos, consulte alertas de inexequibilidade e gere a proposta readequada logo após o encerramento.</li>
+                <li><strong>Escopo e Revogação:</strong> o Expertise nunca solicita nem armazena sua senha do Gov.br ou do portal oficial. Sem a extensão instalada, o painel opera apenas em modo assistido (sem envio automático), e você pode encerrar ou revogar o acesso a qualquer momento fechando a aba ou desativando a extensão no navegador.</li>
               </ul>
             </div>
 

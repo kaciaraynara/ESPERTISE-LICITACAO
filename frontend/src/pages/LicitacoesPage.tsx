@@ -833,7 +833,7 @@ export default function LicitacoesPage({
           <div className="rounded-2xl border border-slate-200/90 bg-white px-5 py-4 shadow-sm flex items-center justify-between">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Editais no Radar</p>
-              <p className="mt-1 text-2xl font-extrabold text-[#081C3A]">{total.toLocaleString('pt-BR')}</p>
+              <p className="mt-1 text-2xl font-extrabold text-[#081C3A]">{carregando || palavraChave.trim() !== palavraChaveDebounced.trim() ? '—' : total.toLocaleString('pt-BR')}</p>
             </div>
             <span className="rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-bold text-[#0070C0]">Multi-Portal</span>
           </div>
@@ -1247,7 +1247,7 @@ export default function LicitacoesPage({
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-600">
             <p>
-              <span className="text-[#081C3A]">{total.toLocaleString('pt-BR')}</span>{' '}
+              <span className="text-[#081C3A]">{carregando || palavraChave.trim() !== palavraChaveDebounced.trim() ? '...' : total.toLocaleString('pt-BR')}</span>{' '}
               {total === 1 ? 'edital encontrado' : 'editais encontrados'}
               {editais.length > 0 && editais.length < total && (
                 <span className="font-normal text-slate-500"> (exibindo {editais.length} nesta página)</span>
