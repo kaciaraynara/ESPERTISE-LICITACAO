@@ -471,7 +471,7 @@ export function PropostasPage() {
               </p>
             ) : (
               <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
-                {propostasSalvas.slice(0, 6).map((p: any) => (
+                {propostasSalvas.map((p: any) => (
                   <Link
                     key={p.id}
                     to={`/fornecedor/propostas/${p.id}`}

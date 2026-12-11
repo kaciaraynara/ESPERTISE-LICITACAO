@@ -273,7 +273,7 @@ export const HabilitacaoPage: React.FC = () => {
             <div className="space-y-2">
               <div className="inline-flex items-center gap-2 rounded-full bg-slate-50 px-3 py-1 text-xs font-bold text-emerald-800 border border-slate-200 border-l-4 border-l-[#14532D]">
                 <FileCheck className="h-4 w-4 text-[#14532D]" />
-                Conformidade Total com a Lei 14.133/2021
+                {(dados?.documentosProntos || 0) >= (dados?.totalDocumentos || 13) && (dados?.documentosVencidos || 0) === 0 ? 'Conformidade Completa — Lei 14.133/2021' : `Checklist de Conformidade — ${dados?.documentosProntos ?? 0} de ${dados?.totalDocumentos ?? 13} prontos`}
               </div>
               <h1 className="text-2xl sm:text-3xl font-black text-[#0B192C] tracking-tight">
                 Documentos de Habilitação

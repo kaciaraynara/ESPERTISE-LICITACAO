@@ -301,7 +301,7 @@ export const DashboardPage: React.FC = () => {
                 )}
               </strong>
               <span className="text-xs font-medium text-amber-800 block mt-0.5">
-                {kpis.encerram5DiasCount > 0 ? 'Exigem proposta imediata' : 'Nenhum prazo crítico hoje'}
+                {carregando ? 'Verificando prazos...' : kpis.encerram5DiasCount > 0 ? 'Exigem proposta imediata' : 'Nenhum prazo crítico hoje'}
               </span>
             </div>
           </div>

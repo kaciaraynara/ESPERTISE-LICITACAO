@@ -835,8 +835,12 @@ export const TradingTerminal: React.FC = () => {
     if (todosVencendo) {
       return { label: 'Vencendo', tone: 'emerald' as const };
     }
+    const dataSessaoRaw = (edital as any)?.dataSessao || (edital as any)?.dataAbertura || (edital as any)?.closingAt || null;
+    const sessaoFutura = Boolean(dataSessaoRaw && !Number.isNaN(new Date(dataSessaoRaw).getTime()) && new Date(dataSessaoRaw).getTime() > Date.now());
     if (itens.some((it) => it.status === 'COBERTO' || it.status === 'PISO_ATINGIDO')) {
-      return { label: 'Coberto', tone: 'rose' as const };
+      return sessaoFutura
+        ? { label: 'Simulação · Coberto (Pré-sessão)', tone: 'amber' as const }
+        : { label: 'Coberto', tone: 'rose' as const };
     }
     return { label: 'Aguardando Início', tone: 'neutral' as const };
   }, [isEmpresaMeEpp, itens, limiteEmpateMeEppPct]);
@@ -1027,7 +1031,7 @@ export const TradingTerminal: React.FC = () => {
               {situacaoAtual.label}
             </strong>
             <span className="text-[11px] text-slate-600 mt-1 block">
-              {isEmpresaMeEpp ? `Porte ${selectedCompany?.porte} · Regra LC 123/2006 ativa` : 'Modo Assistido em sessão'}
+              {isEmpresaMeEpp ? `Porte ${selectedCompany?.porte} · Regra LC 123/2006 ativa` : 'Modo Assistido · Sala de Disputa'}
             </span>
           </div>
         </div>

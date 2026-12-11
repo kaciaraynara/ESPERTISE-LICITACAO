@@ -25,6 +25,7 @@ export const SrpPage: React.FC = () => {
   const [termo, setTermo] = useState('');
   const [uf, setUf] = useState('');
   const [apenasVigentes, setApenasVigentes] = useState(true);
+  const [somenteCompativeis, setSomenteCompativeis] = useState(true);
   const [carregando, setCarregando] = useState(false);
   const [registros, setRegistros] = useState<any[]>([]);
   const [pagina, setPagina] = useState(1);
@@ -38,6 +39,8 @@ export const SrpPage: React.FC = () => {
       const resp = await licitacoesApi.listar({
         local: true,
         srp: true,
+        meuPerfil: somenteCompativeis && !termo.trim(),
+        somenteCompativeis: somenteCompativeis && !termo.trim(),
         page: paginaAlvo,
         pageSize: 50,
         limit: 50,
@@ -59,8 +62,8 @@ export const SrpPage: React.FC = () => {
   };
 
   useEffect(() => {
-    buscarAtas();
-  }, []);
+    void buscarAtas(1);
+  }, [somenteCompativeis]);
 
   const filtrados = registros.filter((r) => {
     if (!apenasVigentes) return true;
@@ -172,6 +175,17 @@ export const SrpPage: React.FC = () => {
           >
             {carregando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
             Buscar
+          </button>
+          <button
+            type="button"
+            onClick={() => setSomenteCompativeis((v) => !v)}
+            className={`rounded-xl border px-3.5 py-2.5 text-xs font-bold transition cursor-pointer ${
+              somenteCompativeis
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+            }`}
+          >
+            {somenteCompativeis ? '✓ Somente meu ramo (CNAE)' : 'Ver todas as atas do Brasil'}
           </button>
         </div>
 

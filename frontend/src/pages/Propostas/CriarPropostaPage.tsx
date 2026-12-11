@@ -1678,7 +1678,7 @@ export const CriarPropostaPage: React.FC = () => {
                             className={`block text-[10px] text-right mt-0.5 tabular-nums font-semibold ${calcItem.lucroLiquidoReais >= 0 ? 'text-emerald-700' : 'text-rose-600'
                               }`}
                           >
-                            {formatMoeda(it.valorUnitarioProposto)} · {calcItem.margemLiquidaPercentual >= 0 ? `+${calcItem.margemLiquidaPercentual.toFixed(1)}%` : `${calcItem.margemLiquidaPercentual.toFixed(1)}%`} líq.
+                            {formatMoeda(it.valorUnitarioProposto)} · {Number((it as any).custoDireto ?? (it as any).custoUnitario ?? 0) <= 0 ? 'Informe o custo' : `${calcItem.margemLiquidaPercentual >= 0 ? '+' : ''}${calcItem.margemLiquidaPercentual.toFixed(1)}% líq.`}
                           </span>
                         </td>
                         <td className="py-3 px-2.5 text-right font-bold text-[#0B192C] align-top pt-4 tabular-nums whitespace-nowrap">

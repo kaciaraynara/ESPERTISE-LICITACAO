@@ -1240,7 +1240,10 @@ const LeitorEditaisPage: React.FC = () => {
                             );
                             if (!valorEst || valorEst <= 0) return null;
                             const textoFinanceiro = `${secoes?.financeiroEContrato?.garantiaProposta || ''} ${secoes?.documentosExigidosHabilitacao?.balancoPatrimonial || ''} ${secoes?.documentosExigidosHabilitacao?.exigenciaIndicesContabeis || ''}`.toLowerCase();
-                            const exigeGarantiaProp = /obrigat[óo]ri|1%|art\.?\s*58|cau[cç][aã]o/i.test(String(secoes?.financeiroEContrato?.garantiaProposta || ''));
+                            const rawGarantiaProp = String(secoes?.financeiroEContrato?.garantiaProposta || '');
+                            const negaGarantiaProp = /n[aã]o\s+(exig|h[aá]|se\s+aplica)|dispensad[ao]|sem\s+garantia/i.test(rawGarantiaProp);
+                            const mencionaGarantiaSemPct = !negaGarantiaProp && /garantia|cau[cç][aã]o|art\.?\s*58|verifique/i.test(rawGarantiaProp);
+                            const exigeGarantiaProp = !negaGarantiaProp && /obrigat[óo]ri|1%|cau[cç][aã]o\s+de\s+1/i.test(rawGarantiaProp);
                             const plMatch = textoFinanceiro.match(/patrim[ôo]nio\s+l[íi]quido[^0-9]{0,30}(\d{1,2})\s*%/i);
                             const plPct = plMatch ? Math.min(10, Number(plMatch[1])) : 10;
                             const valorPl = valorEst * (plPct / 100);
@@ -1268,12 +1271,14 @@ const LeitorEditaisPage: React.FC = () => {
                                       Garantia de Proposta (1% · Art. 58)
                                     </span>
                                     <strong className="text-sm font-black text-[#0B192C]">
-                                      {exigeGarantiaProp ? formatBRL(valorGarantia1Pct) : 'Não exigida'}
+                                      {exigeGarantiaProp ? formatBRL(valorGarantia1Pct) : mencionaGarantiaSemPct ? 'Verificar no edital' : 'Não exigida'}
                                     </strong>
                                     <p className="text-[11px] text-slate-600 mt-0.5">
                                       {exigeGarantiaProp
-                                        ? 'Valor de caução/seguro-garantia exigido antes da sessão para participar.'
-                                        : 'Nenhuma caução prévia identificada para enviar proposta.'}
+                                        ? 'Valor estimado de caução/seguro-garantia (1%) exigido antes da sessão.'
+                                        : mencionaGarantiaSemPct
+                                          ? 'O texto menciona garantia — confirme no edital se é garantia de proposta (Art. 58) ou de execução contratual.'
+                                          : 'Nenhuma caução prévia identificada para enviar proposta.'}
                                     </p>
                                   </div>
                                   <div className="rounded-lg bg-white border border-blue-100 p-3">
