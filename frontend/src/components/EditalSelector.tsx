@@ -68,20 +68,33 @@ export const EditalSelector: React.FC<EditalSelectorProps> = ({
       const listaFinal: EditalOption[] = [];
       let failedRequests = 0;
 
+      const jaExisteNaLista = (id?: string, pncp?: string) =>
+        listaFinal.some(
+          (x) =>
+            (id && x.id === id) ||
+            (pncp && x.numeroControlePNCP && x.numeroControlePNCP === pncp),
+        );
+
+      const inferirModalidade = (mod?: string, ref?: string) => {
+        if (mod && String(mod).trim()) return String(mod).trim();
+        if (String(ref || '').toLowerCase().includes('dispensa')) return 'Dispensa Eletrônica';
+        return 'Licitação';
+      };
+
       // 0. Busca Editais Salvos para Disputar via rota dedicada GET /api/licitacoes/salvos
       try {
         const resSalvos = await licitacoesApi.listarSalvos().catch(() => ({ data: null }));
         const rawSalvos = resSalvos.data?.data || [];
         if (Array.isArray(rawSalvos)) {
           for (const ed of rawSalvos) {
-            if (ed && ed.id && !listaFinal.some((x) => x.id === ed.id)) {
+            if (ed && ed.id && !jaExisteNaLista(ed.id, ed.numeroControlePNCP)) {
               listaFinal.push({
                 id: ed.id,
                 numeroEdital: ed.numeroEdital || ed.numeroControlePNCP || `Edital #${String(ed.id).slice(0, 8)}`,
                 numeroControlePNCP: ed.numeroControlePNCP,
                 orgao: ed.orgao || 'Órgão Licitante',
                 cnpjOrgao: ed.cnpjOrgao,
-                modalidade: ed.modalidade || 'Pregão Eletrônico',
+                modalidade: inferirModalidade(ed.modalidade, ed.numeroEdital || ed.objeto),
                 dataCertame: ed.closingAt
                   ? String(ed.closingAt)
                   : ed.dataEncerramento
@@ -127,13 +140,15 @@ export const EditalSelector: React.FC<EditalSelectorProps> = ({
             if (ed && ed.id) {
               const num = ed.noticeNumber || ed.numeroProcesso || `Edital #${ed.id.slice(0, 8)}`;
               const org = ed.buyerName || ed.orgao || 'Órgão Licitante Não Informado';
-              if (!listaFinal.some((x) => x.id === ed.id)) {
+              const pncp = ed.pncpControlNumber || ed.numeroControlePNCP;
+              if (!jaExisteNaLista(ed.id, pncp)) {
                 listaFinal.push({
                   id: ed.id,
                   numeroEdital: num,
+                  numeroControlePNCP: pncp,
                   orgao: org,
                   cnpjOrgao: ed.buyerDocument || ed.cnpjOrgao,
-                  modalidade: ed.modality || ed.modalidade || 'Pregão Eletrônico',
+                  modalidade: inferirModalidade(ed.modality || ed.modalidade, num || ed.object || ed.objeto),
                   dataCertame: ed.closingAt ? String(ed.closingAt) : ed.openingAt ? String(ed.openingAt) : ed.dataAbertura ? String(ed.dataAbertura) : undefined,
                   objeto: ed.object || ed.objeto,
                   valorEstimado: ed.estimatedValue ? Number(ed.estimatedValue) : undefined,
@@ -152,7 +167,7 @@ export const EditalSelector: React.FC<EditalSelectorProps> = ({
         const cachedDetails = JSON.parse(localStorage.getItem('expertise_editais_salvos_detalhes') || '[]');
         if (Array.isArray(cachedDetails)) {
           for (const ed of cachedDetails) {
-            if (ed && ed.id && !listaFinal.some((x) => x.id === ed.id)) {
+            if (ed && ed.id && !jaExisteNaLista(ed.id, ed.numeroControlePNCP)) {
               listaFinal.push({
                 id: ed.id,
                 numeroEdital: ed.numeroEdital || `Edital #${ed.id.slice(0, 8)}`,

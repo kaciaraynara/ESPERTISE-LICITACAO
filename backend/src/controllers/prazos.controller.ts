@@ -338,7 +338,12 @@ export class PrazosController {
       try {
         const ymd = sessaoDate.toISOString().slice(0, 10);
         const impugInfo = calcularPrazoDecadencialImpugnacao(ymd);
-        const impugDate = new Date(`${impugInfo.prazoDecadencial}T17:00:00Z`);
+        const horaSessaoUtc = sessaoDate.toISOString().slice(11);
+        const horaImpugUtc =
+          horaSessaoUtc === '00:00:00.000Z' || horaSessaoUtc === '03:00:00.000Z'
+            ? '20:59:00.000Z'
+            : horaSessaoUtc;
+        const impugDate = new Date(`${impugInfo.prazoDecadencial}T${horaImpugUtc}`);
         if (!isNaN(impugDate.getTime()) && impugDate.getTime() > Date.now()) {
           const existeImpug = await prisma.deadline.findFirst({
             where: {
@@ -355,7 +360,7 @@ export class PrazosController {
                 responsibleUserId: userId,
                 userId,
                 title: `Limite de Impugnação — ${editalRef} (${String(notice.buyerName || 'Órgão').slice(0, 40)})`.slice(0, 150),
-                description: `3 dias úteis antes da abertura de ${notice.buyerName || 'Órgão Público'}.`,
+                description: `3 dias úteis antes da abertura de ${notice.buyerName || 'Órgão Público'} (horário de referência da sessão; confirme o limite no edital).`,
                 type: DeadlineType.IMPUGNACAO,
                 status: 'OPEN',
                 dueAt: impugDate,

@@ -463,6 +463,7 @@ export default function LicitacoesPage({
 
     setCarregando(true);
     setErroBusca(null);
+    if (paginaAlvo === 1) setEditais([]);
 
     try {
       const params: Record<string, any> = {
@@ -476,8 +477,9 @@ export default function LicitacoesPage({
         ...(tempoRealForcado ? { tempoReal: true } : { local: true }),
       };
 
+      const temBuscaLivre = Boolean(palavraChaveDebounced.trim() || orgaoDebounced.trim());
       if (palavraChaveDebounced.trim()) params.q = palavraChaveDebounced.trim();
-      if (palavrasPerfil.length > 0) params.palavras = palavrasPerfil.join(',');
+      if (!temBuscaLivre && palavrasPerfil.length > 0) params.palavras = palavrasPerfil.join(',');
       if (ufsSelecionadas.length > 0) params.uf = ufsSelecionadas.join(',');
       if (orgaoDebounced.trim()) params.orgao = orgaoDebounced.trim();
       if (fonteAtiva !== 'TODAS') params.fonte = fonteAtiva;

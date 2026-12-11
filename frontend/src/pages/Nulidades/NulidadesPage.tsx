@@ -590,7 +590,7 @@ export const NulidadesPage: React.FC = () => {
                   <CheckCircle2 className="h-6 w-6 text-[#14532D] shrink-0 mt-0.5" />
                   <div className="space-y-1">
                     <p className="text-sm font-extrabold text-[#14532D]">
-                      Edital auditado por completo: nenhuma cláusula restritiva ou irregularidade identificada nos arquivos analisados.
+                      Nenhuma cláusula restritiva óbvia foi detectada automaticamente no texto lido. Revise a íntegra do edital e dos anexos antes de decidir pela impugnação.
                     </p>
                     <p className="text-xs text-[#14532D]/80">
                       Todas as páginas extraídas foram conferidas quanto a restrições geográficas, exigências de atestado acima de 50%, direcionamento de marca, certificações privadas ilegais e prazos exíguos.
