@@ -25,6 +25,7 @@ import toast from 'react-hot-toast';
 import api, { concorrentesApi } from '../services/api';
 import { useCompany } from '../contexts/CompanyContext';
 import { formatCnpjMask, isValidCnpj, sanitizeCnpj } from '@/utils/cnpj';
+import EditalSelector from '../components/EditalSelector';
 
 interface DossieItem {
   cnpj: string;
@@ -72,6 +73,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
   const [objetoBusca, setObjetoBusca] = useState('');
   const [carregandoMercado, setCarregandoMercado] = useState(false);
   const [mercadoResultado, setMercadoResultado] = useState<any | null>(null);
+  const [ultimaConsultaMercado, setUltimaConsultaMercado] = useState<string | null>(null);
 
   useEffect(() => {
     const compAny = selectedCompany as any;
@@ -148,9 +150,9 @@ export const HistoricoConcorrentesPage: React.FC = () => {
     }
   };
 
-  const investigarMercadoOrgao = async () => {
-    const org = orgaoBusca.trim();
-    const obj = objetoBusca.trim();
+  const investigarMercadoOrgao = async (orgOverride?: string | unknown, objOverride?: string) => {
+    const org = (typeof orgOverride === 'string' ? orgOverride : orgaoBusca).trim();
+    const obj = (typeof objOverride === 'string' ? objOverride : objetoBusca).trim();
     if (!org && !obj) {
       toast.error('Informe o nome ou CNPJ do órgão comprador, ou o objeto do edital.');
       return;
@@ -162,12 +164,49 @@ export const HistoricoConcorrentesPage: React.FC = () => {
         ...(cnpjLimpo.length === 14 ? { cnpjOrgao: cnpjLimpo } : { orgao: org || undefined }),
         objeto: obj || undefined,
       });
-      setMercadoResultado(resp.data?.data || null);
-      toast.success('Levantamento real de mercado do órgão concluído.');
+      const dadosMercado = resp.data?.data || null;
+      setMercadoResultado(dadosMercado);
+      setUltimaConsultaMercado(
+        new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }),
+      );
+
+      // Extrai automaticamente CNPJs vencedores retornados pelo PNCP para o comparativo
+      const candidatosBrutos: any[] = [
+        ...(Array.isArray(dadosMercado?.vencedores) ? dadosMercado.vencedores : []),
+        ...(Array.isArray(dadosMercado?.fornecedores) ? dadosMercado.fornecedores : []),
+        ...(Array.isArray(dadosMercado?.topFornecedores) ? dadosMercado.topFornecedores : []),
+        ...(Array.isArray(dadosMercado?.contratos) ? dadosMercado.contratos : []),
+      ];
+      const cnpjsEncontrados = Array.from(
+        new Set(
+          candidatosBrutos
+            .map((item) => sanitizeCnpj(String(item?.cnpj || item?.cnpjFornecedor || item?.niFornecedor || '')))
+            .filter((cnpj) => isValidCnpj(cnpj, { optional: false })),
+        ),
+      ).slice(0, 3);
+
+      if (cnpjsEncontrados.length > 0) {
+        const mascarados = cnpjsEncontrados.map((x) => formatCnpjMask(x));
+        setCnpjs(mascarados);
+        void consultarConcorrentes(mascarados, true);
+      }
+
+      toast.success('Levantamento real de mercado do órgão concluído (PNCP).');
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Não foi possível consultar o mercado deste órgão agora.');
     } finally {
       setCarregandoMercado(false);
+    }
+  };
+
+  const handleSelecionarEditalConcorrentes = (edital: any) => {
+    if (!edital) return;
+    const orgAlvo = String(edital.cnpjOrgao || edital.orgao || '').trim();
+    const objAlvo = String(edital.objeto || '').trim().slice(0, 90);
+    setOrgaoBusca(orgAlvo);
+    setObjetoBusca(objAlvo);
+    if (orgAlvo || objAlvo) {
+      void investigarMercadoOrgao(orgAlvo, objAlvo);
     }
   };
 
@@ -214,6 +253,29 @@ export const HistoricoConcorrentesPage: React.FC = () => {
             </p>
           </div>
         </div>
+      </div>
+
+      {/* Busca automatica de concorrentes a partir de um edital salvo */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-extrabold text-[#081C3A]">
+              Puxar Vencedores Automaticamente por Edital (PNCP)
+            </h2>
+            <p className="text-xs text-slate-500">
+              Selecione um edital salvo para buscar automaticamente o histórico de vencedores e atas no órgão e objeto correspondentes, sem precisar digitar CNPJ.
+            </p>
+          </div>
+          {ultimaConsultaMercado && (
+            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
+              Consultado no PNCP em {ultimaConsultaMercado}
+            </span>
+          )}
+        </div>
+        <EditalSelector
+          label="Edital salvo para mapear concorrentes"
+          onSelectEdital={handleSelecionarEditalConcorrentes}
+        />
       </div>
 
       {/* Painel de entrada dinamica com + Adicionar CNPJ */}

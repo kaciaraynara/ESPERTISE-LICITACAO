@@ -163,8 +163,30 @@ export const DispensaEletronicaPage: React.FC = () => {
     setSalvandoId(disp.id);
     try {
       await crmApi.createOportunidade({ noticeId: disp.id, stage: 'ANALISE' });
+      try {
+        const dAny = disp as any;
+        const cacheAtual = JSON.parse(localStorage.getItem('expertise_editais_salvos_detalhes') || '[]');
+        const lista = Array.isArray(cacheAtual) ? cacheAtual : [];
+        if (!lista.some((x: any) => x?.id === disp.id || (dAny.numeroControlePNCP && x?.numeroControlePNCP === dAny.numeroControlePNCP))) {
+          lista.unshift({
+            id: disp.id,
+            numeroEdital: dAny.numeroEdital || dAny.numeroControlePNCP || `Dispensa #${String(disp.id).slice(0, 8)}`,
+            numeroControlePNCP: dAny.numeroControlePNCP,
+            orgao: dAny.orgao || 'Órgão Licitante',
+            cnpjOrgao: dAny.cnpjOrgao,
+            modalidade: dAny.modalidade || 'Dispensa Eletrônica',
+            dataAbertura: dAny.dataAbertura,
+            objeto: dAny.objeto,
+            valorEstimado: dAny.valorEstimado != null ? Number(dAny.valorEstimado) : undefined,
+            urlOficialPncp: dAny.urlOficialPncp,
+          });
+          localStorage.setItem('expertise_editais_salvos_detalhes', JSON.stringify(lista.slice(0, 60)));
+        }
+      } catch {
+        // Nao bloqueia o salvamento principal
+      }
       setSalvosIds((prev) => ({ ...prev, [disp.id]: true }));
-      toast.success('Dispensa salva no Quadro de Etapas!');
+      toast.success('Dispensa salva no Quadro de Etapas e disponível no Seletor de Editais!');
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Não foi possível salvar esta dispensa agora.');
     } finally {

@@ -846,6 +846,16 @@ export const CriarPropostaPage: React.FC = () => {
       return;
     }
 
+    if (Array.isArray(itensTabela) && itensTabela.length > 0) {
+      const itensSemCusto = itensTabela.filter((it: any) => Number(it?.custoDiretoUnitario || 0) <= 0);
+      if (itensSemCusto.length > 0) {
+        toast.error(
+          `Informe o custo direto unitário (maior que R$ 0,00) em todos os ${itensSemCusto.length} item(ns) antes de salvar a proposta. Isso evita margem fictícia e risco de inexequibilidade.`,
+        );
+        return;
+      }
+    }
+
     setSalvando(true);
     setErroIa(null);
 

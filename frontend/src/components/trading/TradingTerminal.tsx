@@ -1235,7 +1235,7 @@ export const TradingTerminal: React.FC = () => {
                                   aria-label={`Piso mínimo do item ${it.itemNumero}`}
                                   value={roundDec(it.pisoMinimo)}
                                   onChange={(e) =>
-                                    atualizarCampoItem(it.id, 'pisoMinimo', parseFloat(e.target.value) || 0)
+                                    atualizarCampoItem(it.id, 'pisoMinimo', roundDec(parseFloat(e.target.value) || 0))
                                   }
                                   onClick={(e) => e.stopPropagation()}
                                   className="min-w-[108px] w-28 rounded-lg border border-rose-200 bg-rose-50/60 px-2.5 py-1.5 text-right font-mono text-xs font-bold text-rose-700 focus:border-rose-500 focus:outline-none"
