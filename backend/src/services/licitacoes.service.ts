@@ -248,19 +248,20 @@ function setLicitacoesCache<T>(cache: Map<string, LicitacoesCacheEntry<T>>, key:
   cache.set(key, { value, expiresAt: Date.now() + ttlMs });
 }
 
-async function getCachedTenantRadarProfile(tenantId: string): Promise<TenantRadarProfile | null> {
-  const now = Date.now();
-  const cached = tenantRadarProfileCache.get(tenantId);
-  if (cached && cached.expiresAt > now) {
+async function getCachedTenantRadarProfile(
+  tenantId: string,
+  companyId?: string,
+): Promise<TenantRadarProfile | null> {
+  const cacheKey = `${tenantId}:${companyId || 'all'}`;
+  const cached = tenantRadarProfileCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
     return cached.value;
   }
-  try {
-    const profile = await getTenantRadarProfile(tenantId);
-    setLicitacoesCache(tenantRadarProfileCache, tenantId, profile, 60_000);
-    return profile;
-  } catch {
-    return null;
+  const profile = await getTenantRadarProfile(tenantId, companyId).catch(() => null);
+  if (profile) {
+    tenantRadarProfileCache.set(cacheKey, { value: profile, expiresAt: Date.now() + 5 * 60 * 1000 });
   }
+  return profile;
 }
 
 const PROCUREMENT_NOTICE_ENXUTO_SELECT = {
