@@ -309,7 +309,11 @@ export const DispensaEletronicaPage: React.FC = () => {
         if (formatoFiltro !== 'TODOS' && d.formatoInfo.tipo !== formatoFiltro) return false;
         return true;
       })
-      .sort((a, b) => parseTime(a.dataEncerramento) - parseTime(b.dataEncerramento));
+      .sort((a, b) => {
+        const getEnd = (item: any) =>
+          item.dataEncerramento ?? item.dataEncerramentoProposta ?? item.dataLimite ?? item.dataSessao ?? item.dataAbertura ?? null;
+        return parseTime(getEnd(a)) - parseTime(getEnd(b));
+      });
   }, [dispensas, formatoFiltro]);
 
   const temMaisDispensas = paginaAtual < totalPaginas && dispensas.length < totalRegistros;
