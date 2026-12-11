@@ -43,13 +43,21 @@ export interface EstatisticasPrecoPublico {
   maximo: number;
 }
 
+export interface EstatisticasPorUnidade extends EstatisticasPrecoPublico {
+  unidade: string;
+  totalAmostras: number;
+}
+
 export interface PesquisaReferenciaPrecosResult {
   termo: string;
   codigo: string | null;
   tipo: TipoCatalogoOficial;
   uf: string | null;
   totalAmostras: number;
+  unidadeReferencia: string | null;
+  unidadesMistas: boolean;
   estatisticas: EstatisticasPrecoPublico;
+  estatisticasPorUnidade: EstatisticasPorUnidade[];
   amostras: AmostraPrecoPublico[];
   itensCatalogoOficial: CatalogoOficialItem[];
   fontes: Array<{
@@ -89,6 +97,75 @@ export function calcularEstatisticasPrecos(valoresInput: number[]): Estatisticas
   const media = roundMoney(soma / valores.length);
 
   return { minimo, mediana, media, maximo };
+}
+
+export function normalizarUnidadePreco(unidadeRaw?: string | null): string {
+  const clean = String(unidadeRaw || '')
+    .trim()
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+
+  if (!clean || /^(UN|UND|UNID|UNIDADE|UNIDADES|PC|PCA|PECA|PECAS)$/.test(clean)) return 'UN';
+  if (/^(M2|M²|MT2|METRO QUADRADO|METROS QUADRADOS)$/.test(clean)) return 'M²';
+  if (/^(M3|M³|MT3|METRO CUBICO|METROS CUBICOS)$/.test(clean)) return 'M³';
+  if (/^(M|MT|METRO|METROS)$/.test(clean)) return 'M';
+  if (/^(H|HR|HRS|HORA|HORAS)$/.test(clean)) return 'HORA';
+  if (/^(MES|MESES|MENSAL)$/.test(clean)) return 'MÊS';
+  if (/^(DIA|DIAS|DIARIA|DIARIAS)$/.test(clean)) return 'DIÁRIA';
+  if (/^(POSTO|POSTOS|POSTO\/MES)$/.test(clean)) return 'POSTO';
+  if (/^(KG|QUILO|QUILOGRAMA|QUILOGRAMAS)$/.test(clean)) return 'KG';
+  if (/^(G|GR|GRAMA|GRAMAS)$/.test(clean)) return 'G';
+  if (/^(L|LT|LITRO|LITROS)$/.test(clean)) return 'LITRO';
+  if (/^(CX|CAIXA|CAIXAS)$/.test(clean)) return 'CX';
+  if (/^(PCT|PACOTE|PACOTES)$/.test(clean)) return 'PCT';
+  if (/^(SV|SERV|SERVICO|SERVICOS)$/.test(clean)) return 'SERVIÇO';
+  if (/^(KM|QUILOMETRO|QUILOMETROS)$/.test(clean)) return 'KM';
+  return clean.slice(0, 16);
+}
+
+export function agruparEstatisticasPorUnidade(
+  amostras: Array<{ valorUnitario: number; unidade?: string | null }>
+): {
+  unidadeReferencia: string | null;
+  unidadesMistas: boolean;
+  estatisticas: EstatisticasPrecoPublico;
+  estatisticasPorUnidade: EstatisticasPorUnidade[];
+} {
+  const grupos = new Map<string, number[]>();
+  for (const a of amostras) {
+    if (typeof a.valorUnitario !== 'number' || !Number.isFinite(a.valorUnitario) || a.valorUnitario <= 0) {
+      continue;
+    }
+    const u = normalizarUnidadePreco(a.unidade);
+    const arr = grupos.get(u) ?? [];
+    arr.push(a.valorUnitario);
+    grupos.set(u, arr);
+  }
+
+  const estatisticasPorUnidade: EstatisticasPorUnidade[] = Array.from(grupos.entries())
+    .map(([unidade, valores]) => ({
+      unidade,
+      totalAmostras: valores.length,
+      ...calcularEstatisticasPrecos(valores),
+    }))
+    .sort((a, b) => b.totalAmostras - a.totalAmostras || a.unidade.localeCompare(b.unidade));
+
+  const principal = estatisticasPorUnidade[0] ?? null;
+  return {
+    unidadeReferencia: principal ? principal.unidade : null,
+    unidadesMistas: estatisticasPorUnidade.length > 1,
+    estatisticas: principal
+      ? {
+          minimo: principal.minimo,
+          mediana: principal.mediana,
+          media: principal.media,
+          maximo: principal.maximo,
+        }
+      : { minimo: 0, mediana: 0, media: 0, maximo: 0 },
+    estatisticasPorUnidade,
+  };
 }
 
 export async function buscarItensCatmat(params: {
@@ -435,8 +512,12 @@ export async function pesquisarReferenciaPrecos(params: {
     });
   }
 
-  const amostras = [...amostrasCatmat, ...amostrasCatser, ...amostrasPncp].slice(0, 40);
-  const estatisticas = calcularEstatisticasPrecos(amostras.map((a) => a.valorUnitario));
+  const amostras = [...amostrasCatmat, ...amostrasCatser, ...amostrasPncp].slice(0, 40).map((a) => ({
+    ...a,
+    unidade: normalizarUnidadePreco(a.unidade),
+  }));
+  const { unidadeReferencia, unidadesMistas, estatisticas, estatisticasPorUnidade } =
+    agruparEstatisticasPorUnidade(amostras);
 
   return {
     termo: termo || codigo,
@@ -444,7 +525,10 @@ export async function pesquisarReferenciaPrecos(params: {
     tipo,
     uf,
     totalAmostras: amostras.length,
+    unidadeReferencia,
+    unidadesMistas,
     estatisticas,
+    estatisticasPorUnidade,
     amostras,
     itensCatalogoOficial,
     fontes,

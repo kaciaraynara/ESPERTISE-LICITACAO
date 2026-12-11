@@ -49,6 +49,7 @@ export const CatalogoPage: React.FC = () => {
   const [ufOficial, setUfOficial] = useState('');
   const [consultandoOficial, setConsultandoOficial] = useState(false);
   const [resultadoOficial, setResultadoOficial] = useState<any>(null);
+  const [unidadeSelecionada, setUnidadeSelecionada] = useState<string>('');
 
   const [formData, setFormData] = useState({
     sku: '',
@@ -132,7 +133,7 @@ export const CatalogoPage: React.FC = () => {
         tipo: tipoOficial,
         uf: ufOficial || undefined,
       });
-      setResultadoOficial(res.data?.data || null);
+      setResultadoOficial(res.data?.data || null); setUnidadeSelecionada((res.data?.data || null)?.unidadeReferencia || (res.data?.data || null)?.estatisticasPorUnidade?.[0]?.unidade || '');
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Falha ao consultar CATMAT/CATSER e preços públicos.');
     } finally {
@@ -382,12 +383,62 @@ export const CatalogoPage: React.FC = () => {
                 </div>
               </div>
 
+              {Array.isArray(resultadoOficial.estatisticasPorUnidade) && resultadoOficial.estatisticasPorUnidade.length > 0 && (() => {
+                const grupos = resultadoOficial.estatisticasPorUnidade as Array<{
+                  unidade: string;
+                  totalAmostras: number;
+                  minimo: number;
+                  mediana: number;
+                  media: number;
+                  maximo: number;
+                }>;
+                const ativo = grupos.find((g) => g.unidade === unidadeSelecionada) || grupos[0];
+                return (
+                  <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 px-4 py-3 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-amber-950">
+                        {grupos.length > 1
+                          ? `Amostras em ${grupos.length} unidades diferentes — estatísticas isoladas por unidade (${ativo.unidade}) para não distorcer a mediana.`
+                          : `Estatísticas calculadas exclusivamente sobre amostras na unidade ${ativo.unidade} (${ativo.totalAmostras} amostra(s)).`}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {grupos.map((g) => {
+                          const selected = g.unidade === ativo.unidade;
+                          return (
+                            <button
+                              key={g.unidade}
+                              type="button"
+                              onClick={() => setUnidadeSelecionada(g.unidade)}
+                              className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
+                                selected
+                                  ? 'bg-[#081c3a] text-white shadow-xs'
+                                  : 'bg-white text-slate-700 border border-slate-200 hover:border-[#081c3a]'
+                              }`}
+                            >
+                              {g.unidade} ({g.totalAmostras}) • Mediana {formatarMoeda(g.mediana)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* AÇÃO RÁPIDA COM MEDIANA PARA PRECIFICAÇÃO */}
-              {Number(resultadoOficial.estatisticas?.mediana) > 0 && (
+              {(() => {
+                const grupos = Array.isArray(resultadoOficial.estatisticasPorUnidade)
+                  ? resultadoOficial.estatisticasPorUnidade
+                  : [];
+                const ativo = grupos.find((g: any) => g.unidade === unidadeSelecionada) || grupos[0];
+                const medianaAtiva = Number(ativo?.mediana ?? resultadoOficial.estatisticas?.mediana ?? 0);
+                const unidadeAtiva = ativo?.unidade || resultadoOficial.unidadeReferencia || '';
+                if (medianaAtiva <= 0) return null;
+                return (
                 <div className="bg-[#081c3a] text-white rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="text-xs space-y-1">
                     <p className="font-black text-sm">
-                      Mediana de Referência: {formatarMoeda(resultadoOficial.estatisticas.mediana)}
+                      Mediana de Referência: {formatarMoeda(medianaAtiva)}{unidadeAtiva ? ` / ${unidadeAtiva}` : ''}
                     </p>
                     <p className="text-slate-300">
                       Leve esse valor direto para o simulador de margem e BDI antes de montar sua proposta.
@@ -398,7 +449,7 @@ export const CatalogoPage: React.FC = () => {
                     onClick={() =>
                       navigate(
                         `${FORNECEDOR_ROUTES.precificacao_estrategica}?refValor=${encodeURIComponent(
-                          String(resultadoOficial.estatisticas.mediana),
+                          String(medianaAtiva),
                         )}&refNome=${encodeURIComponent(resultadoOficial.termo || '')}&refCodigo=${encodeURIComponent(
                           resultadoOficial.codigo || '',
                         )}`,
@@ -409,7 +460,8 @@ export const CatalogoPage: React.FC = () => {
                     Simular na Precificação <ArrowRight size={14} />
                   </button>
                 </div>
-              )}
+                );
+              })()}
 
               {/* CÓDIGOS DO CATÁLOGO OFICIAL ENCONTRADOS */}
               {Array.isArray(resultadoOficial.itensCatalogoOficial) && resultadoOficial.itensCatalogoOficial.length > 0 && (

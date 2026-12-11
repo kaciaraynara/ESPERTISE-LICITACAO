@@ -65,9 +65,11 @@ export function LexFloatingWidget() {
   const [expandido, setExpandido] = useState(false);
   const [recolhido, setRecolhido] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('luli_recolhido') === '1';
+      const saved = localStorage.getItem('luli_recolhido');
+      // Inicia compacto por padrão para nunca cobrir botões de ação no canto inferior direito
+      return saved === null ? true : saved === '1';
     } catch {
-      return false;
+      return true;
     }
   });
   const [copiadoId, setCopiadoId] = useState<string | null>(null);
@@ -298,7 +300,7 @@ export function LexFloatingWidget() {
       {recolhido && !aberto ? (
         <button
           type="button"
-          onClick={() => alternarRecolhido(false)}
+          onClick={() => setAberto(true)}
           aria-label="Mostrar Assistente Luli"
           title="Mostrar Assistente Luli"
           className="fixed bottom-4 right-4 z-50 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-[#0B192C] px-3.5 py-2 text-xs font-bold text-white shadow-lg hover:bg-[#0D2444] transition-all cursor-pointer"
