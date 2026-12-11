@@ -1813,11 +1813,13 @@ export const CriarPropostaPage: React.FC = () => {
                           : 'text-rose-600'
                     }`}
                   >
-                    {precificacaoGlobal.valorCustoFornecedor <= 0
-                      ? 'R$ 0,00'
+                    {precificacaoGlobal.valorCustoFornecedor <= 0 ||
+                    itensTabela.some((it: any) => Number(it?.custoDiretoUnitario || 0) <= 0)
+                      ? '—'
                       : formatMoeda(precificacaoGlobal.lucroLiquidoReais)}
                   </p>
-                  {precificacaoGlobal.valorCustoFornecedor <= 0 && (
+                  {(precificacaoGlobal.valorCustoFornecedor <= 0 ||
+                    itensTabela.some((it: any) => Number(it?.custoDiretoUnitario || 0) <= 0)) && (
                     <span className="text-[10px] font-medium text-slate-400 block mt-0.5">
                       Informe o custo direto
                     </span>
@@ -1851,9 +1853,14 @@ export const CriarPropostaPage: React.FC = () => {
                   <span className="block text-[11px] font-bold uppercase text-slate-500">
                     Valor Total da Sua Proposta
                   </span>
-                  <span className="text-lg font-bold text-emerald-700">
+                  <span className="text-lg font-bold text-emerald-700 block">
                     {formatMoeda(valorTotalProposto)}
                   </span>
+                  {valorTotalEstimado > 0 && (
+                    <span className="block text-[10px] text-slate-500">
+                      Proposta inicial ({((valorTotalProposto / valorTotalEstimado) * 100).toFixed(1)}% do teto; meta e piso finais na Sala de Disputa)
+                    </span>
+                  )}
                 </div>
                 <div>
                   <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-slate-500">

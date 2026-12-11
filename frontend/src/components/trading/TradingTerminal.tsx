@@ -1226,7 +1226,7 @@ export const TradingTerminal: React.FC = () => {
                                   type="number"
                                   step="0.01"
                                   aria-label={`Meta de lucro do item ${it.itemNumero}`}
-                                  value={roundDec(it.lanceAlvo)}
+                                  value={roundDec(it.lanceAlvo).toFixed(2)}
                                   onChange={(e) =>
                                     atualizarCampoItem(it.id, 'lanceAlvo', roundDec(parseFloat(e.target.value) || 0))
                                   }
@@ -1239,7 +1239,7 @@ export const TradingTerminal: React.FC = () => {
                                   type="number"
                                   step="0.01"
                                   aria-label={`Piso mínimo do item ${it.itemNumero}`}
-                                  value={roundDec(it.pisoMinimo)}
+                                  value={roundDec(it.pisoMinimo).toFixed(2)}
                                   onChange={(e) =>
                                     atualizarCampoItem(it.id, 'pisoMinimo', roundDec(parseFloat(e.target.value) || 0))
                                   }

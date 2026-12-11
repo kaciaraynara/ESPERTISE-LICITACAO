@@ -1,3 +1,4 @@
+import EditalSelector from '@/components/EditalSelector';
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { AlertCircle, Calculator, Zap, Percent, Loader2, FileText } from 'lucide-react';
@@ -336,6 +337,16 @@ export const PrecificacaoPage: React.FC = () => {
           </button>
         </div>
       )}
+
+      {/* SELETOR DE EDITAL SALVO PARA CARREGAR ITENS E TETO OFICIAL */}
+      <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+        <EditalSelector
+          label="Vincular edital salvo (Pregão ou Dispensa) para carregar itens e teto do PNCP"
+          onSelectEdital={(ed: any) => {
+            if (ed?.id) navigate(`/fornecedor/precificacao?edital=${ed.id}`);
+          }}
+        />
+      </div>
 
       {/* BANNER DO EDITAL VINCULADO (QUANDO ABERTO VIA RADAR OU DETALHE) */}
       {editalData && (
