@@ -430,8 +430,40 @@ export function evaluateNoticeViability(
     };
   }
 
-  // Somente editais com aderência real ao CNAE somam pontos de viabilidade (> 50%)
-  let pontuacao = 50;
+  // Guardrail anti-falso-positivo para ramos conflitantes (ex.: balistico/mobiliario/TI/funerario em vestuario)
+  const objNorm = String(notice.object || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const cnaeDigits = String(company.cnaePrincipal || '').replace(/\D/g, '');
+  const ehEmpresaVestuario = /^(141|142|4642|4781|4782)/.test(cnaeDigits);
+  const falsoPositivoVestuario =
+    ehEmpresaVestuario &&
+    /\b(colete\s+balistico|balistico|persiana|persianas|mesa\s+de\s+madeira|mobiliario|moveis\s+de\s+escritorio|urna\s+funeraria|funerari|software|licenca\s+de\s+uso|informatica|computador|notebook|servidor\s+de\s+rede|pavimentacao|asfalto|medicamento|merenda\s+escolar)\b/.test(objNorm) &&
+    !/\b(uniforme|uniformes|vestuario|fardamento|camiseta|camisa|calca|jaleco|avental|confeccao)\b/.test(objNorm);
+
+  if (falsoPositivoVestuario) {
+    alertas.push('Objeto principal de setor incompatível com o CNAE principal da empresa');
+    return {
+      ...compat,
+      cnaeCompativel: false,
+      bloqueadoPorTermoNegativo: true,
+      nivel: 'FORA',
+      pontuacao: 10,
+      motivosPositivos,
+      alertas,
+    };
+  }
+
+  // Score granular de aderência ao CNAE (24 a 50 pontos) — evita scores massificados (83%/78%)
+  const qtdTermos = compat.termosEncontrados.length;
+  const bateuNoObjeto = compat.termosEncontrados.some((t) => {
+    const tn = String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return tn.length >= 3 && objNorm.includes(tn);
+  });
+  let pontuacao = bateuNoObjeto
+    ? Math.min(50, 32 + Math.min(qtdTermos, 4) * 4 + (qtdTermos >= 5 ? 2 : 0))
+    : Math.min(36, 24 + Math.min(qtdTermos, 3) * 4);
   motivosPositivos.push(`Aderente ao CNAE (${compat.termosEncontrados.slice(0, 3).join(', ')})`);
 
   const temPendenciaDoc =
@@ -453,14 +485,24 @@ export function evaluateNoticeViability(
   }
 
   if (diasRestantes !== null) {
-    if (diasRestantes >= 5) {
+    if (diasRestantes >= 15) {
       pontuacao += 15;
+      motivosPositivos.push(`Prazo amplo (${diasRestantes} dias restantes)`);
+    } else if (diasRestantes >= 8) {
+      pontuacao += 13;
       motivosPositivos.push(`Prazo estratégico (${diasRestantes} dias restantes)`);
-    } else if (diasRestantes >= 2) {
+    } else if (diasRestantes >= 5) {
+      pontuacao += 11;
+      motivosPositivos.push(`Prazo adequado (${diasRestantes} dias restantes)`);
+    } else if (diasRestantes >= 3) {
       pontuacao += 8;
       alertas.push(`Prazo curto (${diasRestantes} dias restantes)`);
-    } else if (diasRestantes >= 0) {
-      alertas.push('Encerramento iminente');
+    } else if (diasRestantes >= 1) {
+      pontuacao += 4;
+      alertas.push(`Prazo crítico (${diasRestantes} dia(s) restante(s))`);
+    } else if (diasRestantes === 0) {
+      pontuacao += 1;
+      alertas.push('Encerramento hoje');
     } else {
       pontuacao = 15;
       alertas.push('Prazo encerrado');
@@ -476,9 +518,23 @@ export function evaluateNoticeViability(
     motivosPositivos.push(`Abrangência em ${ufEdital}`);
   }
 
-  if (valor !== null && valor <= 80000) {
-    pontuacao += 5;
-    motivosPositivos.push('Faixa exclusiva ME/EPP (até R$ 80 mil)');
+  const porteNorm = String(company.porte || '').toUpperCase();
+  const ehMei = /\bMEI\b/.test(porteNorm);
+  const ehMeEpp = !ehMei && (/\b(ME|EPP)\b|MICRO|PEQUENO/.test(porteNorm) && !/DEMAIS|GRANDE/.test(porteNorm));
+
+  if (valor !== null) {
+    if (ehMei && valor > 81000) {
+      pontuacao -= 15;
+      alertas.push('Valor estimado acima do teto anual de faturamento do MEI (R$ 81 mil)');
+    } else if (ehMeEpp && valor > 4800000) {
+      pontuacao -= 18;
+      alertas.push('Valor estimado acima do teto anual de ME/EPP (R$ 4,8 milhões)');
+    } else if (valor <= 80000 && (ehMei || ehMeEpp)) {
+      pontuacao += 6;
+      motivosPositivos.push('Faixa exclusiva ME/EPP (até R$ 80 mil)');
+    } else if (valor <= 500000) {
+      pontuacao += 3;
+    }
   }
 
   const finalScore = Math.max(0, Math.min(100, pontuacao));
