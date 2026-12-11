@@ -331,8 +331,67 @@ export class NoticesController {
         }
       }
 
+      let sourceModePdf: 'PDF_ANEXO_REAL' | 'PDF_ANEXO_OCR_GEMINI' = 'PDF_ANEXO_REAL';
+
+      // Fallback OCR/Visao nativa via Gemini para PDFs escaneados (imagem pura sem camada de texto)
+      if ((!textoParaAnalisar || textoParaAnalisar.length < 30) && pdfBase64) {
+        const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || '';
+        const cleanBase64 = String(pdfBase64).replace(new RegExp('^data:application/pdf;base64,', 'i'), '').trim();
+        // Limite seguro de 18 MB em base64 (~13.5 MB binario)
+        if (geminiKey && cleanBase64.length > 100 && cleanBase64.length <= 24_000_000) {
+          const modelos = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+          for (const modelo of modelos) {
+            try {
+              const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+              const resp = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [
+                    {
+                      parts: [
+                        {
+                          inlineData: {
+                            mimeType: 'application/pdf',
+                            data: cleanBase64,
+                          },
+                        },
+                        {
+                          text: 'Você é um leitor OCR jurídico especializado em licitações públicas brasileiras (Lei 14.133/2021). Transcreva fielmente em texto puro TODO o conteúdo legível deste PDF escaneado, preservando: órgão, número do edital/dispensa, modalidade, objeto completo, datas e horários de abertura/sessão/impugnação, tabela de itens com quantidades, unidades e valores estimados, exigências de habilitação, garantias, prazo de entrega, amostras e penalidades. Não invente dados ausentes.',
+                        },
+                      ],
+                    },
+                  ],
+                  generationConfig: {
+                    temperature: 0,
+                    maxOutputTokens: 8192,
+                  },
+                }),
+              });
+              if (resp.ok) {
+                const json: any = await resp.json();
+                const ocrText = (json?.candidates?.[0]?.content?.parts || [])
+                  .map((p: any) => (typeof p?.text === 'string' ? p.text : ''))
+                  .join('\n')
+                  .trim();
+                if (ocrText.length >= 30) {
+                  textoParaAnalisar = ocrText;
+                  sourceModePdf = 'PDF_ANEXO_OCR_GEMINI';
+                  break;
+                }
+              }
+            } catch (ocrErr) {
+              console.warn(`[NoticesController] Fallback OCR Gemini (${modelo}) falhou:`, ocrErr);
+            }
+          }
+        }
+      }
+
       if (!textoParaAnalisar || textoParaAnalisar.length < 30) {
-        return res.status(400).json({ success: false, message: 'O arquivo PDF enviado não contém texto legível ou pesquisável.' });
+        return res.status(400).json({
+          success: false,
+          message: 'Não foi possível extrair texto deste PDF (arquivo corrompido, protegido por senha ou imagem ilegível). Tente enviar o PDF original do portal.',
+        });
       }
 
       let notice = null;
@@ -349,7 +408,7 @@ export class NoticesController {
 
       return res.json({
         success: true,
-        sourceMode: 'PDF_ANEXO_REAL',
+        sourceMode: sourceModePdf,
         text: textoParaAnalisar,
         fileName: fileName || 'edital-manual.pdf',
         auditoria: ficha.auditoria,

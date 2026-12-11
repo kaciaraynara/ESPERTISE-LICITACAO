@@ -9,6 +9,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { licitacoesApi } from '@/services/api';
+import { useCompany } from '@/contexts/CompanyContext';
 import { buildOfficialPncpPortalUrl } from '@/utils/pncp';
 
 function formatarMoeda(v: number | null | undefined): string {
@@ -22,6 +23,7 @@ function formatarMoeda(v: number | null | undefined): string {
 
 export const SrpPage: React.FC = () => {
   const [aba, setAba] = useState<'geral' | 'buscador' | 'vigentes' | 'carona'>('buscador');
+  const { selectedCompany } = useCompany();
   const [termo, setTermo] = useState('');
   const [uf, setUf] = useState('');
   const [apenasVigentes, setApenasVigentes] = useState(true);
@@ -39,8 +41,7 @@ export const SrpPage: React.FC = () => {
       const resp = await licitacoesApi.listar({
         local: true,
         srp: true,
-        meuPerfil: somenteCompativeis && !termo.trim(),
-        somenteCompativeis: somenteCompativeis && !termo.trim(),
+        ...(somenteCompativeis && !termo.trim() && selectedCompany?.cnaePrincipal ? { cnae: selectedCompany.cnaePrincipal } : {}),
         page: paginaAlvo,
         pageSize: 50,
         limit: 50,
@@ -63,7 +64,7 @@ export const SrpPage: React.FC = () => {
 
   useEffect(() => {
     void buscarAtas(1);
-  }, [somenteCompativeis]);
+  }, [somenteCompativeis, selectedCompany?.id, selectedCompany?.cnaePrincipal]);
 
   const filtrados = registros.filter((r) => {
     if (!apenasVigentes) return true;

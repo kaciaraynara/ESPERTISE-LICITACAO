@@ -342,8 +342,19 @@ export const ScoreOportunidadesPage: React.FC = () => {
       });
 
       const agora = Date.now();
+      const seenKeys = new Set<string>();
       const rawList: any[] = (Array.isArray(resp.data?.data) ? resp.data.data : []).filter(
-        (item: any) => item?.cnaeCompativel !== false && item?.bloqueadoPorTermoNegativo !== true && item?.nivel !== 'FORA',
+        (item: any) => {
+          if (item?.cnaeCompativel === false || item?.bloqueadoPorTermoNegativo === true || item?.nivel === 'FORA') {
+            return false;
+          }
+          const dedupeId = String(item?.edital?.numeroControlePNCP || item?.edital?.id || '').trim();
+          if (dedupeId) {
+            if (seenKeys.has(dedupeId)) return false;
+            seenKeys.add(dedupeId);
+          }
+          return true;
+        },
       );
       const mapped: EditalViabilidade[] = rawList.map((item) => {
         const ed = item.edital || {};

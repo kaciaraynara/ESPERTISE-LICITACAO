@@ -144,12 +144,28 @@ export function agruparEstatisticasPorUnidade(
     grupos.set(u, arr);
   }
 
+  const filtrarOutliersIqr = (vals: number[]): number[] => {
+    const sorted = [...vals].sort((a, b) => a - b);
+    if (sorted.length < 4) return sorted;
+    const q1 = sorted[Math.floor(sorted.length * 0.25)];
+    const q3 = sorted[Math.floor(sorted.length * 0.75)];
+    const iqr = q3 - q1;
+    if (iqr <= 0) return sorted;
+    const minLim = Math.max(0, q1 - 1.5 * iqr);
+    const maxLim = q3 + 3.0 * iqr;
+    const limpos = sorted.filter((v) => v >= minLim && v <= maxLim);
+    return limpos.length >= 2 ? limpos : sorted;
+  };
+
   const estatisticasPorUnidade: EstatisticasPorUnidade[] = Array.from(grupos.entries())
-    .map(([unidade, valores]) => ({
-      unidade,
-      totalAmostras: valores.length,
-      ...calcularEstatisticasPrecos(valores),
-    }))
+    .map(([unidade, valores]) => {
+      const valoresLimpos = filtrarOutliersIqr(valores);
+      return {
+        unidade,
+        totalAmostras: valoresLimpos.length,
+        ...calcularEstatisticasPrecos(valoresLimpos),
+      };
+    })
     .sort((a, b) => b.totalAmostras - a.totalAmostras || a.unidade.localeCompare(b.unidade));
 
   const principal = estatisticasPorUnidade[0] ?? null;
