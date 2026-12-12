@@ -112,7 +112,7 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
       null;
   }
 
-  if (activeCompanyId) {
+  if (activeCompanyId && activeCompanyId !== 'default') {
     config.headers['x-company-id'] = activeCompanyId;
   }
 
@@ -316,6 +316,28 @@ export const catalogoApi = {
 
 export const prazosApi = {
   listar: () => api.get('/prazos'),
+  listarAlertasPca: (companyId?: string) =>
+    api.get('/prazos/pca-alertas', { params: companyId && companyId !== 'default' ? { companyId } : undefined }),
+  ativarAlertaPca: (body: {
+    pcaKey: string;
+    idPcaPncp: string;
+    itemNumber?: number | string | null;
+    title: string;
+    description?: string | null;
+    date?: string;
+    dueAt?: string;
+    companyId?: string | null;
+    anoPca?: number | null;
+    orgaoNome?: string | null;
+    uf?: string | null;
+    categoria?: string | null;
+    valorEstimado?: number | null;
+  }) => api.post('/prazos/pca-alertas', body),
+  desativarAlertaPca: (body: {
+    pcaKey?: string;
+    id?: string;
+    companyId?: string | null;
+  }) => api.post('/prazos/pca-alertas/desativar', body),
   concluir: (id: string) => api.patch(`/prazos/${encodeURIComponent(id)}/concluir`),
   sincronizarMonitorados: () => api.post('/prazos/sincronizar-monitorados', {}),
   criar: (body: {
@@ -327,6 +349,9 @@ export const prazosApi = {
     description?: string;
     companyId?: string;
     procurementNoticeId?: string;
+    source?: string;
+    sourceReference?: string;
+    metadata?: Record<string, unknown>;
   }) => api.post('/prazos', body),
 };
 

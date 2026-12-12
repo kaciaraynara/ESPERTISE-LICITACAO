@@ -1508,6 +1508,7 @@ enum DeadlineType {
   RECURSO
   IMPUGNACAO
   ASSINATURA_CONTRATO
+  PCA_FUTURA_CONTRATACAO
 }
 
 enum DeadlineStatus {

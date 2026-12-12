@@ -35,6 +35,7 @@ function mockResponse() {
   const res: any = {
     statusCode: 200,
     payload: undefined,
+    setHeader: jest.fn(),
   };
   res.status = jest.fn((code: number) => {
     res.statusCode = code;
@@ -206,6 +207,7 @@ describe('PrazosController — ACH-02: Validação de Datas e Regras de Negócio
           source: 'manual',
           procurementNoticeId: 'notice-uuid-123',
           responsibleUserId: userId,
+          userId,
         },
       });
     });
@@ -347,6 +349,216 @@ describe('PrazosController — ACH-02: Validação de Datas e Regras de Negócio
         },
       });
       expect(mockDeadlineCreate).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('Alertas do PCA (ativação, reativação idempotente, desativação e erro sem empresa)', () => {
+    const tenantId = '33333333-3333-3333-3333-333333333333';
+
+    test('criar (POST /prazos) aceita tipo PCA_FUTURA_CONTRATACAO sem retornar INVALID_DEADLINE_TYPE', async () => {
+      const isoDate = '2027-02-15T12:00:00.000Z';
+      const req: any = {
+        user: { id: userId, tenantId },
+        companyId,
+        body: {
+          title: 'PCA 2027 — Prefeitura Teste',
+          type: 'PCA_FUTURA_CONTRATACAO',
+          date: isoDate,
+          description: 'Aquisição de uniformes profissionais',
+        },
+      };
+      const res = mockResponse();
+
+      mockCompanyFindFirst.mockResolvedValueOnce({ id: companyId, userId, tenantId });
+      mockDeadlineCreate.mockResolvedValueOnce({
+        id: 'pca-deadline-1',
+        companyId,
+        title: 'PCA 2027 — Prefeitura Teste',
+        type: 'PCA_FUTURA_CONTRATACAO',
+        status: 'OPEN',
+        dueAt: new Date(isoDate),
+        date: new Date(isoDate),
+      });
+
+      await controller.criar(req, res);
+
+      expect(res.statusCode).toBe(201);
+      expect(res.payload.success).toBe(true);
+      expect(res.payload.data.type).toBe('PCA_FUTURA_CONTRATACAO');
+    });
+
+    test('ativarAlertaPca retorna 400 COMPANY_REQUIRED quando usuário não possui empresa ativa', async () => {
+      const req: any = {
+        user: { id: userId, tenantId },
+        headers: {},
+        body: {
+          pcaKey: 'pca:item-uuid-1',
+          idPcaPncp: '12345678000199-0-000001/2027',
+          title: 'PCA 2027 — Órgão Sem Empresa',
+          date: '2027-03-01T12:00:00.000Z',
+        },
+      };
+      const res = mockResponse();
+
+      mockCompanyFindFirst.mockResolvedValueOnce(null);
+
+      await expect(controller.ativarAlertaPca(req, res)).rejects.toMatchObject({
+        statusCode: 400,
+        code: 'COMPANY_REQUIRED',
+      });
+      expect(mockDeadlineCreate).not.toHaveBeenCalled();
+    });
+
+    test('ativarAlertaPca cria alerta com sucesso e reativa de forma idempotente se já existir (inclusive se CANCELLED)', async () => {
+      const isoDate = '2027-04-10T12:00:00.000Z';
+      const baseReq: any = {
+        user: { id: userId, tenantId },
+        companyId,
+        headers: { 'x-company-id': companyId },
+        body: {
+          pcaKey: 'pca:item-uuid-42',
+          idPcaPncp: '12345678000199-0-000042/2027',
+          itemNumber: 1,
+          title: 'PCA 2027 — Secretaria de Educação',
+          description: 'Previsão de compra de mobiliário escolar',
+          date: isoDate,
+          anoPca: 2027,
+          orgaoNome: 'Secretaria de Educação',
+        },
+      };
+
+      // 1ª chamada: criação
+      const resCreate = mockResponse();
+      mockCompanyFindFirst.mockResolvedValueOnce({ id: companyId, userId, tenantId });
+      mockDeadlineFindFirst.mockResolvedValueOnce(null);
+      mockDeadlineCreate.mockResolvedValueOnce({
+        id: 'pca-alert-42',
+        companyId,
+        title: 'PCA 2027 — Secretaria de Educação',
+        type: 'PCA_FUTURA_CONTRATACAO',
+        status: 'OPEN',
+        dueAt: new Date(isoDate),
+        date: new Date(isoDate),
+        source: 'pca_monitor',
+        sourceReference: 'pca:item-uuid-42',
+        metadata: { pcaKey: 'pca:item-uuid-42', idPcaPncp: '12345678000199-0-000042/2027' },
+      });
+
+      await controller.ativarAlertaPca(baseReq, resCreate);
+      expect(resCreate.statusCode).toBe(201);
+      expect(resCreate.payload.success).toBe(true);
+      expect(resCreate.payload.data).toMatchObject({
+        id: 'pca-alert-42',
+        pcaKey: 'pca:item-uuid-42',
+        active: true,
+        status: 'OPEN',
+      });
+
+      // 2ª chamada: reativação idempotente após cancelamento anterior
+      const resReactivate = mockResponse();
+      mockCompanyFindFirst.mockResolvedValueOnce({ id: companyId, userId, tenantId });
+      mockDeadlineFindFirst.mockResolvedValueOnce({
+        id: 'pca-alert-42',
+        companyId,
+        status: 'CANCELLED',
+        source: 'pca_monitor',
+        sourceReference: 'pca:item-uuid-42',
+      });
+      mockDeadlineUpdate.mockResolvedValueOnce({
+        id: 'pca-alert-42',
+        companyId,
+        title: 'PCA 2027 — Secretaria de Educação',
+        type: 'PCA_FUTURA_CONTRATACAO',
+        status: 'OPEN',
+        dueAt: new Date(isoDate),
+        date: new Date(isoDate),
+        source: 'pca_monitor',
+        sourceReference: 'pca:item-uuid-42',
+        metadata: { pcaKey: 'pca:item-uuid-42', idPcaPncp: '12345678000199-0-000042/2027' },
+      });
+
+      await controller.ativarAlertaPca(baseReq, resReactivate);
+      expect(resReactivate.statusCode).toBe(200);
+      expect(resReactivate.payload.data).toMatchObject({
+        id: 'pca-alert-42',
+        pcaKey: 'pca:item-uuid-42',
+        active: true,
+        status: 'OPEN',
+      });
+      expect(mockDeadlineCreate).toHaveBeenCalledTimes(1);
+      expect(mockDeadlineUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    test('desativarAlertaPca atualiza status para CANCELLED e listarAlertasPca retorna apenas ativos', async () => {
+      const reqDeactivate: any = {
+        user: { id: userId, tenantId },
+        companyId,
+        headers: { 'x-company-id': companyId },
+        body: {
+          pcaKey: 'pca:item-uuid-42',
+        },
+      };
+      const resDeactivate = mockResponse();
+
+      mockCompanyFindFirst.mockResolvedValueOnce({ id: companyId, userId, tenantId });
+      mockDeadlineFindFirst.mockResolvedValueOnce({
+        id: 'pca-alert-42',
+        companyId,
+        source: 'pca_monitor',
+        sourceReference: 'pca:item-uuid-42',
+        status: 'OPEN',
+      });
+      mockDeadlineUpdate.mockResolvedValueOnce({
+        id: 'pca-alert-42',
+        companyId,
+        title: 'PCA 2027 — Secretaria de Educação',
+        type: 'PCA_FUTURA_CONTRATACAO',
+        status: 'CANCELLED',
+        source: 'pca_monitor',
+        sourceReference: 'pca:item-uuid-42',
+        metadata: { pcaKey: 'pca:item-uuid-42' },
+      });
+
+      await controller.desativarAlertaPca(reqDeactivate, resDeactivate);
+      expect(resDeactivate.statusCode).toBe(200);
+      expect(resDeactivate.payload).toMatchObject({
+        success: true,
+        data: {
+          id: 'pca-alert-42',
+          pcaKey: 'pca:item-uuid-42',
+          status: 'CANCELLED',
+          active: false,
+        },
+      });
+
+      const reqList: any = {
+        user: { id: userId, tenantId },
+        companyId,
+        headers: { 'x-company-id': companyId },
+        query: {},
+      };
+      const resList = mockResponse();
+      mockCompanyFindFirst.mockResolvedValueOnce({ id: companyId, userId, tenantId });
+      mockDeadlineFindMany.mockResolvedValueOnce([
+        {
+          id: 'pca-alert-99',
+          companyId,
+          title: 'PCA 2027 — Ativo',
+          type: 'PCA_FUTURA_CONTRATACAO',
+          status: 'OPEN',
+          source: 'pca_monitor',
+          sourceReference: 'pca:item-uuid-99',
+          metadata: { pcaKey: 'pca:item-uuid-99' },
+        },
+      ]);
+
+      await controller.listarAlertasPca(reqList, resList);
+      expect(resList.statusCode).toBe(200);
+      expect(resList.payload.data).toHaveLength(1);
+      expect(resList.payload.data[0]).toMatchObject({
+        pcaKey: 'pca:item-uuid-99',
+        active: true,
+      });
     });
   });
 });

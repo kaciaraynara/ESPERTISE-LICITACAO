@@ -19,6 +19,7 @@ const DEADLINE_TYPE_LABELS: Record<string, string> = {
   HABILITATION_COMPLEMENT: 'Complementação de Habilitação',
   CERTIFICATE_EXPIRATION: 'Vencimento de Certidão',
   INTERNAL_REVIEW: 'Revisão Interna',
+  PCA_FUTURA_CONTRATACAO: 'Planejamento PCA - Futura Contratação',
   OTHER: 'Outro Prazo Legal',
 };
 

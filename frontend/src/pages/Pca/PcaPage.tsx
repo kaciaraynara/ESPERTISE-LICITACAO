@@ -1,9 +1,20 @@
-import React, { useEffect, useState } from 'react';
-import { CalendarClock, Compass, ExternalLink, BellPlus, Search, Loader2, Target } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { CalendarClock, Compass, ExternalLink, BellPlus, CheckCircle2, Search, Loader2, Target } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useQueryClient } from '@tanstack/react-query';
 import { licitacoesApi, prazosApi } from '@/services/api';
 import { useCompany } from '@/contexts/CompanyContext';
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll';
+
+function getPcaAlertKey(item: any): string {
+  if (item?.id) return `pca:${String(item.id)}`;
+  const baseId = String(item?.idPcaPncp || item?.anoPca || 'item').trim();
+  const num =
+    item?.itemNumber !== undefined && item?.itemNumber !== null
+      ? String(item.itemNumber)
+      : String(item?.descricaoItem || '').trim().toLowerCase().slice(0, 60);
+  return `pca:${baseId}:${num}`;
+}
 
 const UFS_BRASIL = [
   { sigla: '', nome: 'Todas as UFs' },
@@ -38,6 +49,9 @@ const UFS_BRASIL = [
 
 export const PcaPage: React.FC = () => {
   const { selectedCompany } = useCompany();
+  const queryClient = useQueryClient();
+  const activeCompanyId =
+    selectedCompany?.id && selectedCompany.id !== 'default' ? selectedCompany.id : undefined;
   const [termo, setTermo] = useState('');
   const [uf, setUf] = useState('');
   const [ano, setAno] = useState<string>('');
@@ -66,6 +80,28 @@ export const PcaPage: React.FC = () => {
   const [erroBusca, setErroBusca] = useState<string | null>(null);
   const [pcas, setPcas] = useState<any[]>([]);
   const [criandoAlertaId, setCriandoAlertaId] = useState<string | null>(null);
+  const [activeAlertsMap, setActiveAlertsMap] = useState<Record<string, { id: string; pcaKey: string }>>({});
+
+  const carregarAlertasAtivos = useCallback(async () => {
+    try {
+      const res = await prazosApi.listarAlertasPca(activeCompanyId);
+      const list = Array.isArray(res?.data?.data) ? res.data.data : [];
+      const nextMap: Record<string, { id: string; pcaKey: string }> = {};
+      for (const item of list) {
+        const key = String(item?.pcaKey || '');
+        if (key && item?.active !== false) {
+          nextMap[key] = { id: String(item.id), pcaKey: key };
+        }
+      }
+      setActiveAlertsMap(nextMap);
+    } catch {
+      setActiveAlertsMap({});
+    }
+  }, [activeCompanyId]);
+
+  useEffect(() => {
+    void carregarAlertasAtivos();
+  }, [carregarAlertasAtivos]);
 
   const buscarPcas = async (
     termoOverride?: string,
@@ -173,22 +209,62 @@ export const PcaPage: React.FC = () => {
     void buscarPcas('', '', 1, false, { uf: '', ano: '' });
   };
 
-  const criarAlertaPca = async (item: any, idx: number) => {
-    const key = `${item.idPcaPncp}-${idx}`;
-    setCriandoAlertaId(key);
+  const toggleAlertaPca = async (item: any) => {
+    const pcaKey = getPcaAlertKey(item);
+    const alertaExistente = activeAlertsMap[pcaKey];
+    setCriandoAlertaId(pcaKey);
+
     try {
+      if (alertaExistente) {
+        await prazosApi.desativarAlertaPca({
+          pcaKey,
+          id: alertaExistente.id,
+          companyId: activeCompanyId ?? null,
+        });
+        setActiveAlertsMap((prev) => {
+          const next = { ...prev };
+          delete next[pcaKey];
+          return next;
+        });
+        void queryClient.invalidateQueries({ queryKey: ['prazos_items'] });
+        void queryClient.invalidateQueries({ queryKey: ['dashboard', 'metrics'] });
+        toast.success('Alerta do PCA desativado.');
+        return;
+      }
+
       const dataDesejadaMs = item.dataDesejada ? new Date(item.dataDesejada).getTime() : 0;
       const futureFallback = new Date(Date.now() + 30 * 86400000).toISOString();
       const dataAlvo = dataDesejadaMs > Date.now() ? item.dataDesejada : futureFallback;
-      await prazosApi.criar({
-        title: `PCA ${item.anoPca} — ${item.orgaoNome}`,
-        type: 'PCA_FUTURA_CONTRATACAO',
+      const res = await prazosApi.ativarAlertaPca({
+        pcaKey,
+        idPcaPncp: String(item.idPcaPncp || pcaKey),
+        itemNumber: item.itemNumber ?? null,
+        title: `PCA ${item.anoPca || ''} — ${item.orgaoNome || 'Órgão Público'}`.trim(),
+        description: `Previsão de contratação conforme Art. 12, VII da Lei 14.133/2021: ${item.descricaoItem || ''}`,
         date: dataAlvo,
-        description: `Previsão de contratação (Art. 12, VII): ${item.descricaoItem}`,
+        dueAt: dataAlvo,
+        companyId: activeCompanyId ?? null,
+        anoPca: item.anoPca ?? null,
+        orgaoNome: item.orgaoNome ?? null,
+        uf: item.uf ?? null,
+        categoria: item.categoria ?? null,
+        valorEstimado: item.valorTotalEstimado ?? null,
       });
-      toast.success('Alerta de futura contratação criado em Prazos e Alertas!');
-    } catch {
-      toast.error('Erro ao salvar alerta de prazo.');
+
+      const saved = res?.data?.data;
+      setActiveAlertsMap((prev) => ({
+        ...prev,
+        [pcaKey]: {
+          id: String(saved?.id || pcaKey),
+          pcaKey: String(saved?.pcaKey || pcaKey),
+        },
+      }));
+      void queryClient.invalidateQueries({ queryKey: ['prazos_items'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard', 'metrics'] });
+      toast.success('Alerta do PCA ativado e salvo em Prazos e Alertas!');
+    } catch (err: any) {
+      const serverMsg = err?.response?.data?.message || err?.message;
+      toast.error(serverMsg || 'Erro ao atualizar alerta do PCA. Tente novamente.');
     } finally {
       setCriandoAlertaId(null);
     }
@@ -466,15 +542,39 @@ export const PcaPage: React.FC = () => {
               })()}
 
               <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  disabled={criandoAlertaId === `${item.idPcaPncp}-${idx}`}
-                  onClick={() => criarAlertaPca(item, idx)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C2410C] px-3.5 py-2.5 sm:py-2 text-xs font-bold text-white hover:bg-[#9A3412] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070C0] cursor-pointer"
-                >
-                  <BellPlus className="h-3.5 w-3.5" />
-                  Vigiar Publicação e Criar Alerta
-                </button>
+                {(() => {
+                  const pcaKey = getPcaAlertKey(item);
+                  const isAtivo = Boolean(activeAlertsMap[pcaKey]);
+                  const isProcessando = criandoAlertaId === pcaKey;
+                  return (
+                    <button
+                      type="button"
+                      disabled={isProcessando}
+                      onClick={() => toggleAlertaPca(item)}
+                      aria-pressed={isAtivo}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 sm:py-2 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070C0] cursor-pointer disabled:opacity-60 ${
+                        isAtivo
+                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300'
+                          : 'bg-[#C2410C] text-white hover:bg-[#9A3412]'
+                      }`}
+                    >
+                      {isProcessando ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : isAtivo ? (
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      ) : (
+                        <BellPlus className="h-3.5 w-3.5" />
+                      )}
+                      {isProcessando
+                        ? isAtivo
+                          ? 'Desativando...'
+                          : 'Ativando alerta...'
+                        : isAtivo
+                          ? 'Alerta Ativo — Desativar'
+                          : 'Ativar Alerta do PCA'}
+                    </button>
+                  );
+                })()}
                 <a
                   href={item.linkPcaPncp}
                   target="_blank"

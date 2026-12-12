@@ -664,6 +664,7 @@ export async function queryPcaFromDb(filtros: {
     items.push({
       id: r.id,
       idPcaPncp: r.pncpId,
+      itemNumber: r.itemNumber ?? null,
       anoPca: r.year,
       orgaoNome: r.buyerName,
       orgaoCnpj: r.buyerDocument,

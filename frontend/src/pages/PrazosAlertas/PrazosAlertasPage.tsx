@@ -15,6 +15,7 @@ export const DEADLINE_TYPES = [
   { value: 'ASSINATURA_CONTRATO', label: 'Assinatura de Contrato' },
   { value: 'PROPOSAL_SUBMISSION', label: 'Envio de Proposta' },
   { value: 'CLARIFICATION', label: 'Pedido de Esclarecimento' },
+  { value: 'PCA_FUTURA_CONTRATACAO', label: 'Planejamento PCA' },
   { value: 'OTHER', label: 'Outros Prazos' },
 ];
 

@@ -1,5 +1,6 @@
 import { Response } from 'express';
-import { DeadlineType } from '@prisma/client';
+import { DeadlineStatus, DeadlineType } from '@prisma/client';
+import { z } from 'zod';
 import { AuthRequest, resolveAuthorizedCompany } from '../shared/middlewares/auth.middleware';
 import { prisma } from '../database/prisma';
 import { ApiError } from '../shared/errors/ApiError';
@@ -38,6 +39,9 @@ const DEADLINE_TYPE_MAP: Record<string, DeadlineType> = {
   ASSINATURA_CONTRATO: DeadlineType.CONTRACT_SIGNING,
   CONTRATO: DeadlineType.CONTRACT_SIGNING,
   ASSINATURA: DeadlineType.CONTRACT_SIGNING,
+  PCA_FUTURA_CONTRATACAO: DeadlineType.PCA_FUTURA_CONTRATACAO,
+  PCA: DeadlineType.PCA_FUTURA_CONTRATACAO,
+  FUTURA_CONTRATACAO: DeadlineType.PCA_FUTURA_CONTRATACAO,
 };
 
 function resolveDeadlineType(input?: string): DeadlineType {
@@ -51,13 +55,227 @@ function resolveDeadlineType(input?: string): DeadlineType {
 
   if (!resolved) {
     throw new ApiError(
-      `Tipo de prazo ("type") inválido: "${input}". Valores aceitos: ${Object.values(DeadlineType).join(', ')} (ou sinônimos: SESSAO_PUBLICA, IMPUGNACAO, ESCLARECIMENTO, PROPOSTA, RECURSO, INTENCAO_RECURSO, HABILITACAO_COMPLEMENTAR, ASSINATURA_CONTRATO, DISPUTA, OUTROS).`,
+      `Tipo de prazo ("type") inválido: "${input}". Valores aceitos: ${Object.values(DeadlineType).join(', ')} (ou sinônimos: SESSAO_PUBLICA, IMPUGNACAO, ESCLARECIMENTO, PROPOSTA, RECURSO, INTENCAO_RECURSO, HABILITACAO_COMPLEMENTAR, ASSINATURA_CONTRATO, PCA_FUTURA_CONTRATACAO, DISPUTA, OUTROS).`,
       400,
       'INVALID_DEADLINE_TYPE',
     );
   }
 
   return resolved;
+}
+
+const pcaAlertActivateSchema = z.object({
+  pcaKey: z.string().trim().min(1, 'O identificador do item do PCA ("pcaKey") é obrigatório.').max(255),
+  idPcaPncp: z.string().trim().min(1, 'O identificador do PCA ("idPcaPncp") é obrigatório.').max(200),
+  itemNumber: z.union([z.number().int().nonnegative(), z.string().trim().max(40)]).optional().nullable(),
+  title: z.string().trim().min(1, 'O título do alerta é obrigatório.').max(300),
+  description: z.string().trim().max(2000).optional().nullable(),
+  date: z.string().trim().min(1).optional(),
+  dueAt: z.string().trim().min(1).optional(),
+  companyId: z.string().trim().optional().nullable(),
+  anoPca: z.coerce.number().int().min(2020).max(2100).optional().nullable(),
+  orgaoNome: z.string().trim().max(300).optional().nullable(),
+  uf: z.string().trim().max(10).optional().nullable(),
+  categoria: z.string().trim().max(200).optional().nullable(),
+  valorEstimado: z.coerce.number().nonnegative().optional().nullable(),
+});
+
+const pcaAlertDeactivateSchema = z.object({
+  pcaKey: z.string().trim().min(1).max(255).optional(),
+  id: z.string().trim().min(1).max(120).optional(),
+  companyId: z.string().trim().optional().nullable(),
+}).refine((val) => Boolean(val.pcaKey || val.id), {
+  message: 'Informe "pcaKey" ou "id" do alerta do PCA para desativar.',
+});
+
+function normalizeCompanyId(value?: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.toLowerCase() === 'default') return undefined;
+  return trimmed;
+}
+
+function invalidateUserDeadlinesCache(userId: string) {
+  scaleCacheInvalidatePrefix(`prazos:list:${userId}:`);
+  scaleCacheInvalidatePrefix(`dashboard:metrics:${userId}:`);
+}
+
+function parseValidatedDate(rawDate: unknown, allowDefaultFuture = false): Date {
+  if (!rawDate) {
+    if (allowDefaultFuture) {
+      return new Date(Date.now() + 30 * 86400000);
+    }
+    throw new ApiError('O campo "dueAt" (ou "date") é obrigatório.', 400, 'MISSING_FIELD');
+  }
+  const parsed = new Date(String(rawDate));
+  if (isNaN(parsed.getTime()) || parsed.getFullYear() < 1970 || parsed.getFullYear() > 2200) {
+    throw new ApiError(
+      'Formato de data inválido para "dueAt". Envie uma data válida compatível com ISO 8601 (ex: YYYY-MM-DDTHH:mm:ssZ).',
+      400,
+      'INVALID_DATE_FORMAT',
+    );
+  }
+  return parsed;
+}
+
+function serializePcaAlert(item: any) {
+  const meta = (item?.metadata && typeof item.metadata === 'object' ? item.metadata : {}) as Record<string, any>;
+  const pcaKey = item?.sourceReference || meta.pcaKey || item?.id;
+  const active = item?.status !== DeadlineStatus.CANCELLED && item?.status !== 'CANCELLED';
+  return {
+    id: item.id,
+    companyId: item.companyId,
+    pcaKey,
+    idPcaPncp: meta.idPcaPncp || null,
+    itemNumber: meta.itemNumber ?? null,
+    title: item.title,
+    description: item.description ?? null,
+    dueAt: item.dueAt || item.date,
+    date: item.date || item.dueAt,
+    status: item.status,
+    type: item.type,
+    active,
+    metadata: meta,
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+  };
+}
+
+async function resolveCompanyForPca(
+  req: AuthRequest,
+  bodyCompanyId?: unknown,
+  requireCompany = true,
+) {
+  const userId = req.user?.id;
+  if (!userId) throw new ApiError('Não autenticado', 401);
+
+  const tenantId = req.user?.tenantId;
+  const bodyCid = normalizeCompanyId(bodyCompanyId);
+  const contextCid = normalizeCompanyId(req.companyId);
+  const headerCid = normalizeCompanyId(req.headers?.['x-company-id']);
+
+  if (bodyCid && contextCid && bodyCid !== contextCid) {
+    throw new ApiError('A empresa informada não corresponde à empresa ativa selecionada.', 403, 'COMPANY_CONTEXT_MISMATCH');
+  }
+
+  const targetCompanyId = bodyCid || contextCid || headerCid;
+  const company = targetCompanyId
+    ? await prisma.company.findFirst({
+      where: {
+        id: targetCompanyId,
+        userId,
+        ...(tenantId ? { tenantId } : {}),
+      },
+    })
+    : await prisma.company.findFirst({
+      where: {
+        userId,
+        ...(tenantId ? { tenantId } : {}),
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+
+  if (targetCompanyId && !company) {
+    throw new ApiError('Empresa não encontrada ou acesso negado.', 404, 'COMPANY_NOT_FOUND');
+  }
+
+  if (!company && requireCompany) {
+    throw new ApiError(
+      'Nenhuma empresa ativa selecionada. Selecione ou cadastre uma empresa antes de gerenciar alertas do PCA.',
+      400,
+      'COMPANY_REQUIRED',
+    );
+  }
+
+  return company;
+}
+
+async function upsertPcaDeadlineRecord(params: {
+  companyId: string;
+  userId: string;
+  pcaKey: string;
+  title: string;
+  description: string | null;
+  dueAt: Date;
+  metadata: Record<string, any>;
+}) {
+  const existing = await prisma.deadline.findFirst({
+    where: {
+      companyId: params.companyId,
+      source: 'pca_monitor',
+      sourceReference: params.pcaKey,
+    },
+  });
+
+  if (existing) {
+    const updated = await prisma.deadline.update({
+      where: { id: existing.id },
+      data: {
+        title: params.title,
+        description: params.description,
+        type: DeadlineType.PCA_FUTURA_CONTRATACAO,
+        status: DeadlineStatus.OPEN,
+        dueAt: params.dueAt,
+        date: params.dueAt,
+        completedAt: null,
+        source: 'pca_monitor',
+        sourceReference: params.pcaKey,
+        metadata: params.metadata,
+        responsibleUserId: params.userId,
+        userId: params.userId,
+      } as any,
+    });
+    return { record: updated, created: false };
+  }
+
+  try {
+    const created = await prisma.deadline.create({
+      data: {
+        companyId: params.companyId,
+        title: params.title,
+        description: params.description,
+        type: DeadlineType.PCA_FUTURA_CONTRATACAO,
+        status: DeadlineStatus.OPEN,
+        dueAt: params.dueAt,
+        date: params.dueAt,
+        source: 'pca_monitor',
+        sourceReference: params.pcaKey,
+        metadata: params.metadata,
+        responsibleUserId: params.userId,
+        userId: params.userId,
+      } as any,
+    });
+    return { record: created, created: true };
+  } catch (err: any) {
+    if (err?.code === 'P2002') {
+      const raced = await prisma.deadline.findFirst({
+        where: {
+          companyId: params.companyId,
+          source: 'pca_monitor',
+          sourceReference: params.pcaKey,
+        },
+      });
+      if (raced) {
+        const updated = await prisma.deadline.update({
+          where: { id: raced.id },
+          data: {
+            title: params.title,
+            description: params.description,
+            type: DeadlineType.PCA_FUTURA_CONTRATACAO,
+            status: DeadlineStatus.OPEN,
+            dueAt: params.dueAt,
+            date: params.dueAt,
+            completedAt: null,
+            metadata: params.metadata,
+            responsibleUserId: params.userId,
+            userId: params.userId,
+          } as any,
+        });
+        return { record: updated, created: false };
+      }
+    }
+    throw err;
+  }
 }
 
 function resolveDeadlineStatus(input?: string): any {
@@ -70,7 +288,7 @@ function resolveDeadlineStatus(input?: string): any {
 
 export class PrazosController {
   public async listar(req: AuthRequest, res: Response) {
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader?.('Cache-Control', 'no-store, no-cache, must-revalidate');
     const userId = req.user?.id;
     if (!userId) throw new ApiError('Não autenticado', 401);
 
@@ -96,6 +314,7 @@ export class PrazosController {
       async () => {
         const prazos = await prisma.deadline.findMany({
           where: {
+            status: { not: DeadlineStatus.CANCELLED },
             OR: [
               { companyId: company!.id },
               { userId },
@@ -109,7 +328,9 @@ export class PrazosController {
           ],
         });
 
-        return prazos.map((p) => {
+        return prazos
+          .filter((p) => String(p.status) !== DeadlineStatus.CANCELLED)
+          .map((p) => {
           let dueAtFinal = p.dueAt || p.date;
           const isImpug =
             p.type === DeadlineType.IMPUGNACAO || p.type === DeadlineType.IMPUGNATION;
@@ -221,14 +442,56 @@ export class PrazosController {
       );
     }
 
-    let targetCompanyId = companyId;
+    let targetCompanyId = normalizeCompanyId(companyId) || normalizeCompanyId(req.companyId);
+    const tenantId = req.user?.tenantId;
     if (!targetCompanyId) {
-      const firstCompany = await prisma.company.findFirst({ where: { userId } });
-      if (!firstCompany) throw new ApiError('Empresa não encontrada', 404);
+      const firstCompany = await prisma.company.findFirst({
+        where: { userId, ...(tenantId ? { tenantId } : {}) },
+      });
+      if (!firstCompany) {
+        if (resolvedType === DeadlineType.PCA_FUTURA_CONTRATACAO) {
+          throw new ApiError(
+            'Nenhuma empresa ativa selecionada. Selecione ou cadastre uma empresa antes de ativar alertas do PCA.',
+            400,
+            'COMPANY_REQUIRED',
+          );
+        }
+        throw new ApiError('Empresa não encontrada', 404);
+      }
       targetCompanyId = firstCompany.id;
     } else {
-      const company = await prisma.company.findFirst({ where: { id: targetCompanyId, userId } });
+      const company = await prisma.company.findFirst({
+        where: { id: targetCompanyId, userId, ...(tenantId ? { tenantId } : {}) },
+      });
       if (!company) throw new ApiError('Empresa não encontrada ou acesso negado', 404);
+    }
+
+    const bodySourceReference = typeof req.body?.sourceReference === 'string'
+      ? req.body.sourceReference.trim()
+      : typeof req.body?.pcaKey === 'string'
+        ? req.body.pcaKey.trim()
+        : '';
+
+    if (resolvedType === DeadlineType.PCA_FUTURA_CONTRATACAO && bodySourceReference) {
+      const meta = (req.body?.metadata && typeof req.body.metadata === 'object' ? req.body.metadata : {}) as Record<string, any>;
+      const { record, created } = await upsertPcaDeadlineRecord({
+        companyId: targetCompanyId,
+        userId,
+        pcaKey: bodySourceReference,
+        title: title.trim(),
+        description: description ? String(description).trim() : null,
+        dueAt: parsedDueAt,
+        metadata: {
+          ...meta,
+          subtype: 'PCA_FUTURA_CONTRATACAO',
+          pcaKey: bodySourceReference,
+        },
+      });
+      invalidateUserDeadlinesCache(userId);
+      return res.status(created ? 201 : 200).json({
+        success: true,
+        data: serializePcaAlert(record),
+      });
     }
 
     const deadlineData: Record<string, any> = {
@@ -237,12 +500,18 @@ export class PrazosController {
       description: description ? String(description).trim() : null,
       type: resolvedType,
       dueAt: parsedDueAt,
-      source: 'manual',
+      source: typeof req.body?.source === 'string' && req.body.source.trim() ? req.body.source.trim() : 'manual',
       procurementNoticeId: procurementNoticeId ? String(procurementNoticeId).trim() : null,
       // Anti-IDOR cross-tenant: sempre vincular ao usuário autenticado
       responsibleUserId: userId,
       userId,
     };
+    if (bodySourceReference) {
+      deadlineData.sourceReference = bodySourceReference;
+    }
+    if (req.body?.metadata && typeof req.body.metadata === 'object') {
+      deadlineData.metadata = req.body.metadata;
+    }
 
     if (date !== undefined || dueAt === undefined) {
       deadlineData.date = parsedDueAt;
@@ -267,6 +536,7 @@ export class PrazosController {
     const prazo = await prisma.deadline.create({
       data: deadlineData as any,
     });
+    invalidateUserDeadlinesCache(userId);
 
     return res.status(201).json({
       success: true,
@@ -275,6 +545,121 @@ export class PrazosController {
         date: prazo.date || prazo.dueAt,
         dueAt: prazo.dueAt || prazo.date,
       },
+    });
+  }
+
+  public async listarAlertasPca(req: AuthRequest, res: Response) {
+    res.setHeader?.('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const company = await resolveCompanyForPca(req, req.query?.companyId, false);
+    if (!company) {
+      return res.json({ success: true, data: [] });
+    }
+
+    const items = await prisma.deadline.findMany({
+      where: {
+        companyId: company.id,
+        type: DeadlineType.PCA_FUTURA_CONTRATACAO,
+        status: { in: [DeadlineStatus.OPEN, DeadlineStatus.PENDENTE] },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return res.json({
+      success: true,
+      data: items.map(serializePcaAlert),
+    });
+  }
+
+  public async ativarAlertaPca(req: AuthRequest, res: Response) {
+    const userId = req.user?.id;
+    if (!userId) throw new ApiError('Não autenticado', 401);
+
+    const validation = pcaAlertActivateSchema.safeParse(req.body || {});
+    if (!validation.success) {
+      const firstIssue = validation.error.issues[0];
+      throw new ApiError(firstIssue?.message || 'Dados inválidos para ativar alerta do PCA.', 400, 'VALIDATION_ERROR');
+    }
+
+    const payload = validation.data;
+    const dueAt = parseValidatedDate(payload.dueAt || payload.date, true);
+    const company = await resolveCompanyForPca(req, payload.companyId, true);
+
+    const { record, created } = await upsertPcaDeadlineRecord({
+      companyId: company!.id,
+      userId,
+      pcaKey: payload.pcaKey,
+      title: payload.title,
+      description: payload.description ?? null,
+      dueAt,
+      metadata: {
+        subtype: 'PCA_FUTURA_CONTRATACAO',
+        pcaKey: payload.pcaKey,
+        idPcaPncp: payload.idPcaPncp,
+        itemNumber: payload.itemNumber ?? null,
+        anoPca: payload.anoPca ?? null,
+        orgaoNome: payload.orgaoNome ?? null,
+        uf: payload.uf ?? null,
+        categoria: payload.categoria ?? null,
+        valorEstimado: payload.valorEstimado ?? null,
+      },
+    });
+
+    invalidateUserDeadlinesCache(userId);
+
+    return res.status(created ? 201 : 200).json({
+      success: true,
+      data: serializePcaAlert(record),
+    });
+  }
+
+  public async desativarAlertaPca(req: AuthRequest, res: Response) {
+    const userId = req.user?.id;
+    if (!userId) throw new ApiError('Não autenticado', 401);
+
+    const validation = pcaAlertDeactivateSchema.safeParse(req.body || {});
+    if (!validation.success) {
+      const firstIssue = validation.error.issues[0];
+      throw new ApiError(firstIssue?.message || 'Informe o alerta do PCA que deseja desativar.', 400, 'VALIDATION_ERROR');
+    }
+
+    const payload = validation.data;
+    const company = await resolveCompanyForPca(req, payload.companyId, true);
+
+    const existing = await prisma.deadline.findFirst({
+      where: {
+        companyId: company!.id,
+        type: DeadlineType.PCA_FUTURA_CONTRATACAO,
+        ...(payload.id
+          ? { id: payload.id }
+          : { source: 'pca_monitor', sourceReference: payload.pcaKey }),
+      },
+    });
+
+    if (!existing) {
+      return res.json({
+        success: true,
+        data: {
+          id: payload.id || null,
+          pcaKey: payload.pcaKey || null,
+          companyId: company!.id,
+          status: DeadlineStatus.CANCELLED,
+          active: false,
+        },
+      });
+    }
+
+    const updated = await prisma.deadline.update({
+      where: { id: existing.id },
+      data: {
+        status: DeadlineStatus.CANCELLED,
+      },
+    });
+
+    invalidateUserDeadlinesCache(userId);
+
+    return res.json({
+      success: true,
+      data: serializePcaAlert(updated),
     });
   }
 
