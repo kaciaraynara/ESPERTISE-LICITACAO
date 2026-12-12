@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Users,
   Plus,
@@ -21,7 +21,8 @@ import {
   CartesianGrid,
 } from 'recharts';
 import toast from 'react-hot-toast';
-import api from '@services/api';
+import api, { concorrentesApi } from '@services/api';
+import { useCompany } from '@/contexts/CompanyContext';
 import { formatCnpjMask, isValidCnpj, sanitizeCnpj } from '@/utils/cnpj';
 
 function formatarMoeda(val: number): string {
@@ -33,9 +34,11 @@ function formatarMoeda(val: number): string {
 }
 
 export const InvestigacaoConcorrencialPage: React.FC = () => {
+  const { selectedCompany } = useCompany();
   const [cnpjs, setCnpjs] = useState<string[]>(['', '']);
   const [carregando, setCarregando] = useState(false);
   const [dossies, setDossies] = useState<any[]>([]);
+  const [sugeridosAuto, setSugeridosAuto] = useState<Array<{ cnpj: string; razaoSocial: string; uf?: string; totalVitorias?: number }>>([]);
 
   const atualizarCnpj = (idx: number, valor: string) => {
     const copia = [...cnpjs];
@@ -56,8 +59,9 @@ export const InvestigacaoConcorrencialPage: React.FC = () => {
     setCnpjs(cnpjs.filter((_, i) => i !== idx));
   };
 
-  const analisarMercado = async () => {
-    const validos = cnpjs
+  const analisarMercado = async (overrideCnpjs?: string[] | unknown, silencioso = false) => {
+    const listaOrigem = Array.isArray(overrideCnpjs) ? overrideCnpjs : cnpjs;
+    const validos = listaOrigem
       .map((c) => sanitizeCnpj(c))
       .filter((c) => isValidCnpj(c, { optional: false }));
 
@@ -70,13 +74,51 @@ export const InvestigacaoConcorrencialPage: React.FC = () => {
     try {
       const resp = await api.post('/concorrentes/historico', { cnpjs: Array.from(new Set(validos)) }, { timeout: 30000 });
       setDossies(resp.data?.data || []);
-      toast.success('Inteligencia competitiva atualizada.');
+      if (!silencioso) toast.success('Inteligencia competitiva atualizada.');
     } catch (err: any) {
-      toast.error(err?.response?.data?.error || 'Erro ao buscar dados competitivos.');
+      if (!silencioso) toast.error(err?.response?.data?.error || 'Erro ao buscar dados competitivos.');
     } finally {
       setCarregando(false);
     }
   };
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const paramCnpjs = (params.get('cnpjs') || '')
+      .split(',')
+      .map((x) => formatCnpjMask(x.trim()))
+      .filter((x) => isValidCnpj(sanitizeCnpj(x), { optional: false }));
+
+    if (paramCnpjs.length > 0) {
+      setCnpjs(paramCnpjs);
+      void analisarMercado(paramCnpjs, true);
+      return;
+    }
+
+    const compAny = selectedCompany as any;
+    const cnae = String(compAny?.cnaePrincipal || compAny?.cnae_principal || compAny?.palavrasChave?.[0] || '').trim();
+    const uf = String(compAny?.estado || compAny?.uf || '').trim();
+    if (!cnae) return;
+
+    let active = true;
+    (async () => {
+      try {
+        const res = await concorrentesApi.descoberta({ cnae, uf: uf || undefined });
+        const lista = res?.data?.data?.concorrentesCnae || [];
+        if (!active || !Array.isArray(lista) || lista.length === 0) return;
+        setSugeridosAuto(lista.slice(0, 10));
+        const iniciais = lista.slice(0, 3).map((x: any) => formatCnpjMask(x.cnpj));
+        setCnpjs(iniciais);
+        await analisarMercado(iniciais, true);
+      } catch {
+        // Silencioso no carregamento automatico
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [selectedCompany]);
 
   const totalContratos = dossies.reduce((s, d) => s + (d.estatisticas?.totalContratos || 0), 0);
   const lider = [...dossies].sort(
@@ -102,6 +144,30 @@ export const InvestigacaoConcorrencialPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
+      {sugeridosAuto.length > 0 && (
+        <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4">
+          <div className="text-xs font-bold text-[#081C3A] mb-2">
+            Concorrentes detectados automaticamente para o segmento da empresa ativa:
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {sugeridosAuto.map((s) => (
+              <button
+                key={s.cnpj}
+                type="button"
+                onClick={() => {
+                  const masked = formatCnpjMask(s.cnpj);
+                  const next = Array.from(new Set([...cnpjs.filter(Boolean), masked])).slice(0, 6);
+                  setCnpjs(next);
+                  void analisarMercado(next);
+                }}
+                className="rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-xs font-medium text-blue-900 hover:bg-blue-100 transition cursor-pointer"
+              >
+                + {s.razaoSocial.slice(0, 32)} {s.uf ? `(${s.uf})` : ''} {Number(s.totalVitorias || 0) > 0 ? `· ${s.totalVitorias} vitórias` : '· SICAF/CNAE'}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:flex-row md:items-center">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#081C3A] text-[#F97316]">

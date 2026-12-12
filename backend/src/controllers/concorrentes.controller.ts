@@ -670,15 +670,72 @@ export class ConcorrentesController {
       const uf = String(req.query.uf || '').trim() || undefined;
       const orgaoCnpj = String(req.query.orgaoCnpj || '').trim();
 
-      const [porCnae, porOrgao] = await Promise.all([
+      let orgaoAlvo = orgaoCnpj;
+      if (!orgaoAlvo && req.user?.tenantId) {
+        const recentNotice = await prisma.biddingPipeline.findFirst({
+          where: { userId: req.user.id },
+          include: { notice: { select: { buyerDocument: true } } },
+          orderBy: { createdAt: 'desc' },
+        }).catch(() => null);
+        orgaoAlvo = String(recentNotice?.notice?.buyerDocument || '').replace(/\D/g, '');
+      }
+
+      const [porCnae, porOrgao, locaisDb] = await Promise.all([
         cnae ? descobrirConcorrentesPorCnae(cnae, uf) : Promise.resolve([]),
-        orgaoCnpj ? descobrirVencedoresPorOrgao(orgaoCnpj) : Promise.resolve([]),
+        orgaoAlvo ? descobrirVencedoresPorOrgao(orgaoAlvo) : Promise.resolve([]),
+        prisma.biddingHistory.groupBy({
+          by: ['bidderDocument'],
+          where: { isWinner: true, bidderDocument: { not: null } },
+          _count: { id: true },
+          _sum: { bidValue: true },
+          orderBy: { _count: { id: 'desc' } },
+          take: 10,
+        }).catch(() => []),
       ]);
+
+      const mapaUnificado = new Map<string, any>();
+      for (const v of porOrgao) {
+        if (!v?.cnpj) continue;
+        const prev = mapaUnificado.get(v.cnpj);
+        mapaUnificado.set(v.cnpj, {
+          cnpj: v.cnpj,
+          razaoSocial: v.razaoSocial || prev?.razaoSocial || 'Empresa Vencedora',
+          uf: prev?.uf || uf || null,
+          porte: v.porte || prev?.porte || null,
+          cnae,
+          totalVitorias: (prev?.totalVitorias || 0) + 1,
+          valorTotal: Math.round(((prev?.valorTotal || 0) + Number(v.valorHomologado || 0)) * 100) / 100,
+          origemAmostra: 'VENCEDOR_ORGAO_REAL',
+        });
+      }
+      for (const item of porCnae) {
+        if (!item?.cnpj) continue;
+        const prev = mapaUnificado.get(item.cnpj);
+        if (!prev) {
+          mapaUnificado.set(item.cnpj, item);
+        } else if ((item.totalVitorias || 0) > (prev.totalVitorias || 0)) {
+          mapaUnificado.set(item.cnpj, { ...prev, totalVitorias: item.totalVitorias, valorTotal: item.valorTotal });
+        }
+      }
+      for (const row of locaisDb as any[]) {
+        const doc = String(row?.bidderDocument || '').replace(/\D/g, '');
+        if (doc.length !== 14) continue;
+        const existing = mapaUnificado.get(doc);
+        const count = Number(row?._count?.id || 0);
+        const sumVal = Number(row?._sum?.bidValue || 0);
+        if (existing && count > (existing.totalVitorias || 0)) {
+          existing.totalVitorias = count;
+          existing.valorTotal = Math.round(Math.max(existing.valorTotal || 0, sumVal) * 100) / 100;
+        }
+      }
+
+      const concorrentesUnificados = Array.from(mapaUnificado.values())
+        .sort((a, b) => (Number(b.totalVitorias || 0) - Number(a.totalVitorias || 0)) || (Number(b.valorTotal || 0) - Number(a.valorTotal || 0)));
 
       return res.json({
         success: true,
         data: {
-          concorrentesCnae: porCnae,
+          concorrentesCnae: concorrentesUnificados,
           vencedoresOrgao: porOrgao,
         },
       });

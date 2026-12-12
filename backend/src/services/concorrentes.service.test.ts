@@ -1,3 +1,12 @@
+jest.mock('../database/prisma', () => ({
+  prisma: {
+    biddingHistory: {
+      findMany: jest.fn().mockResolvedValue([]),
+      upsert: jest.fn().mockResolvedValue({}),
+    },
+  },
+}));
+
 jest.mock('./intelligence.service', () => ({
   consultarComprasGovContratos: jest.fn(),
 }));
@@ -213,5 +222,49 @@ describe('concorrentes.service', () => {
       cnpjFormatado: '11.222.333/0001-81',
       razaoSocial: 'EMPRESA TESTE ALFA LTDA',
     });
+  });
+
+  test('gerarDossie aproveita historico local do BiddingHistory e persiste contratos externos', async () => {
+    const { prisma } = require('../database/prisma');
+    (prisma.biddingHistory.findMany as jest.Mock).mockResolvedValueOnce([
+      {
+        id: 'hist-1',
+        externalId: 'CT-999/2026',
+        externalNoticeId: '11111111000111-1-000001/2026',
+        bidValue: 45000,
+        eventAt: new Date('2026-05-15T00:00:00.000Z'),
+        metadata: {
+          fonteOriginal: 'pncp',
+          orgaoNome: 'Prefeitura Municipal de Sobral',
+          orgaoCnpj: '07598634000137',
+          objeto: 'Manutenção predial',
+          modalidade: 'Pregão Eletrônico',
+          numeroControlePncp: '11111111000111-1-000001/2026',
+        },
+      },
+    ]);
+    (consultarComprasGovContratos as jest.Mock).mockResolvedValueOnce([]);
+
+    const service = new ConcorrentesService();
+    jest.spyOn(service as any, 'consultarPncp').mockResolvedValueOnce({
+      fonte: 'pncp',
+      status: 'success',
+      contratos: [],
+    });
+    jest.spyOn(service as any, 'consultarResultadosHomologadosPncp14133').mockResolvedValueOnce({
+      fonte: 'comprasgov',
+      status: 'success',
+      contratos: [],
+    });
+    jest.spyOn(service as any, 'consultarPortalTransparencia').mockResolvedValueOnce({
+      fonte: 'portal_transparencia',
+      status: 'failed',
+      contratos: [],
+    });
+
+    const dossie = await service.gerarDossie('00.000.000/0001-91', 'user-1');
+
+    expect(dossie.contratos.some((c) => c.numeroContrato === 'CT-999/2026' && c.valor === 45000)).toBe(true);
+    expect(prisma.biddingHistory.upsert).toHaveBeenCalled();
   });
 });

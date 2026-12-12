@@ -358,7 +358,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                     }}
                     className="rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-xs font-medium text-blue-900 hover:bg-blue-100 transition cursor-pointer"
                   >
-                    + {s.razaoSocial.slice(0, 32)} {s.uf ? `(${s.uf})` : ''} {s.totalVitorias ? `· ${s.totalVitorias >= 10 ? "10+ na amostra" : `${s.totalVitorias} ${s.totalVitorias === 1 ? "vitória" : "vitórias"}`}` : ''}
+                    + {s.razaoSocial.slice(0, 32)} {s.uf ? `(${s.uf})` : ''} {Number(s.totalVitorias || 0) > 0 ? `· ${s.totalVitorias} ${s.totalVitorias === 1 ? "vitória" : "vitórias"}` : '· SICAF/CNAE'}
                   </button>
                 ))}
             </div>
@@ -683,7 +683,9 @@ export const HistoricoConcorrentesPage: React.FC = () => {
               </thead>
               <tbody>
                 {dossies.map((d) => {
-                  const alto = (d.estatisticas?.totalContratos || 0) >= 5;
+                  const qtdContratos = Number(d.estatisticas?.totalContratos || 0);
+                  const alto = qtdContratos >= 5;
+                  const semAmostra = qtdContratos === 0;
                   const cnpjDigits = String(d.cnpj || '').replace(/\D/g, '');
                   const sugeridoMatch = sugeridos.find((s) => String(s.cnpj || '').replace(/\D/g, '') === cnpjDigits);
                   const rawRazao = String((d as any).razaoSocial || '').trim();
@@ -703,10 +705,15 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                       </td>
                       <td className="py-3 pr-3">
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${alto ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
-                            }`}
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                            semAmostra
+                              ? 'bg-slate-100 text-slate-600'
+                              : alto
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : 'bg-amber-50 text-amber-700'
+                          }`}
                         >
-                          {alto ? 'Alto' : 'Médio'}
+                          {semAmostra ? 'Sem amostra' : alto ? 'Alto' : 'Médio'}
                         </span>
                       </td>
                       <td className="py-3 pr-3 font-semibold">{d.estatisticas?.totalContratos || 0}</td>

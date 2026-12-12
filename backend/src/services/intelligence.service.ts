@@ -1,3 +1,4 @@
+import { prisma } from '../database/prisma';
 
 function extractTransparenciaToken(raw?: string): string {
   const t = String(raw || '').trim();
@@ -290,13 +291,32 @@ export async function descobrirConcorrentesPorCnae(cnae: string, uf?: string) {
 
         const listaCg = cg.status === 'fulfilled' && Array.isArray(cg.value) ? cg.value : [];
         const rawPncp: any = pncp.status === 'fulfilled' ? pncp.value : null;
-        const listaPncp = Array.isArray(rawPncp?.data) ? rawPncp.data : Array.isArray(rawPncp) ? rawPncp : [];
+        const listaPncpBruta = Array.isArray(rawPncp?.data) ? rawPncp.data : Array.isArray(rawPncp) ? rawPncp : [];
+        const listaPncp = listaPncpBruta.filter((x: any) => {
+          const doc = String(x?.niFornecedor || x?.cnpjFornecedor || x?.fornecedor?.cnpj || '').replace(/\D/g, '');
+          return doc === cand.cnpj;
+        });
+
+        let histLocalCount = 0;
+        let histLocalValor = 0;
+        try {
+          const histRows = await prisma.biddingHistory.findMany({
+            where: { bidderDocument: cand.cnpj, isWinner: true },
+            select: { bidValue: true },
+            take: 50,
+          });
+          histLocalCount = histRows.length;
+          histLocalValor = histRows.reduce((s, r) => s + Number(r.bidValue || 0), 0);
+        } catch {
+          // Banco indisponivel em teste unitario isolado
+        }
 
         const valCg = listaCg.reduce((s: number, x: any) => s + Number(x.valor || 0), 0);
         const valPncp = listaPncp.reduce((s: number, x: any) => s + Number(x.valorGlobal || x.valorInicial || 0), 0);
 
-        cand.totalVitorias = listaCg.length + listaPncp.length;
-        cand.valorTotal = Math.round((valCg + valPncp) * 100) / 100;
+        cand.totalVitorias = Math.max(listaCg.length + listaPncp.length, histLocalCount);
+        cand.valorTotal = Math.round(Math.max(valCg + valPncp, histLocalValor) * 100) / 100;
+        cand.origemAmostra = cand.totalVitorias > 0 ? 'PNCP_COMPRASGOV_REAL' : 'SICAF_CADASTRO';
       })
     );
 
@@ -318,14 +338,61 @@ export async function descobrirVencedoresPorOrgao(orgaoCnpj: string) {
     if (!r.ok) return [];
     const json: any = await r.json();
     const lista = Array.isArray(json?.resultado) ? json.resultado : [];
-    return lista.map((c: any) => ({
+    const mapeados = lista.map((c: any) => ({
       cnpj: String(c.niFornecedor || '').replace(/\D/g, ''),
       razaoSocial: String(c.nomeRazaoSocialFornecedor || 'Empresa Vencedora'),
       porte: c.porteFornecedorNome || null,
       valorHomologado: Number(c.valorTotalHomologado || c.valorUnitarioHomologado || 0),
       objeto: String(c.descricaoItem || c.nomeMaterialOuServico || ''),
       dataResultado: c.dataResultado || c.dataResultadoPncp || null,
+      numeroControlePncp: String(c.numeroControlePNCPCompra || '').trim() || null,
+      orgaoNome: String(c.orgaoEntidadeRazaoSocial || '').trim() || null,
+      idCompra: String(c.idCompra || '').trim() || null,
     })).filter((x: any) => x.cnpj.length === 14);
+
+    // Persiste vencedores reais descobertos no banco para acelerar dossies futuros
+    void Promise.allSettled(
+      mapeados.slice(0, 20).map((item: any, idx: number) => {
+        const dedupeKey = `cg14133:${limpo}:${item.cnpj}:${item.numeroControlePncp || item.idCompra || idx}`.slice(0, 180);
+        const dt = item.dataResultado ? new Date(item.dataResultado) : null;
+        return prisma.biddingHistory.upsert({
+          where: { dedupeKey },
+          update: {
+            bidderName: item.razaoSocial.slice(0, 240),
+            bidValue: item.valorHomologado > 0 ? item.valorHomologado : null,
+            isWinner: true,
+            eventAt: dt && !Number.isNaN(dt.getTime()) ? dt : null,
+            metadata: {
+              orgaoCnpj: limpo,
+              orgaoNome: item.orgaoNome,
+              objeto: item.objeto,
+              porte: item.porte,
+              numeroControlePncp: item.numeroControlePncp,
+            },
+          },
+          create: {
+            source: 'comprasgov_14133',
+            externalId: item.idCompra || item.numeroControlePncp || null,
+            dedupeKey,
+            externalNoticeId: item.numeroControlePncp || null,
+            bidderName: item.razaoSocial.slice(0, 240),
+            bidderDocument: item.cnpj,
+            bidValue: item.valorHomologado > 0 ? item.valorHomologado : null,
+            isWinner: true,
+            eventAt: dt && !Number.isNaN(dt.getTime()) ? dt : null,
+            metadata: {
+              orgaoCnpj: limpo,
+              orgaoNome: item.orgaoNome,
+              objeto: item.objeto,
+              porte: item.porte,
+              numeroControlePncp: item.numeroControlePncp,
+            },
+          },
+        });
+      }),
+    );
+
+    return mapeados;
   } catch {
     return [];
   }

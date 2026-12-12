@@ -90,11 +90,12 @@ export class ConcorrentesService {
     }
 
     const periodo = buildPeriod();
-    const [pncpResult, transparenciaResult, comprasGovResult, pncpItensResult] = await Promise.all([
+    const [pncpResult, transparenciaResult, comprasGovResult, pncpItensResult, localHistoryResult] = await Promise.all([
       this.consultarPncp(cnpjLimpo, periodo),
       this.consultarPortalTransparencia(cnpjLimpo, userId),
       this.consultarComprasGov(cnpjLimpo),
       this.consultarResultadosHomologadosPncp14133(cnpjLimpo),
+      this.consultarHistoricoLocal(cnpjLimpo),
     ]);
 
     const contratos = dedupeContratos([
@@ -102,7 +103,18 @@ export class ConcorrentesService {
       ...transparenciaResult.contratos,
       ...comprasGovResult.contratos,
       ...pncpItensResult.contratos,
+      ...localHistoryResult.contratos,
     ]);
+
+    const externosParaPersistir = dedupeContratos([
+      ...pncpResult.contratos,
+      ...transparenciaResult.contratos,
+      ...comprasGovResult.contratos,
+      ...pncpItensResult.contratos,
+    ]);
+    if (externosParaPersistir.length > 0) {
+      await this.persistirContratosNoBanco(cnpjLimpo, externosParaPersistir);
+    }
     const estatisticas = buildEstatisticas(contratos);
     const historico = contratos
       .sort((a, b) => compareNullableDates(b.dataAssinatura ?? b.dataPublicacao, a.dataAssinatura ?? a.dataPublicacao))
@@ -115,7 +127,7 @@ export class ConcorrentesService {
       estatisticas,
       historico,
       contratos: historico,
-      fontes: [pncpResult, transparenciaResult, comprasGovResult, pncpItensResult].map((result) => ({
+      fontes: [pncpResult, transparenciaResult, comprasGovResult, pncpItensResult, localHistoryResult].map((result) => ({
         fonte: result.fonte,
         status: result.status,
         totalRegistros: result.contratos.length,
@@ -125,6 +137,89 @@ export class ConcorrentesService {
       })),
       geradoEm: new Date().toISOString(),
     };
+  }
+
+  private async consultarHistoricoLocal(cnpj: string): Promise<SourceResult> {
+    try {
+      const rows = await prisma.biddingHistory.findMany({
+        where: { bidderDocument: cnpj, isWinner: true },
+        orderBy: { eventAt: 'desc' },
+        take: 60,
+      });
+      const contratos: ContratoConcorrente[] = rows.map((r: any) => {
+        const meta = (r.metadata && typeof r.metadata === 'object' ? r.metadata : {}) as Record<string, any>;
+        const dataIso = r.eventAt ? new Date(r.eventAt).toISOString().slice(0, 10) : null;
+        return {
+          id: `local:${r.id}`,
+          fonte: (meta.fonteOriginal as any) || 'pncp',
+          numeroContrato: r.externalId || r.externalNoticeId || r.id,
+          numeroControlePncp: meta.numeroControlePncp || r.externalNoticeId || null,
+          objeto: String(meta.objeto || 'Contratação registrada no histórico da plataforma'),
+          orgao: String(meta.orgaoNome || 'Órgão Licitante'),
+          cnpjOrgao: meta.orgaoCnpj ? onlyDigits(String(meta.orgaoCnpj)) : null,
+          modalidade: meta.modalidade ? String(meta.modalidade) : null,
+          categoria: null,
+          valor: roundMoney(Number(r.bidValue || 0)),
+          dataAssinatura: dataIso,
+          dataPublicacao: dataIso,
+          vigenciaInicio: null,
+          vigenciaFim: null,
+          situacao: 'Homologado (Índice Histórico)',
+          url: r.externalNoticeId ? `https://pncp.gov.br/app/editais/${r.externalNoticeId}` : null,
+        };
+      });
+      return { fonte: 'pncp', status: 'success', contratos };
+    } catch {
+      return { fonte: 'pncp', status: 'partial', contratos: [] };
+    }
+  }
+
+  private async persistirContratosNoBanco(cnpj: string, contratos: ContratoConcorrente[]): Promise<void> {
+    try {
+      await Promise.allSettled(
+        contratos.slice(0, 40).map((item) => {
+          const dedupeKey = `dossie:${cnpj}:${item.fonte}:${item.numeroContrato || item.id}`.slice(0, 180);
+          const dtRaw = item.dataAssinatura || item.dataPublicacao;
+          const dt = dtRaw ? new Date(dtRaw) : null;
+          return prisma.biddingHistory.upsert({
+            where: { dedupeKey },
+            update: {
+              bidValue: item.valor > 0 ? item.valor : null,
+              isWinner: true,
+              eventAt: dt && !Number.isNaN(dt.getTime()) ? dt : null,
+              metadata: {
+                fonteOriginal: item.fonte,
+                orgaoNome: item.orgao,
+                orgaoCnpj: item.cnpjOrgao,
+                objeto: item.objeto,
+                modalidade: item.modalidade,
+                numeroControlePncp: item.numeroControlePncp,
+              },
+            },
+            create: {
+              source: item.fonte,
+              externalId: item.numeroContrato || item.id,
+              dedupeKey,
+              externalNoticeId: item.numeroControlePncp || null,
+              bidderDocument: cnpj,
+              bidValue: item.valor > 0 ? item.valor : null,
+              isWinner: true,
+              eventAt: dt && !Number.isNaN(dt.getTime()) ? dt : null,
+              metadata: {
+                fonteOriginal: item.fonte,
+                orgaoNome: item.orgao,
+                orgaoCnpj: item.cnpjOrgao,
+                objeto: item.objeto,
+                modalidade: item.modalidade,
+                numeroControlePncp: item.numeroControlePncp,
+              },
+            },
+          });
+        }),
+      );
+    } catch {
+      // Nao bloqueia o retorno do dossie
+    }
   }
 
   private async consultarResultadosHomologadosPncp14133(cnpj: string): Promise<SourceResult> {
