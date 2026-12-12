@@ -232,22 +232,25 @@ export const PcaPage: React.FC = () => {
         return;
       }
 
-      const dataDesejadaMs = item.dataDesejada ? new Date(item.dataDesejada).getTime() : 0;
+      const dataDesejadaMs = item.dataDesejada ? new Date(item.dataDesejada).getTime() : NaN;
       const futureFallback = new Date(Date.now() + 30 * 86400000).toISOString();
-      const dataAlvo = dataDesejadaMs > Date.now() ? item.dataDesejada : futureFallback;
+      const dataAlvo = Number.isFinite(dataDesejadaMs) && dataDesejadaMs > Date.now()
+        ? new Date(dataDesejadaMs).toISOString()
+        : futureFallback;
+      const cleanCompanyId = activeCompanyId && activeCompanyId !== 'default' ? activeCompanyId : null;
       const res = await prazosApi.ativarAlertaPca({
-        pcaKey,
-        idPcaPncp: String(item.idPcaPncp || pcaKey),
+        pcaKey: String(pcaKey).slice(0, 250),
+        idPcaPncp: String(item.idPcaPncp || pcaKey).slice(0, 195),
         itemNumber: item.itemNumber ?? null,
-        title: `PCA ${item.anoPca || ''} — ${item.orgaoNome || 'Órgão Público'}`.trim(),
-        description: `Previsão de contratação conforme Art. 12, VII da Lei 14.133/2021: ${item.descricaoItem || ''}`,
+        title: `PCA ${item.anoPca || ''} — ${item.orgaoNome || 'Órgão Público'}`.trim().slice(0, 290),
+        description: `Previsão de contratação conforme Art. 12, VII da Lei 14.133/2021: ${item.descricaoItem || ''}`.slice(0, 3800),
         date: dataAlvo,
         dueAt: dataAlvo,
-        companyId: activeCompanyId ?? null,
+        companyId: cleanCompanyId,
         anoPca: item.anoPca ?? null,
-        orgaoNome: item.orgaoNome ?? null,
-        uf: item.uf ?? null,
-        categoria: item.categoria ?? null,
+        orgaoNome: item.orgaoNome ? String(item.orgaoNome).slice(0, 290) : null,
+        uf: item.uf ? String(item.uf).slice(0, 10) : null,
+        categoria: item.categoria ? String(item.categoria).slice(0, 190) : null,
         valorEstimado: item.valorTotalEstimado ?? null,
       });
 

@@ -39,7 +39,7 @@ interface EditalSelectorProps {
 
 export const EditalSelector: React.FC<EditalSelectorProps> = ({
   label = 'Selecionar Edital Cadastrado / Monitorado',
-  placeholder = '-- Selecione um edital para leitura e auditoria de cláusulas --',
+  placeholder = '-- Selecione um edital --',
   selectedId,
   value,
   onSelectEdital,

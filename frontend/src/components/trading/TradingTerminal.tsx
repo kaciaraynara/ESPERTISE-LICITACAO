@@ -737,6 +737,18 @@ export const TradingTerminal: React.FC = () => {
     return itens.find((x) => x.id === itemSelecionadoId) || itens[0] || null;
   }, [itens, itemSelecionadoId]);
 
+  const parseMoneyInputBr = (raw: string): number => {
+    const cleaned = String(raw || '').replace(/R\$/gi, '').replace(/\s+/g, '').trim();
+    if (!cleaned) return NaN;
+    if (cleaned.includes(',')) {
+      return parseFloat(cleaned.replace(/\./g, '').replace(',', '.'));
+    }
+    if (/^\d{1,3}(\.\d{3})+$/.test(cleaned)) {
+      return parseFloat(cleaned.replace(/\./g, ''));
+    }
+    return parseFloat(cleaned);
+  };
+
   // Cálculo de Próximo Lance Ótimo + Trava de Piso + ME/EPP + Inexequibilidade
   const calcularProximoLance = () => {
     if (!itemEmFoco) {
@@ -744,13 +756,16 @@ export const TradingTerminal: React.FC = () => {
       return;
     }
 
-    const valorDigitado = parseFloat(menorPrecoInformado.replace(/\./g, '').replace(',', '.'));
+    const valorDigitado = parseMoneyInputBr(menorPrecoInformado);
     if (isNaN(valorDigitado) || valorDigitado <= 0) {
       toast.error('Informe o menor valor atual exibido no portal.');
       return;
     }
+    if (itemEmFoco.pisoMinimo <= 0) {
+      toast('Aviso: o Piso Mínimo deste item está zerado. Cadastre o custo para ativar a trava anti-prejuízo.', { icon: '⚠️' });
+    }
 
-    const decRaw = parseFloat(decrementoInput.replace(/\./g, '').replace(',', '.'));
+    const decRaw = parseMoneyInputBr(decrementoInput);
     const decBase = !isNaN(decRaw) && decRaw > 0 ? decRaw : 0.01;
     const decrementoEfetivo =
       decrementoModo === 'PERCENTUAL' ? roundDec(valorDigitado * (decBase / 100)) : roundDec(decBase);
@@ -1307,7 +1322,7 @@ export const TradingTerminal: React.FC = () => {
                         <span className="absolute left-3 top-2 text-xs font-bold text-slate-400">R$</span>
                         <input
                           type="text"
-                          placeholder="Ex: 14.500,00"
+                          placeholder="Ex: 14.500,00 ou 14,50"
                           value={menorPrecoInformado}
                           onChange={(e) => setMenorPrecoInformado(e.target.value)}
                           onKeyDown={(e) => e.key === 'Enter' && calcularProximoLance()}

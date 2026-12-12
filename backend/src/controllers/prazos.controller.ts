@@ -64,20 +64,30 @@ function resolveDeadlineType(input?: string): DeadlineType {
   return resolved;
 }
 
+const optionalNullableIntYear = z.preprocess(
+  (v) => (v === null || v === undefined || v === '' ? null : Number(v)),
+  z.number().int().min(2020).max(2100).nullable(),
+).optional();
+
+const optionalNullableNonNegNumber = z.preprocess(
+  (v) => (v === null || v === undefined || v === '' ? null : Number(v)),
+  z.number().nonnegative().nullable(),
+).optional();
+
 const pcaAlertActivateSchema = z.object({
   pcaKey: z.string().trim().min(1, 'O identificador do item do PCA ("pcaKey") é obrigatório.').max(255),
   idPcaPncp: z.string().trim().min(1, 'O identificador do PCA ("idPcaPncp") é obrigatório.').max(200),
   itemNumber: z.union([z.number().int().nonnegative(), z.string().trim().max(40)]).optional().nullable(),
   title: z.string().trim().min(1, 'O título do alerta é obrigatório.').max(300),
-  description: z.string().trim().max(2000).optional().nullable(),
-  date: z.string().trim().min(1).optional(),
-  dueAt: z.string().trim().min(1).optional(),
+  description: z.string().trim().max(4000).optional().nullable(),
+  date: z.string().trim().min(1).optional().nullable(),
+  dueAt: z.string().trim().min(1).optional().nullable(),
   companyId: z.string().trim().optional().nullable(),
-  anoPca: z.coerce.number().int().min(2020).max(2100).optional().nullable(),
+  anoPca: optionalNullableIntYear,
   orgaoNome: z.string().trim().max(300).optional().nullable(),
   uf: z.string().trim().max(10).optional().nullable(),
   categoria: z.string().trim().max(200).optional().nullable(),
-  valorEstimado: z.coerce.number().nonnegative().optional().nullable(),
+  valorEstimado: optionalNullableNonNegNumber,
 });
 
 const pcaAlertDeactivateSchema = z.object({

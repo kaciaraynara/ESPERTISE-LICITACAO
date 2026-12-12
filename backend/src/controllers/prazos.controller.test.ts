@@ -1,4 +1,4 @@
-const mockCompanyFindFirst = jest.fn();
+﻿const mockCompanyFindFirst = jest.fn();
 const mockDeadlineFindMany = jest.fn();
 const mockDeadlineFindFirst = jest.fn();
 const mockDeadlineFindUnique = jest.fn();
@@ -561,4 +561,50 @@ describe('PrazosController — ACH-02: Validação de Datas e Regras de Negócio
       });
     });
   });
+
+  it('ativarAlertaPca aceita anoPca e valorEstimado nulos sem falhar na coercao Zod', async () => {
+    const controller = new PrazosController();
+    const { prisma } = require('../database/prisma');
+    (prisma.company.findFirst as jest.Mock).mockResolvedValueOnce({ id: 'comp-1', userId: 'user-1' });
+    (prisma.deadline.findFirst as jest.Mock).mockResolvedValueOnce(null);
+    (prisma.deadline.create as jest.Mock).mockResolvedValueOnce({
+      id: 'dl-pca-null',
+      companyId: 'comp-1',
+      title: 'PCA — Órgão Público',
+      description: 'Teste PCA com campos nulos',
+      dueAt: new Date('2027-02-01T12:00:00.000Z'),
+      date: new Date('2027-02-01T12:00:00.000Z'),
+      status: 'OPEN',
+      type: 'PCA_FUTURA_CONTRATACAO',
+      source: 'pca_monitor',
+      sourceReference: 'pca-null-1',
+      metadata: { subtype: 'PCA_FUTURA_CONTRATACAO', pcaKey: 'pca-null-1', idPcaPncp: 'pca-null-1' },
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const req: any = {
+      user: { id: 'user-1' },
+      body: {
+        pcaKey: 'pca-null-1',
+        idPcaPncp: 'pca-null-1',
+        itemNumber: null,
+        title: 'PCA — Órgão Público',
+        description: 'Teste PCA com campos nulos',
+        date: '2027-02-01T12:00:00.000Z',
+        dueAt: '2027-02-01T12:00:00.000Z',
+        companyId: 'comp-1',
+        anoPca: null,
+        orgaoNome: null,
+        uf: null,
+        categoria: null,
+        valorEstimado: null,
+      },
+    };
+    const res: any = { statusCode: 200, status(code: number) { this.statusCode = code; return this; }, json(data: any) { this.body = data; return this; } };
+    await controller.ativarAlertaPca(req, res);
+    expect(res.statusCode).toBe(201);
+    expect(res.body?.success).toBe(true);
+  });
 });
+
