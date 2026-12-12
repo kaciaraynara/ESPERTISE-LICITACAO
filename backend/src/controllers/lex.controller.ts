@@ -239,23 +239,50 @@ async function fetchEditalFullContext(identificadorOuTexto: string): Promise<str
     if (sessaoBaseRaw) {
       const sessaoDt = new Date(sessaoBaseRaw);
       if (!isNaN(sessaoDt.getTime())) {
-        const ymdSessao = sessaoDt.toISOString().slice(0, 10);
+        const ymdSessao = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'America/Sao_Paulo',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        }).format(sessaoDt);
         const impugCalc = calcularPrazoDecadencialImpugnacao(ymdSessao);
-        const horaUtc = sessaoDt.toISOString().slice(11);
-        const horaImpugUtc =
-          horaUtc === '00:00:00.000Z' || horaUtc === '03:00:00.000Z' ? '20:59:00.000Z' : horaUtc;
-        const impugDt = new Date(`${impugCalc.prazoDecadencial}T${horaImpugUtc}`);
-        if (!isNaN(impugDt.getTime())) {
-          const fmtImpug = impugDt.toLocaleString('pt-BR', {
+
+        // Prioridade de horario real (Brasilia): 1) texto extraido da sessao/impugnacao no edital; 2) openingAt sem placeholder; 3) closingAt sem placeholder
+        const textosHorario = [
+          String(specs?.secoes?.disputaEPrazos?.prazoImpugnacao || ''),
+          String(specs?.prazosECondicoes?.aberturaSessao || ''),
+          String(specs?.secoes?.disputaEPrazos?.dataSessao || ''),
+        ].join(' ');
+        const matchHoraTexto = textosHorario.match(/(?:às|as|\s|^)([01]?\d|2[0-3])\s*[h:]\s*([0-5]\d)/i);
+
+        const extrairHoraBrasiliaValida = (rawDate: any): string | null => {
+          if (!rawDate) return null;
+          const d = new Date(rawDate);
+          if (isNaN(d.getTime())) return null;
+          const isoUtc = d.toISOString().slice(11, 19);
+          // Ignora placeholders sinteticos de data-sem-hora (00:00Z, 03:00Z, 15:00Z = 12:00 BRT)
+          if (isoUtc === '00:00:00' || isoUtc === '03:00:00' || isoUtc === '15:00:00') return null;
+          return new Intl.DateTimeFormat('pt-BR', {
             timeZone: 'America/Sao_Paulo',
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
             hour: '2-digit',
             minute: '2-digit',
-          });
-          impugnacaoOficialLinha = `Prazo Limite Oficial de Impugnação e Esclarecimentos (Art. 164, Lei 14.133/2021 — 3 dias úteis antes da abertura): ${fmtImpug} (horário de Brasília)`;
-        }
+            hour12: false,
+          }).format(d);
+        };
+
+        const horaRealBR =
+          (matchHoraTexto
+            ? `${matchHoraTexto[1].padStart(2, '0')}:${matchHoraTexto[2]}`
+            : null) ||
+          extrairHoraBrasiliaValida(notice.openingAt) ||
+          extrairHoraBrasiliaValida(notice.closingAt);
+
+        const [anoI, mesI, diaI] = String(impugCalc.prazoDecadencial || '').split('-');
+        const dataImpugBR = anoI && mesI && diaI ? `${diaI}/${mesI}/${anoI}` : impugCalc.prazoDecadencial;
+
+        impugnacaoOficialLinha = horaRealBR
+          ? `Prazo Limite Oficial de Impugnação e Esclarecimentos (Art. 164, Lei 14.133/2021 — 3 dias úteis antes da abertura): ${dataImpugBR} às ${horaRealBR} (horário de Brasília)`
+          : `Prazo Limite Oficial de Impugnação e Esclarecimentos (Art. 164, Lei 14.133/2021 — 3 dias úteis antes da abertura): ${dataImpugBR} (horário exato não localizado no texto extraído — confirme no PDF oficial)`;
       }
     }
 

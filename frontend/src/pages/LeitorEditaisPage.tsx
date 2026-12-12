@@ -1605,11 +1605,25 @@ const LeitorEditaisPage: React.FC = () => {
                             </span>
                             <p className="text-sm font-bold text-[#0B192C]">
                               {(() => {
-                                const p = secoes?.disputaEPrazos?.portalDisputa;
-                                if (p && !/^PNCP$/i.test(p.trim())) return p;
-                                const txtBusca = `${fichaSpecs?.explicacaoProfessor?.bloco2DisputaEPrazos?.resumoDidatico || ''} ${fichaSpecs?.trechosLiterais?.disputaEPrazos || ''}`;
+                                const p = String(secoes?.disputaEPrazos?.portalDisputa || '').trim();
+                                if (p && !/^PNCP$/i.test(p) && !/portal nacional de contrata/i.test(p)) return p;
+                                const txtBusca = `${fichaSpecs?.explicacaoProfessor?.bloco2DisputaEPrazos?.resumoDidatico || ''} ${fichaSpecs?.trechosLiterais?.disputaEPrazos || ''} ${fichaSpecs?.resumoExecutivo || ''} ${selectedEditalData?.url || ''}`;
+                                const portaisConhecidos: Array<[RegExp, string]> = [
+                                  [/\bBNC\b|bolsa\s+nacional\s+de\s+compras|bnccompras/i, 'BNC — Bolsa Nacional de Compras'],
+                                  [/compras\.gov\.br|comprasnet|gov\.br\/compras/i, 'Compras.gov.br'],
+                                  [/portal\s+de\s+compras\s+p[úu]blicas|portaldecompraspublicas/i, 'Portal de Compras Públicas'],
+                                  [/licitanet/i, 'Licitanet'],
+                                  [/\bBLL\b|bllcompras|bolsa\s+de\s+licita[çc][õo]es/i, 'BLL Compras'],
+                                  [/bbmnet/i, 'BBMNET'],
+                                  [/licita[çc][õo]es-e|licitacoes-e/i, 'Licitações-e (Banco do Brasil)'],
+                                  [/\bBEC\b|bec\.sp\.gov\.br/i, 'BEC/SP'],
+                                ];
+                                for (const [rx, nomePortal] of portaisConhecidos) {
+                                  if (rx.test(txtBusca)) return nomePortal;
+                                }
                                 const dom = txtBusca.match(/([a-z0-9.-]+\.(?:com\.br|gov\.br|org\.br|net\.br))/i);
-                                return dom ? dom[1].toLowerCase() : (p || selectedEditalData?.source || 'Portal Oficial de Compras');
+                                if (dom && !/pncp\.gov\.br/i.test(dom[1])) return dom[1].toLowerCase();
+                                return 'Não identificado no texto (origem: PNCP — confirme no PDF)';
                               })()}
                             </p>
                             <span className="text-xs text-slate-500 block">

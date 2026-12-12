@@ -356,9 +356,15 @@ export async function cruzarEditalComEmpresa(
       textoSecoesConsolidado,
     );
 
+  const garantiaPropRaw = String((ficha as any)?.secoes?.financeiroEContrato?.garantiaProposta || '').trim();
+  const garantiaNegadaExplicita =
+    garantiaDispensada ||
+    /(?:n[ãa]o\s+(?:ser[áa]\s+)?exigid|n[ãa]o\s+h[áa]\s+exig|dispensad|isent[ao]|sem\s+exig[êe]ncia|n[ãa]o\s+se\s+aplica|vedad[ao])/i.test(garantiaPropRaw) ||
+    /garantia\s+(?:da\s+|de\s+)?(?:proposta|contratual|execu[çc][ãa]o)[^.\n]{0,55}(?:n[ãa]o\s+(?:ser[áa]\s+)?exigid|n[ãa]o\s+h[áa]\s+exig|dispensad|isent[ao]|n[ãa]o\s+se\s+aplica)/i.test(textoSecoesConsolidado);
+
   const impactosCaixaEHabilitacao: string[] = [];
   if (
-    !garantiaDispensada &&
+    !garantiaNegadaExplicita &&
     /garantia\s+(?:de\s+proposta|contratual)|cau[cç][aã]o|seguro-garantia|fian[cç]a/i.test(textoSecoesConsolidado)
   ) {
     impactosCaixaEHabilitacao.push(

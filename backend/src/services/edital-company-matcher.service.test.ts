@@ -2,6 +2,7 @@ jest.mock('../database/prisma', () => ({
   prisma: {
     company: { findFirst: jest.fn() },
     document: { findMany: jest.fn() },
+    companyCertificate: { findMany: jest.fn().mockResolvedValue([]) },
   },
 }));
 

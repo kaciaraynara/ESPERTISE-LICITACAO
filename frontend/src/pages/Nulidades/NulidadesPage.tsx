@@ -206,7 +206,7 @@ export const NulidadesPage: React.FC = () => {
       if (res.data?.success) {
         setAuditoria(res.data.auditoriaDeterministica || res.data.fichaSpecs?.auditoria || null);
         setSourceMode('PDF_ANEXO_REAL');
-        toast.success('Auditoria completa do PDF concluída!', { id: loadingToast });
+        toast.success('Auditoria dos trechos extraídos concluída!', { id: loadingToast });
       } else {
         toast.error(res.data?.message || 'Não foi possível extrair texto do PDF.', { id: loadingToast });
       }
@@ -571,7 +571,7 @@ export const NulidadesPage: React.FC = () => {
                 </div>
               ) : carregandoEdital ? (
                 <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm font-semibold text-slate-600">
-                  Carregando auditoria completa dos documentos oficiais...
+                  Auditando os trechos extraídos dos documentos oficiais...
                 </div>
               ) : !temPdfReal ? (
                 <div className="rounded-2xl border border-slate-200 bg-white p-6 flex items-start gap-3">
@@ -593,7 +593,7 @@ export const NulidadesPage: React.FC = () => {
                       Nenhuma cláusula restritiva óbvia foi detectada automaticamente no texto lido. Revise a íntegra do edital e dos anexos antes de decidir pela impugnação.
                     </p>
                     <p className="text-xs text-[#14532D]/80">
-                      Todas as páginas extraídas foram conferidas quanto a restrições geográficas, exigências de atestado acima de 50%, direcionamento de marca, certificações privadas ilegais e prazos exíguos.
+                      Os trechos extraídos dos documentos disponíveis foram conferidos quanto a restrições geográficas, exigências de atestado acima de 50%, direcionamento de marca, certificações privadas ilegais e prazos exíguos. Páginas ou anexos não extraídos exigem conferência direta no PDF oficial.
                     </p>
                   </div>
                 </div>
