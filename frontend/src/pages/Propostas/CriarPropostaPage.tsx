@@ -103,7 +103,21 @@ export const CriarPropostaPage: React.FC = () => {
   const [modalidade, setModalidade] = useState<string>('Pregão Eletrônico');
   const [objetoContratacao, setObjetoContratacao] = useState<string>('');
   const [urlOficialPncp, setUrlOficialPncp] = useState<string>('');
-  const [validadeDias, setValidadeDias] = useState<number>(60);
+  const inferirModalidadeProposta = (rawMod?: string | null, numero?: string | null, objeto?: string | null): string => {
+    const raw = String(rawMod || '').trim();
+    const texto = `${raw} ${numero || ''} ${objeto || ''}`
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    if (texto.includes('dispensa') || /\bdl[-\s]?\d+/i.test(texto)) return 'Dispensa Eletrônica';
+    if (texto.includes('inexigibilidade')) return 'Inexigibilidade';
+    if (texto.includes('concorrencia')) return 'Concorrência Eletrônica';
+    if (texto.includes('dialogo competitivo')) return 'Diálogo Competitivo';
+    if (texto.includes('leilao')) return 'Leilão';
+    if (raw) return raw;
+    return 'Pregão Eletrônico';
+  };
+  const [validadeDias, setValidadeDias] = useState<number>(0);
   const [prazoEntregaDias, setPrazoEntregaDias] = useState<number>(0);
   const [criterioJulgamento] = useState<string>('menor_preco');
 
@@ -288,7 +302,7 @@ export const CriarPropostaPage: React.FC = () => {
                 numeroEdital: item.numeroEdital || item.numeroControlePNCP || `Edital #${String(item.id).slice(0, 8)}`,
                 orgao: item.orgao || 'Órgão Licitante',
                 cnpjOrgao: item.cnpjOrgao,
-                modalidade: item.modalidade || 'Pregão Eletrônico',
+                modalidade: inferirModalidadeProposta(item.modalidade, item.numeroEdital || item.numeroControlePNCP, item.objeto),
                 objeto: item.objeto || '',
                 valorEstimado: item.valorEstimado != null ? Number(item.valorEstimado) : null,
                 dataLimite: item.dataLimite || item.dataAbertura || null,
@@ -316,7 +330,7 @@ export const CriarPropostaPage: React.FC = () => {
                 numeroEdital: ed.noticeNumber || ed.numeroProcesso || `Edital #${String(ed.id).slice(0, 8)}`,
                 orgao: ed.buyerName || ed.orgao || 'Órgão Licitante',
                 cnpjOrgao: ed.buyerDocument || ed.cnpjOrgao,
-                modalidade: ed.modality || ed.modalidade || 'Pregão Eletrônico',
+                modalidade: inferirModalidadeProposta(ed.modality || ed.modalidade, ed.noticeNumber || ed.numeroProcesso, ed.object || ed.objeto),
                 objeto: ed.object || ed.objeto || '',
                 valorEstimado: ed.estimatedValue != null ? Number(ed.estimatedValue) : null,
                 dataLimite: ed.closingAt || ed.openingAt || null,
@@ -342,7 +356,7 @@ export const CriarPropostaPage: React.FC = () => {
                 numeroEdital: ed.numeroEdital || `Edital #${String(ed.id).slice(0, 8)}`,
                 orgao: ed.orgao || 'Órgão Licitante',
                 cnpjOrgao: ed.cnpjOrgao,
-                modalidade: ed.modalidade || 'Pregão Eletrônico',
+                modalidade: inferirModalidadeProposta(ed.modalidade, ed.numeroEdital || ed.numeroControlePNCP, ed.objeto),
                 objeto: ed.objeto || '',
                 valorEstimado: ed.valorEstimado != null ? Number(ed.valorEstimado) : null,
                 dataLimite: ed.dataCertame || null,
@@ -387,7 +401,7 @@ export const CriarPropostaPage: React.FC = () => {
               cnpjOrgao: n.agencyCnpj,
               objeto: n.object || n.objeto || 'Objeto conforme Termo de Referência',
               valorEstimado: n.estimatedValue ? Number(n.estimatedValue) : undefined,
-              modalidade: n.modality || 'Pregão Eletrônico',
+              modalidade: inferirModalidadeProposta(n.modality, n.noticeNumber || n.numeroEdital, n.object || n.objeto),
               itens: itensN,
             } as any);
           }
@@ -420,10 +434,12 @@ export const CriarPropostaPage: React.FC = () => {
     setOrgaoLicitante(edital.orgao || '');
     setCnpjOrgao(edital.cnpjOrgao || '');
     setNumeroCertame(edital.numeroEdital || edital.numeroControlePNCP || '');
-    setModalidade(edital.modalidade || 'Pregão Eletrônico');
+    setModalidade(inferirModalidadeProposta(edital.modalidade, edital.numeroEdital || edital.numeroControlePNCP, edital.objeto));
     setObjetoContratacao(edital.objeto || '');
     setUrlOficialPncp(edital.urlOficialPncp || buildOfficialPncpPortalUrl(edital));
     setTituloProposta(`Proposta Comercial — ${edital.numeroEdital || edital.orgao}`);
+    setValidadeDias(0);
+    setPrazoEntregaDias(0);
     setErroIa(null);
     setResumoTrExtraido(null);
 
@@ -453,7 +469,7 @@ export const CriarPropostaPage: React.FC = () => {
         const matchValidade = validadeTxt.match(/(\d{1,3})\s*(?:\([^)]+\)\s*)?dias/i);
         if (matchValidade) {
           const valTr = Number(matchValidade[1]);
-          if (valTr >= 30 && valTr <= 365) {
+          if (valTr >= 1 && valTr <= 365) {
             setValidadeDias(valTr);
           }
         }

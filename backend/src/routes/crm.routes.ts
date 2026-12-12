@@ -164,10 +164,35 @@ router.get('/metricas', async (req, res, next) => {
       };
     });
 
+    const resolverPortalDisputaCrm = (notice: any): string => {
+      if (!notice) return 'Portal não informado';
+      const raw = (notice.rawPayload || {}) as any;
+      const texto = [
+        notice.url,
+        raw.linkSistemaOrigem,
+        raw.uri,
+        notice.source,
+        notice.object,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      if (texto.includes('bnc.org.br') || texto.includes('bolsa nacional de compras') || /\bbnc\b/.test(texto)) return 'BNC';
+      if (texto.includes('comprasnet') || texto.includes('compras.gov.br') || texto.includes('cnetmobile')) return 'Compras.gov.br';
+      if (texto.includes('portaldecompraspublicas')) return 'Portal de Compras Públicas';
+      if (texto.includes('bll.org.br') || texto.includes('bllcompras')) return 'BLL Compras';
+      if (texto.includes('licitanet')) return 'Licitanet';
+      if (texto.includes('bbmnet')) return 'BBMNET';
+      if (texto.includes('licitacoes-e')) return 'Licitações-e (BB)';
+      if (texto.includes('bec.sp.gov.br')) return 'BEC/SP';
+      const src = String(notice.source || '').trim();
+      return src && src.toUpperCase() !== 'PNCP' ? src : 'PNCP (Portal Nacional)';
+    };
+
     // Desempenho por portal (baseado nos editais do usuário)
     const portaisMap = new Map<string, { total: number; vitorias: number; valorTotal: number }>();
     for (const item of pipelines) {
-      const portal = item.notice?.source || 'Compras.gov.br';
+      const portal = resolverPortalDisputaCrm(item.notice);
       const atual = portaisMap.get(portal) || { total: 0, vitorias: 0, valorTotal: 0 };
       atual.total += 1;
       if (item.stage === 'GANHO') {
@@ -198,7 +223,7 @@ router.get('/metricas', async (req, res, next) => {
             buyerName: p.notice.buyerName,
             object: p.notice.object,
             estimatedValue: p.notice.estimatedValue ? Number(p.notice.estimatedValue) : 0,
-            portalName: p.notice.source || 'Compras.gov.br',
+            portalName: resolverPortalDisputaCrm(p.notice),
             uf: p.notice.uf,
           }
         : null,

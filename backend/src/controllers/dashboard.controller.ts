@@ -1,3 +1,4 @@
+import { sanitizeProfileKeywordsForCnae } from '../services/cnae-compatibility.service';
 import { Response } from 'express';
 import { AuthRequest, resolveAuthorizedCompany } from '../shared/middlewares/auth.middleware';
 import { prisma } from '../database/prisma';
@@ -175,7 +176,11 @@ export class DashboardController {
             'publico', 'publica', 'municipal', 'estadual', 'federal', 'apoio', 'gestao',
           ]);
           const cnaeAlvo = company.cnaePrincipal;
-          const palavrasEmpresa = Array.isArray(company.palavrasChave) ? company.palavrasChave : [];
+          const palavrasEmpresa = sanitizeProfileKeywordsForCnae(
+            cnaeAlvo,
+            null,
+            Array.isArray(company.palavrasChave) ? company.palavrasChave : [],
+          );
           const termosCnae = cnaeAlvo ? expandirTermosCnae(cnaeAlvo) : [];
           const termosKws = cnaeAlvo ? keywordsForCnae(cnaeAlvo) : [];
           const termosPrioritarios = Array.from(new Set([...termosCnae, ...termosKws]))

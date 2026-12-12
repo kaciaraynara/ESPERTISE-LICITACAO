@@ -1121,7 +1121,13 @@ export class LicitacoesController {
       }
       const cnae = company?.cnaePrincipal || '';
       const uf = company?.uf || undefined;
-      const palavras = Array.isArray((company as any)?.palavrasChave) ? (company as any).palavrasChave.slice(0, 3).join(' ') : '';
+      const palavras = sanitizeProfileKeywordsForCnae(
+        cnae,
+        null,
+        Array.isArray((company as any)?.palavrasChave) ? (company as any).palavrasChave : [],
+      )
+        .slice(0, 3)
+        .join(' ');
 
       const busca = await listarLicitacoes({
         local: true,

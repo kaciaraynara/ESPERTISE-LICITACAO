@@ -194,8 +194,11 @@ export const PrecificacaoPage: React.FC = () => {
     // evita comparar preco unitario contra o teto GLOBAL do edital (que gerava descontos irreais como 99,68%)
     const itensEd = Array.isArray(editalData?.itens) ? editalData.itens : [];
     const qtdTotalEdital = itensEd.reduce((acc: number, it: any) => acc + (Number(it.quantidade) || 0), 0);
-    if (calculoValido && calculo.precoSugerido > 0 && qtdTotalEdital > 1 && valorMaximoEdital > calculo.precoSugerido * 10) {
-      return valorMaximoEdital / qtdTotalEdital;
+    if (calculoValido && calculo.precoSugerido > 0 && valorMaximoEdital > calculo.precoSugerido * 10) {
+      if (qtdTotalEdital > 1) {
+        return valorMaximoEdital / qtdTotalEdital;
+      }
+      return 0;
     }
     return valorMaximoEdital;
   })();

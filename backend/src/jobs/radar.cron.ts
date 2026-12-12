@@ -1,3 +1,4 @@
+import { sanitizeProfileKeywordsForCnae } from '../services/cnae-compatibility.service';
 import { syncPcaRecentDays } from '../services/pca-sync.service';
 import { syncQueridoDiarioEditais } from '../services/querido-diario.service';
 import { syncPortalTransparenciaEditais } from '../services/portal-transparencia-licitacoes.service';
@@ -1143,9 +1144,16 @@ export function setupCnaeAlertCron() {
         const regioesEmpresa = Array.isArray(empresa.regioes) && empresa.regioes.length > 0
           ? empresa.regioes.map((u: string) => String(u).trim().toUpperCase()).filter(Boolean)
           : (empresa.uf ? [String(empresa.uf).trim().toUpperCase()] : []);
+        const palavrasSanitizadas = sanitizeProfileKeywordsForCnae(
+          empresa.cnaePrincipal,
+          null,
+          [
+            ...(Array.isArray(empresa.palavrasChave) ? empresa.palavrasChave : []),
+            ...(Array.isArray(empresa.nicho) ? empresa.nicho : []),
+          ],
+        );
         const palavrasEmpresa = Array.from(new Set([
-          ...(Array.isArray(empresa.palavrasChave) ? empresa.palavrasChave : []),
-          ...(Array.isArray(empresa.nicho) ? empresa.nicho : []),
+          ...palavrasSanitizadas,
           ...keywordsForCnae(empresa.cnaePrincipal),
         ].map((k) => String(k).trim()).filter(Boolean))).slice(0, 12);
         const tiposObjetoEmpresa = Array.isArray((empresa as any).radarTiposObjeto)
