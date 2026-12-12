@@ -1146,7 +1146,7 @@ export function setupCnaeAlertCron() {
           : (empresa.uf ? [String(empresa.uf).trim().toUpperCase()] : []);
         const palavrasSanitizadas = sanitizeProfileKeywordsForCnae(
           empresa.cnaePrincipal,
-          null,
+          Array.isArray(empresa.nicho) ? empresa.nicho : null,
           [
             ...(Array.isArray(empresa.palavrasChave) ? empresa.palavrasChave : []),
             ...(Array.isArray(empresa.nicho) ? empresa.nicho : []),

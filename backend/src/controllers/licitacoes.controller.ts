@@ -396,9 +396,12 @@ export class LicitacoesController {
 
       const cnaePrincipalResolved =
         company?.cnaePrincipal || (typeof body.cnaePrincipal === 'string' ? body.cnaePrincipal : null);
-      const cnaesSecundariosResolved = Array.isArray(body.cnaesSecundarios)
-        ? body.cnaesSecundarios.map(String)
-        : [];
+      const cnaesSecundariosResolved = Array.from(
+        new Set([
+          ...(Array.isArray(company?.nicho) ? company.nicho.map(String) : []),
+          ...(Array.isArray(body.cnaesSecundarios) ? body.cnaesSecundarios.map(String) : []),
+        ]),
+      );
       const rawPalavrasChave = Array.isArray(company?.palavrasChave)
         ? company.palavrasChave
         : Array.isArray(body.palavrasChave)

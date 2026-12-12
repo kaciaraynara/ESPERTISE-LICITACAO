@@ -178,7 +178,7 @@ export class DashboardController {
           const cnaeAlvo = company.cnaePrincipal;
           const palavrasEmpresa = sanitizeProfileKeywordsForCnae(
             cnaeAlvo,
-            null,
+            Array.isArray(company.nicho) ? company.nicho : null,
             Array.isArray(company.palavrasChave) ? company.palavrasChave : [],
           );
           const termosCnae = cnaeAlvo ? expandirTermosCnae(cnaeAlvo) : [];

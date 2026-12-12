@@ -1,3 +1,4 @@
+import { sanitizeProfileKeywordsForCnae } from './cnae-compatibility.service';
 import axios from 'axios';
 import { prisma } from '../database/prisma';
 
@@ -314,7 +315,11 @@ export async function sincronizarEmpresaComDadosReceita(companyId: string, tenan
         novasPalavras.push(cnaeText);
       }
     }
-    const palavrasCombinadas = Array.from(new Set([...palavrasAtuais, ...novasPalavras]));
+    const palavrasCombinadas = sanitizeProfileKeywordsForCnae(
+      official.cnae_principal || company.cnaePrincipal,
+      nichoCombinado,
+      Array.from(new Set([...palavrasAtuais, ...novasPalavras])),
+    );
 
     const updated = await prisma.company.update({
       where: { id: company.id },

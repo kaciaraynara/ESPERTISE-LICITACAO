@@ -1,3 +1,4 @@
+import { sanitizeProfileKeywordsForCnae } from './cnae-compatibility.service';
 import axios from 'axios';
 import { prisma } from '../database/prisma';
 import { planGuardService } from './plans/plan-guard.service';
@@ -227,7 +228,11 @@ export class EmpresasService {
           porte: manualPorte || null,
           status: manualStatus || official.status || 'ATIVO',
           nicho: nichosFinais,
-          palavrasChave: this.stringArray(body.palavras_chave ?? body.palavrasChave),
+          palavrasChave: sanitizeProfileKeywordsForCnae(
+            manualCnae || official.cnae_principal,
+            nichosFinais,
+            this.stringArray(body.palavras_chave ?? body.palavrasChave),
+          ),
           radarTiposObjeto: this.stringArray(body.radar_tipos_objeto ?? body.radarTiposObjeto),
           radarIncluirSemClassificacao:
             body.radar_incluir_sem_classificacao === undefined && body.radarIncluirSemClassificacao === undefined

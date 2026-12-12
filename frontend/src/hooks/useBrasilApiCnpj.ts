@@ -16,6 +16,7 @@ export interface BrasilApiCnpjRawResponse {
   uf?: string;
   cnae_fiscal?: number | string;
   cnae_fiscal_descricao?: string;
+  cnaes_secundarios?: Array<{ codigo?: number | string; descricao?: string }>;
   descricao_situacao_cadastral?: string;
   porte?: string;
   descricao_porte?: string;
@@ -31,6 +32,7 @@ export interface BrasilApiCnpjNormalizedData {
   cidade: string;
   uf: string;
   cnaePrincipal: string;
+  cnaesSecundarios: string[];
   porte: string;
   status: string;
 }
@@ -81,6 +83,15 @@ export function normalizeBrasilApiCnpjResponse(
   const cnaeCode = raw.cnae_fiscal ? String(raw.cnae_fiscal).trim() : '';
   const cnaeDesc = raw.cnae_fiscal_descricao ? String(raw.cnae_fiscal_descricao).trim() : '';
   const cnaePrincipal = cnaeCode && cnaeDesc ? `${cnaeCode} - ${cnaeDesc}` : cnaeDesc || cnaeCode;
+  const cnaesSecundarios = Array.isArray(raw.cnaes_secundarios)
+    ? raw.cnaes_secundarios
+        .map((c) => {
+          const cod = c?.codigo ? String(c.codigo).trim() : '';
+          const desc = c?.descricao ? String(c.descricao).trim() : '';
+          return cod && desc ? `${cod} - ${desc}` : desc || cod;
+        })
+        .filter(Boolean)
+    : [];
 
   const rawPorte = String(raw.descricao_porte || raw.porte || '').trim().toUpperCase();
   const porte =
@@ -103,6 +114,7 @@ export function normalizeBrasilApiCnpjResponse(
     cidade,
     uf,
     cnaePrincipal,
+    cnaesSecundarios,
     porte,
     status,
   };

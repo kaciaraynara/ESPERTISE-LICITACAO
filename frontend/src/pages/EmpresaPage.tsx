@@ -36,6 +36,7 @@ export default function EmpresaPage() {
   const [saving, setSaving] = useState(false);
   const [erro, setErro] = useState('');
   const [erroSalvar, setErroSalvar] = useState('');
+  const [cnaesSecundarios, setCnaesSecundarios] = useState<string[]>([]);
   const [mostrarGovBr, setMostrarGovBr] = useState(false);
 
   const [formFields, setFormFields] = useState({
@@ -72,6 +73,8 @@ export default function EmpresaPage() {
           setCnpj(cnpjResolvido ? formatCnpjMask(cnpjResolvido) : '');
           const kwRaw = empresaAtiva.palavras_chave || empresaAtiva.palavrasChave || sc.palavrasChave || [];
           const kw = Array.isArray(kwRaw) ? kwRaw.join(', ') : String(kwRaw || '');
+          const secRaw = empresaAtiva.cnaes_secundarios || empresaAtiva.cnaesSecundarios || empresaAtiva.nicho || sc.nicho || [];
+          setCnaesSecundarios(Array.isArray(secRaw) ? secRaw.map(String).filter(Boolean) : []);
           setFormFields({
             razao_social: empresaAtiva.razao_social || empresaAtiva.razaoSocial || sc.razaoSocial || '',
             nome_fantasia: empresaAtiva.nome_fantasia || empresaAtiva.nomeFantasia || sc.nomeFantasia || '',
@@ -121,6 +124,9 @@ export default function EmpresaPage() {
         porte: dados.porte || prev.porte,
         status: dados.status || prev.status || 'ATIVA',
       }));
+      if (Array.isArray(dados.cnaesSecundarios) && dados.cnaesSecundarios.length > 0) {
+        setCnaesSecundarios(dados.cnaesSecundarios);
+      }
       setEmpresa((prev: any) => ({
         ...(prev || {}),
         cnpj: dados.cnpj,
@@ -135,6 +141,7 @@ export default function EmpresaPage() {
         porte: dados.porte || '',
         status: dados.status || 'ATIVA',
       }));
+      setCnaesSecundarios(Array.isArray(dados.cnaesSecundarios) ? dados.cnaesSecundarios : []);
     },
     onError: (msg) => {
       setErro(msg);
@@ -178,6 +185,7 @@ export default function EmpresaPage() {
         logradouro: formFields.logradouro.trim(),
         bairro: formFields.bairro.trim(),
         cnae_principal: formFields.cnae_principal.trim(),
+        cnaes_secundarios: cnaesSecundarios,
         municipio: formFields.municipio.trim(),
         uf: formFields.uf.trim().toUpperCase().slice(0, 2),
         porte: formFields.porte.trim() || undefined,
