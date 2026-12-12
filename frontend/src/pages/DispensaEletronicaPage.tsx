@@ -685,6 +685,16 @@ export const DispensaEletronicaPage: React.FC = () => {
                       <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Valor Estimado</p>
                       <p className="text-lg font-black text-[#0A2540]">
                         {disp.valor ? formatarMoeda(disp.valor) : 'Sob consulta'}
+                    {disp.valor > LIMITE_COMPRAS && (
+                      <span
+                        className="mt-1 inline-block rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900"
+                        title="Valor superior ao limite padrão de compras e serviços comuns (Art. 75, II da Lei 14.133/2021). Verifique o enquadramento legal no edital."
+                      >
+                        {disp.valor <= LIMITE_ENGENHARIA
+                          ? 'Acima de R$ 65.492,11 (Art. 75, II) · conferir se é Art. 75, I ou outra hipótese legal'
+                          : 'Acima do limite por valor (Art. 75, I/II) · conferir hipótese legal (incisos III–XVIII)'}
+                      </span>
+                    )}
                       </p>
                     </div>
 

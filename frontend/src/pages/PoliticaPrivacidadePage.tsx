@@ -64,7 +64,7 @@ export default function PoliticaPrivacidadePage() {
             <li><strong>Direito ao Esquecimento (Exclusão):</strong> Deletar sua conta diretamente no painel de <em>Configurações &gt; Privacidade (LGPD)</em>.</li>
           </ul>
           <p>
-            Ao solicitar a exclusão da conta, seu acesso será encerrado. Alguns dados poderão ser mantidos pelo período necessário para cumprir obrigações legais, prevenir irregularidades e proteger a plataforma. Depois desse período, os dados que puderem ser removidos serão excluídos ou anonimizados.
+            Ao solicitar a exclusão da conta, seu acesso será encerrado. Alguns dados poderão ser mantidos pelo período necessário para cumprir obrigações legais, prevenir irregularidades e proteger a plataforma. Depois desse período, os dados que puderem ser removidos serão excluídos ou anonimizados. No encerramento do período de teste gratuito sem assinatura paga ou após o cancelamento de plano, seus dados cadastrais, propostas e documentos permanecem preservados para exportação pelo prazo exato de <strong>30 (trinta) dias corridos</strong>; decorrido esse prazo sem renovação, os dados não sujeitos a guarda legal obrigatória são excluídos ou anonimizados de forma irreversível.
           </p>
 
           <h2 className="text-2xl font-bold text-slate-900 border-b pb-2 mb-6 mt-10">5. Medidas de Segurança Adotadas</h2>

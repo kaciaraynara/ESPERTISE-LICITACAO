@@ -67,6 +67,17 @@ export default function TermosDeUsoPage() {
             O código, o layout, as marcas, os métodos de análise, os bancos de dados e os textos do Expertise Licitatória pertencem à nossa empresa e são protegidos pela <strong>Lei de Direitos Autorais (Lei nº 9.610/98)</strong> e pela <strong>Lei da Propriedade Industrial (Lei nº 9.279/96)</strong>. O acesso à plataforma é concedido por uma autorização de uso temporária, revogável, não exclusiva e intransferível.
           </p>
 
+          <h2 className="text-2xl font-bold text-slate-900 border-b pb-2 mb-6 mt-10">4.1. Período de Teste, Cancelamento e Reembolso</h2>
+          <p>
+            <strong>Direito de Arrependimento e Reembolso (CDC):</strong> conforme o Art. 49 do Código de Defesa do Consumidor (Lei nº 8.078/1990), você pode solicitar o cancelamento com <strong>reembolso integral em até 7 (sete) dias corridos</strong> contados da contratação inicial, diretamente pelo painel de Configurações ou pelo suporte oficial.
+          </p>
+          <p>
+            <strong>Cancelamento sem fidelidade:</strong> assinaturas podem ser canceladas a qualquer momento antes da data de renovação do ciclo seguinte, sem multas rescisórias.
+          </p>
+          <p>
+            <strong>Destino dos dados após o período de teste ou cancelamento:</strong> ao encerrar o período de teste gratuito sem contratação ou ao cancelar sua assinatura, seus dados permanecem disponíveis para <strong>exportação por 30 (trinta) dias corridos</strong>. Após esse prazo, os registros não sujeitos a obrigação legal de guarda são excluídos ou anonimizados definitivamente.
+          </p>
+
           <h2 className="text-2xl font-bold text-slate-900 border-b pb-2 mb-6 mt-10">5. Recursos de Análise Assistida</h2>
           <p>
             Alguns recursos utilizam automação analítica para ajudar na leitura e organização de informações. Os resultados devem ser sempre conferidos com o edital e as fontes oficiais antes de tomar decisões.
