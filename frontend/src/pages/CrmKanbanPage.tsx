@@ -15,7 +15,7 @@ import {
   Loader2,
   ShieldCheck,
 } from 'lucide-react';
-import { crmApi } from '../services/api';
+import { crmApi, licitacoesApi } from '../services/api';
 import { FORNECEDOR_ROUTES } from '../routes';
 
 interface Oportunidade {
@@ -125,9 +125,56 @@ export default function CrmKanbanPage() {
   const carregar = useCallback(async () => {
     setCarregando(true);
     try {
-      const resp = await crmApi.getOportunidades();
-      const lista = resp?.data?.items || resp?.data?.data || resp?.data || [];
-      setOportunidades(Array.isArray(lista) ? lista : []);
+      const [resCrm, resSalvos] = await Promise.allSettled([
+        crmApi.getOportunidades(),
+        licitacoesApi.listarSalvos(),
+      ]);
+      const rawCrm =
+        resCrm.status === 'fulfilled'
+          ? resCrm.value?.data?.items || resCrm.value?.data?.data || resCrm.value?.data || []
+          : [];
+      const listaCrm: Oportunidade[] = Array.isArray(rawCrm) ? rawCrm : [];
+
+      const rawSalvos =
+        resSalvos.status === 'fulfilled'
+          ? resSalvos.value?.data?.items || resSalvos.value?.data?.data || resSalvos.value?.data || []
+          : [];
+      const listaSalvos: any[] = Array.isArray(rawSalvos) ? rawSalvos : [];
+
+      const vistos = new Set<string>();
+      for (const op of listaCrm) {
+        if (op.id) vistos.add(String(op.id));
+        if (op.noticeId) vistos.add(String(op.noticeId));
+        if (op.notice?.id) vistos.add(String(op.notice.id));
+        if ((op.notice as any)?.externalId) vistos.add(String((op.notice as any).externalId));
+      }
+
+      const extrasSalvos: Oportunidade[] = [];
+      for (const ed of listaSalvos) {
+        const nid = String(ed.id || ed.noticeId || ed.numeroControlePNCP || '');
+        const ext = String(ed.numeroControlePNCP || ed.externalId || '');
+        if (!nid || vistos.has(nid) || (ext && vistos.has(ext))) continue;
+        vistos.add(nid);
+        if (ext) vistos.add(ext);
+        extrasSalvos.push({
+          id: nid,
+          noticeId: nid,
+          stage: 'ANALISE',
+          title: ed.numeroEdital || ed.orgao || 'Edital Salvo',
+          notes: ed.objeto || '',
+          notice: {
+            id: nid,
+            noticeNumber: ed.numeroEdital || '',
+            buyerName: ed.orgao || 'Órgão Licitante',
+            object: ed.objeto || '',
+            estimatedValue: Number(ed.valorEstimado || 0) || undefined,
+            closingAt: ed.dataCertame || ed.dataAbertura || undefined,
+            modality: ed.modalidade || undefined,
+          } as any,
+        } as Oportunidade);
+      }
+
+      setOportunidades([...listaCrm, ...extrasSalvos]);
     } catch (error: any) {
       setOportunidades([]);
       toast.error(

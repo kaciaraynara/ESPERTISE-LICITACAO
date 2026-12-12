@@ -173,7 +173,7 @@ export const EditalSelector: React.FC<EditalSelectorProps> = ({
                 numeroEdital: ed.numeroEdital || `Edital #${ed.id.slice(0, 8)}`,
                 orgao: ed.orgao || 'Órgão Licitante Não Informado',
                 cnpjOrgao: ed.cnpjOrgao,
-                modalidade: ed.modalidade || 'Pregão Eletrônico',
+                modalidade: inferirModalidade(ed.modalidade, ed.numeroEdital || ed.objeto),
                 dataCertame: ed.dataCertame,
                 objeto: ed.objeto,
                 valorEstimado: ed.valorEstimado ? Number(ed.valorEstimado) : undefined,
@@ -211,7 +211,7 @@ export const EditalSelector: React.FC<EditalSelectorProps> = ({
                   numeroEdital: num,
                   orgao: org,
                   cnpjOrgao: ed.cnpjOrgao || ed.buyerDocument,
-                  modalidade: ed.modalidade || 'Pregão Eletrônico',
+                  modalidade: inferirModalidade(ed.modalidade, ed.numeroEdital || ed.objeto),
                   dataCertame: ed.dataAbertura ? ed.dataAbertura.slice(0, 10) : undefined,
                   objeto: ed.objeto || ed.object,
                   valorEstimado: ed.estimatedValue ? Number(ed.estimatedValue) : undefined,
@@ -251,7 +251,7 @@ export const EditalSelector: React.FC<EditalSelectorProps> = ({
                   id: notice.id,
                   numeroEdital: num,
                   orgao: org,
-                  modalidade: notice.modality || 'Pregão Eletrônico',
+                  modalidade: inferirModalidade(notice.modality, notice.noticeNumber || notice.object),
                   objeto: notice.object,
                   valorEstimado: notice.estimatedValue ? Number(notice.estimatedValue) : undefined,
                   fonte: 'proposta',
@@ -290,7 +290,7 @@ export const EditalSelector: React.FC<EditalSelectorProps> = ({
               numeroControlePNCP: rawEd.numeroControlePNCP,
               orgao: rawEd.orgao || rawEd.buyerName || 'Órgão Licitante',
               cnpjOrgao: rawEd.cnpjOrgao || rawEd.buyerDocument,
-              modalidade: rawEd.modalidade || rawEd.modality || 'Pregão Eletrônico',
+              modalidade: inferirModalidade(rawEd.modalidade || rawEd.modality, rawEd.numeroEdital || rawEd.objeto || rawEd.object),
               dataCertame: rawEd.closingAt
                 ? String(rawEd.closingAt)
                 : rawEd.dataEncerramento

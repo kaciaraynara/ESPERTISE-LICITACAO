@@ -111,6 +111,19 @@ export default function RecursosPage() {
 
   const handleGerarMinuta = async (e: React.FormEvent) => {
     e.preventDefault();
+    const fatosLimpos = String(motivos || '').trim();
+    if (!arquivoNome && fatosLimpos.length < 30) {
+      toast.error(
+        tipoPecaRecurso === 'CONTRARRAZOES'
+          ? 'Para gerar Contrarrazões sem texto genérico, anexe o recurso adverso/ata ou descreva os fatos concretos contestados (mín. 30 caracteres).'
+          : 'Para gerar o Recurso sem texto genérico, anexe a ata/decisão recorrida ou descreva os fatos concretos ocorridos na sessão (mín. 30 caracteres).'
+      );
+      return;
+    }
+    if (!String(orgao || '').trim() || !String(numeroProcesso || '').trim()) {
+      toast.error('Selecione o edital ou informe Órgão e Número do Processo reais antes de gerar a peça.');
+      return;
+    }
     setGerandoIa(true);
 
     const empresa = selectedCompany?.razaoSocial || 'Empresa Licitante Proponente';
@@ -172,6 +185,7 @@ export default function RecursosPage() {
         objeto ? `Objeto: ${objeto}` : '',
         `Documento anexado: ${arquivoNome || 'Nenhum'}`,
         motivos ? `Fatos e motivos informados:\n${motivos}` : '',
+        'REGRA INVIOLÁVEL DE VERACIDADE JURÍDICA: baseie a peça EXCLUSIVAMENTE nos fatos concretos informados e no documento anexado. NUNCA invente números de ata, datas de intimação, nomes de concorrentes ou números de acórdãos do TCU/STJ não fornecidos. Sem jurisprudência verificada informada, fundamente exclusivamente nos dispositivos expressos da Lei 14.133/2021.',
       ].filter(Boolean).join('\n');
 
       const resp = await lexApi.recurso({
