@@ -188,8 +188,20 @@ export const PrecificacaoPage: React.FC = () => {
     calculo.statusViabilidade !== 'INVIAVEL',
   );
 
-  const descontoFrenteEdital = valorMaximoEdital > 0 && calculoValido
-    ? ((valorMaximoEdital - calculo.precoSugerido) / valorMaximoEdital) * 100
+  const tetoReferenciaUnitario = (() => {
+    if (!valorMaximoEdital || valorMaximoEdital <= 0) return 0;
+    // Se o teto carregado for muito maior (> 10x) que o preco unitario sugerido e houver itens com quantidade > 1,
+    // evita comparar preco unitario contra o teto GLOBAL do edital (que gerava descontos irreais como 99,68%)
+    const itensEd = Array.isArray(editalData?.itens) ? editalData.itens : [];
+    const qtdTotalEdital = itensEd.reduce((acc: number, it: any) => acc + (Number(it.quantidade) || 0), 0);
+    if (calculoValido && calculo.precoSugerido > 0 && qtdTotalEdital > 1 && valorMaximoEdital > calculo.precoSugerido * 10) {
+      return valorMaximoEdital / qtdTotalEdital;
+    }
+    return valorMaximoEdital;
+  })();
+
+  const descontoFrenteEdital = tetoReferenciaUnitario > 0 && calculoValido
+    ? ((tetoReferenciaUnitario - calculo.precoSugerido) / tetoReferenciaUnitario) * 100
     : 0;
 
   const validarEntradas = (): boolean => {
@@ -343,6 +355,9 @@ export const PrecificacaoPage: React.FC = () => {
         <EditalSelector
           label="Vincular edital salvo (Pregão ou Dispensa) para carregar itens e teto do PNCP"
           onSelectEdital={(ed: any) => {
+            if (ed?.valorEstimado && Number(ed.valorEstimado) > 0) {
+              setValorMaximoEdital(Number(Number(ed.valorEstimado).toFixed(2)));
+            }
             if (ed?.id) navigate(`/fornecedor/precificacao?edital=${ed.id}`);
           }}
         />

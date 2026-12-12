@@ -43,8 +43,8 @@ export const CatalogoPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Estado da pesquisa oficial CATMAT / CATSER + Preços Públicos
-  const [termoOficial, setTermoOficial] = useState('LIMPEZA');
-  const [codigoOficial, setCodigoOficial] = useState('24023');
+  const [termoOficial, setTermoOficial] = useState('');
+  const [codigoOficial, setCodigoOficial] = useState('');
   const [tipoOficial, setTipoOficial] = useState<'TODOS' | 'MATERIAL' | 'SERVICO'>('SERVICO');
   const [ufOficial, setUfOficial] = useState('');
   const [consultandoOficial, setConsultandoOficial] = useState(false);

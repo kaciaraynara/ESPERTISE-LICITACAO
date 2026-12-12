@@ -104,7 +104,7 @@ export const CriarPropostaPage: React.FC = () => {
   const [objetoContratacao, setObjetoContratacao] = useState<string>('');
   const [urlOficialPncp, setUrlOficialPncp] = useState<string>('');
   const [validadeDias, setValidadeDias] = useState<number>(60);
-  const [prazoEntregaDias, setPrazoEntregaDias] = useState<number>(15);
+  const [prazoEntregaDias, setPrazoEntregaDias] = useState<number>(0);
   const [criterioJulgamento] = useState<string>('menor_preco');
 
   // Parâmetros de Precificação Automatizada e Formação de Custos (Único por Empresa)
@@ -275,7 +275,7 @@ export const CriarPropostaPage: React.FC = () => {
                       quantidade: Number(it.quantidade ?? it.quantity ?? 1),
                       custoDiretoUnitario: custoDir,
                       valorUnitarioEstimado: est,
-                      valorUnitarioProposto: est > 0 ? Number((est * 0.95).toFixed(2)) : 0,
+                      valorUnitarioProposto: 0,
                       marcaModelo: '',
                     };
                   })
@@ -374,7 +374,7 @@ export const CriarPropostaPage: React.FC = () => {
                   quantidade: Number(it.quantity ?? it.quantidade ?? 1),
                   custoDiretoUnitario: custoDir,
                   valorUnitarioEstimado: est,
-                  valorUnitarioProposto: est > 0 ? Number((est * 0.95).toFixed(2)) : 0,
+                  valorUnitarioProposto: 0,
                   marcaModelo: '',
                 };
               })
@@ -508,7 +508,7 @@ export const CriarPropostaPage: React.FC = () => {
               quantidade: Number(it.quantidade ?? it.quantity ?? 1),
               custoDiretoUnitario: custoDir,
               valorUnitarioEstimado: est,
-              valorUnitarioProposto: est > 0 ? Number((est * 0.95).toFixed(2)) : 0,
+              valorUnitarioProposto: 0,
               marcaModelo: '',
             };
           })
@@ -525,7 +525,7 @@ export const CriarPropostaPage: React.FC = () => {
             quantidade: 1,
             custoDiretoUnitario: 0,
             valorUnitarioEstimado: valorRef,
-            valorUnitarioProposto: valorRef > 0 ? Number((valorRef * 0.95).toFixed(2)) : 0,
+            valorUnitarioProposto: 0,
             marcaModelo: '',
           },
         ]);
@@ -538,9 +538,9 @@ export const CriarPropostaPage: React.FC = () => {
           descricao: edital.objeto || 'Item 1 — Especificação conforme Termo de Referência',
           unidadeMedida: 'UN',
           quantidade: 1,
-          custoDiretoUnitario: valorRef > 0 ? Number((valorRef * 0.65).toFixed(2)) : 0,
+          custoDiretoUnitario: 0,
           valorUnitarioEstimado: valorRef,
-          valorUnitarioProposto: valorRef > 0 ? Number((valorRef * 0.95).toFixed(2)) : 0,
+          valorUnitarioProposto: 0,
           marcaModelo: '',
         },
       ]);
@@ -586,7 +586,7 @@ export const CriarPropostaPage: React.FC = () => {
       item.custoDiretoUnitario !== undefined && item.custoDiretoUnitario !== null
         ? item.custoDiretoUnitario
         : ref > 0
-          ? Number((ref * 0.65).toFixed(2))
+          ? 0
           : 0
     );
     const resultado = calcularPrecificacaoProposta({
@@ -610,7 +610,7 @@ export const CriarPropostaPage: React.FC = () => {
             item.custoDiretoUnitario !== undefined && Number(item.custoDiretoUnitario) > 0
               ? Number(item.custoDiretoUnitario)
               : ref > 0
-                ? Number((ref * 0.65).toFixed(2))
+                ? 0
                 : 100;
           const itemComCusto = { ...item, custoDiretoUnitario: custoDireto };
           return {
@@ -699,7 +699,7 @@ export const CriarPropostaPage: React.FC = () => {
             const ref = Number(item.valorUnitarioEstimado || 0);
             return {
               ...item,
-              valorUnitarioProposto: ref > 0 ? Number((ref * 0.95).toFixed(2)) : item.valorUnitarioProposto,
+              valorUnitarioProposto: Number(item.custoDiretoUnitario || 0) > 0 && ref > 0 ? Number((ref * 0.95).toFixed(2)) : 0,
             };
           })
         )
@@ -888,7 +888,7 @@ export const CriarPropostaPage: React.FC = () => {
         procurementNoticeId: selectedEditalId || undefined,
         titulo: tituloProposta.trim() || `Proposta Comercial — ${numeroCertame || orgaoLicitante}`,
         validadeDias: Number(validadeDias) || 60,
-        prazoEntregaDias: Number(prazoEntregaDias) || 15,
+        prazoEntregaDias: Number(prazoEntregaDias) || 0,
         garantia: garantiaTexto,
         observacoes: obsEntrevista || undefined,
         bdiGeral: Math.min(100, Number((tributosPercentual + fretePercentual).toFixed(2))),

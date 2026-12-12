@@ -566,18 +566,18 @@ export const TradingTerminal: React.FC = () => {
         const mapped: ItemPlanilhaTerminal[] = rawItens.map((it: any, idx: number) => {
           const qtd = Math.max(1, Number(it.quantidade || 1));
           const ref = roundDec(Number(it.precoUnitarioProposto || it.valorUnitario || it.custoDireto || 100));
-          const custo = roundDec(Number(it.custoDireto || ref * 0.75));
+          const custo = roundDec(Number(it.custoDireto || 0));
           const pisoGlobalCoerente =
             idx === 0 && pisoGlobal && (rawItens.length === 1 || (ref > 0 && pisoGlobal <= ref * 1.05))
               ? pisoGlobal
               : null;
-          let pisoBruto = Number(it.pisoMinimo) || pisoGlobalCoerente || custo * 1.1;
+          let pisoBruto = Number(it.pisoMinimo) || pisoGlobalCoerente || (custo > 0 ? custo * 1.1 : 0);
           if (ref > 0 && pisoBruto > ref * 1.05) {
             const dividido = pisoBruto / qtd;
-            pisoBruto = dividido > 0 && dividido <= ref ? dividido : ref * 0.78;
+            pisoBruto = dividido > 0 && dividido <= ref ? dividido : 0;
           }
           const piso = roundDec(pisoBruto);
-          const lanceAlvo = roundDec(it.precoUnitarioProposto || ref * 0.92);
+          const lanceAlvo = roundDec(Number(it.precoUnitarioProposto || 0));
           const margem = calcMargem(lanceAlvo, piso);
 
           return {
@@ -657,19 +657,19 @@ export const TradingTerminal: React.FC = () => {
               : null;
           let pisoBruto = propCorrespondente?.custoDireto
             ? Number(propCorrespondente.custoDireto) * 1.1
-            : pisoSalvoCoerente ?? ref * 0.78;
+            : pisoSalvoCoerente ?? 0;
           // Trava de segurança: nunca permitir piso unitário acima do valor unitário de referência
           if (ref > 0 && pisoBruto > ref * 1.05) {
             const divididoPorQtd = pisoBruto / qtd;
-            pisoBruto = divididoPorQtd > 0 && divididoPorQtd <= ref ? divididoPorQtd : ref * 0.78;
+            pisoBruto = divididoPorQtd > 0 && divididoPorQtd <= ref ? divididoPorQtd : 0;
           }
           const piso = roundDec(pisoBruto);
           const alvo = roundDec(
             propCorrespondente?.precoUnitarioProposto
               ? Number(propCorrespondente.precoUnitarioProposto)
-              : ref > 0
-              ? ref * 0.92
-              : piso * 1.15,
+              : piso > 0
+              ? piso * 1.15
+              : 0,
           );
 
           return {
