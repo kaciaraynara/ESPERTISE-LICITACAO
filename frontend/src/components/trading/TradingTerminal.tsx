@@ -1325,7 +1325,7 @@ export const TradingTerminal: React.FC = () => {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-semibold text-slate-600 shrink-0">Decremento mínimo:</span>
+                    <span className="text-[11px] font-semibold text-slate-600 shrink-0" title="Valor padrão manual — confirme o intervalo mínimo entre lances no edital">Decremento mínimo (manual · confirme no edital):</span>
                     <input
                       type="text"
                       value={decrementoInput}

@@ -278,7 +278,7 @@ export const DashboardPage: React.FC = () => {
             </div>
           </div>
           <p className="text-[11px] text-slate-500 pt-3 border-t border-slate-100 mt-3">
-            Abertos e aderentes à atividade da empresa
+            Editais abertos no PNCP filtrados pelo CNAE da empresa (escopo distinto do Radar geral)
           </p>
         </div>
 

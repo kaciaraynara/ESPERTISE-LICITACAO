@@ -465,6 +465,30 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                       <div className="text-[11px] text-slate-600">
                         Ticket médio: {formatarMoeda(f.ticketMedio)} ·{' '}
                         {f.descontoMedioReal != null ? `Desconto real: ${Number(f.descontoMedioReal).toFixed(2)}%` : 'Valor estimado não divulgado'}
+                        {Array.isArray(mercadoResultado.contratosMercado) && mercadoResultado.contratosMercado.length > 0 && (
+                          <span> · {Math.round((Number(f.totalVitorias || 0) / mercadoResultado.contratosMercado.length) * 100)}% dos contratos listados</span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-200/80 text-[10px] font-bold">
+                        <a
+                          href={`https://portaldatransparencia.gov.br/sancoes/consulta?ordenarPor=nomeSancionado&direcao=asc&cpfCnpj=${String(f.cnpj || '').replace(/\D/g, '')}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-amber-700 hover:underline"
+                          title="Consultar sanções oficiais no CEIS/CNEP (Portal da Transparência)"
+                        >
+                          Verificar CEIS/CNEP (CGU) ↗
+                        </a>
+                        <span className="text-slate-300">|</span>
+                        <a
+                          href="https://contas.tcu.gov.br/ords/f?p=INABILITADO:CERTIDAO:0:"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-slate-600 hover:underline"
+                          title="Consultar certidão de inidôneos no TCU"
+                        >
+                          TCU Inidôneos ↗
+                        </a>
                       </div>
                     </div>
                   ))}
