@@ -398,9 +398,12 @@ NÃO use marcadores soltos como "- -" ou "---" antes dos títulos. Preserve a ac
               const complementoPedidos = [
                 '',
                 '### DOS PEDIDOS COMPLEMENTARES E FECHO',
-                ...(!/PEDIDO CAUTELAR/i.test(limpo)
-                  ? [`**1. DO PEDIDO CAUTELAR (TUTELA DE URGÊNCIA):** A imediata suspensão cautelar da sessão pública (${dataSessaoStr}) até o julgamento definitivo desta impugnação.`]
-                  : []),
+                ...(
+                  (tipoPeca === 'IMPUGNACAO_SUSPENSIVA' || tipoPeca === 'REPRESENTACAO_TCU') &&
+                  !/PEDIDO CAUTELAR/i.test(limpo)
+                    ? [`**1. DO PEDIDO CAUTELAR (TUTELA DE URGÊNCIA):** A imediata suspensão cautelar da sessão pública (${dataSessaoStr}) até o julgamento definitivo desta peça.`]
+                    : []
+                ),
                 ...(!/PEDIDO PRINCIPAL/i.test(limpo)
                   ? ['**2. DO PEDIDO PRINCIPAL:** O conhecimento tempestivo e o integral acolhimento da presente impugnação, com retificação/exclusão das cláusulas restritivas apontadas (Art. 164 da Lei nº 14.133/2021).']
                   : []),

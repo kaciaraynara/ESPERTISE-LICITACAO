@@ -846,6 +846,41 @@ export const CriarPropostaPage: React.FC = () => {
       return;
     }
 
+    const objNormCnae = String(objetoContratacao || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    const cnaeBaseCheck = [
+      selectedCompany?.cnaePrincipal,
+      ...(Array.isArray((selectedCompany as any)?.cnaesSecundarios)
+        ? (selectedCompany as any).cnaesSecundarios
+        : []),
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    if (objNormCnae.trim().length >= 15 && cnaeBaseCheck.trim()) {
+      const stopCnae = new Set([
+        'comercio', 'varejista', 'atacadista', 'servicos', 'servico', 'fabricacao',
+        'atividade', 'atividades', 'principal', 'outros', 'outras', 'geral', 'gerais',
+        'demais', 'natural', 'naturais', 'materiais', 'material', 'produtos', 'produto',
+        'equipamentos', 'equipamento', 'fornecimento', 'aquisicao', 'contratacao',
+        'prestacao', 'especializado', 'especializados', 'nao', 'especificados',
+        'anteriormente', 'para', 'com', 'sem', 'entre', 'sobre', 'apoio', 'gestao',
+      ]);
+      const tokensCnae = cnaeBaseCheck
+        .split(/[^a-z0-9]+/)
+        .filter((w) => w.length >= 4 && !/^\d+$/.test(w) && !stopCnae.has(w));
+      if (tokensCnae.length > 0 && !tokensCnae.some((t) => objNormCnae.includes(t))) {
+        toast.error(
+          `Bloqueado: o objeto informado não tem aderência ao CNAE da empresa (${selectedCompany?.cnaePrincipal}). Ajuste o objeto ou selecione um edital compatível.`,
+        );
+        return;
+      }
+    }
+
     if (Array.isArray(itensTabela) && itensTabela.length > 0) {
       const itensSemCusto = itensTabela.filter((it: any) => Number(it?.custoDiretoUnitario || 0) <= 0);
       if (itensSemCusto.length > 0) {
@@ -1222,12 +1257,12 @@ export const CriarPropostaPage: React.FC = () => {
                 const temAderencia = tokensCnae.some((t) => objNorm.includes(t));
                 if (temAderencia) return null;
                 return (
-                  <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 flex items-start gap-2">
-                    <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="mt-2 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-950 flex items-start gap-2">
+                    <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
                     <div>
-                      <strong className="font-bold block">Alerta de Compatibilidade de CNAE</strong>
+                      <strong className="font-bold block">Bloqueio de Compatibilidade de CNAE</strong>
                       <span>
-                        O objeto informado não apresenta termos compatíveis com o ramo principal cadastrado da empresa — {selectedCompany?.cnaePrincipal}. Confira o contrato social antes de enviar a proposta para evitar inabilitação.
+                        O objeto informado não apresenta termos compatíveis com o ramo cadastrado da empresa — {selectedCompany?.cnaePrincipal}. A geração e o envio ficam bloqueados até ajustar o objeto ou selecionar um edital compatível.
                       </span>
                     </div>
                   </div>

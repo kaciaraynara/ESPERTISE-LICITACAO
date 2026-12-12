@@ -7,8 +7,7 @@ import {
   buildCompanyCnaeTerms,
   evaluateNoticeViability,
   expandSearchTermsWithAccents,
-  filtrarAvaliacoesAderentes,
-} from '../services/cnae-compatibility.service';
+  filtrarAvaliacoesAderentes, sanitizeProfileKeywordsForCnae } from '../services/cnae-compatibility.service';
 const __radarFastCache = new Map<string, { ts: number; body: any }>();
 import { Response } from 'express';
 
@@ -395,16 +394,24 @@ export class LicitacoesController {
         },
       });
 
+      const cnaePrincipalResolved =
+        company?.cnaePrincipal || (typeof body.cnaePrincipal === 'string' ? body.cnaePrincipal : null);
+      const cnaesSecundariosResolved = Array.isArray(body.cnaesSecundarios)
+        ? body.cnaesSecundarios.map(String)
+        : [];
+      const rawPalavrasChave = Array.isArray(company?.palavrasChave)
+        ? company.palavrasChave
+        : Array.isArray(body.palavrasChave)
+          ? body.palavrasChave.map(String)
+          : [];
       const companyProfile = {
-        cnaePrincipal: company?.cnaePrincipal || (typeof body.cnaePrincipal === 'string' ? body.cnaePrincipal : null),
-        cnaesSecundarios: Array.isArray(body.cnaesSecundarios)
-          ? body.cnaesSecundarios.map(String)
-          : [],
-        palavrasChave: Array.isArray(company?.palavrasChave)
-          ? company.palavrasChave
-          : Array.isArray(body.palavrasChave)
-            ? body.palavrasChave.map(String)
-            : [],
+        cnaePrincipal: cnaePrincipalResolved,
+        cnaesSecundarios: cnaesSecundariosResolved,
+        palavrasChave: sanitizeProfileKeywordsForCnae(
+          cnaePrincipalResolved,
+          cnaesSecundariosResolved,
+          rawPalavrasChave,
+        ),
         nicho: Array.isArray(company?.nicho) ? company.nicho : [],
         uf: company?.uf || (typeof body.companyUf === 'string' ? body.companyUf : null),
         porte: company?.porte || 'ME/EPP',

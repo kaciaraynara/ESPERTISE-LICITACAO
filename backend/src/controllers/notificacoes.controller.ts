@@ -25,7 +25,19 @@ export class NotificacoesController {
     });
     const naoLidas = await prisma.notification.count({ where: { userId, lida: false } });
 
-    const data = rows.map((r) => ({
+    const seenKeys = new Set<string>();
+    const dedupedRows = rows.filter((r) => {
+      const tituloBase = String(r.titulo || '')
+        .replace(/em \d+h:/i, 'em Xh:')
+        .trim()
+        .toLowerCase();
+      const key = `${r.tipo}::${r.licitacaoId || ''}::${tituloBase}`;
+      if (seenKeys.has(key)) return false;
+      seenKeys.add(key);
+      return true;
+    });
+
+    const data = dedupedRows.map((r) => ({
       id: r.id,
       tipo: r.tipo,
       titulo: r.titulo,

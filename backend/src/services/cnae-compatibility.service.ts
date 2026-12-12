@@ -174,6 +174,66 @@ const SEGMENT_RULES: SegmentRule[] = [
   },
 ];
 
+function _normKwText(v: string): string {
+  return String(v || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+export function sanitizeProfileKeywordsForCnae(
+  cnaePrincipal?: string | null,
+  cnaesSecundarios?: string[] | null,
+  palavrasChave?: string[] | null,
+): string[] {
+  const input = Array.isArray(palavrasChave)
+    ? Array.from(new Set(palavrasChave.map((k) => String(k || '').trim()).filter(Boolean)))
+    : [];
+  if (input.length === 0) return [];
+
+  const cnaesRaw = [cnaePrincipal, ...(Array.isArray(cnaesSecundarios) ? cnaesSecundarios : [])]
+    .filter(Boolean)
+    .map(String);
+  const cnaeDigits = cnaesRaw.map((c) => c.replace(/\D/g, '')).filter(Boolean);
+  const cnaeNorm = _normKwText(cnaesRaw.join(' '));
+  if (!cnaeNorm) return input;
+
+  const activeRules = SEGMENT_RULES.filter(
+    (rule) =>
+      cnaeDigits.some((d) => rule.cnaePrefixes.test(d)) ||
+      rule.cnaeTextTriggers.some((t) => cnaeNorm.includes(_normKwText(t))),
+  );
+
+  if (activeRules.length === 0) return input;
+
+  const activeRuleIds = new Set(activeRules.map((r) => r.id));
+  const activePositives = new Set(activeRules.flatMap((r) => r.positiveTerms.map(_normKwText)));
+  const activeBlockers = activeRules.flatMap((r) => r.negativeBlockers.map(_normKwText));
+  const otherPositives = new Set(
+    SEGMENT_RULES.filter((r) => !activeRuleIds.has(r.id)).flatMap((r) =>
+      r.positiveTerms.map(_normKwText),
+    ),
+  );
+
+  const sanitized = input.filter((kw) => {
+    const k = _normKwText(kw);
+    if (!k) return false;
+    if (activeBlockers.some((b) => k.includes(b) || b.includes(k))) return false;
+    if (cnaeNorm.includes(k)) return true;
+    if (activePositives.has(k)) return true;
+    if (otherPositives.has(k)) return false;
+    return true;
+  });
+
+  if (sanitized.length > 0) return sanitized;
+  if (cnaePrincipal) {
+    return keywordsForCnae(cnaePrincipal).slice(0, 10);
+  }
+  return [];
+}
+
+
 const STOPWORDS = new Set([
   'para', 'como', 'mais', 'pelo', 'pela', 'comercio', 'servicos', 'servico',
   'varejista', 'atacadista', 'fabricacao', 'manutencao', 'geral', 'outros',

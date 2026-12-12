@@ -88,7 +88,7 @@ export class ConcorrentesController {
 
       const riscoExibido =
         !resultadoConsultas.conclusiva && analise.risco === 'BAIXO'
-          ? 'MEDIO'
+          ? 'INDETERMINADO'
           : analise.risco;
 
       const recomendacoes = [...analise.recomendacoes];

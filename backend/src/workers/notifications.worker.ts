@@ -193,19 +193,31 @@ export class NotificationsWorker {
           }
 
           if (recipientUser?.id) {
-            await prisma.notification.create({
-              data: {
+            const jaNotificado24h = await prisma.notification.findFirst({
+              where: {
                 userId: recipientUser.id,
                 tipo: 'prazo_proximo',
-                titulo: `🚨 Prazo Crítico em ${diffHours}h: ${deadline.title}`,
-                mensagem: `O prazo "${deadline.title}" (${tipoFormatado}) vence em ${diffHours}h. Aja tempestivamente para garantir a participação no certame.`,
-                canal: 'email+painel',
-                status: 'enviada',
-                enviadaEm: new Date(),
-                licitacaoId: deadline.procurementNoticeId,
-                link: deadline.procurementNotice?.url || '/prazos',
+                ...(deadline.procurementNoticeId ? { licitacaoId: deadline.procurementNoticeId } : {}),
+                titulo: { contains: deadline.title },
+                enviadaEm: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
               },
+              select: { id: true },
             });
+            if (!jaNotificado24h) {
+              await prisma.notification.create({
+                data: {
+                  userId: recipientUser.id,
+                  tipo: 'prazo_proximo',
+                  titulo: `🚨 Prazo Crítico em ${diffHours}h: ${deadline.title}`,
+                  mensagem: `O prazo "${deadline.title}" (${tipoFormatado}) vence em ${diffHours}h. Aja tempestivamente para garantir a participação no certame.`,
+                  canal: 'email+painel',
+                  status: 'enviada',
+                  enviadaEm: new Date(),
+                  licitacaoId: deadline.procurementNoticeId,
+                  link: deadline.procurementNotice?.url || '/prazos',
+                },
+              });
+            }
           }
 
           await prisma.deadline.update({
