@@ -478,15 +478,18 @@ export function PropostasPage() {
                     className="flex flex-col justify-between gap-1.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 hover:border-[#0070C0] hover:bg-white transition"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[#081C3A] truncate">
-                        {p.numeroProcesso || p.titulo || p.edital?.numero || 'Proposta Comercial'}
-                      </span>
+                      <span
+                    className="text-xs font-bold text-[#081C3A] line-clamp-2"
+                    title={p.numeroProcesso || p.titulo || p.edital?.numero || 'Proposta Comercial'}
+                  >
+                    {p.numeroProcesso || p.titulo || p.edital?.numero || 'Proposta Comercial'}
+                  </span>
                       <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 uppercase shrink-0">
                         {p.status || 'RASCUNHO'}
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-600 line-clamp-1">
-                      {p.orgao || p.edital?.orgao || p.objeto || 'Sem órgão informado'}
+                      {p.orgao || p.edital?.orgao || p.procurementNotice?.buyerName || p.notice?.buyerName || p.objeto || 'Órgão vinculado ao edital'}
                     </p>
                     <div className="flex items-center justify-between pt-1 text-[11px] font-semibold text-slate-500">
                       <span>{moeda(Number(p.valorTotalProposto ?? p.valorTotal ?? 0))}</span>

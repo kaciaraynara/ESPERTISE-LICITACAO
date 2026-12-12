@@ -1466,8 +1466,23 @@ const LeitorEditaisPage: React.FC = () => {
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                               {(['atestadoCapacidadeTecnica', 'garantiaCaucao', 'formalismoERestricoes', 'crivoPrincipios14133'] as const).map((chave) => {
-                                const bloco = (fichaSpecs as any).analisePrincipiologica?.[chave];
-                                if (!bloco) return null;
+                                const blocoRaw = (fichaSpecs as any).analisePrincipiologica?.[chave];
+                                if (!blocoRaw) return null;
+                                const reNegaGarantia = /n[aã]o\s+(exig|h[aá]|se\s+aplica|consta|previst|localizad|informad|identificad|mencionad)|dispensad[ao]|sem\s+garantia|ausente|nenhuma|isent[ao]/i;
+                                const gPropFonte = String((secoes?.financeiroEContrato as any)?.garantiaProposta || '').trim();
+                                const gContFonte = String((secoes?.financeiroEContrato as any)?.garantiaContratual || '').trim();
+                                const semGarantiaUnificada =
+                                  chave === 'garantiaCaucao' &&
+                                  (!gPropFonte || reNegaGarantia.test(gPropFonte)) &&
+                                  (!gContFonte || reNegaGarantia.test(gContFonte));
+                                const bloco = semGarantiaUnificada
+                                  ? {
+                                      ...blocoRaw,
+                                      statusConformidade: 'CONFORME',
+                                      oQueExige: 'Não exigida nos arquivos analisados (alinhado com a seção de Garantias).',
+                                      valorOuLimite: 'Não exigida',
+                                    }
+                                  : blocoRaw;
                                 const cor = bloco.statusConformidade === 'IRREGULAR'
                                   ? 'border-rose-200 bg-rose-50/50'
                                   : bloco.statusConformidade === 'ALERTA'

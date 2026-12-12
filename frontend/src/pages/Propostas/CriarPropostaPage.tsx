@@ -1485,7 +1485,7 @@ export const CriarPropostaPage: React.FC = () => {
                       <InfoTooltip text="Menor valor possível para pagar fornecedor, frete e impostos sem perder dinheiro." />
                     </span>
                     <span className="font-bold text-[#0B192C]">
-                      {formatMoeda(precificacaoGlobal.custoBase)}
+                      {(precificacaoGlobal.valorCustoFornecedor <= 0 || itensTabela.some((it: any) => Number(it?.custoDiretoUnitario || 0) <= 0)) ? '— (informe o custo)' : formatMoeda(precificacaoGlobal.custoBase)}
                     </span>
                   </div>
                   <div>
@@ -1494,7 +1494,7 @@ export const CriarPropostaPage: React.FC = () => {
                       <InfoTooltip text="Preço que garante 10% de lucro líquido real após pagar fornecedor, frete e impostos." />
                     </span>
                     <span className="font-bold text-slate-700">
-                      {formatMoeda(precificacaoGlobal.precoMinimo)}
+                      {(precificacaoGlobal.valorCustoFornecedor <= 0 || itensTabela.some((it: any) => Number(it?.custoDiretoUnitario || 0) <= 0)) ? '— (informe o custo)' : formatMoeda(precificacaoGlobal.precoMinimo)}
                     </span>
                   </div>
                   <div>
@@ -1503,7 +1503,7 @@ export const CriarPropostaPage: React.FC = () => {
                       <InfoTooltip text="Preço recomendado para disputar com segurança e sobrar 20% limpo no caixa." />
                     </span>
                     <span className="font-bold text-[#F97316]">
-                      {formatMoeda(precificacaoGlobal.precoCompetitivo)}
+                      {(precificacaoGlobal.valorCustoFornecedor <= 0 || itensTabela.some((it: any) => Number(it?.custoDiretoUnitario || 0) <= 0)) ? '— (informe o custo)' : formatMoeda(precificacaoGlobal.precoCompetitivo)}
                     </span>
                   </div>
                   <div>
