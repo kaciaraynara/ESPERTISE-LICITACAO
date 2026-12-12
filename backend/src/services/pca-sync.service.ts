@@ -638,7 +638,25 @@ export async function queryPcaFromDb(filtros: {
   const nowMs = Date.now();
   const seenPca = new Set<string>();
   const items: any[] = [];
+  const normPca = (s: string) =>
+    String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  const termosNorm = termos.map(normPca).filter((t) => t.length >= 3);
+  const buscaUniforme = termosNorm.some((t) => /\buniformes?\b/.test(t));
+
   for (const r of rows as any[]) {
+    const descNorm = normPca(`${r.description || ''} ${r.category || ''}`);
+    // Bloqueia falsos cognatos de "uniforme" em alimentos/insumos (ex: "moagem uniforme", "granulometria uniforme", "cafe")
+    if (
+      buscaUniforme &&
+      (/(?:moagem|granulometria|cor|superficie|distribuicao|torra|textura)\s+uniforme/.test(descNorm) ||
+        (/\b(?:cafe|acucar|arroz|feijao|farinha|leite|generos\s+alimenticios|alimentos)\b/.test(descNorm) &&
+          !/\b(?:vestuario|fardamento|camisa|calca|jaleco|avental|uniforme\s+(?:escolar|profissional|esportivo|militar|social))\b/.test(descNorm)))
+    ) {
+      continue;
+    }
     const dedupKey = `${String(r.buyerName || '').trim().toLowerCase()}::${String(r.pncpId || '').trim()}::${String(r.description || '').trim().toLowerCase()}`;
     if (seenPca.has(dedupKey)) continue;
     seenPca.add(dedupKey);

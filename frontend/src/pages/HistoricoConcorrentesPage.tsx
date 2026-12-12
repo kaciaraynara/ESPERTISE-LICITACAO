@@ -358,7 +358,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                     }}
                     className="rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-xs font-medium text-blue-900 hover:bg-blue-100 transition cursor-pointer"
                   >
-                    + {s.razaoSocial.slice(0, 32)} {s.uf ? `(${s.uf})` : ''} {s.totalVitorias ? `· ${s.totalVitorias} ${s.totalVitorias === 1 ? "vitória" : "vitórias"}` : ''}
+                    + {s.razaoSocial.slice(0, 32)} {s.uf ? `(${s.uf})` : ''} {s.totalVitorias ? `· ${s.totalVitorias >= 10 ? "10+ na amostra" : `${s.totalVitorias} ${s.totalVitorias === 1 ? "vitória" : "vitórias"}`}` : ''}
                   </button>
                 ))}
             </div>

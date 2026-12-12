@@ -227,7 +227,15 @@ function getSourceBadgeLabel(rawSource?: string): string {
   return 'PNCP';
 }
 
-function getTipoObjetoLabel(tipo?: string | null): string | null {
+function getTipoObjetoLabel(tipo?: string | null, objeto?: string | null): string | null {
+  if (tipo === 'OBRAS' && objeto) {
+    const obj = String(objeto).toLowerCase();
+    const pareceObraReal = /\b(?:obra|obras|engenharia|reforma|constru[çc][ãa]o|pavimenta[çc][ãa]o|drenagem|asfalt|terraplenagem|edifica[çc][ãa]o|saneamento|infraestrutura|amplia[çc][ãa]o|demoli[çc][ãa]o|ponte)\b/i.test(obj);
+    const pareceBemNaoObra = /\b(?:medicamento|f[áa]rmaco|hospitalar|m[óo]veis|mobili[áa]rio|poltrona|cadeira|mesa|ar[- ]?condicionado|eletrodom[ée]stico|cozinha|utens[íi]lio|aliment|caf[ée]|uniforme|vestu[áa]rio|software|licen[çc]a|inform[áa]tica)\b/i.test(obj);
+    if (!pareceObraReal && pareceBemNaoObra) {
+      return /\b(?:manuten[çc][ãa]o|loca[çc][ãa]o|servi[çc]o)\b/i.test(obj) ? 'Serviços' : 'Bens';
+    }
+  }
   if (tipo === 'BENS') return 'Bens';
   if (tipo === 'SERVICOS') return 'Serviços';
   if (tipo === 'OBRAS') return 'Obras';
@@ -1419,7 +1427,7 @@ export default function LicitacoesPage({
                 edital.valorEstimado ??
                 edital.valor_estimado ??
                 edital.estimatedValue;
-              const tipoBadge = getTipoObjetoLabel(edital.tipoObjeto);
+              const tipoBadge = getTipoObjetoLabel(edital.tipoObjeto, edital.objeto);
 
               const urlOficialPncp = buildOfficialPncpPortalUrl(edital);
 
