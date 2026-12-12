@@ -568,8 +568,62 @@ export const HabilitacaoPage: React.FC = () => {
                             )}
                           </div>
 
-                          <div className="text-[11px] font-semibold text-slate-500 pt-1 border-t border-slate-100">
-                            Órgão: <span className="text-slate-700">{item.orgaoEmissor}</span>
+                          <div className="text-[11px] font-semibold text-slate-500 pt-1.5 border-t border-slate-100 space-y-1">
+                            <div>
+                              Órgão: <span className="text-slate-700">{item.orgaoEmissor}</span>
+                            </div>
+                            {(() => {
+                              if (item.dataValidade) {
+                                const dt = new Date(item.dataValidade);
+                                const dataFmt = !Number.isNaN(dt.getTime())
+                                  ? dt.toLocaleDateString('pt-BR', { timeZone: 'UTC' })
+                                  : String(item.dataValidade).slice(0, 10);
+                                const dias =
+                                  typeof item.diasParaVencer === 'number'
+                                    ? item.diasParaVencer
+                                    : !Number.isNaN(dt.getTime())
+                                    ? Math.ceil((dt.getTime() - Date.now()) / 86400000)
+                                    : null;
+                                const badgeCls =
+                                  dias !== null && dias <= 0
+                                    ? 'bg-red-100 text-red-800 border-red-200'
+                                    : dias !== null && dias <= 30
+                                    ? 'bg-amber-100 text-amber-800 border-amber-200'
+                                    : 'bg-emerald-50 text-emerald-800 border-emerald-200';
+                                const labelDias =
+                                  dias === null
+                                    ? null
+                                    : dias < 0
+                                    ? `Vencido há ${Math.abs(dias)} ${Math.abs(dias) === 1 ? 'dia' : 'dias'}`
+                                    : dias === 0
+                                    ? 'Vence hoje'
+                                    : `Vence em ${dias} ${dias === 1 ? 'dia' : 'dias'}`;
+                                return (
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span>
+                                      Validade: <strong className="text-slate-700">{dataFmt}</strong>
+                                    </span>
+                                    {labelDias && (
+                                      <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${badgeCls}`}>
+                                        {labelDias}
+                                      </span>
+                                    )}
+                                  </div>
+                                );
+                              }
+                              if (item.arquivoUrl || isPronto) {
+                                return (
+                                  <div className="text-[10px] text-slate-400">
+                                    Validade: não informada no anexo (cadastre a data para alertas automáticos)
+                                  </div>
+                                );
+                              }
+                              return (
+                                <div className="text-[10px] text-slate-400">
+                                  Validade: aguardando envio do documento
+                                </div>
+                              );
+                            })()}
                           </div>
                         </div>
 

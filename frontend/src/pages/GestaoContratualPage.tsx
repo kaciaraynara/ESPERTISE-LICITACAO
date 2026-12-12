@@ -28,6 +28,7 @@ import {
   type RelatorioReajusteResponse,
 } from '@/services/api';
 import { useAuthStore } from '@/store/auth.store';
+import { EditalSelector, type EditalOption } from '@/components/EditalSelector';
 import { hasUserPlanFeature } from '@/components/layout/Sidebar';
 import { FORNECEDOR_ROUTES } from '@/routes';
 import { useCompany } from '@/contexts/CompanyContext';
@@ -92,6 +93,24 @@ export function GestaoContratualPage() {
     status: 'ATIVO',
     observacoes: '',
   });
+
+  const [selectedEditalContratoId, setSelectedEditalContratoId] = useState<string>('');
+
+  const handleImportarEditalParaContrato = (edital: EditalOption) => {
+    setSelectedEditalContratoId(edital.id);
+    setFormContrato((prev) => ({
+      ...prev,
+      numeroContrato: prev.numeroContrato.trim() ? prev.numeroContrato : (edital.numeroEdital || ''),
+      orgao: edital.orgao || prev.orgao,
+      cnpjOrgao: edital.cnpjOrgao || prev.cnpjOrgao,
+      objeto: edital.objeto || prev.objeto,
+      valorInicial: edital.valorEstimado ? Number(edital.valorEstimado).toFixed(2) : prev.valorInicial,
+      observacoes: prev.observacoes.trim()
+        ? prev.observacoes
+        : `Importado do PNCP (${edital.modalidade} · ${edital.numeroControlePNCP || edital.numeroEdital})`,
+    }));
+    toast.success('Dados do edital preenchidos automaticamente no contrato!');
+  };
 
   // Estado do Assistente de Reequilíbrio / Repactuação (Exclusivo Master)
   const [selectedContractId, setSelectedContractId] = useState<string>('');
@@ -1440,6 +1459,15 @@ export function GestaoContratualPage() {
             </div>
 
             <form onSubmit={handleCriarContrato} className="mt-5 space-y-4">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+                <EditalSelector
+                  label="Preencher automaticamente de um Edital Salvo (PNCP)"
+                  placeholder="-- Opcional: selecione um edital salvo para importar órgão, objeto e valor --"
+                  selectedId={selectedEditalContratoId}
+                  autoSelectFirst={false}
+                  onSelectEdital={handleImportarEditalParaContrato}
+                />
+              </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-bold text-slate-700">
