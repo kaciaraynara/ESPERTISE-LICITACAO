@@ -85,6 +85,11 @@ describe('concorrentes.service', () => {
       contratos: [],
       message: 'Timeout',
     });
+    jest.spyOn(service as any, 'consultarResultadosHomologadosPncp14133').mockResolvedValueOnce({
+      fonte: 'comprasgov',
+      status: 'success',
+      contratos: [],
+    });
     jest.spyOn(service as any, 'consultarPortalTransparencia').mockResolvedValueOnce({
       fonte: 'portal_transparencia',
       status: 'failed',

@@ -90,16 +90,18 @@ export class ConcorrentesService {
     }
 
     const periodo = buildPeriod();
-    const [pncpResult, transparenciaResult, comprasGovResult] = await Promise.all([
+    const [pncpResult, transparenciaResult, comprasGovResult, pncpItensResult] = await Promise.all([
       this.consultarPncp(cnpjLimpo, periodo),
       this.consultarPortalTransparencia(cnpjLimpo, userId),
       this.consultarComprasGov(cnpjLimpo),
+      this.consultarResultadosHomologadosPncp14133(cnpjLimpo),
     ]);
 
     const contratos = dedupeContratos([
       ...pncpResult.contratos,
       ...transparenciaResult.contratos,
       ...comprasGovResult.contratos,
+      ...pncpItensResult.contratos,
     ]);
     const estatisticas = buildEstatisticas(contratos);
     const historico = contratos
@@ -113,7 +115,7 @@ export class ConcorrentesService {
       estatisticas,
       historico,
       contratos: historico,
-      fontes: [pncpResult, transparenciaResult, comprasGovResult].map((result) => ({
+      fontes: [pncpResult, transparenciaResult, comprasGovResult, pncpItensResult].map((result) => ({
         fonte: result.fonte,
         status: result.status,
         totalRegistros: result.contratos.length,
@@ -123,6 +125,67 @@ export class ConcorrentesService {
       })),
       geradoEm: new Date().toISOString(),
     };
+  }
+
+  private async consultarResultadosHomologadosPncp14133(cnpj: string): Promise<SourceResult> {
+    try {
+      const hoje = new Date();
+      const inicio = new Date(hoje.getTime() - 365 * 24 * 60 * 60 * 1000);
+      const fmtIso = (d: Date) => d.toISOString().slice(0, 10);
+      const { data } = await axios.get(
+        'https://dadosabertos.compras.gov.br/modulo-contratacoes/3_consultarResultadoItensContratacoes_PNCP_14133',
+        {
+          params: {
+            pagina: 1,
+            tamanhoPagina: 50,
+            dataResultadoPncpInicial: fmtIso(inicio),
+            dataResultadoPncpFinal: fmtIso(hoje),
+            niFornecedor: cnpj,
+          },
+          timeout: 9000,
+        },
+      );
+      const lista = Array.isArray(data?.resultado) ? data.resultado : [];
+      const contratos: ContratoConcorrente[] = lista.map((c: any, idx: number) => {
+        const pncpCtrl = String(c.numeroControlePNCPCompra || '').trim() || null;
+        const desc = String(c.descricaoItem || c.nomeMaterialOuServico || c.objetoCompra || 'Item homologado').trim();
+        const valor = roundMoney(Number(c.valorTotalHomologado || c.valorUnitarioHomologado || 0));
+        const dataRes = normalizeDateString(c.dataResultado || c.dataResultadoPncp);
+        return {
+          id: `pncp14133:${c.idCompra || pncpCtrl || idx}`,
+          fonte: 'comprasgov',
+          numeroContrato: pncpCtrl || String(c.idCompra || `ITEM-${idx + 1}`),
+          numeroControlePncp: pncpCtrl,
+          objeto: desc,
+          orgao: String(c.orgaoEntidadeRazaoSocial || 'Órgão Licitante').trim(),
+          cnpjOrgao: c.orgaoEntidadeCnpj ? onlyDigits(String(c.orgaoEntidadeCnpj)) : null,
+          modalidade: c.modalidadeNome ? String(c.modalidadeNome).trim() : null,
+          categoria: null,
+          valor,
+          dataAssinatura: dataRes,
+          dataPublicacao: dataRes,
+          vigenciaInicio: null,
+          vigenciaFim: null,
+          situacao: 'Item Homologado (PNCP 14.133)',
+          url: pncpCtrl ? `https://pncp.gov.br/app/editais/${pncpCtrl}` : null,
+        };
+      });
+      return {
+        fonte: 'comprasgov',
+        status: 'success',
+        contratos,
+      };
+    } catch (error) {
+      const failure = classifyExternalError(error);
+      return {
+        fonte: 'comprasgov',
+        status: 'failed',
+        contratos: [],
+        message: 'Falha ao consultar itens homologados PNCP 14.133 no Compras.gov.br.',
+        failureReason: failure.reason,
+        statusCode: failure.statusCode,
+      };
+    }
   }
 
   private async consultarComprasGov(cnpj: string): Promise<SourceResult> {

@@ -38,6 +38,31 @@ function resolverDataSessaoEdital(edital: any): string {
   return Number.isNaN(dt.getTime()) ? rawStr : dt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 }
 
+function calcularDataLimiteImpugnacao(dataSessao?: string): { dataLimiteStr: string | null; vencido: boolean } {
+  const m = String(dataSessao || '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  if (!m) return { dataLimiteStr: null, vencido: false };
+  const dia = Number(m[1]);
+  const mes = Number(m[2]) - 1;
+  const ano = Number(m[3]);
+  const dt = new Date(ano, mes, dia, 23, 59, 59);
+  if (Number.isNaN(dt.getTime())) return { dataLimiteStr: null, vencido: false };
+
+  let uteis = 0;
+  const cursor = new Date(dt.getTime());
+  while (uteis < 3) {
+    cursor.setDate(cursor.getDate() - 1);
+    const dow = cursor.getDay();
+    if (dow !== 0 && dow !== 6) uteis += 1;
+  }
+  const dd = String(cursor.getDate()).padStart(2, '0');
+  const mm = String(cursor.getMonth() + 1).padStart(2, '0');
+  const yyyy = cursor.getFullYear();
+  return {
+    dataLimiteStr: `${dd}/${mm}/${yyyy}`,
+    vencido: Date.now() > cursor.getTime(),
+  };
+}
+
 function limparSaudacaoIa(texto: string, dataSessaoOficial?: string): string {
   if (!texto) return '';
   const semSaudacao = texto
@@ -188,7 +213,14 @@ ${ap.explicacaoSimples || 'A disposição editalícia impõe restrição desprop
 ## ${titulo}
 
 ### I. DA TEMPESTIVIDADE
-Nos termos do Art. 164 da Lei Federal nº 14.133/2021, qualquer pessoa é parte legítima para impugnar edital de licitação por irregularidade na aplicação da Lei ou para solicitar esclarecimento sobre os seus termos, devendo protocolar o pedido até **3 (três) dias úteis antes da data de abertura do certame** (${params.dataSessao}). Presente, portanto, a plena tempestividade desta peça.
+${(() => {
+  const { dataLimiteStr, vencido } = calcularDataLimiteImpugnacao(params.dataSessao);
+  const trechoLimite = dataLimiteStr ? `, ou seja, **até ${dataLimiteStr}**` : '';
+  const trechoStatus = vencido
+    ? ' Atenção: o prazo administrativo de 3 dias úteis encontra-se encerrado ou crítico; requer-se o recebimento em caráter de controle de legalidade de ofício (Art. 169) ou, subsidiariamente, instrução para Representação ao Tribunal de Contas (Art. 170, § 4º).'
+    : ' Presente, portanto, a plena tempestividade desta peça.';
+  return `Nos termos do Art. 164 da Lei Federal nº 14.133/2021, qualquer pessoa é parte legítima para impugnar edital de licitação por irregularidade na aplicação da Lei ou para solicitar esclarecimento sobre os seus termos, devendo protocolar o pedido até **3 (três) dias úteis antes da data de abertura do certame** (${params.dataSessao})${trechoLimite}.${trechoStatus}`;
+})()}
 
 ### II. DOS FATOS E FUNDAMENTOS JURÍDICOS
 ${topicos || 'Solicita-se a revisão das cláusulas restritivas identificadas no instrumento convocatório em conformidade com os Arts. 5º e 9º da Lei nº 14.133/2021.'}
