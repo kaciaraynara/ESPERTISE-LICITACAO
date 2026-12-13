@@ -52,6 +52,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
   const [resultado, setResultado] = useState<any | null>(null);
   const [editalSelecionadoId, setEditalSelecionadoId] = useState<string>('');
   const [sugeridosAuto, setSugeridosAuto] = useState<Array<{ cnpj: string; razaoSocial: string; uf?: string; totalVitorias?: number; origemAmostra?: string }>>([]);
+  const [origemDescobertaMsg, setOrigemDescobertaMsg] = useState<string>('');
 
   const atualizarCnpj = (idx: number, val: string) => {
     const copia = [...cnpjs];
@@ -137,6 +138,9 @@ export const ExpertiseIntelligencePage: React.FC = () => {
             : [];
           const dosResultados = Array.isArray(d?.vencedoresCompra) ? d.vencedoresCompra : [];
           listaFinal = [...daAta, ...dosResultados];
+          if (listaFinal.length > 0) {
+            setOrigemDescobertaMsg('Participantes reais extraídos diretamente da Ata / Resultados publicados deste edital no PNCP.');
+          }
         } catch {
           // Segue para descoberta por orgao/CNAE
         }
@@ -160,6 +164,15 @@ export const ExpertiseIntelligencePage: React.FC = () => {
       }
 
       if (listaFinal.length === 0) return;
+
+      if (!numeroControlePNCP || !listaFinal.some((x) => x.origemAmostra === 'ATA_PNCP' || x.origemAmostra === 'RESULTADO_COMPRA_PNCP')) {
+        const temVencedorOrgao = listaFinal.some((x) => x.origemAmostra === 'VENCEDOR_ORGAO_REAL' || Number(x.totalVitorias || 0) > 0);
+        setOrigemDescobertaMsg(
+          temVencedorOrgao
+            ? 'Este edital ainda não possui ata publicada no PNCP. Exibindo vencedores reais do órgão e fornecedores ativos do mesmo ramo (CNAE) na Receita Federal.'
+            : 'Este edital ainda não teve sessão/ata publicada no PNCP. Exibindo empresas reais e ativas do mesmo ramo (CNAE) cadastradas no SICAF para você antecipar possíveis concorrentes.'
+        );
+      }
 
       setSugeridosAuto(listaFinal.slice(0, 10));
       const iniciais = listaFinal
@@ -448,7 +461,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                 }}
                 className="rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-xs font-medium text-blue-900 hover:bg-blue-100 transition cursor-pointer"
               >
-                + {s.razaoSocial.slice(0, 32)} {s.uf ? `(${s.uf})` : ''} {Number(s.totalVitorias || 0) > 0 ? `· ${s.totalVitorias} vitórias` : '· Ativo no ramo'}
+                + {s.razaoSocial.slice(0, 32)} {s.uf ? `(${s.uf})` : ''} {s.origemAmostra === 'VENCEDOR_ORGAO_REAL' ? `· Ganhou no órgão (${Number(s.totalVitorias) ? s.totalVitorias : 1}x)` : Number(s.totalVitorias) > 0 ? `· ${s.totalVitorias} vitórias` : '· Ativo no ramo'}
               </button>
             ))}
           </div>
@@ -589,7 +602,12 @@ export const ExpertiseIntelligencePage: React.FC = () => {
           {/* Como agir na disputa */}
           {Array.isArray(resultado.recomendacoesEstrategicas) && resultado.recomendacoesEstrategicas.length > 0 && (
             <div className="rounded-2xl border border-blue-200 bg-gradient-to-r from-[#081C3A] to-[#0f2d59] p-5 text-white shadow-sm">
-              <h2 className="mb-3 flex items-center gap-2 text-sm font-extrabold">
+              {origemDescobertaMsg && (
+                <div className="mb-3 rounded-xl bg-white/10 px-3 py-2 text-[11px] font-medium text-blue-100">
+                  {origemDescobertaMsg}
+                </div>
+              )}
+              <h2 className="mb-3 flex items-center gap-2 text-sm font-extrabold text-white">
                 <Compass className="h-4 w-4 text-[#F97316]" /> Estratégia Recomendada para Esta Disputa
               </h2>
               <ul className="space-y-2 text-xs text-slate-100">
@@ -622,15 +640,20 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                         </h3>
                         <p className="text-xs text-slate-500">CNPJ: {formatCnpjMask(emp.cnpj)}</p>
                       </div>
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                          isAtiva
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : 'bg-rose-50 text-rose-700 border border-rose-200'
-                        }`}
-                      >
-                        {emp.situacaoCadastral || 'Não informada'}
-                      </span>
+                      <div className="flex flex-col items-end gap-1">
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                            isAtiva
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-rose-50 text-rose-700 border border-rose-200'
+                          }`}
+                        >
+                          {emp.situacaoCadastral || 'Não informada'}
+                        </span>
+                        <span className="text-[10px] font-medium text-slate-400">
+                          {emp.rfbConsultada ? 'Validada na Receita Federal' : 'RFB não respondeu'}
+                        </span>
+                      </div>
                     </div>
 
                     {/* Dados Cadastrais e Estrutura */}
@@ -738,7 +761,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                         </div>
                       ) : (
                         <p className="text-[11px] text-slate-500">
-                          Sem contratos públicos registrados no PNCP/Compras.gov nos últimos 12 meses.
+                          Empresa real e validada na Receita Federal, mas sem contratos homologados no PNCP/Compras.gov nos últimos 12 meses (pode atuar no mercado privado ou em portais próprios sem integração ao PNCP).
                         </p>
                       )}
                     </div>

@@ -276,58 +276,64 @@ export async function descobrirConcorrentesPorCnae(cnae: string, uf?: string) {
 
     const candidatos = Array.from(mapa.values()).slice(0, 15);
 
-    await Promise.allSettled(
-      candidatos.map(async (cand) => {
-        const [cg] = await Promise.allSettled([
-          consultarComprasGovContratos(cand.cnpj),
-        ]);
+    // Processa em lotes de 3 para nao sofrer bloqueio por excesso de requisicoes na Receita Federal
+    for (let i = 0; i < candidatos.length; i += 3) {
+      const lote = candidatos.slice(i, i + 3);
+      await Promise.allSettled(
+        lote.map(async (cand) => {
+          const [cg] = await Promise.allSettled([
+            consultarComprasGovContratos(cand.cnpj),
+          ]);
 
-        const listaCg = cg.status === 'fulfilled' && Array.isArray(cg.value) ? cg.value : [];
+          const listaCg = cg.status === 'fulfilled' && Array.isArray(cg.value) ? cg.value : [];
 
-        let histLocalCount = 0;
-        let histLocalValor = 0;
-        try {
-          const histRows = await prisma.biddingHistory.findMany({
-            where: { bidderDocument: cand.cnpj, isWinner: true },
-            select: { bidValue: true },
-            take: 50,
-          });
-          histLocalCount = histRows.length;
-          histLocalValor = histRows.reduce((s, r) => s + Number(r.bidValue || 0), 0);
-        } catch {
-          // Banco indisponivel em teste unitario isolado
-        }
-
-        const valCg = listaCg.reduce((s: number, x: any) => s + Number(x.valor || 0), 0);
-
-        cand.totalVitorias = Math.max(listaCg.length, histLocalCount);
-        cand.valorTotal = Math.round(Math.max(valCg, histLocalValor) * 100) / 100;
-        cand.origemAmostra = cand.totalVitorias > 0 ? 'PNCP_COMPRASGOV_REAL' : 'SICAF_CADASTRO';
-
-        // Verifica situacao cadastral real na RFB para nao sugerir empresa baixada/inapta
-        try {
-          for (const rfbUrl of [
-            `https://brasilapi.com.br/api/cnpj/v1/${cand.cnpj}`,
-            `https://minhareceita.org/${cand.cnpj}`,
-          ]) {
-            const rRfb = await fetch(rfbUrl, {
-              headers: { Accept: 'application/json', 'User-Agent': 'Expertise-Licitatoria/2.0' },
-              signal: AbortSignal.timeout(4000),
+          let histLocalCount = 0;
+          let histLocalValor = 0;
+          try {
+            const histRows = await prisma.biddingHistory.findMany({
+              where: { bidderDocument: cand.cnpj, isWinner: true },
+              select: { bidValue: true },
+              take: 50,
             });
-            if (rRfb.ok) {
-              const rfbJson: any = await rRfb.json();
-              if (rfbJson && (rfbJson.razao_social || rfbJson.cnpj)) {
-                cand.situacaoCadastral = String(rfbJson.descricao_situacao_cadastral || 'ATIVA').toUpperCase();
-                cand.capitalSocial = rfbJson.capital_social != null ? Number(rfbJson.capital_social) : null;
-                break;
+            histLocalCount = histRows.length;
+            histLocalValor = histRows.reduce((s, r) => s + Number(r.bidValue || 0), 0);
+          } catch {
+            // Banco indisponivel em teste unitario isolado
+          }
+
+          const valCg = listaCg.reduce((s: number, x: any) => s + Number(x.valor || 0), 0);
+
+          cand.totalVitorias = Math.max(listaCg.length, histLocalCount);
+          cand.valorTotal = Math.round(Math.max(valCg, histLocalValor) * 100) / 100;
+          cand.origemAmostra = cand.totalVitorias > 0 ? 'PNCP_COMPRASGOV_REAL' : 'SICAF_CADASTRO';
+
+          // Verifica situacao cadastral real na RFB (BrasilAPI -> MinhaReceita -> CNPJ.ws)
+          try {
+            for (const rfbUrl of [
+              `https://brasilapi.com.br/api/cnpj/v1/${cand.cnpj}`,
+              `https://minhareceita.org/${cand.cnpj}`,
+              `https://publica.cnpj.ws/cnpj/${cand.cnpj}`,
+            ]) {
+              const rRfb = await fetch(rfbUrl, {
+                headers: { Accept: 'application/json', 'User-Agent': 'Expertise-Licitatoria/2.0' },
+                signal: AbortSignal.timeout(4500),
+              });
+              if (rRfb.ok) {
+                const rfbJson: any = await rRfb.json();
+                const sitRaw = rfbJson?.descricao_situacao_cadastral || rfbJson?.estabelecimento?.situacao_cadastral;
+                if (rfbJson && (rfbJson.razao_social || rfbJson.cnpj || sitRaw)) {
+                  cand.situacaoCadastral = String(sitRaw || 'ATIVA').toUpperCase();
+                  cand.capitalSocial = rfbJson.capital_social != null ? Number(rfbJson.capital_social) : null;
+                  break;
+                }
               }
             }
+          } catch {
+            // Segue sem travar
           }
-        } catch {
-          // Mantem candidato sem bloquear se a consulta rapida RFB oscilar
-        }
-      })
-    );
+        })
+      );
+    }
 
     const ativos = candidatos.filter((c) => {
       const sit = String(c.situacaoCadastral || '').toUpperCase();
@@ -348,12 +354,24 @@ export async function descobrirVencedoresPorOrgao(orgaoCnpj: string) {
     const hoje = new Date();
     const inicio = new Date(hoje.getTime() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const fim = hoje.toISOString().slice(0, 10);
-    const url = `https://dadosabertos.compras.gov.br/modulo-contratacoes/3_consultarResultadoItensContratacoes_PNCP_14133?pagina=1&tamanhoPagina=20&dataResultadoPncpInicial=${inicio}&dataResultadoPncpFinal=${fim}&orgaoEntidadeCnpj=${limpo}`;
-    const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
-    if (!r.ok) return [];
-    const json: any = await r.json();
-    const lista = Array.isArray(json?.resultado) ? json.resultado : [];
-    const mapeados = lista.map((c: any) => ({
+    const inicioCompacto = inicio.replace(/-/g, '');
+    const fimCompacto = fim.replace(/-/g, '');
+    const urlCg = `https://dadosabertos.compras.gov.br/modulo-contratacoes/3_consultarResultadoItensContratacoes_PNCP_14133?pagina=1&tamanhoPagina=20&dataResultadoPncpInicial=${inicio}&dataResultadoPncpFinal=${fim}&orgaoEntidadeCnpj=${limpo}`;
+    const urlPncp = `https://pncp.gov.br/api/consulta/v1/contratos?dataInicial=${inicioCompacto}&dataFinal=${fimCompacto}&cnpjOrgao=${limpo}&pagina=1&tamanhoPagina=20`;
+
+    const [rCg, rPncp] = await Promise.allSettled([
+      fetch(urlCg, { signal: AbortSignal.timeout(8000) }),
+      fetch(urlPncp, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) }),
+    ]);
+
+    const listaCg = rCg.status === 'fulfilled' && rCg.value.ok
+      ? ((await rCg.value.json().catch(() => ({}))) as any)?.resultado || []
+      : [];
+    const listaPncp = rPncp.status === 'fulfilled' && rPncp.value.ok
+      ? ((await rPncp.value.json().catch(() => ({}))) as any)?.data || []
+      : [];
+
+    const mapCg = (Array.isArray(listaCg) ? listaCg : []).map((c: any) => ({
       cnpj: String(c.niFornecedor || '').replace(/\D/g, ''),
       razaoSocial: String(c.nomeRazaoSocialFornecedor || 'Empresa Vencedora'),
       porte: c.porteFornecedorNome || null,
@@ -363,7 +381,21 @@ export async function descobrirVencedoresPorOrgao(orgaoCnpj: string) {
       numeroControlePncp: String(c.numeroControlePNCPCompra || '').trim() || null,
       orgaoNome: String(c.orgaoEntidadeRazaoSocial || '').trim() || null,
       idCompra: String(c.idCompra || '').trim() || null,
-    })).filter((x: any) => x.cnpj.length === 14);
+    }));
+
+    const mapPncp = (Array.isArray(listaPncp) ? listaPncp : []).map((c: any) => ({
+      cnpj: String(c.niFornecedor || '').replace(/\D/g, ''),
+      razaoSocial: String(c.nomeRazaoSocialFornecedor || 'Empresa Vencedora'),
+      porte: null,
+      valorHomologado: Number(c.valorGlobal || c.valorInicial || 0),
+      objeto: String(c.objetoContrato || ''),
+      dataResultado: c.dataAssinatura || c.dataPublicacaoPncp || null,
+      numeroControlePncp: String(c.numeroControlePNCP || c.numeroControlePncpCompra || '').trim() || null,
+      orgaoNome: String(c.orgaoEntidade?.razaoSocial || '').trim() || null,
+      idCompra: String(c.numeroContratoEmpenho || c.sequencialContrato || '').trim() || null,
+    }));
+
+    const mapeados = [...mapPncp, ...mapCg].filter((x: any) => x.cnpj.length === 14);
 
     // Persiste vencedores reais descobertos no banco para acelerar dossies futuros
     void Promise.allSettled(
