@@ -36,14 +36,14 @@ export class PrecificacaoController {
           if (comp.aliquotaIcmsInterna) aliquotaIcms = Number(comp.aliquotaIcmsInterna);
           isSubstituicaoTributaria = comp.regimeSubstituicaoTributaria ?? isSubstituicaoTributaria;
 
-          // Dedução automática de tipo de contratação pelo CNAE da empresa se não fornecido
+          // Dedução universal pelo grupo CNAE IBGE (Comércio, Indústria, Agro, Obras, Mão de Obra e Serviços)
           if (!body.tipoContratacao && comp.cnaePrincipal) {
-            const cnae = comp.cnaePrincipal.replace(/\D/g, '');
-            if (cnae.startsWith('41') || cnae.startsWith('42') || cnae.startsWith('43')) {
+            const div = Number(comp.cnaePrincipal.replace(/\D/g, '').slice(0, 2));
+            if (div >= 41 && div <= 43) {
               tipoContratacao = 'OBRAS_ENGENHARIA';
-            } else if (cnae.startsWith('81') || cnae.startsWith('80')) {
+            } else if (div === 80 || div === 81) {
               tipoContratacao = 'SERVICOS_ANEXO_IV';
-            } else if (cnae.startsWith('45') || cnae.startsWith('46') || cnae.startsWith('47')) {
+            } else if ((div >= 1 && div <= 33) || (div >= 45 && div <= 47)) {
               tipoContratacao = 'COMERCIO_PRODUTOS';
             } else {
               tipoContratacao = 'SERVICOS_GERAIS';
