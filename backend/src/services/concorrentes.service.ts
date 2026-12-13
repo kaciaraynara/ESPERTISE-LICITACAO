@@ -143,7 +143,7 @@ async function enriquecerContratosReais(contratos: ContratoConcorrente[]): Promi
     !txt || /^(Órgão Licitante|Órgão Público|Item homologado|Contratação registrada no histórico da plataforma)$/i.test(txt.trim());
 
   await Promise.allSettled(
-    contratos.slice(0, 15).map(async (c) => {
+    contratos.slice(0, 30).map(async (c) => {
       if (!isGenerico(c.orgao) && !isGenerico(c.objeto)) return;
       const cnpjOrgaoLimpo = c.cnpjOrgao || (c.numeroControlePncp ? c.numeroControlePncp.slice(0, 14) : null);
       const info = await resolverDadosCompraPncp(c.numeroControlePncp, cnpjOrgaoLimpo);

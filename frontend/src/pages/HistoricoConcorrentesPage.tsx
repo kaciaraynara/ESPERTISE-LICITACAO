@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Building2,
   Plus,
@@ -10,7 +11,7 @@ import {
   MapPin,
   Layers,
   DollarSign,
-  ExternalLink,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -62,6 +63,7 @@ function formatarMoeda(valor: number): string {
 }
 
 export const HistoricoConcorrentesPage: React.FC = () => {
+  const navigate = useNavigate();
   const [cnpjs, setCnpjs] = useState<string[]>(['', '']);
   const [abaAtiva, setAbaAtiva] = useState<'ranking' | 'regiao' | 'atividades' | 'potencial'>('ranking');
   const [carregando, setCarregando] = useState(false);
@@ -74,6 +76,8 @@ export const HistoricoConcorrentesPage: React.FC = () => {
   const [carregandoMercado, setCarregandoMercado] = useState(false);
   const [mercadoResultado, setMercadoResultado] = useState<any | null>(null);
   const [ultimaConsultaMercado, setUltimaConsultaMercado] = useState<string | null>(null);
+  const [avisoEscopoMercado, setAvisoEscopoMercado] = useState<string>('');
+  const [contratoMercadoAberto, setContratoMercadoAberto] = useState<number | null>(null);
 
   useEffect(() => {
     const compAny = selectedCompany as any;
@@ -93,7 +97,9 @@ export const HistoricoConcorrentesPage: React.FC = () => {
         if (!active) return;
         if (Array.isArray(lista) && lista.length > 0) {
           setSugeridos(lista.slice(0, 12));
-          const iniciais = lista.slice(0, 3).map((x: any) => formatCnpjMask(x.cnpj));
+          const comVitorias = lista.filter((x: any) => Number(x.totalVitorias || 0) > 0);
+          const baseIniciais = comVitorias.length > 0 ? comVitorias : lista;
+          const iniciais = baseIniciais.slice(0, 3).map((x: any) => formatCnpjMask(x.cnpj));
           setCnpjs(iniciais);
           await consultarConcorrentes(iniciais, true);
         }
@@ -166,20 +172,30 @@ export const HistoricoConcorrentesPage: React.FC = () => {
       });
       let dadosMercado = resp.data?.data || null;
 
-      // Se o filtro estrito por objeto retornou 0 contratos e ha orgao informado, consulta o historico geral do orgao no PNCP
       const qtdInicial =
         Number(dadosMercado?.totalContratos ?? 0) +
-        (Array.isArray(dadosMercado?.contratos) ? dadosMercado.contratos.length : 0) +
-        (Array.isArray(dadosMercado?.fornecedores) ? dadosMercado.fornecedores.length : 0) +
-        (Array.isArray(dadosMercado?.vencedores) ? dadosMercado.vencedores.length : 0);
+        (Array.isArray(dadosMercado?.contratosMercado) ? dadosMercado.contratosMercado.length : 0) +
+        (Array.isArray(dadosMercado?.rankingDominante) ? dadosMercado.rankingDominante.length : 0);
 
       if (qtdInicial === 0 && org && obj) {
-        const respOrgao = await concorrentesApi.mercado({
-          ...(cnpjLimpo.length === 14 ? { cnpjOrgao: cnpjLimpo } : { orgao: org }),
-        });
-        if (respOrgao?.data?.data) {
-          dadosMercado = respOrgao.data.data;
+        // Busca contratos reais do mesmo objeto em outros orgaos do PNCP (sem contaminar com outros ramos da prefeitura)
+        const respObj = await concorrentesApi.mercado({ objeto: obj });
+        const dObj = respObj?.data?.data;
+        const qtdObj = (Array.isArray(dObj?.contratosMercado) ? dObj.contratosMercado.length : 0);
+        if (qtdObj > 0) {
+          dadosMercado = dObj;
+          setAvisoEscopoMercado(
+            `O órgão selecionado não registrou compras recentes de "${obj}" no PNCP. Exibindo contratos reais deste mesmo objeto em outros órgãos para sua referência de preço e concorrentes do ramo.`
+          );
+        } else {
+          setAvisoEscopoMercado(
+            `Nenhum contrato recente de "${obj}" foi localizado para este filtro no PNCP.`
+          );
         }
+      } else if (org && obj) {
+        setAvisoEscopoMercado(`Exibindo exclusivamente compras relacionadas a "${obj}" no órgão selecionado.`);
+      } else {
+        setAvisoEscopoMercado(org ? 'Exibindo compras gerais publicadas no PNCP pelo órgão informado.' : `Exibindo compras recentes de "${obj}" no PNCP.`);
       }
       setMercadoResultado(dadosMercado);
       setUltimaConsultaMercado(
@@ -358,7 +374,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                     }}
                     className="rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-xs font-medium text-blue-900 hover:bg-blue-100 transition cursor-pointer"
                   >
-                    + {s.razaoSocial.slice(0, 32)} {s.uf ? `(${s.uf})` : ''} {Number(s.totalVitorias || 0) > 0 ? `· ${s.totalVitorias} ${s.totalVitorias === 1 ? "vitória" : "vitórias"}` : '· SICAF/CNAE'}
+                    + {s.razaoSocial.slice(0, 32)} {s.uf ? `(${s.uf})` : ''} {Number(s.totalVitorias || 0) > 0 ? `· ${s.totalVitorias} ${s.totalVitorias === 1 ? "vitória" : "vitórias"}` : '· Sem vitórias PNCP'}
                   </button>
                 ))}
             </div>
@@ -448,6 +464,11 @@ export const HistoricoConcorrentesPage: React.FC = () => {
 
         {mercadoResultado && (
           <div className="space-y-4 pt-2 border-t border-slate-100">
+            {avisoEscopoMercado && (
+              <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2 text-xs font-medium text-blue-900">
+                {avisoEscopoMercado}
+              </div>
+            )}
             {Array.isArray(mercadoResultado.rankingDominante) && mercadoResultado.rankingDominante.length > 0 && (
               <div>
                 <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -469,26 +490,26 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                           <span> · {Math.round((Number(f.totalVitorias || 0) / mercadoResultado.contratosMercado.length) * 100)}% dos contratos listados</span>
                         )}
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-200/80 text-[10px] font-bold">
-                        <a
-                          href={`https://portaldatransparencia.gov.br/sancoes/consulta?ordenarPor=nomeSancionado&direcao=asc&cpfCnpj=${String(f.cnpj || '').replace(/\D/g, '')}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-amber-700 hover:underline"
-                          title="Consultar sanções oficiais no CEIS/CNEP (Portal da Transparência)"
+                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/80 text-[10px] font-bold">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/fornecedor/expertise-intelligence?cnpjs=${String(f.cnpj || '').replace(/\D/g, '')}`)}
+                          className="inline-flex items-center gap-1 text-[#0070C0] hover:underline cursor-pointer"
                         >
-                          Verificar CEIS/CNEP (CGU) ↗
-                        </a>
-                        <span className="text-slate-300">|</span>
-                        <a
-                          href="https://contas.tcu.gov.br/ords/f?p=INABILITADO:CERTIDAO:0:"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-slate-600 hover:underline"
-                          title="Consultar certidão de inidôneos no TCU"
+                          <ShieldCheck className="h-3 w-3" /> Auditar CNPJ na Expertise
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const masked = formatCnpjMask(f.cnpj);
+                            const next = Array.from(new Set([...cnpjs.filter(Boolean), masked])).slice(0, 6);
+                            setCnpjs(next);
+                            void consultarConcorrentes(next, false);
+                          }}
+                          className="text-[#F97316] hover:underline cursor-pointer"
                         >
-                          TCU Inidôneos ↗
-                        </a>
+                          + Comparar histórico
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -511,11 +532,12 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                         <th className="py-2 px-3">Data</th>
                         <th className="py-2 px-3 text-right">Valor Homologado</th>
                         <th className="py-2 px-3 text-right">Desconto Real</th>
-                        <th className="py-2 px-3 text-center">Link</th>
+                        <th className="py-2 px-3 text-center">Detalhes</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {mercadoResultado.contratosMercado.slice(0, 20).map((c: any, idx: number) => (
+                        <React.Fragment key={idx}>
                         <tr key={`${c.id}-${idx}`} className="hover:bg-slate-50/70">
                           <td className="py-2.5 px-3 font-medium text-slate-800 max-w-[180px] truncate" title={c.orgao}>{c.orgao}</td>
                           <td className="py-2.5 px-3">
@@ -535,13 +557,29 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                             </span>
                           </td>
                           <td className="py-2.5 px-3 text-center">
-                            {c.urlOficial ? (
-                              <a href={c.urlOficial} target="_blank" rel="noreferrer" className="text-[#0070C0] hover:underline inline-flex">
-                                <ExternalLink className="h-3.5 w-3.5" />
-                              </a>
-                            ) : '—'}
+                            <button
+                              type="button"
+                              onClick={() => setContratoMercadoAberto(contratoMercadoAberto === idx ? null : idx)}
+                              className="text-[11px] font-bold text-[#0070C0] hover:underline cursor-pointer"
+                            >
+                              {contratoMercadoAberto === idx ? 'Ocultar' : 'Ver aqui'}
+                            </button>
                           </td>
                         </tr>
+                        {contratoMercadoAberto === idx && (
+                          <tr className="bg-slate-50/90">
+                            <td colSpan={7} className="px-4 py-3 text-xs text-slate-700 space-y-1">
+                              <div><strong>Órgão:</strong> {c.orgao}</div>
+                              <div><strong>Vencedor:</strong> {c.fornecedorNome} ({formatCnpjMask(c.fornecedorCnpj)})</div>
+                              <div><strong>Objeto completo:</strong> {c.objeto}</div>
+                              <div className="text-[11px] text-slate-500">
+                                <strong>Valor Homologado:</strong> {formatarMoeda(c.valorHomologado)} · <strong>Situação do Desconto:</strong> {c.statusDesconto}
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      
+                        </React.Fragment>
                       ))}
                     </tbody>
                   </table>
@@ -738,11 +776,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                     </span>
                     <div className="flex shrink-0 items-center gap-3">
                       <span className="font-bold text-[#081C3A]">{formatarMoeda(c.valor)}</span>
-                      {c.url && (
-                        <a href={c.url} target="_blank" rel="noreferrer" className="text-[#0070C0] hover:underline">
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                      )}
+
                     </div>
                   </div>
                 ))}
