@@ -137,7 +137,8 @@ export const ExpertiseIntelligencePage: React.FC = () => {
 
   const handleSelectEdital = (edital: EditalOption) => {
     setEditalSelecionadoId(edital.id);
-    const refTexto = [edital.numeroEdital, edital.orgao].filter(Boolean).join(' - ');
+    const numFormatado = [edital.modalidade, edital.numeroEdital].filter(Boolean).join(' ');
+    const refTexto = [numFormatado, edital.orgao].filter(Boolean).join(' - ');
     setProcessoRef(refTexto);
     void carregarConcorrentesAutomatico(edital.cnpjOrgao, refTexto);
   };
@@ -213,7 +214,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
         'EMPRESAS AUDITADAS:',
         ...resultado.empresas.map(
           (e: any) =>
-            `- ${e.razaoSocial} (CNPJ ${formatCnpjMask(e.cnpj)}) | Endereço RFB: ${e.endereco || 'Não informado'} | Sócios: ${(e.socios || []).join(', ') || 'Não informados'} | TCU: ${e.tcuStatus} | CGU: ${e.cguStatus}`,
+            `- ${e.razaoSocial} (CNPJ ${formatCnpjMask(e.cnpj)}) | Endereço RFB: ${e.endereco || 'Não informado'} | Sócios: ${(e.socios || []).map((s: any) => typeof s === 'string' ? s : s?.nome).filter(Boolean).join(', ') || 'Não informados'} | TCU: ${e.tcuStatus} | CGU: ${e.cguStatus}`,
         ),
       );
     }
@@ -571,7 +572,15 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                         <div className="font-bold text-[#081C3A]">{f.orgao}</div>
                         <div className="text-slate-500">{f.escopo}</div>
                       </div>
-                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-bold text-emerald-700">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 font-bold ${
+                          /indispon|falha|verificar/i.test(String(f.status || ''))
+                            ? 'bg-amber-100 text-amber-800'
+                            : /consultado|integrado|via tcu/i.test(String(f.status || ''))
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : 'bg-slate-200 text-slate-700'
+                        }`}
+                      >
                         {f.status}
                       </span>
                     </div>
@@ -646,7 +655,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                   </div>
                 )}
 
-                {resultado.precoReferencia && (
+                {resultado.precoReferencia && (resultado.precoReferencia.consultado || codigoCatmat.trim()) && (
                   <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-3.5 text-xs space-y-2">
                     <div className="flex items-center justify-between">
                       <strong className="text-[#081C3A]">Benchmark de Preços CATMAT (Compras.gov.br)</strong>

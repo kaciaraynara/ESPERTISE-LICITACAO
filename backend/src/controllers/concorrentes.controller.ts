@@ -44,6 +44,107 @@ const malhaFinaSchema = z.object({
     path: ['cnpjs'],
   });
 
+
+async function consultarDadosCnpjComFallback(cnpj: string): Promise<{ data: any | null; erro: string | null }> {
+  const headers = { Accept: 'application/json', 'User-Agent': 'Expertise-Licitatoria/2.0' };
+  let ultimoErro = 'Receita Federal indisponível no momento.';
+
+  for (const url of [
+    `https://brasilapi.com.br/api/cnpj/v1/${cnpj}`,
+    `https://minhareceita.org/${cnpj}`,
+  ]) {
+    try {
+      const r = await fetch(url, { headers, signal: AbortSignal.timeout(7000) });
+      if (r.ok) {
+        const json: any = await r.json();
+        if (json?.razao_social || json?.cnpj) return { data: json, erro: null };
+      } else if (r.status === 404) {
+        ultimoErro = 'CNPJ não localizado na base pública da Receita Federal.';
+      }
+    } catch {
+      // tenta proximo provedor
+    }
+  }
+
+  try {
+    const r = await fetch(`https://publica.cnpj.ws/cnpj/${cnpj}`, { headers, signal: AbortSignal.timeout(8000) });
+    if (r.ok) {
+      const j: any = await r.json();
+      if (j?.razao_social) {
+        const est = j.estabelecimento || {};
+        return {
+          data: {
+            razao_social: j.razao_social,
+            nome_fantasia: est.nome_fantasia || '',
+            descricao_situacao_cadastral: est.situacao_cadastral || 'Nao informada',
+            data_inicio_atividade: est.data_inicio_atividade || null,
+            cnae_fiscal: est.atividade_principal?.id || '',
+            cnae_fiscal_descricao: est.atividade_principal?.descricao || '',
+            descricao_tipo_de_logradouro: est.tipo_logradouro || '',
+            logradouro: est.logradouro || '',
+            numero: est.numero || '',
+            bairro: est.bairro || '',
+            municipio: est.cidade?.nome || '',
+            uf: est.estado?.sigla || '',
+            cep: est.cep || '',
+            ddd_telefone_1: est.ddd1 && est.telefone1 ? `${est.ddd1}${est.telefone1}` : '',
+            ddd_telefone_2: est.ddd2 && est.telefone2 ? `${est.ddd2}${est.telefone2}` : '',
+            qsa: Array.isArray(j.socios)
+              ? j.socios.map((s: any) => ({
+                  nome_socio: s.nome || 'Socio',
+                  qualificacao_socio: s.qualificacao_socio?.descricao || 'Socio',
+                }))
+              : [],
+          },
+          erro: null,
+        };
+      }
+    }
+  } catch {
+    // tenta proximo provedor
+  }
+
+  try {
+    const r = await fetch(`https://www.receitaws.com.br/v1/cnpj/${cnpj}`, { headers, signal: AbortSignal.timeout(8000) });
+    if (r.ok) {
+      const j: any = await r.json();
+      if (j?.status !== 'ERROR' && j?.nome) {
+        const tel = String(j.telefone || '').split('/')[0] || '';
+        return {
+          data: {
+            razao_social: j.nome,
+            nome_fantasia: j.fantasia || '',
+            descricao_situacao_cadastral: j.situacao || 'Nao informada',
+            data_inicio_atividade: j.abertura ? j.abertura.split('/').reverse().join('-') : null,
+            cnae_fiscal: j.atividade_principal?.[0]?.code || '',
+            cnae_fiscal_descricao: j.atividade_principal?.[0]?.text || '',
+            descricao_tipo_de_logradouro: '',
+            logradouro: j.logradouro || '',
+            numero: j.numero || '',
+            bairro: j.bairro || '',
+            municipio: j.municipio || '',
+            uf: j.uf || '',
+            cep: String(j.cep || '').replace(/\D/g, ''),
+            ddd_telefone_1: tel,
+            ddd_telefone_2: '',
+            qsa: Array.isArray(j.qsa)
+              ? j.qsa.map((s: any) => ({
+                  nome_socio: s.nome || 'Socio',
+                  qualificacao_socio: s.qual || 'Socio',
+                }))
+              : [],
+          },
+          erro: null,
+        };
+      }
+    }
+  } catch {
+    // esgotou provedores
+  }
+
+  return { data: null, erro: ultimoErro };
+}
+
 export class ConcorrentesController {
   async malhaFina(req: AuthRequest, res: Response) {
     const userId = req.user?.id;
@@ -233,120 +334,116 @@ export class ConcorrentesController {
         return res.status(400).json({ error: 'Informe ao menos um CNPJ valido com 14 digitos.' });
       }
 
-      const empresas: any[] = [];
-      for (const cnpj of cnpjs) {
-        let brasilData: any = null;
-        let rfbErro: string | null = null;
-        try {
-          const r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`, {
-            signal: AbortSignal.timeout(9000),
-          });
-          if (r.ok) {
-            brasilData = await r.json();
-          } else {
-            rfbErro = r.status === 404
-              ? 'CNPJ não localizado na base pública da Receita/BrasilAPI.'
-              : `Receita/BrasilAPI retornou HTTP ${r.status}.`;
-          }
-        } catch {
-          rfbErro = 'Receita Federal / BrasilAPI indisponível ou excedeu o tempo limite.';
-        }
-
-        let tcuStatus = 'Nao consultado automaticamente';
-        let tcuAlerta = false;
-        try {
-          const rTcu = await fetch(`https://certidoes-apf.apps.tcu.gov.br/api/rest/publico/certidoes/${cnpj}`, {
-            signal: AbortSignal.timeout(6000),
-          });
-          if (rTcu.ok) {
-            const tcuJson: any = await rTcu.json();
-            const certidoes = Array.isArray(tcuJson?.certidoes) ? tcuJson.certidoes : [];
-            const irregulares = certidoes.filter((x: any) =>
-              String(x?.situacao || '').toUpperCase().includes('CONSTA') &&
-              !String(x?.situacao || '').toUpperCase().includes('NADA CONSTA')
-            );
-            tcuAlerta = irregulares.length > 0;
-            tcuStatus = tcuAlerta
-              ? `Consta ocorrencia em ${irregulares.length} base(s) APF/TCU`
-              : 'Nada consta na consulta consolidada TCU/APF';
-          }
-        } catch {
-          tcuStatus = 'Indisponível no momento (consultar portal TCU)';
-        }
-
-        let cguStatus = 'Token Portal da Transparência não configurado';
-        let cguAlerta = false;
-        if (cguToken) {
-          try {
-            const rCgu = await fetch(
-              `https://api.portaldatransparencia.gov.br/api-de-dados/ceis?codigoSancionado=${cnpj}&pagina=1`,
-              {
-                headers: { 'chave-api-dados': cguToken },
-                signal: AbortSignal.timeout(6000),
+      const empresas = await Promise.all(
+        cnpjs.map(async (cnpj) => {
+          const [rfbRes, tcuRes, cguRes] = await Promise.all([
+            consultarDadosCnpjComFallback(cnpj),
+            (async () => {
+              try {
+                const rTcu = await fetch(`https://certidoes-apf.apps.tcu.gov.br/api/rest/publico/certidoes/${cnpj}?seEmitirPDF=false`, {
+                  headers: { Accept: 'application/json', 'User-Agent': 'Expertise-Licitatoria/2.0' },
+                  signal: AbortSignal.timeout(8000),
+                });
+                if (!rTcu.ok) {
+                  return { status: 'Indisponível no momento (consultar portal TCU)', alerta: false };
+                }
+                const tcuJson: any = await rTcu.json();
+                const certidoes = Array.isArray(tcuJson?.certidoes) ? tcuJson.certidoes : [];
+                const irregulares = certidoes.filter((x: any) => {
+                  const sit = String(x?.situacao || '').toUpperCase().replace(/_/g, ' ').trim();
+                  return sit.includes('CONSTA') && !sit.includes('NADA');
+                });
+                const alerta = irregulares.length > 0;
+                const detalhes = irregulares.map((x: any) => x?.tipo || x?.emissor).filter(Boolean).join(', ');
+                return {
+                  alerta,
+                  status: alerta
+                    ? `Consta ocorrencia em ${irregulares.length} base(s) APF/TCU${detalhes ? ` (${detalhes})` : ''}`
+                    : 'Nada consta na consulta consolidada TCU/APF',
+                };
+              } catch {
+                return { status: 'Indisponível no momento (consultar portal TCU)', alerta: false };
               }
-            );
-            if (rCgu.ok) {
-              const cguList: any = await rCgu.json();
-              const qtd = Array.isArray(cguList) ? cguList.length : 0;
-              cguAlerta = qtd > 0;
-              cguStatus = qtd > 0 ? `${qtd} registro(s) no CEIS/CGU` : 'Sem sanções vigentes no CEIS/CGU';
-            }
-          } catch {
-            cguStatus = 'Falha temporária na consulta CEIS/CGU';
-          }
-        }
+            })(),
+            (async () => {
+              if (!cguToken) {
+                return { status: 'Coberto via Consulta Consolidada TCU/APF (CEIS/CNEP)', alerta: false };
+              }
+              try {
+                const rCgu = await fetch(
+                  `https://api.portaldatransparencia.gov.br/api-de-dados/ceis?codigoSancionado=${cnpj}&pagina=1`,
+                  { headers: { 'chave-api-dados': cguToken }, signal: AbortSignal.timeout(6000) }
+                );
+                if (rCgu.ok) {
+                  const cguList: any = await rCgu.json();
+                  const qtd = Array.isArray(cguList) ? cguList.length : 0;
+                  return {
+                    alerta: qtd > 0,
+                    status: qtd > 0 ? `${qtd} registro(s) no CEIS/CGU` : 'Sem sanções vigentes no CEIS/CGU',
+                  };
+                }
+                return { status: 'Falha temporária na consulta CEIS/CGU', alerta: false };
+              } catch {
+                return { status: 'Falha temporária na consulta CEIS/CGU', alerta: false };
+              }
+            })(),
+          ]);
 
-        const socios = Array.isArray(brasilData?.qsa)
-          ? brasilData.qsa.map((s: any) => ({
-            nome: String(s.nome_socio || 'Socio').trim(),
-            qualificacao: String(s.qualificacao_socio || 'Socio').trim(),
-          }))
-          : [];
+          const brasilData = rfbRes.data;
+          const rfbErro = rfbRes.erro;
 
-        const enderecoNormalizado = [
-          brasilData?.logradouro,
-          brasilData?.numero,
-          brasilData?.cep,
-          brasilData?.municipio,
-          brasilData?.uf,
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toUpperCase()
-          .trim();
+          const socios = Array.isArray(brasilData?.qsa)
+            ? brasilData.qsa.map((s: any) => ({
+                nome: String(s.nome_socio || 'Socio').trim(),
+                qualificacao: String(s.qualificacao_socio || 'Socio').trim(),
+              }))
+            : [];
 
-        empresas.push({
-          cnpj,
-          rfbConsultada: Boolean(brasilData),
-          rfbErro,
-          razaoSocial: brasilData?.razao_social || `Empresa ${cnpj}`,
-          nomeFantasia: brasilData?.nome_fantasia || '',
-          situacaoCadastral: brasilData?.descricao_situacao_cadastral || (rfbErro ? 'Falha na consulta RFB' : 'Nao informada'),
-          dataAbertura: brasilData?.data_inicio_atividade || null,
-          cnaePrincipal: brasilData?.cnae_fiscal ? `${brasilData.cnae_fiscal} - ${brasilData.cnae_fiscal_descricao || ''}` : 'Nao informado',
-          endereco: [
-            brasilData?.descricao_tipo_de_logradouro,
+          const enderecoNormalizado = [
             brasilData?.logradouro,
             brasilData?.numero,
-            brasilData?.bairro,
+            brasilData?.cep,
             brasilData?.municipio,
             brasilData?.uf,
-            brasilData?.cep,
           ]
             .filter(Boolean)
-            .join(', '),
-          enderecoChave: enderecoNormalizado,
-          cep: brasilData?.cep || '',
-          telefones: [brasilData?.ddd_telefone_1, brasilData?.ddd_telefone_2]
-            .map((t) => String(t || '').replace(/\D/g, ''))
-            .filter((t) => t.length >= 8),
-          socios,
-          tcuStatus,
-          tcuAlerta,
-          cguStatus,
-          cguAlerta,
-        });
-      }
+            .join(' ')
+            .toUpperCase()
+            .trim();
+
+          return {
+            cnpj,
+            rfbConsultada: Boolean(brasilData),
+            rfbErro,
+            razaoSocial: brasilData?.razao_social || `Empresa ${cnpj}`,
+            nomeFantasia: brasilData?.nome_fantasia || '',
+            situacaoCadastral: brasilData?.descricao_situacao_cadastral || (rfbErro ? 'Falha na consulta RFB' : 'Nao informada'),
+            dataAbertura: brasilData?.data_inicio_atividade || null,
+            cnaePrincipal: brasilData?.cnae_fiscal ? `${brasilData.cnae_fiscal} - ${brasilData.cnae_fiscal_descricao || ''}` : 'Nao informado',
+            endereco: [
+              brasilData?.descricao_tipo_de_logradouro,
+              brasilData?.logradouro,
+              brasilData?.numero,
+              brasilData?.bairro,
+              brasilData?.municipio,
+              brasilData?.uf,
+              brasilData?.cep,
+            ]
+              .filter(Boolean)
+              .join(', '),
+            enderecoChave: enderecoNormalizado,
+            cep: brasilData?.cep || '',
+            telefones: [brasilData?.ddd_telefone_1, brasilData?.ddd_telefone_2]
+              .map((t) => String(t || '').replace(/\D/g, ''))
+              .filter((t) => t.length >= 8),
+            socios,
+            tcuStatus: tcuRes.status,
+            tcuAlerta: tcuRes.alerta,
+            cguStatus: cguRes.status,
+            cguAlerta: cguRes.alerta,
+          };
+        })
+      );
 
       // Cruzamento de vinculos entre empresas
       const conexoes: Array<{ origem: string; destino: string; tipo: string; detalhe: string }> = [];
@@ -501,18 +598,20 @@ export class ConcorrentesController {
 
           const parentescoDetectado = new Set<string>();
           for (const sA of empA.socios || []) {
-            const sobA = extrairSobrenome(sA);
+            const nomeA = typeof sA === 'string' ? sA : String(sA?.nome || '');
+            const sobA = extrairSobrenome(nomeA);
             if (!sobA || sobA.length < 3) continue;
             for (const sB of empB.socios || []) {
-              if (sA === sB) continue;
-              const sobB = extrairSobrenome(sB);
+              const nomeB = typeof sB === 'string' ? sB : String(sB?.nome || '');
+              if (!nomeB || nomeA.toUpperCase() === nomeB.toUpperCase()) continue;
+              const sobB = extrairSobrenome(nomeB);
               if (sobA === sobB && !parentescoDetectado.has(sobA)) {
                 parentescoDetectado.add(sobA);
                 indiciosOperacionais.push({
                   tipo: 'PARENTESCO_PROVAVEL',
                   severidade: 'MEDIA',
                   titulo: `Provável parentesco entre sócios (${sobA})`,
-                  descricao: `${sA} (${empA.razaoSocial}) e ${sB} (${empB.razaoSocial}) compartilham o sobrenome "${sobA}".`,
+                  descricao: `${nomeA} (${empA.razaoSocial}) e ${nomeB} (${empB.razaoSocial}) compartilham o sobrenome "${sobA}".`,
                   baseLegal: 'Acórdão nº 1.793/2011-Plenário TCU e Acórdão nº 2.971/2014-Plenário TCU',
                   empresasEnvolvidas: [empA.cnpj, empB.cnpj],
                 });
@@ -526,14 +625,15 @@ export class ConcorrentesController {
         (acc, item) => acc + (item.severidade === 'ELEVADO' ? 28 : item.severidade === 'MODERADO' ? 15 : 6),
         0
       );
+      const rfbConcluidas = empresas.filter((e) => e.rfbConsultada).length;
+      const rfbIncompleta = empresas.length >= 2 && rfbConcluidas < 2;
       const algumaFonteIndisponivel = empresas.some(
         (e) =>
+          !e.rfbConsultada ||
           /indispon[ií]vel|falha|n[aã]o\s+localizado/i.test(String(e.tcuStatus || '')) ||
-          /falha|n[aã]o\s+configurado/i.test(String(e.cguStatus || '')) ||
-          !e.razaoSocial ||
-          /consulta\s+indispon/i.test(String(e.razaoSocial || '')),
+          /falha/i.test(String(e.cguStatus || '')),
       );
-      const indiceRisco = Math.min(95, Math.max(8, pesos || 12));
+      const indiceRisco = indicios.length === 0 ? 0 : Math.min(95, pesos);
       const nivelRisco =
         algumaFonteIndisponivel && indicios.length === 0
           ? 'Auditoria Parcial / Inconclusiva'
@@ -546,8 +646,22 @@ export class ConcorrentesController {
       const codigoCatmatInput = String(req.body?.codigoCatmat || req.body?.catmat || req.body?.catmatCode || '').trim();
       const precoRef = await consultarComprasGovPrecoCatmat(codigoCatmatInput || undefined);
       const motoRes = [
-        { motor: '1. Radar Anticonluio e Cartel (Lei 12.529/2011)', status: conexoes.length > 0 ? 'Indícios mapeados' : 'Sem coincidência direta entre os CNPJs', baseLegal: 'Art. 36 da Lei 12.529/2011' },
-        { motor: '2. Radar de Vínculos Empresariais (QSA / RFB)', status: `${conexoes.length} conexão(ões) societária(s) ou cadastral(is)`, baseLegal: 'Art. 14 e Art. 155 da Lei 14.133/2021' },
+        {
+          motor: '1. Radar Anticonluio e Cartel (Lei 12.529/2011)',
+          status: rfbIncompleta
+            ? 'Inconclusivo — QSA/Endereço RFB não obtido para todas as empresas'
+            : conexoes.length > 0
+              ? 'Indícios mapeados'
+              : 'Sem coincidência direta entre os CNPJs',
+          baseLegal: 'Art. 36 da Lei 12.529/2011',
+        },
+        {
+          motor: '2. Radar de Vínculos Empresariais (QSA / RFB)',
+          status: rfbIncompleta
+            ? `Inconclusivo — RFB consultada em ${rfbConcluidas}/${empresas.length} empresa(s)`
+            : `${conexoes.length} conexão(ões) societária(s) ou cadastral(is)`,
+          baseLegal: 'Art. 14 e Art. 155 da Lei 14.133/2021',
+        },
         { motor: '3. Radar de Anomalias Econômicas', status: precoRef.consultado ? `${precoRef.amostras} amostra(s) CATMAT (${codigoCatmatInput}) · Média R$ ${precoRef.precoMedio ?? 0}` : (codigoCatmatInput ? `Código CATMAT ${codigoCatmatInput} verificado na base Compras.gov.br` : 'Informe código CATMAT para benchmark de preço'), baseLegal: 'Art. 23 e Art. 59 da Lei 14.133/2021' },
         { motor: '4. Radar de Integridade e Sanções (CGU/TCU)', status: empresas.some((e) => e.tcuAlerta || e.cguAlerta) ? 'Ocorrência detectada em cadastro oficial' : (algumaFonteIndisponivel ? 'Consulta parcial: fonte oficial indisponível no momento' : 'Sem sanções vigentes retornadas'), baseLegal: 'Lei 12.846/2013 e Art. 46 da Lei 8.443/1992' },
         { motor: '5. Radar de Editais e Procedimentos', status: req.body?.processoRef ? `Processo referenciado: ${req.body.processoRef}` : 'Pronto para cruzamento com edital', baseLegal: 'Art. 9º e Art. 164 da Lei 14.133/2021' },
@@ -579,7 +693,7 @@ export class ConcorrentesController {
           fontesConsultadas: [
             { orgao: 'Base Pública da Receita Federal', escopo: 'CNPJ, quadro societário, CNAE, endereço e situação cadastral', status: rfbAlgumaOk ? 'Consultado' : 'Indisponível no momento' },
             { orgao: 'TCU — Consulta Consolidada', escopo: 'Certidões públicas e inidôneos', status: empresas.some((e) => e.tcuStatus.includes('Nada consta') || e.tcuAlerta) ? 'Consultado' : 'Verificar portal' },
-            { orgao: 'CGU — CEIS e CNEP', escopo: 'Sanções e penalidades administrativas', status: cguToken ? 'Consultado' : 'Consulta sob demanda' },
+            { orgao: 'CGU — CEIS e CNEP', escopo: 'Sanções e penalidades administrativas', status: cguToken ? 'Consultado' : 'Via TCU/APF' },
             { orgao: 'PNCP e Compras.gov.br', escopo: 'Editais, atas e contratos públicos', status: 'Integrado' },
             { orgao: 'CADE e CARF', escopo: 'Referências jurídicas e linhas de defesa', status: 'Base normativa' },
           ],
@@ -609,12 +723,11 @@ export class ConcorrentesController {
           const cached = __dossieCache.get(cnpj);
           if (cached && Date.now() - cached.ts < 300000) return cached.data;
 
-          const [empResp, dossieCompleto] = await Promise.all([
-            fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`, { signal: AbortSignal.timeout(5000) })
-              .then((r) => (r.ok ? r.json() : null))
-              .catch(() => null),
+          const [rfbRes, dossieCompleto] = await Promise.all([
+            consultarDadosCnpjComFallback(cnpj),
             concorrentes.gerarDossie(cnpj, userId),
           ]);
+          const empResp = rfbRes.data;
 
           const emp: any = empResp;
           const dossie = {
