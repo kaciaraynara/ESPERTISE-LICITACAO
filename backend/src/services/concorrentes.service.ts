@@ -142,16 +142,39 @@ async function enriquecerContratosReais(contratos: ContratoConcorrente[]): Promi
   const isGenerico = (txt?: string | null) =>
     !txt || /^(Órgão Licitante|Órgão Público|Item homologado|Contratação registrada no histórico da plataforma)$/i.test(txt.trim());
 
-  await Promise.allSettled(
-    contratos.slice(0, 30).map(async (c) => {
-      if (!isGenerico(c.orgao) && !isGenerico(c.objeto)) return;
-      const cnpjOrgaoLimpo = c.cnpjOrgao || (c.numeroControlePncp ? c.numeroControlePncp.slice(0, 14) : null);
-      const info = await resolverDadosCompraPncp(c.numeroControlePncp, cnpjOrgaoLimpo);
-      if (info.orgao && isGenerico(c.orgao)) c.orgao = info.orgao;
-      if (info.objeto && isGenerico(c.objeto)) c.objeto = info.objeto;
-      if (info.modalidade && !c.modalidade) c.modalidade = info.modalidade;
-    })
-  );
+  // Agrupa chaves unicas (numeroControlePncp ou cnpjOrgao) para enriquecer TODOS os contratos sem estourar rate limit
+  const chavesUnicas = new Map<string, { numeroControlePncp: string | null; cnpjOrgao: string | null }>();
+  for (const c of contratos) {
+    if (!isGenerico(c.orgao) && !isGenerico(c.objeto) && c.modalidade) continue;
+    const cnpjOrgaoLimpo = c.cnpjOrgao || (c.numeroControlePncp && /^d{14}/.test(c.numeroControlePncp) ? c.numeroControlePncp.slice(0, 14) : null);
+    const key = c.numeroControlePncp || cnpjOrgaoLimpo;
+    if (key && !chavesUnicas.has(key)) {
+      chavesUnicas.set(key, { numeroControlePncp: c.numeroControlePncp, cnpjOrgao: cnpjOrgaoLimpo });
+    }
+  }
+
+  const listaChaves = Array.from(chavesUnicas.entries()).slice(0, 45);
+  const resolvidos = new Map<string, { orgao: string | null; objeto: string | null; modalidade: string | null }>();
+  for (let i = 0; i < listaChaves.length; i += 10) {
+    const lote = listaChaves.slice(i, i + 10);
+    await Promise.allSettled(
+      lote.map(async ([key, ref]) => {
+        const info = await resolverDadosCompraPncp(ref.numeroControlePncp, ref.cnpjOrgao);
+        resolvidos.set(key, info);
+      })
+    );
+  }
+
+  for (const c of contratos) {
+    const cnpjOrgaoLimpo = c.cnpjOrgao || (c.numeroControlePncp && /^d{14}/.test(c.numeroControlePncp) ? c.numeroControlePncp.slice(0, 14) : null);
+    const key = c.numeroControlePncp || cnpjOrgaoLimpo;
+    if (!key) continue;
+    const info = resolvidos.get(key) || (c.numeroControlePncp ? cacheCompraPncp.get(c.numeroControlePncp) : undefined);
+    if (!info) continue;
+    if (info.orgao && isGenerico(c.orgao)) c.orgao = info.orgao;
+    if (info.objeto && isGenerico(c.objeto)) c.objeto = info.objeto;
+    if (info.modalidade && !c.modalidade) c.modalidade = info.modalidade;
+  }
   return contratos;
 }
 
@@ -180,13 +203,8 @@ export class ConcorrentesService {
       ])
     );
 
-    const externosParaPersistir = dedupeContratos([
-      ...pncpResult.contratos,
-      ...transparenciaResult.contratos,
-      ...pncpItensResult.contratos,
-    ]);
-    if (externosParaPersistir.length > 0) {
-      await this.persistirContratosNoBanco(cnpjLimpo, externosParaPersistir);
+    if (contratos.length > 0) {
+      await this.persistirContratosNoBanco(cnpjLimpo, contratos);
     }
     const estatisticas = buildEstatisticas(contratos);
     const historico = contratos
@@ -959,6 +977,22 @@ export async function investigarMercadoPorOrgaoOuObjeto(params: {
   // 2. Consulta Compras.gov.br (itens homologados PNCP 14.133) + PNCP Contratos
   const tasks: Array<Promise<void>> = [];
 
+  const stopWordsObj = new Set(['para', 'com', 'dos', 'das', 'tipo', 'sob', 'medida', 'empresa', 'especializada', 'aquisicao', 'contratacao', 'fornecimento', 'servicos', 'material', 'materiais']);
+  const tokensObjeto = objetoInput
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3 && !stopWordsObj.has(w))
+    .slice(0, 4);
+
+  const casaObjeto = (texto: string) => {
+    if (tokensObjeto.length === 0) return true;
+    const norm = String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (norm.includes(tokensObjeto.join(' '))) return true;
+    return tokensObjeto.every((t) => norm.includes(t)) || norm.includes(tokensObjeto[0]);
+  };
+
   if (cnpjOrgao.length === 14) {
     tasks.push(
       axios
@@ -967,7 +1001,7 @@ export async function investigarMercadoPorOrgaoOuObjeto(params: {
           {
             params: {
               pagina: 1,
-              tamanhoPagina: 30,
+              tamanhoPagina: 100,
               dataResultadoPncpInicial: fmtIso(inicio),
               dataResultadoPncpFinal: fmtIso(hoje),
               orgaoEntidadeCnpj: cnpjOrgao,
@@ -979,7 +1013,7 @@ export async function investigarMercadoPorOrgaoOuObjeto(params: {
           const lista = Array.isArray(res.data?.resultado) ? res.data.resultado : [];
           for (const c of lista) {
             const desc = String(c.descricaoItem || c.nomeMaterialOuServico || c.objetoCompra || 'Item homologado').trim();
-            if (objetoInput.length >= 3 && !desc.toLowerCase().includes(objetoInput.toLowerCase())) continue;
+            if (!casaObjeto(desc)) continue;
             const pncpCtrl = String(c.numeroControlePNCPCompra || '').trim() || null;
             const valorHomologado = Number(c.valorTotalHomologado || c.valorUnitarioHomologado || 0);
             const valorEstDireto = Number(c.valorTotalEstimado || c.valorUnitarioEstimado || 0);
@@ -1030,7 +1064,7 @@ export async function investigarMercadoPorOrgaoOuObjeto(params: {
           const lista = Array.isArray(res.data?.data) ? res.data.data : [];
           for (const raw of lista) {
             const obj = String(raw.objetoContrato || raw.objeto || 'Contrato Público').trim();
-            if (objetoInput.length >= 3 && !obj.toLowerCase().includes(objetoInput.toLowerCase())) continue;
+            if (!casaObjeto(obj)) continue;
             const pncpCtrl = String(raw.numeroControlePncpCompra || raw.numeroControlePNCP || '').trim() || null;
             const valorHomologado = Number(raw.valorGlobal || raw.valorInicial || 0);
             const valorEstimado =
@@ -1060,6 +1094,75 @@ export async function investigarMercadoPorOrgaoOuObjeto(params: {
           }
         })
         .catch(() => undefined),
+    );
+  }
+
+  // Quando nao houver CNPJ do orgao (ou busca nacional por objeto), consulta diretamente a busca de contratos do PNCP
+  if (cnpjOrgao.length !== 14 && tokensObjeto.length > 0) {
+    tasks.push(
+      (async () => {
+        const termos = Array.from(new Set([tokensObjeto.slice(0, 2).join(' '), tokensObjeto[0]])).filter(Boolean);
+        let hits: any[] = [];
+        for (const termo of termos) {
+          try {
+            const resp = await axios.get('https://pncp.gov.br/api/search/', {
+              params: {
+                q: termo,
+                tipos_documento: 'contrato',
+                ordenacao: '-data',
+                pagina: 1,
+                tam_pagina: 12,
+              },
+              timeout: 7000,
+            });
+            const items = Array.isArray(resp.data?.items) ? resp.data.items : [];
+            if (items.length > 0) {
+              hits = items;
+              break;
+            }
+          } catch {
+            // tenta proximo termo
+          }
+        }
+        await Promise.allSettled(
+          hits.slice(0, 10).map(async (item: any) => {
+            const orgCnpj = onlyDigits(String(item.orgao_cnpj || ''));
+            const ano = item.ano;
+            const seq = item.numero_sequencial;
+            if (orgCnpj.length !== 14 || !ano || !seq) return;
+            try {
+              const detResp = await axios.get(
+                `https://pncp.gov.br/api/pncp/v1/orgaos/${orgCnpj}/contratos/${ano}/${seq}`,
+                { timeout: 4500 }
+              );
+              const d = detResp.data || {};
+              const fornCnpj = onlyDigits(String(d.niFornecedor || ''));
+              const fornNome = String(d.nomeRazaoSocialFornecedor || '').trim();
+              if (!fornCnpj || !fornNome) return;
+              const valorHom = roundMoney(Number(d.valorGlobal || d.valorInicial || 0));
+              contratosMercado.push({
+                id: String(d.numeroControlePNCP || `pncp-search-${orgCnpj}-${ano}-${seq}`),
+                fonte: 'pncp',
+                orgao: String(d.orgaoEntidade?.razaoSocial || item.orgao_nome || `Órgão ${orgCnpj}`).trim(),
+                cnpjOrgao: orgCnpj,
+                numeroContrato: d.numeroContratoEmpenho || String(seq),
+                numeroControlePncp: d.numeroControlePncpCompra || item.numero_controle_pncp || null,
+                objeto: String(d.objetoContrato || item.description || objetoInput).trim(),
+                dataAssinatura: d.dataAssinatura || d.dataPublicacaoPncp || item.data_publicacao_pncp || null,
+                fornecedorNome: fornNome,
+                fornecedorCnpj: fornCnpj,
+                valorHomologado: valorHom,
+                valorEstimado: null,
+                descontoPercentual: null,
+                statusDesconto: 'Valor estimado não divulgado',
+                urlOficial: null,
+              });
+            } catch {
+              // ignora contrato indisponivel
+            }
+          })
+        );
+      })()
     );
   }
 

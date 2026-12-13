@@ -655,134 +655,280 @@ export const HistoricoConcorrentesPage: React.FC = () => {
         })}
       </div>
 
-      {/* Graficos e Tabela */}
+      {/* Conteudo especifico de cada aba */}
       {dossies.length > 0 ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="mb-4 text-sm font-extrabold text-[#081C3A]">
-              Órgãos com Maior Concentração de Contratos
-            </h2>
-            {dadosGraficoÓrgãos.length > 0 ? (
-              <div className="h-64 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={dadosGraficoÓrgãos} layout="vertical" margin={{ left: 10, right: 20 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis type="number" tick={{ fontSize: 11 }} />
-                    <YAxis dataKey="nome" type="category" width={130} tick={{ fontSize: 11 }} />
-                    <Tooltip />
-                    <Bar dataKey="contratos" fill="#081C3A" radius={[0, 6, 6, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            ) : (
-              <p className="text-xs text-slate-500">Sem distribuição por órgão nos contratos retornados.</p>
-            )}
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="mb-4 text-sm font-extrabold text-[#081C3A]">Principais Modalidades Disputadas</h2>
-            {listaModalidades.length > 0 ? (
-              <div className="space-y-3">
-                {listaModalidades.map((m) => (
-                  <div key={m.nome} className="space-y-1">
-                    <div className="flex justify-between text-xs font-semibold text-slate-700">
-                      <span>{m.nome}</span>
-                      <span>{m.qtd} {m.qtd === 1 ? "contrato" : "contratos"}</span>
-                    </div>
-                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className="h-full rounded-full bg-[#F97316]"
-                        style={{ width: `${Math.min(100, (m.qtd / Math.max(1, totalContratos)) * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-slate-500">Nenhuma modalidade registrada neste período.</p>
-            )}
-          </div>
-
-          {/* Tabela Ranking */}
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
-            <h2 className="mb-4 text-sm font-extrabold text-[#081C3A]">
-              Principais Concorrentes da Disputa (Dados Reais)
-            </h2>
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="py-2 pr-3">CNPJ</th>
-                  <th className="py-2 pr-3">Potencial</th>
-                  <th className="py-2 pr-3">Contratos</th>
-                  <th className="py-2 pr-3">Volume Contratado</th>
-                  <th className="py-2 pr-3">Maior Contrato</th>
-                  <th className="py-2">Órgãos</th>
-                </tr>
-              </thead>
-              <tbody>
-                {dossies.map((d) => {
-                  const qtdContratos = Number(d.estatisticas?.totalContratos || 0);
-                  const alto = qtdContratos >= 5;
-                  const semAmostra = qtdContratos === 0;
-                  const cnpjDigits = String(d.cnpj || '').replace(/\D/g, '');
-                  const sugeridoMatch = sugeridos.find((s) => String(s.cnpj || '').replace(/\D/g, '') === cnpjDigits);
-                  const rawRazao = String((d as any).razaoSocial || '').trim();
-                  const nomeExibicao =
-                    rawRazao && !/^Empresa\s+\d{11,14}$/i.test(rawRazao)
-                      ? rawRazao
-                      : sugeridoMatch?.razaoSocial || formatCnpjMask(d.cnpj);
-                  const cnpjFormatado = formatCnpjMask(d.cnpj);
-                  const mostrarCnpjAbaixo = nomeExibicao !== cnpjFormatado;
-                  return (
-                    <tr key={d.cnpj} className="border-b border-slate-100">
-                      <td className="py-3 pr-3">
-                        <div className="font-bold text-[#081C3A]">{nomeExibicao}</div>
-                        <div className="text-[11px] text-slate-500">
-                          {mostrarCnpjAbaixo ? cnpjFormatado : 'Razão social em atualização'} {(d as any).uf ? `· ${(d as any).municipio || ''}/${(d as any).uf}` : ''} {(d as any).situacao ? `· ${(d as any).situacao}` : ''}
-                        </div>
-                      </td>
-                      <td className="py-3 pr-3">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                            semAmostra
-                              ? 'bg-slate-100 text-slate-600'
-                              : alto
-                                ? 'bg-emerald-50 text-emerald-700'
-                                : 'bg-amber-50 text-amber-700'
-                          }`}
-                        >
-                          {semAmostra ? 'Sem amostra' : alto ? 'Alto' : 'Médio'}
-                        </span>
-                      </td>
-                      <td className="py-3 pr-3 font-semibold">{d.estatisticas?.totalContratos || 0}</td>
-                      <td className="py-3 pr-3 font-bold text-emerald-700">
-                        {formatarMoeda(d.estatisticas?.valorTotalContratado || 0)}
-                      </td>
-                      <td className="py-3 pr-3">{formatarMoeda(d.estatisticas?.maiorContrato || 0)}</td>
-                      <td className="py-3">{d.estatisticas?.orgaosContratantes ?? d.estatisticas?.['órgãosContratantes'] ?? 0}</td>
+        <div className="space-y-6">
+          {/* ABA 1: RANKING DE CONCORRENTES */}
+          {abaAtiva === 'ranking' && (
+            <div className="space-y-6">
+              <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h2 className="mb-4 text-sm font-extrabold text-[#081C3A]">
+                  Ranking Comparativo de Concorrentes (Dados Reais)
+                </h2>
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-slate-500">
+                      <th className="py-2 pr-3">Concorrente</th>
+                      <th className="py-2 pr-3">Potencial</th>
+                      <th className="py-2 pr-3">Contratos</th>
+                      <th className="py-2 pr-3">Volume Contratado</th>
+                      <th className="py-2 pr-3">Maior Contrato</th>
+                      <th className="py-2 pr-3">Órgãos</th>
+                      <th className="py-2 text-right">Ação</th>
                     </tr>
+                  </thead>
+                  <tbody>
+                    {[...dossies]
+                      .sort((a, b) => Number(b.estatisticas?.valorTotalContratado || 0) - Number(a.estatisticas?.valorTotalContratado || 0))
+                      .map((d) => {
+                        const qtdContratos = Number(d.estatisticas?.totalContratos || 0);
+                        const alto = qtdContratos >= 5;
+                        const semAmostra = qtdContratos === 0;
+                        const cnpjDigits = String(d.cnpj || '').replace(/\D/g, '');
+                        const sugeridoMatch = sugeridos.find((s) => String(s.cnpj || '').replace(/\D/g, '') === cnpjDigits);
+                        const rawRazao = String((d as any).razaoSocial || '').trim();
+                        const nomeExibicao =
+                          rawRazao && !/^Empresa\s+\d{11,14}$/i.test(rawRazao)
+                            ? rawRazao
+                            : sugeridoMatch?.razaoSocial || formatCnpjMask(d.cnpj);
+                        const cnpjFormatado = formatCnpjMask(d.cnpj);
+                        return (
+                          <tr key={d.cnpj} className="border-b border-slate-100 hover:bg-slate-50/70">
+                            <td className="py-3 pr-3">
+                              <div className="font-bold text-[#081C3A]">{nomeExibicao}</div>
+                              <div className="text-[11px] text-slate-500">
+                                {nomeExibicao !== cnpjFormatado ? cnpjFormatado : 'Razão social em atualização'} {(d as any).uf ? `· ${(d as any).municipio || ''}/${(d as any).uf}` : ''} {(d as any).situacao ? `· ${(d as any).situacao}` : ''}
+                              </div>
+                            </td>
+                            <td className="py-3 pr-3">
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                  semAmostra
+                                    ? 'bg-slate-100 text-slate-600'
+                                    : alto
+                                      ? 'bg-emerald-50 text-emerald-700'
+                                      : 'bg-amber-50 text-amber-700'
+                                }`}
+                              >
+                                {semAmostra ? 'Sem amostra' : alto ? 'Alto' : 'Médio'}
+                              </span>
+                            </td>
+                            <td className="py-3 pr-3 font-semibold">{qtdContratos}</td>
+                            <td className="py-3 pr-3 font-bold text-emerald-700">
+                              {formatarMoeda(d.estatisticas?.valorTotalContratado || 0)}
+                            </td>
+                            <td className="py-3 pr-3">{formatarMoeda(d.estatisticas?.maiorContrato || 0)}</td>
+                            <td className="py-3 pr-3">{d.estatisticas?.orgaosContratantes ?? d.estatisticas?.['órgãosContratantes'] ?? 0}</td>
+                            <td className="py-3 text-right">
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/fornecedor/expertise-intelligence?cnpjs=${cnpjDigits}`)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-[#0070C0] hover:bg-blue-100 cursor-pointer"
+                              >
+                                <ShieldCheck className="h-3.5 w-3.5" /> Auditar CNPJ
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h3 className="mb-4 text-sm font-extrabold text-[#081C3A]">Comparativo de Volume Contratado (R$)</h3>
+                <div className="h-64 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={dossies.map((d) => ({
+                        nome: String((d as any).razaoSocial || formatCnpjMask(d.cnpj)).slice(0, 24),
+                        valor: Number(d.estatisticas?.valorTotalContratado || 0),
+                      }))}
+                      layout="vertical"
+                      margin={{ left: 10, right: 20 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                      <XAxis type="number" tick={{ fontSize: 11 }} />
+                      <YAxis dataKey="nome" type="category" width={150} tick={{ fontSize: 11 }} />
+                      <Tooltip formatter={(val: any) => formatarMoeda(Number(val || 0))} />
+                      <Bar dataKey="valor" fill="#F97316" radius={[0, 6, 6, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ABA 2: ORGAOS E ATUACAO */}
+          {abaAtiva === 'regiao' && (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h2 className="mb-4 text-sm font-extrabold text-[#081C3A]">
+                  Órgãos com Maior Concentração de Contratos
+                </h2>
+                {dadosGraficoÓrgãos.length > 0 ? (
+                  <div className="h-72 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={dadosGraficoÓrgãos} layout="vertical" margin={{ left: 10, right: 20 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                        <XAxis type="number" tick={{ fontSize: 11 }} />
+                        <YAxis dataKey="nome" type="category" width={150} tick={{ fontSize: 11 }} />
+                        <Tooltip />
+                        <Bar dataKey="contratos" fill="#081C3A" radius={[0, 6, 6, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500">Sem distribuição por órgão nos contratos retornados.</p>
+                )}
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h2 className="mb-4 text-sm font-extrabold text-[#081C3A]">
+                  Detalhamento por Órgão Contratante
+                </h2>
+                {dadosGraficoÓrgãos.length > 0 ? (
+                  <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                    {dadosGraficoÓrgãos.map((org: any) => (
+                      <div key={org.nome} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-2.5 text-xs">
+                        <span className="font-semibold text-[#081C3A] pr-3">{org.nome}</span>
+                        <span className="shrink-0 rounded-full bg-[#081C3A]/10 px-2.5 py-0.5 font-bold text-[#081C3A]">
+                          {org.contratos} {org.contratos === 1 ? 'contrato' : 'contratos'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500">Nenhum órgão identificado para os concorrentes selecionados.</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ABA 3: MODALIDADES FREQUENTES */}
+          {abaAtiva === 'atividades' && (
+            <div className="space-y-6">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h2 className="mb-4 text-sm font-extrabold text-[#081C3A]">Principais Modalidades Disputadas</h2>
+                {listaModalidades.length > 0 ? (
+                  <div className="space-y-3">
+                    {listaModalidades.map((m) => (
+                      <div key={m.nome} className="space-y-1">
+                        <div className="flex justify-between text-xs font-semibold text-slate-700">
+                          <span>{m.nome}</span>
+                          <span>{m.qtd} {m.qtd === 1 ? "contrato" : "contratos"} ({Math.round((m.qtd / Math.max(1, totalContratos)) * 100)}%)</span>
+                        </div>
+                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className="h-full rounded-full bg-[#F97316]"
+                            style={{ width: `${Math.min(100, (m.qtd / Math.max(1, totalContratos)) * 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500">Nenhuma modalidade registrada neste período.</p>
+                )}
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h3 className="mb-4 text-sm font-extrabold text-[#081C3A]">Objetos e Modalidades nos Contratos Vencidos</h3>
+                <div className="space-y-2 max-h-80 overflow-y-auto">
+                  {dossies.flatMap((d) => (d.contratos || []).map((c) => ({ ...c, concorrente: (d as any).razaoSocial || formatCnpjMask(d.cnpj) }))).slice(0, 15).map((c) => (
+                    <div key={c.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[#081C3A]">{c.orgao || 'Órgão'}</span>
+                        <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-bold text-[#F97316]">
+                          {c.modalidade || 'Contratação Pública'}
+                        </span>
+                      </div>
+                      <div className="text-slate-600">{c.objeto || 'Objeto não detalhado no portal de origem'}</div>
+                      <div className="flex justify-between text-[11px] text-slate-500 pt-0.5">
+                        <span>Vencedor: {c.concorrente}</span>
+                        <span className="font-bold text-emerald-700">{formatarMoeda(c.valor)}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ABA 4: ANALISE DE POTENCIAL */}
+          {abaAtiva === 'potencial' && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                {dossies.map((d) => {
+                  const qtd = Number(d.estatisticas?.totalContratos || 0);
+                  const volume = Number(d.estatisticas?.valorTotalContratado || 0);
+                  const ticket = qtd > 0 ? volume / qtd : 0;
+                  const maior = Number(d.estatisticas?.maiorContrato || 0);
+                  const orgaos = d.estatisticas?.orgaosContratantes ?? d.estatisticas?.['órgãosContratantes'] ?? 0;
+                  const cnpjDigits = String(d.cnpj || '').replace(/\D/g, '');
+                  const nivel = qtd >= 5 ? 'Potencial Alto' : qtd > 0 ? 'Potencial Médio' : 'Sem Amostra PNCP';
+                  return (
+                    <div key={d.cnpj} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-sm font-extrabold text-[#081C3A]">
+                            {String((d as any).razaoSocial || formatCnpjMask(d.cnpj))}
+                          </div>
+                          <div className="text-[11px] text-slate-500">{formatCnpjMask(d.cnpj)}</div>
+                        </div>
+                        <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${qtd >= 5 ? 'bg-emerald-50 text-emerald-700' : qtd > 0 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>
+                          {nivel}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className="rounded-xl bg-slate-50 p-2.5">
+                          <div className="text-[10px] text-slate-500">Ticket Médio</div>
+                          <div className="font-bold text-[#081C3A]">{formatarMoeda(ticket)}</div>
+                        </div>
+                        <div className="rounded-xl bg-slate-50 p-2.5">
+                          <div className="text-[10px] text-slate-500">Maior Contrato</div>
+                          <div className="font-bold text-emerald-700">{formatarMoeda(maior)}</div>
+                        </div>
+                        <div className="rounded-xl bg-slate-50 p-2.5">
+                          <div className="text-[10px] text-slate-500">Contratos</div>
+                          <div className="font-bold text-[#081C3A]">{qtd}</div>
+                        </div>
+                        <div className="rounded-xl bg-slate-50 p-2.5">
+                          <div className="text-[10px] text-slate-500">Órgãos Atendidos</div>
+                          <div className="font-bold text-[#081C3A]">{orgaos}</div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/fornecedor/expertise-intelligence?cnpjs=${cnpjDigits}`)}
+                        className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 py-2 text-xs font-bold text-[#0070C0] hover:bg-blue-100 cursor-pointer"
+                      >
+                        <ShieldCheck className="h-3.5 w-3.5" /> Auditar Integridade na Expertise
+                      </button>
+                    </div>
                   );
                 })}
-              </tbody>
-            </table>
-
-            {abaAtiva === 'potencial' && dossies.some((d) => d.contratos?.length > 0) && (
-              <div className="mt-5 space-y-2 border-t border-slate-200 pt-4">
-                <h3 className="text-xs font-bold text-[#081C3A]">Contratos Recentes Localizados</h3>
-                {dossies.flatMap((d) => d.contratos || []).slice(0, 6).map((c) => (
-                  <div key={c.id} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs">
-                    <span className="truncate pr-4 font-medium text-slate-700">
-                      {c.orgao || 'Órgão'} — {c.objeto || 'Objeto não informado'}
-                    </span>
-                    <div className="flex shrink-0 items-center gap-3">
-                      <span className="font-bold text-[#081C3A]">{formatarMoeda(c.valor)}</span>
-
-                    </div>
-                  </div>
-                ))}
               </div>
-            )}
-          </div>
+
+              {dossies.some((d) => d.contratos?.length > 0) && (
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-2.5">
+                  <h3 className="text-sm font-extrabold text-[#081C3A]">Contratos Recentes Localizados</h3>
+                  {dossies.flatMap((d) => d.contratos || []).slice(0, 12).map((c) => (
+                    <div key={c.id} className="flex items-center justify-between gap-4 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs">
+                      <div className="min-w-0">
+                        <div className="font-bold text-[#081C3A] truncate">{c.orgao || 'Órgão'}</div>
+                        <div className="text-slate-600 truncate">{c.objeto || 'Objeto não informado'}</div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="font-bold text-emerald-700">{formatarMoeda(c.valor)}</div>
+                        <div className="text-[10px] text-slate-500">{c.modalidade || 'PNCP'}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
