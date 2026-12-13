@@ -274,11 +274,11 @@ export async function descobrirConcorrentesPorCnae(cnae: string, uf?: string) {
       });
     }
 
-    const candidatos = Array.from(mapa.values()).slice(0, 15);
+    const candidatos = Array.from(mapa.values()).slice(0, 8);
 
     // Processa em lotes de 3 para nao sofrer bloqueio por excesso de requisicoes na Receita Federal
-    for (let i = 0; i < candidatos.length; i += 3) {
-      const lote = candidatos.slice(i, i + 3);
+    for (let i = 0; i < candidatos.length; i += 4) {
+      const lote = candidatos.slice(i, i + 4);
       await Promise.allSettled(
         lote.map(async (cand) => {
           const [cg] = await Promise.allSettled([
@@ -316,7 +316,7 @@ export async function descobrirConcorrentesPorCnae(cnae: string, uf?: string) {
             ]) {
               const rRfb = await fetch(rfbUrl, {
                 headers: { Accept: 'application/json', 'User-Agent': 'Expertise-Licitatoria/2.0' },
-                signal: AbortSignal.timeout(4500),
+                signal: AbortSignal.timeout(2800),
               });
               if (rRfb.ok) {
                 const rfbJson: any = await rRfb.json();
@@ -440,6 +440,64 @@ export async function descobrirVencedoresPorOrgao(orgaoCnpj: string) {
     );
 
     return mapeados;
+  } catch {
+    return [];
+  }
+}
+
+
+export async function descobrirVencedoresPorObjetoPncp(objetoEdital: string, uf?: string) {
+  const raw = String(objetoEdital || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ');
+  const stop = new Set([
+    'para', 'aquisicao', 'registro', 'precos', 'preco', 'contratacao', 'empresa',
+    'especializada', 'fornecimento', 'servicos', 'servico', 'municipio', 'prefeitura',
+    'eventual', 'futura', 'atender', 'necessidades', 'departamento', 'secretaria',
+    'compreendendo', 'materiais', 'diversos', 'objeto', 'edital', 'pregao', 'eletronico',
+  ]);
+  const termos = raw.split(/\s+/).filter((t) => t.length >= 4 && !stop.has(t)).slice(0, 3);
+  if (termos.length === 0) return [];
+
+  try {
+    const q = encodeURIComponent(termos.join(' '));
+    const urlSearch = `https://pncp.gov.br/api/search/?q=${q}&tipos_documento=contrato&ordenacao=-data&pagina=1&tam_pagina=8${uf ? '&ufs=' + encodeURIComponent(uf.toUpperCase()) : ''}`;
+    const r = await fetch(urlSearch, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(4000) });
+    if (!r.ok) return [];
+    const j: any = await r.json();
+    const items = Array.isArray(j?.items) ? j.items : [];
+    if (items.length === 0) return [];
+
+    const detalhes = await Promise.allSettled(
+      items.slice(0, 6).map(async (it: any) => {
+        const cnpjOrg = String(it?.orgao_cnpj || '').replace(/\D/g, '');
+        const ano = String(it?.ano || '');
+        const seq = String(it?.numero_sequencial || '');
+        if (!cnpjOrg || !ano || !seq) return null;
+        const uContrato = `https://pncp.gov.br/api/pncp/v1/orgaos/${cnpjOrg}/contratos/${ano}/${seq}`;
+        const rc = await fetch(uContrato, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(3500) });
+        if (!rc.ok) return null;
+        const c: any = await rc.json();
+        const doc = String(c?.niFornecedor || '').replace(/\D/g, '');
+        if (doc.length !== 14) return null;
+        return {
+          cnpj: doc,
+          razaoSocial: String(c?.nomeRazaoSocialFornecedor || 'Vencedor PNCP').trim(),
+          uf: c?.unidadeOrgao?.ufSigla || it?.uf || uf || null,
+          porte: null,
+          valorHomologado: Number(c?.valorGlobal || c?.valorInicial || 0),
+          objeto: String(c?.objetoContrato || it?.description || '').trim(),
+          orgaoNome: String(c?.orgaoEntidade?.razaoSocial || it?.orgao_nome || '').trim(),
+          origemAmostra: 'VENCEDOR_OBJETO_PNCP',
+        };
+      })
+    );
+
+    return detalhes
+      .filter((d): d is PromiseFulfilledResult<any> => d.status === 'fulfilled' && Boolean(d.value))
+      .map((d) => d.value);
   } catch {
     return [];
   }

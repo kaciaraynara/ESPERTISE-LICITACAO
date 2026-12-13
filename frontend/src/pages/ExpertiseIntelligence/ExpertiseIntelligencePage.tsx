@@ -168,11 +168,11 @@ export const ExpertiseIntelligencePage: React.FC = () => {
       if (listaFinal.length === 0) return;
 
       if (!numeroControlePNCP || !listaFinal.some((x) => x.origemAmostra === 'ATA_PNCP' || x.origemAmostra === 'RESULTADO_COMPRA_PNCP')) {
-        const temVencedorOrgao = listaFinal.some((x) => x.origemAmostra === 'VENCEDOR_ORGAO_REAL' || Number(x.totalVitorias || 0) > 0);
+        const temVencedorOrgao = listaFinal.some((x) => x.origemAmostra === 'VENCEDOR_ORGAO_REAL' || x.origemAmostra === 'VENCEDOR_OBJETO_PNCP' || Number(x.totalVitorias) > 0);
         setOrigemDescobertaMsg(
           temVencedorOrgao
-            ? 'Este edital ainda não possui ata publicada no PNCP. Exibindo vencedores reais do órgão e fornecedores ativos do mesmo ramo (CNAE) na Receita Federal.'
-            : 'Este edital ainda não teve sessão/ata publicada no PNCP. Exibindo empresas reais e ativas do mesmo ramo (CNAE) cadastradas no SICAF para você antecipar possíveis concorrentes.'
+            ? 'Este edital ainda não possui ata publicada no PNCP. Exibindo empresas que realmente venceram contratos do mesmo objeto/órgão no PNCP e fornecedores ativos do ramo.'
+            : 'Nenhuma empresa da amostra cadastrada no SICAF possui vitórias recentes registradas no PNCP. Exibindo empresas ativas do mesmo CNAE apenas como referência — para auditar os participantes reais deste pregão, importe a Ata da Sessão (PDF).'
         );
       }
 
@@ -463,7 +463,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                 }}
                 className="rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-xs font-medium text-blue-900 hover:bg-blue-100 transition cursor-pointer"
               >
-                + {s.razaoSocial.slice(0, 32)} {s.uf ? `(${s.uf})` : ''} {s.origemAmostra === 'VENCEDOR_ORGAO_REAL' ? `· Ganhou no órgão (${Number(s.totalVitorias) ? s.totalVitorias : 1}x)` : Number(s.totalVitorias) > 0 ? `· ${s.totalVitorias} vitórias` : '· Ativo no ramo'}
+                + {s.razaoSocial.slice(0, 32)} {s.uf ? `(${s.uf})` : ''} {s.origemAmostra === 'VENCEDOR_OBJETO_PNCP' ? `· Venceu objeto similar (${Number(s.totalVitorias) ? s.totalVitorias : 1}x)` : s.origemAmostra === 'VENCEDOR_ORGAO_REAL' ? `· Ganhou no órgão (${Number(s.totalVitorias) ? s.totalVitorias : 1}x)` : Number(s.totalVitorias) > 0 ? `· ${s.totalVitorias} vitórias` : '· Sem vitórias PNCP'}
               </button>
             ))}
           </div>

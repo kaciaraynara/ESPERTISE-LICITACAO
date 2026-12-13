@@ -1,4 +1,4 @@
-import { descobrirConcorrentesPorCnae, descobrirVencedoresPorOrgao } from '../services/intelligence.service';
+import { descobrirConcorrentesPorCnae, descobrirVencedoresPorOrgao, descobrirVencedoresPorObjetoPncp } from '../services/intelligence.service';
 
 function extractTransparenciaToken(raw?: string): string {
   const t = String(raw || '').trim();
@@ -28,6 +28,13 @@ import { analisarConluioSocietario } from '../utils/analiseFraude.util';
 
 const concorrentes = new ConcorrentesService();
 const receita = new ReceitaService();
+
+const CACHE_ENABLED = process.env.NODE_ENV !== 'test';
+const CACHE_TTL_MS = 15 * 60 * 1000;
+const cacheRfb = new Map<string, { exp: number; val: { data: any | null; erro: string | null } }>();
+const cacheTcu = new Map<string, { exp: number; val: any }>();
+const cacheDescoberta = new Map<string, { exp: number; val: any }>();
+const cacheIntegridade = new Map<string, { exp: number; val: any }>();
 
 const MAX_CNPJS_MALHA_FINA = 20;
 
@@ -131,6 +138,10 @@ async function consultarCadePublico(razaoSocial: string, cnpj: string): Promise<
 }
 
 async function consultarDadosCnpjComFallback(cnpj: string): Promise<{ data: any | null; erro: string | null }> {
+  if (CACHE_ENABLED) {
+    const hit = cacheRfb.get(cnpj);
+    if (hit && hit.exp > Date.now()) return hit.val;
+  }
   const headers = { Accept: 'application/json', 'User-Agent': 'Expertise-Licitatoria/2.0' };
   let ultimoErro = 'Receita Federal indisponível no momento.';
 
@@ -142,7 +153,11 @@ async function consultarDadosCnpjComFallback(cnpj: string): Promise<{ data: any 
       const r = await fetch(url, { headers, signal: AbortSignal.timeout(7000) });
       if (r.ok) {
         const json: any = await r.json();
-        if (json?.razao_social || json?.cnpj) return { data: json, erro: null };
+        if (json?.razao_social || json?.cnpj) {
+          const out = { data: json, erro: null };
+          if (CACHE_ENABLED) cacheRfb.set(cnpj, { exp: Date.now() + CACHE_TTL_MS, val: out });
+          return out;
+        }
       } else if (r.status === 404) {
         ultimoErro = 'CNPJ não localizado na base pública da Receita Federal.';
       }
@@ -457,6 +472,18 @@ export class ConcorrentesController {
         return res.status(400).json({ error: 'Informe ao menos um CNPJ valido com 14 digitos.' });
       }
 
+      const cacheKeyInt = JSON.stringify({
+        cnpjs: [...cnpjs].sort(),
+        obj: String(req.body?.objetoEdital || '').trim().toLowerCase(),
+        cat: String(req.body?.codigoCatmat || '').trim(),
+        proc: String(req.body?.processoRef || '').trim(),
+      });
+      if (CACHE_ENABLED) {
+        const hitInt = cacheIntegridade.get(cacheKeyInt);
+        if (hitInt && hitInt.exp > Date.now()) {
+          return res.json({ success: true, data: hitInt.val, cached: true });
+        }
+      }
       const empresas = await Promise.all(
         cnpjs.map(async (cnpj) => {
           const [rfbRes, tcuRes, cguRes] = await Promise.all([
@@ -992,9 +1019,7 @@ export class ConcorrentesController {
       }
 
       const rfbAlgumaOk = empresas.some((e) => e.rfbConsultada);
-      return res.json({
-        success: true,
-        data: {
+      const payloadFinal = {
           indiceRisco,
           nivelRisco,
           avisoLegal:
@@ -1015,8 +1040,11 @@ export class ConcorrentesController {
             { orgao: 'CADE / Jurisprudência TCU', escopo: 'Critérios normativos e linhas de defesa (sem API pública por CNPJ)', status: 'Referência jurídica' },
           ],
           geradoEm: new Date().toISOString(),
-        },
-      });
+        };
+      if (CACHE_ENABLED) {
+        cacheIntegridade.set(cacheKeyInt, { exp: Date.now() + CACHE_TTL_MS, val: payloadFinal });
+      }
+      return res.json({ success: true, data: payloadFinal });
     } catch (error: any) {
       return res.status(500).json({ error: error?.message || 'Erro ao executar cruzamento de integridade.' });
     }
@@ -1124,7 +1152,17 @@ export class ConcorrentesController {
         orgaoAlvo = String(recentNotice?.notice?.buyerDocument || '').replace(/\D/g, '');
       }
 
-      const [porCnae, porOrgao, locaisDb] = await Promise.all([
+      const objetoEditalRaw = String(req.query.objetoEdital || '').trim();
+      const cacheKeyDesc = JSON.stringify({ cnae, uf: uf || '', orgaoAlvo: orgaoAlvo || '', obj: objetoEditalRaw.slice(0, 80) });
+      if (CACHE_ENABLED) {
+        const hitDesc = cacheDescoberta.get(cacheKeyDesc);
+        if (hitDesc && hitDesc.exp > Date.now()) {
+          return res.json({ success: true, data: hitDesc.val, cached: true });
+        }
+      }
+
+      const [porObjetoPncp, porCnae, porOrgao, locaisDb] = await Promise.all([
+        objetoEditalRaw ? descobrirVencedoresPorObjetoPncp(objetoEditalRaw, uf) : Promise.resolve([]),
         cnae ? descobrirConcorrentesPorCnae(cnae, uf) : Promise.resolve([]),
         orgaoAlvo ? descobrirVencedoresPorOrgao(orgaoAlvo) : Promise.resolve([]),
         prisma.biddingHistory.groupBy({
@@ -1138,6 +1176,20 @@ export class ConcorrentesController {
       ]);
 
       const mapaUnificado = new Map<string, any>();
+      for (const v of porObjetoPncp as any[]) {
+        if (!v?.cnpj) continue;
+        const prev = mapaUnificado.get(v.cnpj);
+        mapaUnificado.set(v.cnpj, {
+          cnpj: v.cnpj,
+          razaoSocial: v.razaoSocial || prev?.razaoSocial || 'Vencedor PNCP',
+          uf: v.uf || prev?.uf || uf || null,
+          porte: v.porte || prev?.porte || null,
+          cnae,
+          totalVitorias: (prev?.totalVitorias || 0) + 1,
+          valorTotal: Math.round(((prev?.valorTotal || 0) + Number(v.valorHomologado || 0)) * 100) / 100,
+          origemAmostra: 'VENCEDOR_OBJETO_PNCP',
+        });
+      }
       const objetoEditalParam = normalizeText(String(req.query.objetoEdital || ''));
       const palavrasObjeto = objetoEditalParam
         .split(/\s+/)
