@@ -1053,6 +1053,7 @@ export const propostasApi = {
     companyId?: string;
     autoCreate?: boolean;
     formacaoPreco?: {
+        itensPrecificados?: Array<{ numero?: string; posicao?: number; custoUnitario?: number; precoUnitarioProposto?: number; precoMinimo?: number; margemLucroPercentual?: number }>;
       custoProdutoServico: number;
       impostosPercentual: number;
       custoOperacionalPercentual: number;

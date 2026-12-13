@@ -981,6 +981,7 @@ ${companyRadar ? `\nDados reais da empresa ativa neste momento:\n${companyRadar}
         companyId?: string;
         autoCreate?: boolean;
         formacaoPreco?: {
+          itensPrecificados?: any[];
           precoSugerido?: number;
           custoProdutoServico?: number;
           impostosPercentual?: number;
@@ -1359,7 +1360,14 @@ ${chunksText}
         let precoUnitarioCalculado: number | null = null;
         const aliquotaRealPct = 6.0; // Alíquota base Simples Nacional (substitui IVA-teste 1% subfaturado)
 
-        if (aplicarFormacaoPreco) {
+        const itensPrecificados = Array.isArray((formacaoPreco as any)?.itensPrecificados) ? (formacaoPreco as any).itensPrecificados : [];
+        const itemPrecificado = itensPrecificados.find(
+          (ip: any) => String(ip.numero || '') === String(it.numero || i + 1) || Number(ip.posicao) === i + 1
+        ) || itensPrecificados[i];
+
+        if (itemPrecificado && Number(itemPrecificado.precoUnitarioProposto) > 0) {
+          precoUnitarioCalculado = Number(Number(itemPrecificado.precoUnitarioProposto).toFixed(2));
+        } else if (aplicarFormacaoPreco) {
           const precoUnitarioFormado = Number(
             ((precoAlvoTotal * (pesos[i] / somaPesos)) / qtd).toFixed(2),
           );
@@ -1389,8 +1397,8 @@ ${chunksText}
             quantidade: qtd,
             marca,
             modelo,
-            custoDireto,
-            custoUnitario: custoDireto,
+            custoDireto: itemPrecificado && Number(itemPrecificado.custoUnitario) > 0 ? Number(itemPrecificado.custoUnitario) : custoDireto,
+            custoUnitario: itemPrecificado && Number(itemPrecificado.custoUnitario) > 0 ? Number(itemPrecificado.custoUnitario) : custoDireto,
             precoUnitarioProposto: precoUnitarioCalculado,
             precoTotalProposto: precoTotalCalculado,
             catalogoPrecoReferencia: precoCatalogo ?? valEst,
