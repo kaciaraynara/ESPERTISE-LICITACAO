@@ -210,13 +210,17 @@ export const PrecificacaoPage: React.FC = () => {
     setValorMaximoEdital(round2(editalData.valorFinal || 0));
 
     const objType = String(n.objectType || '').toUpperCase();
-    if (objType === 'OBRAS' || /obra|engenharia|reforma|pavimenta|constru[çc][ãa]o/i.test(objTxt)) {
+    const ehCompraProdutos =
+      /aquisi[çc][ãa]o|fornecimento|compra|uniforme|vestu[áa]rio|fardamento|camisa|cal[çc]a|jaleco|blusa|equipamento|mobili[áa]rio|material|medicamento|alimento/i.test(objTxt) &&
+      !/loca[çc][ãa]o de m[ãa]o de obra|terceiriza[çc][ãa]o|dedica[çc][ãa]o exclusiva|postos? de trabalho/i.test(objTxt);
+
+    if (!ehCompraProdutos && (objType === 'OBRAS' || /\bobra\b|engenharia|reforma|pavimenta|constru[çc][ãa]o/i.test(objTxt))) {
       setTipoContratacao('OBRAS_ENGENHARIA');
       setMostrarPlanilhaPostos(true);
-    } else if (/limpeza|vigil[âa]ncia|conserva[çc][ãa]o|terceiriza|dedica[çc][ãa]o exclusiva|portaria/i.test(objTxt)) {
+    } else if (!ehCompraProdutos && /limpeza|vigil[âa]ncia|conserva[çc][ãa]o|terceiriza|dedica[çc][ãa]o exclusiva|portaria/i.test(objTxt)) {
       setTipoContratacao('SERVICOS_ANEXO_IV');
       setMostrarPlanilhaPostos(true);
-    } else if (objType === 'SERVICOS' || /servi[çc]o|manuten[çc][ãa]o|loca[çc][ãa]o|consultoria/i.test(objTxt)) {
+    } else if (!ehCompraProdutos && (objType === 'SERVICOS' || /servi[çc]o|manuten[çc][ãa]o|loca[çc][ãa]o|consultoria/i.test(objTxt))) {
       setTipoContratacao('SERVICOS_GERAIS');
       setMostrarPlanilhaPostos(false);
     } else {
@@ -242,6 +246,8 @@ export const PrecificacaoPage: React.FC = () => {
           origem: custoExistente > 0 ? 'EDITAL' : 'MANUAL',
         };
       });
+      mapeados.sort((a, b) => a.numero.localeCompare(b.numero, 'pt-BR', { numeric: true }));
+      mapeados.forEach((item, i) => { item.idx = i; });
       setItensPlanilha(mapeados);
       setTermoRef(limparTermoBusca(mapeados[0].descricao || objTxt));
     } else {
@@ -456,7 +462,7 @@ export const PrecificacaoPage: React.FC = () => {
               }`}
             >
               <SlidersHorizontal size={13} />
-              {modoEspecialista ? 'Ocultar Modo Especialista' : 'Modo Especialista (Impostos, Rateio e DRE)'}
+              {modoEspecialista ? 'Voltar para Visão Simples' : 'Modo Especialista (Detalhes Fiscais)'}
             </button>
           </div>
           <p className="text-xs text-slate-500 mt-1">
@@ -819,6 +825,29 @@ export const PrecificacaoPage: React.FC = () => {
             <span className="text-[11px] text-emerald-200 block mt-1">Já descontando {custos.impostosPercentual}% de impostos</span>
           </div>
         </div>
+
+        {consolidado.totalProposta > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-white/10 text-[11px]">
+            <div className="rounded-lg bg-white/5 px-3 py-2">
+              <span className="text-slate-400 block">Custo dos Produtos / Fornecedor</span>
+              <strong className="text-white">{formatarMoeda(consolidado.totalCusto)}</strong>
+            </div>
+            <div className="rounded-lg bg-white/5 px-3 py-2">
+              <span className="text-slate-400 block">Impostos ({custos.impostosPercentual}%)</span>
+              <strong className="text-rose-300">{formatarMoeda(consolidado.totalImpostos)}</strong>
+            </div>
+            <div className="rounded-lg bg-white/5 px-3 py-2">
+              <span className="text-slate-400 block">Estrutura e Entrega ({custos.custoOperacionalPercentual}%)</span>
+              <strong className="text-slate-200">
+                {formatarMoeda(Math.max(0, consolidado.totalProposta - consolidado.totalCusto - consolidado.totalImpostos - consolidado.totalLucro))}
+              </strong>
+            </div>
+            <div className="rounded-lg bg-emerald-500/10 px-3 py-2 border border-emerald-400/20">
+              <span className="text-emerald-200 block">Lucro Líquido ({custos.margemDesejadaPercentual}%)</span>
+              <strong className="text-emerald-300">{formatarMoeda(consolidado.totalLucro)}</strong>
+            </div>
+          </div>
+        )}
       </section>
 
       <div className="space-y-2.5">
@@ -831,19 +860,19 @@ export const PrecificacaoPage: React.FC = () => {
         {consolidado.temInexequivel && (
           <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 flex items-start gap-2.5">
             <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
-            <div><strong>Alerta Lei 14.133/2021:</strong> Há item abaixo do patamar legal de exequibilidade. Guarde orçamentos de fornecedor para comprovação se o pregoeiro pedir diligência.</div>
+            <div><strong>Atenção ao preço muito baixo:</strong> Há item bem abaixo do valor do edital. Guarde orçamentos do fornecedor para comprovar que você consegue entregar caso o órgão solicite.</div>
           </div>
         )}
         {operacaoInterestadual && (
           <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900 flex items-start gap-2.5">
             <ShieldCheck size={16} className="text-blue-600 shrink-0 mt-0.5" />
-            <div><strong>Entrega interestadual ({ufOrigem} → {ufDestino}):</strong> Considere frete interestadual e eventual DIFAL no custo dos itens.</div>
+            <div><strong>Entrega para outro estado ({ufOrigem} → {ufDestino}):</strong> Lembre-se de incluir o frete entre estados e eventual diferença de imposto estadual no custo.</div>
           </div>
         )}
         {tetoEmpateFictoMeEpp > 0 && !consolidado.temAcimaTeto && (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 flex items-start gap-2.5">
             <CheckCircle2 size={16} className="text-emerald-600 shrink-0 mt-0.5" />
-            <div><strong>Vantagem ME/EPP (LC 123/2006):</strong> Você pode vencer mesmo ficando até 5% acima de uma grande empresa (até {formatarMoeda(tetoEmpateFictoMeEpp)}).</div>
+            <div><strong>Vantagem de Pequena Empresa:</strong> Se uma empresa grande ficar em 1º lugar, você ainda pode vencer cobrindo o lance mesmo estando até 5% acima (até {formatarMoeda(tetoEmpateFictoMeEpp)}).</div>
           </div>
         )}
       </div>
@@ -851,7 +880,7 @@ export const PrecificacaoPage: React.FC = () => {
       {modoEspecialista && consolidado.totalProposta > 0 && (
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2.5 text-xs">
           <h3 className="font-bold text-slate-900 text-sm border-b border-slate-100 pb-2">
-            DRE Consolidado & Retenção na Fonte (IN RFB 1.234/2012)
+            Demonstrativo Financeiro Detalhado & Retenções na Nota Fiscal
           </h3>
           <div className="flex justify-between py-1"><span>Receita Bruta Total</span><span className="font-bold">{formatarMoeda(consolidado.totalProposta)}</span></div>
           <div className="flex justify-between py-1 text-rose-600"><span>(-) Impostos ({custos.impostosPercentual}%)</span><span className="font-bold">-{formatarMoeda(consolidado.totalImpostos)}</span></div>

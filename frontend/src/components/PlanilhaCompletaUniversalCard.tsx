@@ -23,7 +23,7 @@ export const PlanilhaCompletaUniversalCard: React.FC<Props> = ({
   valorMaximoEdital,
   regimeTributario,
 }) => {
-  const [modoArredondamento, setModoArredondamento] = useState<'ROUND' | 'TRUNC'>('ROUND');
+  const modoArredondamento: 'ROUND' | 'TRUNC' = 'ROUND';
   const [prazoMeses, setPrazoMeses] = useState<number>(12);
   const [issPct, setIssPct] = useState<number>(3);
   const [lucroDesejadoPct, setLucroDesejadoPct] = useState<number>(8);
@@ -77,7 +77,7 @@ export const PlanilhaCompletaUniversalCard: React.FC<Props> = ({
     try {
       const resp = await api.post('/engenharia/planilha-completa/simular', payload());
       setResultado(resp.data?.data || null);
-      toast.success('Planilha completa (Módulos 1–6) e cenários de lance calculados!');
+      toast.success('Planilha de equipe e cenários de lance calculados!');
     } catch {
       toast.error('Não foi possível calcular a planilha completa.');
     } finally {
@@ -96,7 +96,7 @@ export const PlanilhaCompletaUniversalCard: React.FC<Props> = ({
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-      toast.success('Planilha Excel (.xlsx) exportada com fórmulas abertas!');
+      toast.success('Planilha Excel (.xlsx) baixada com sucesso!');
     } catch {
       toast.error('Erro ao baixar a planilha Excel.');
     }
@@ -106,16 +106,12 @@ export const PlanilhaCompletaUniversalCard: React.FC<Props> = ({
     <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-sm">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-slate-900">Planilha Completa por Nº de Funcionários (Módulos 1–6) & Cenários de Lance</h2>
+          <h2 className="text-base font-bold text-slate-900">Planilha de Equipe e Custos Trabalhistas</h2>
           <p className="text-xs text-slate-500">
-            Calcula Remuneração, Férias/13º, Encargos (INSS/RAT/FGTS), VT/VA, Rescisão, Ausentes, Insumos, BDI/CITL e gera Excel com estratégia Abertura, Alvo e Limite.
+            Calcula salários, benefícios e encargos da equipe e gera o Excel pronto com sugestões de lance inicial, ideal e limite mínimo.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select value={modoArredondamento} onChange={(e) => setModoArredondamento(e.target.value as any)} className="rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold">
-            <option value="ROUND">Arredondamento Padrão TCU — 2 Casas</option>
-            <option value="TRUNC">Truncamento do Edital — 2 Casas</option>
-          </select>
           <button onClick={calcular} disabled={calculando} className="px-4 py-2 rounded-xl bg-orange-600 text-white text-xs font-bold hover:bg-orange-700 disabled:opacity-60">
             {calculando ? 'Calculando...' : 'Calcular Planilha & Lances'}
           </button>
