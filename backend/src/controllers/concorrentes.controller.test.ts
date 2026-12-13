@@ -177,4 +177,61 @@ describe('ConcorrentesController.integridade', () => {
     expect(res.body.data.indicios.some((i: any) => i.titulo.includes('sanções'))).toBe(true);
     expect(res.body.data.indiciosOperacionais.some((i: any) => i.tipo === 'PARENTESCO_PROVAVEL')).toBe(true);
   });
+
+  test('extrai titular MEI/EI para cruzamento de parentesco e avalia aderencia de CNAE sem falsos positivos', async () => {
+    global.fetch = jest.fn(async (url: any) => {
+      const u = String(url);
+      if (u.includes('brasilapi.com.br/api/cnpj/v1/11222333000181')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            razao_social: '48.166.661 MARIA SILVA SANTOS',
+            descricao_situacao_cadastral: 'ATIVA',
+            opcao_pelo_mei: true,
+            cnae_fiscal: '4781400',
+            cnae_fiscal_descricao: 'Comércio varejista de artigos do vestuário',
+            qsa: [],
+          }),
+        } as any;
+      }
+      if (u.includes('brasilapi.com.br/api/cnpj/v1/22333444000155')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            razao_social: 'SANTOS CONFECCOES LTDA',
+            descricao_situacao_cadastral: 'ATIVA',
+            porte: 'ME',
+            cnae_fiscal: '4781400',
+            cnae_fiscal_descricao: 'Comércio varejista de artigos do vestuário',
+            qsa: [{ nome_socio: 'JOAO SANTOS', qualificacao_socio: 'Sócio-Administrador' }],
+          }),
+        } as any;
+      }
+      if (u.includes('certidoes-apf.apps.tcu.gov.br')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ certidoes: [{ emissor: 'TCU', situacao: 'NADA_CONSTA' }] }),
+        } as any;
+      }
+      return { ok: false, status: 404, json: async () => ({}) } as any;
+    }) as any;
+
+    const controller = new ConcorrentesController();
+    const res = makeRes();
+    await controller.integridade({
+      body: {
+        cnpjs: ['11222333000181', '22333444000155'],
+        objetoEdital: 'Aquisição de uniformes e artigos do vestuário para servidores',
+        exclusiveMeEpp: true,
+      },
+    }, res);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.empresas[0].titularIndividual).toBe('MARIA SILVA SANTOS');
+    expect(res.body.data.indiciosOperacionais.some((i: any) => i.tipo === 'PARENTESCO_PROVAVEL')).toBe(true);
+    expect(res.body.data.indicios.some((i: any) => i.titulo.includes('Porte incompatível'))).toBe(false);
+  });
 });

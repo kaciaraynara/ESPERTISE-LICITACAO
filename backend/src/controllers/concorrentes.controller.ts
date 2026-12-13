@@ -15,6 +15,7 @@ import { Response } from 'express';
 import { z } from 'zod';
 import type { AuthRequest } from '../shared/middlewares/auth.middleware';
 import { normalizarCnpj } from '../services/cnpj.service';
+import { buildCompanyCnaeTerms, evaluateCnaeCompatibility, normalizeText } from '../services/cnae-compatibility.service';
 import {
   ConcorrentesService,
   extrairCnpjsDeTextoAta,
@@ -78,8 +79,17 @@ async function consultarDadosCnpjComFallback(cnpj: string): Promise<{ data: any 
             nome_fantasia: est.nome_fantasia || '',
             descricao_situacao_cadastral: est.situacao_cadastral || 'Nao informada',
             data_inicio_atividade: est.data_inicio_atividade || null,
-            cnae_fiscal: est.atividade_principal?.id || '',
+            porte: j.porte?.descricao || '',
+            natureza_juridica: j.natureza_juridica?.descricao || '',
+            opcao_pelo_mei: Boolean(j.simples?.mei === 'Sim'),
+            cnae_fiscal: String(est.atividade_principal?.id || '').replace(/\D/g, ''),
             cnae_fiscal_descricao: est.atividade_principal?.descricao || '',
+            cnaes_secundarios: Array.isArray(est.atividades_secundarias)
+              ? est.atividades_secundarias.map((a: any) => ({
+                  codigo: String(a.id || '').replace(/\D/g, ''),
+                  descricao: a.descricao || '',
+                }))
+              : [],
             descricao_tipo_de_logradouro: est.tipo_logradouro || '',
             logradouro: est.logradouro || '',
             numero: est.numero || '',
@@ -116,8 +126,16 @@ async function consultarDadosCnpjComFallback(cnpj: string): Promise<{ data: any 
             nome_fantasia: j.fantasia || '',
             descricao_situacao_cadastral: j.situacao || 'Nao informada',
             data_inicio_atividade: j.abertura ? j.abertura.split('/').reverse().join('-') : null,
-            cnae_fiscal: j.atividade_principal?.[0]?.code || '',
+            porte: j.porte || '',
+            natureza_juridica: j.natureza_juridica || '',
+            cnae_fiscal: String(j.atividade_principal?.[0]?.code || '').replace(/\D/g, ''),
             cnae_fiscal_descricao: j.atividade_principal?.[0]?.text || '',
+            cnaes_secundarios: Array.isArray(j.atividades_secundarias)
+              ? j.atividades_secundarias.map((a: any) => ({
+                  codigo: String(a.code || '').replace(/\D/g, ''),
+                  descricao: a.text || '',
+                }))
+              : [],
             descricao_tipo_de_logradouro: '',
             logradouro: j.logradouro || '',
             numero: j.numero || '',
@@ -143,6 +161,23 @@ async function consultarDadosCnpjComFallback(cnpj: string): Promise<{ data: any 
   }
 
   return { data: null, erro: ultimoErro };
+}
+
+function extrairTitularIndividual(razaoSocial: string, naturezaJuridica?: string, isMei?: boolean): string | null {
+  const rz = String(razaoSocial || '').trim();
+  if (!rz || rz.startsWith('Empresa ')) return null;
+  const pareceIndividual =
+    Boolean(isMei) ||
+    /empres[aá]rio|mei|microempreendedor|individual/i.test(String(naturezaJuridica || '')) ||
+    /^\d{2}\.?\d{3}\.?\d{3}\s+/.test(rz);
+  if (!pareceIndividual) return null;
+  const limpo = rz
+    .replace(/^\d{2}\.?\d{3}\.?\d{3}\s*/g, '')
+    .replace(/\*+\d+\*+/g, '')
+    .replace(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return limpo.split(' ').length >= 2 ? limpo : null;
 }
 
 export class ConcorrentesController {
@@ -398,6 +433,21 @@ export class ConcorrentesController {
                 qualificacao: String(s.qualificacao_socio || 'Socio').trim(),
               }))
             : [];
+          const titularIndividual = socios.length === 0
+            ? extrairTitularIndividual(
+                String(brasilData?.razao_social || ''),
+                String(brasilData?.natureza_juridica || ''),
+                Boolean(brasilData?.opcao_pelo_mei)
+              )
+            : null;
+          const cnaeCodigo = String(brasilData?.cnae_fiscal || '').replace(/\D/g, '');
+          const cnaesSecundarios = Array.isArray(brasilData?.cnaes_secundarios)
+            ? brasilData.cnaes_secundarios.map((s: any) => ({
+                codigo: String(s?.codigo || '').replace(/\D/g, ''),
+                descricao: String(s?.descricao || '').trim(),
+              })).filter((s: any) => s.codigo)
+            : [];
+          const porte = String(brasilData?.porte || (brasilData?.opcao_pelo_mei ? 'MEI' : '') || '').trim() || null;
 
           const enderecoNormalizado = [
             brasilData?.logradouro,
@@ -419,7 +469,11 @@ export class ConcorrentesController {
             nomeFantasia: brasilData?.nome_fantasia || '',
             situacaoCadastral: brasilData?.descricao_situacao_cadastral || (rfbErro ? 'Falha na consulta RFB' : 'Nao informada'),
             dataAbertura: brasilData?.data_inicio_atividade || null,
+            porte,
+            titularIndividual,
+            cnaeCodigo,
             cnaePrincipal: brasilData?.cnae_fiscal ? `${brasilData.cnae_fiscal} - ${brasilData.cnae_fiscal_descricao || ''}` : 'Nao informado',
+            cnaesSecundarios,
             endereco: [
               brasilData?.descricao_tipo_de_logradouro,
               brasilData?.logradouro,
@@ -444,6 +498,9 @@ export class ConcorrentesController {
           };
         })
       );
+
+      const objetoEditalNorm = normalizeText(String(req.body?.objetoEdital || ''));
+      const exclusiveMeEpp = Boolean(req.body?.exclusiveMeEpp);
 
       // Cruzamento de vinculos entre empresas
       const conexoes: Array<{ origem: string; destino: string; tipo: string; detalhe: string }> = [];
@@ -480,6 +537,38 @@ export class ConcorrentesController {
               severidade: 'MODERADO',
               detalhe: `${empA.razaoSocial} foi aberta em ${empA.dataAbertura} (menos de 180 dias).`,
             });
+          }
+        }
+
+        if (exclusiveMeEpp && empA.rfbConsultada && empA.porte && /demais|grande|medio/i.test(empA.porte) && !/me|epp|mei|micro|pequeno/i.test(empA.porte)) {
+          indicios.push({
+            titulo: 'Porte incompatível com certame exclusivo ME/EPP',
+            severidade: 'ELEVADO',
+            detalhe: `${empA.razaoSocial} consta como "${empA.porte}" na RFB (Art. 48 da LC 123/2006).`,
+          });
+        }
+
+        if (objetoEditalNorm.length >= 10 && empA.rfbConsultada && empA.cnaeCodigo) {
+          const cnaeSecCodes = (empA.cnaesSecundarios || []).map((s: any) => s.codigo);
+          const termos = buildCompanyCnaeTerms({
+            cnaePrincipal: empA.cnaeCodigo,
+            cnaesSecundarios: cnaeSecCodes,
+          });
+          if (termos.positiveTerms.length > 0) {
+            const comp = evaluateCnaeCompatibility(
+              { cnaePrincipal: empA.cnaeCodigo, cnaesSecundarios: cnaeSecCodes },
+              objetoEditalNorm
+            );
+            (empA as any).aderenciaObjeto = comp.cnaeCompativel && !comp.bloqueadoPorTermoNegativo
+              ? 'Compatível (CNAE RFB)'
+              : 'Divergência potencial de CNAE';
+            if (!comp.cnaeCompativel || comp.bloqueadoPorTermoNegativo) {
+              indicios.push({
+                titulo: 'Possível incompatibilidade de CNAE com o objeto do edital',
+                severidade: 'MODERADO',
+                detalhe: `${empA.razaoSocial} (${empA.cnaePrincipal}) não apresentou aderência direta nos CNAEs principal/secundários ao objeto informado (verificar Art. 67 da Lei 14.133/2021).`,
+              });
+            }
           }
         }
 
@@ -596,21 +685,36 @@ export class ConcorrentesController {
             });
           }
 
+          const pessoasA = [
+            ...(empA.socios || []).map((s: any) => (typeof s === 'string' ? s : String(s?.nome || ''))),
+            ...(empA.titularIndividual ? [empA.titularIndividual] : []),
+          ].filter(Boolean);
+          const pessoasB = [
+            ...(empB.socios || []).map((s: any) => (typeof s === 'string' ? s : String(s?.nome || ''))),
+            ...(empB.titularIndividual ? [empB.titularIndividual] : []),
+          ].filter(Boolean);
+
           const parentescoDetectado = new Set<string>();
-          for (const sA of empA.socios || []) {
-            const nomeA = typeof sA === 'string' ? sA : String(sA?.nome || '');
+          for (const nomeA of pessoasA) {
             const sobA = extrairSobrenome(nomeA);
             if (!sobA || sobA.length < 3) continue;
-            for (const sB of empB.socios || []) {
-              const nomeB = typeof sB === 'string' ? sB : String(sB?.nome || '');
-              if (!nomeB || nomeA.toUpperCase() === nomeB.toUpperCase()) continue;
+            for (const nomeB of pessoasB) {
+              if (nomeA.toUpperCase() === nomeB.toUpperCase()) {
+                conexoes.push({
+                  origem: empA.cnpj,
+                  destino: empB.cnpj,
+                  tipo: 'Titular/Sócio Idêntico',
+                  detalhe: nomeA,
+                });
+                continue;
+              }
               const sobB = extrairSobrenome(nomeB);
               if (sobA === sobB && !parentescoDetectado.has(sobA)) {
                 parentescoDetectado.add(sobA);
                 indiciosOperacionais.push({
                   tipo: 'PARENTESCO_PROVAVEL',
                   severidade: 'MEDIA',
-                  titulo: `Provável parentesco entre sócios (${sobA})`,
+                  titulo: `Provável parentesco entre sócios/titulares (${sobA})`,
                   descricao: `${nomeA} (${empA.razaoSocial}) e ${nomeB} (${empB.razaoSocial}) compartilham o sobrenome "${sobA}".`,
                   baseLegal: 'Acórdão nº 1.793/2011-Plenário TCU e Acórdão nº 2.971/2014-Plenário TCU',
                   empresasEnvolvidas: [empA.cnpj, empB.cnpj],
@@ -695,7 +799,7 @@ export class ConcorrentesController {
             { orgao: 'TCU — Consulta Consolidada', escopo: 'Certidões públicas e inidôneos', status: empresas.some((e) => e.tcuStatus.includes('Nada consta') || e.tcuAlerta) ? 'Consultado' : 'Verificar portal' },
             { orgao: 'CGU — CEIS e CNEP', escopo: 'Sanções e penalidades administrativas', status: cguToken ? 'Consultado' : 'Via TCU/APF' },
             { orgao: 'PNCP e Compras.gov.br', escopo: 'Editais, atas e contratos públicos', status: 'Integrado' },
-            { orgao: 'CADE e CARF', escopo: 'Referências jurídicas e linhas de defesa', status: 'Base normativa' },
+            { orgao: 'CADE / Jurisprudência TCU', escopo: 'Critérios normativos e linhas de defesa (sem API pública por CNPJ)', status: 'Referência jurídica' },
           ],
           geradoEm: new Date().toISOString(),
         },
@@ -873,6 +977,109 @@ export class ConcorrentesController {
       });
     } catch (err: any) {
       return res.status(500).json({ success: false, message: err?.message || 'Erro ao descobrir concorrentes' });
+    }
+  }
+
+  async pncpCompra(req: AuthRequest, res: Response) {
+    try {
+      const numeroControlePNCP = String(req.query.numeroControlePNCP || '').trim();
+      const ownCnpj = String(req.query.ownCnpj || '').replace(/\D/g, '');
+      const m = numeroControlePNCP.match(/^(\d{14})-\d+-(\d+)\/(\d{4})$/);
+      if (!m) {
+        return res.status(400).json({ success: false, message: 'numeroControlePNCP inválido.' });
+      }
+      const [, cnpjOrgao, seqRaw, ano] = m;
+      const seq = Number(seqRaw);
+      const base = `https://pncp.gov.br/api/pncp/v1/orgaos/${cnpjOrgao}/compras/${ano}/${seq}`;
+      const headers = { Accept: 'application/json', 'User-Agent': 'Expertise-Licitatoria/2.0' };
+
+      const [itensResp, arquivosResp] = await Promise.all([
+        fetch(`${base}/itens?pagina=1&tamanhoPagina=15`, { headers, signal: AbortSignal.timeout(7000) })
+          .then((r) => (r.ok ? r.json() : []))
+          .catch(() => []),
+        fetch(`${base}/arquivos`, { headers, signal: AbortSignal.timeout(7000) })
+          .then((r) => (r.ok ? r.json() : []))
+          .catch(() => []),
+      ]);
+
+      const itens = Array.isArray(itensResp) ? itensResp : Array.isArray((itensResp as any)?.data) ? (itensResp as any).data : [];
+      const arquivos = Array.isArray(arquivosResp) ? arquivosResp : Array.isArray((arquivosResp as any)?.data) ? (arquivosResp as any).data : [];
+
+      // Busca resultados homologados dos primeiros 5 itens da compra
+      const resultadosPorItem = await Promise.all(
+        itens.slice(0, 5).map(async (it: any) => {
+          const numItem = it?.numeroItem;
+          if (!numItem) return [];
+          try {
+            const r = await fetch(`${base}/itens/${numItem}/resultados`, { headers, signal: AbortSignal.timeout(5000) });
+            if (!r.ok) return [];
+            const data: any = await r.json();
+            return Array.isArray(data) ? data : [];
+          } catch {
+            return [];
+          }
+        })
+      );
+
+      const mapaVencedores = new Map<string, any>();
+      for (const lista of resultadosPorItem) {
+        for (const resItem of lista) {
+          const doc = String(resItem?.niFornecedor || '').replace(/\D/g, '');
+          if (doc.length !== 14 || (ownCnpj && doc === ownCnpj)) continue;
+          const prev = mapaVencedores.get(doc);
+          mapaVencedores.set(doc, {
+            cnpj: doc,
+            razaoSocial: String(resItem?.nomeRazaoSocialFornecedor || prev?.razaoSocial || 'Vencedor PNCP').trim(),
+            porte: resItem?.porteFornecedorNome || prev?.porte || null,
+            totalVitorias: (prev?.totalVitorias || 0) + 1,
+            valorTotal: Math.round(((prev?.valorTotal || 0) + Number(resItem?.valorTotalHomologado || resItem?.valorUnitarioHomologado || 0)) * 100) / 100,
+            origemAmostra: 'RESULTADO_COMPRA_PNCP',
+          });
+        }
+      }
+
+      // Tenta localizar e ler Ata / Termo de Julgamento/Homologação em PDF publicada no PNCP
+      let participantesAta: Array<{ cnpj: string; cnpjFormatado: string; razaoSocial: string | null }> = [];
+      let ataEncontrada: string | null = null;
+      const candAta = arquivos.find((a: any) =>
+        /ata|homolog|julgamento|resultado|sess[aã]o/i.test(String(a?.titulo || a?.tipoDocumentoNome || ''))
+      );
+      if (candAta?.url || candAta?.uri) {
+        try {
+          const urlDoc = String(candAta.url || candAta.uri);
+          const rPdf = await fetch(urlDoc, { signal: AbortSignal.timeout(8000) });
+          const ctype = String(rPdf.headers.get('content-type') || '');
+          if (rPdf.ok && (ctype.includes('pdf') || urlDoc.toLowerCase().endsWith('.pdf'))) {
+            const buf = Buffer.from(await rPdf.arrayBuffer());
+            if (buf.length > 0 && buf.length <= 5 * 1024 * 1024) {
+              const parsed = await extrairTextoPdfBuffer(buf);
+              participantesAta = extrairCnpjsDeTextoAta(parsed.text, ownCnpj).slice(0, 12);
+              if (participantesAta.length > 0) {
+                ataEncontrada = String(candAta.titulo || candAta.tipoDocumentoNome || 'Ata PNCP');
+              }
+            }
+          }
+        } catch {
+          // Segue sem interromper se o anexo PNCP nao for PDF legivel
+        }
+      }
+
+      return res.json({
+        success: true,
+        data: {
+          numeroControlePNCP,
+          ataEncontrada,
+          participantesAta,
+          vencedoresCompra: Array.from(mapaVencedores.values()),
+          itensResumo: itens.slice(0, 5).map((it: any) => ({
+            numeroItem: it?.numeroItem,
+            descricao: it?.descricao,
+            valorUnitarioEstimado: it?.valorUnitarioEstimado ?? null,
+          })),
+        },
+      });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, message: err?.message || 'Erro ao consultar compra no PNCP.' });
     }
   }
 

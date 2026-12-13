@@ -511,6 +511,8 @@ export const noticesApi = {
 export const concorrentesApi = {
   descoberta: (params: { cnae?: string; uf?: string; orgaoCnpj?: string; ownCnpj?: string }) =>
     api.get('/concorrentes/descoberta', { params }),
+  pncpCompra: (params: { numeroControlePNCP: string; ownCnpj?: string }) =>
+    api.get('/concorrentes/pncp-compra', { params }),
   mercado: (params: { orgao?: string; cnpjOrgao?: string; objeto?: string; cnae?: string }) =>
     api.get('/concorrentes/mercado', { params }),
   getDossie: (cnpj: string) => api.get(`/concorrentes/${encodeURIComponent(cnpj)}/dossie`),

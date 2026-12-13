@@ -36,6 +36,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
   const ataInputRef = useRef<HTMLInputElement | null>(null);
   const [cnpjs, setCnpjs] = useState<string[]>(['', '']);
   const [processoRef, setProcessoRef] = useState('');
+  const [objetoEdital, setObjetoEdital] = useState('');
   const [codigoCatmat, setCodigoCatmat] = useState('');
   const [aba, setAba] = useState<'geral' | 'motores' | 'grafo' | 'cruzamento' | 'defesa'>('geral');
   const [carregando, setCarregando] = useState(false);
@@ -64,7 +65,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
     setCnpjs(cnpjs.filter((_, i) => i !== idx));
   };
 
-  const executarInteligencia = async (cnpjsOverride?: string[] | React.MouseEvent, silencioso = false, processoOverride?: string) => {
+  const executarInteligencia = async (cnpjsOverride?: string[] | React.MouseEvent, silencioso = false, processoOverride?: string, objetoOverride?: string) => {
     const listaBase = Array.isArray(cnpjsOverride) ? cnpjsOverride : cnpjs;
     const validos = Array.from(
       new Set(
@@ -87,6 +88,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
         {
           cnpjs: validos,
           processoRef: refFinal || undefined,
+          objetoEdital: (objetoOverride !== undefined ? objetoOverride : objetoEdital).trim() || undefined,
           codigoCatmat: codigoCatmat.trim() || undefined,
         },
         { timeout: 60000 }
@@ -100,33 +102,67 @@ export const ExpertiseIntelligencePage: React.FC = () => {
     }
   };
 
-  const carregarConcorrentesAutomatico = async (orgaoCnpj?: string, processoTexto?: string) => {
+  const carregarConcorrentesAutomatico = async (orgaoCnpj?: string, processoTexto?: string, objetoTexto?: string, numeroControlePNCP?: string) => {
     const compAny = selectedCompany as any;
     const cnae = String(compAny?.cnaePrincipal || compAny?.cnae_principal || compAny?.palavrasChave?.[0] || '').trim();
     const uf = String(compAny?.estado || compAny?.uf || '').trim();
     const ownCnpj = String(compAny?.cnpj || '').replace(/\D/g, '');
-    if (!cnae && !orgaoCnpj) return;
+    if (!cnae && !orgaoCnpj && !numeroControlePNCP) return;
 
     setBuscandoSugestoes(true);
     try {
-      const res = await concorrentesApi.descoberta({
-        cnae: cnae || undefined,
-        uf: uf || undefined,
-        orgaoCnpj: orgaoCnpj ? sanitizeCnpj(orgaoCnpj) : undefined,
-        ownCnpj: ownCnpj || undefined,
-      });
-      const lista = res?.data?.data?.concorrentesCnae || [];
-      if (!Array.isArray(lista) || lista.length === 0) return;
+      let listaFinal: Array<{ cnpj: string; razaoSocial: string; uf?: string; totalVitorias?: number; origemAmostra?: string }> = [];
 
-      setSugeridosAuto(lista.slice(0, 10));
-      const iniciais = lista
+      if (numeroControlePNCP) {
+        try {
+          const pncpRes = await concorrentesApi.pncpCompra({
+            numeroControlePNCP,
+            ownCnpj: ownCnpj || undefined,
+          });
+          const d = pncpRes?.data?.data;
+          const daAta = Array.isArray(d?.participantesAta)
+            ? d.participantesAta.map((p: any) => ({
+                cnpj: p.cnpj,
+                razaoSocial: p.razaoSocial || 'Participante da Ata PNCP',
+                totalVitorias: 0,
+                origemAmostra: 'ATA_PNCP',
+              }))
+            : [];
+          const dosResultados = Array.isArray(d?.vencedoresCompra) ? d.vencedoresCompra : [];
+          listaFinal = [...daAta, ...dosResultados];
+        } catch {
+          // Segue para descoberta por orgao/CNAE
+        }
+      }
+
+      if (listaFinal.length < 2) {
+        const res = await concorrentesApi.descoberta({
+          cnae: cnae || undefined,
+          uf: uf || undefined,
+          orgaoCnpj: orgaoCnpj ? sanitizeCnpj(orgaoCnpj) : undefined,
+          ownCnpj: ownCnpj || undefined,
+        });
+        const listaDesc = res?.data?.data?.concorrentesCnae || [];
+        const vistos = new Set(listaFinal.map((x) => x.cnpj));
+        for (const item of listaDesc) {
+          if (item?.cnpj && !vistos.has(item.cnpj)) {
+            vistos.add(item.cnpj);
+            listaFinal.push(item);
+          }
+        }
+      }
+
+      if (listaFinal.length === 0) return;
+
+      setSugeridosAuto(listaFinal.slice(0, 10));
+      const iniciais = listaFinal
         .slice(0, 3)
         .map((x: any) => formatCnpjMask(x.cnpj))
         .filter((x: string) => isValidCnpj(sanitizeCnpj(x), { optional: false }));
 
       if (iniciais.length > 0) {
         setCnpjs(iniciais);
-        await executarInteligencia(iniciais, true, processoTexto);
+        await executarInteligencia(iniciais, true, processoTexto, objetoTexto);
       }
     } catch {
       // Silencioso no carregamento automatico
@@ -139,8 +175,10 @@ export const ExpertiseIntelligencePage: React.FC = () => {
     setEditalSelecionadoId(edital.id);
     const numFormatado = [edital.modalidade, edital.numeroEdital].filter(Boolean).join(' ');
     const refTexto = [numFormatado, edital.orgao].filter(Boolean).join(' - ');
+    const objTexto = String(edital.objeto || '').trim();
     setProcessoRef(refTexto);
-    void carregarConcorrentesAutomatico(edital.cnpjOrgao, refTexto);
+    setObjetoEdital(objTexto);
+    void carregarConcorrentesAutomatico(edital.cnpjOrgao, refTexto, objTexto, edital.numeroControlePNCP);
   };
 
   useEffect(() => {
@@ -601,8 +639,19 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                         Empresa {String.fromCharCode(65 + i)}: {emp.razaoSocial} ({formatCnpjMask(emp.cnpj)})
                       </div>
                       <div className="mt-1 text-slate-600">
-                        QSA: {emp.socios?.length ? emp.socios.map((s: any) => s.nome).join(', ') : 'Nao informado'}
+                        {emp.socios?.length
+                          ? `QSA: ${emp.socios.map((s: any) => s.nome).join(', ')}`
+                          : emp.titularIndividual
+                            ? `Titular (MEI/EI): ${emp.titularIndividual}`
+                            : 'QSA: Não informado'}
+                        {emp.porte ? ` · Porte: ${emp.porte}` : ''}
                       </div>
+                      {emp.cnaePrincipal && emp.cnaePrincipal !== 'Nao informado' && (
+                        <div className="text-slate-500">
+                          CNAE: {emp.cnaePrincipal}
+                          {emp.aderenciaObjeto ? ` · ${emp.aderenciaObjeto}` : ''}
+                        </div>
+                      )}
                       <div className="text-slate-500">TCU: {emp.tcuStatus} | CGU: {emp.cguStatus}</div>
                     </div>
                   ))}

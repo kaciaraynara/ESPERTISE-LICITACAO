@@ -38,6 +38,13 @@ router.get(
 );
 
 router.get(
+  '/pncp-compra',
+  fornecedor,
+  planCompetitorHistoryFeature,
+  handle(controller.pncpCompra.bind(controller) as unknown as RequestHandler),
+);
+
+router.get(
   '/:cnpj/dossie',
   fornecedor,
   planCompetitorHistoryFeature,
