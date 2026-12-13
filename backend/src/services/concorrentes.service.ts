@@ -81,6 +81,80 @@ const pncpConsultaApi = axios.create({
   },
 });
 
+const cacheCompraPncp = new Map<string, { orgao: string | null; objeto: string | null; modalidade: string | null }>();
+const cacheOrgaoCnpj = new Map<string, string | null>();
+
+async function resolverDadosCompraPncp(numeroControlePncp: string | null, cnpjOrgao: string | null) {
+  if (numeroControlePncp) {
+    if (cacheCompraPncp.has(numeroControlePncp)) return cacheCompraPncp.get(numeroControlePncp)!;
+    const m = numeroControlePncp.match(/^(\d{14})-\d+-(\d+)\/(\d{4})$/);
+    if (m) {
+      try {
+        const url = `https://pncp.gov.br/api/pncp/v1/orgaos/${m[1]}/compras/${m[3]}/${Number(m[2])}`;
+        const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(4500) });
+        if (r.ok) {
+          const j: any = await r.json();
+          const razao = j?.orgaoEntidade?.razaoSocial || j?.unidadeOrgao?.nomeUnidade || null;
+          const mun = j?.unidadeOrgao?.municipioNome && j?.unidadeOrgao?.ufSigla
+            ? ` (${j.unidadeOrgao.municipioNome}/${j.unidadeOrgao.ufSigla})`
+            : '';
+          const info = {
+            orgao: razao ? `${String(razao).trim()}${mun}` : null,
+            objeto: j?.objetoCompra ? String(j.objetoCompra).trim() : null,
+            modalidade: j?.modalidadeNome ? String(j.modalidadeNome).trim() : null,
+          };
+          cacheCompraPncp.set(numeroControlePncp, info);
+          return info;
+        }
+      } catch {
+        // segue para fallback por CNPJ do orgao
+      }
+    }
+    cacheCompraPncp.set(numeroControlePncp, { orgao: null, objeto: null, modalidade: null });
+  }
+
+  if (cnpjOrgao && cnpjOrgao.length === 14) {
+    if (cacheOrgaoCnpj.has(cnpjOrgao)) {
+      return { orgao: cacheOrgaoCnpj.get(cnpjOrgao)!, objeto: null, modalidade: null };
+    }
+    try {
+      const r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpjOrgao}`, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(3500),
+      });
+      if (r.ok) {
+        const j: any = await r.json();
+        const nome = j?.razao_social ? String(j.razao_social).trim() : null;
+        const mun = j?.municipio && j?.uf ? ` (${j.municipio}/${j.uf})` : '';
+        const completo = nome ? `${nome}${mun}` : null;
+        cacheOrgaoCnpj.set(cnpjOrgao, completo);
+        return { orgao: completo, objeto: null, modalidade: null };
+      }
+    } catch {
+      // ignora
+    }
+    cacheOrgaoCnpj.set(cnpjOrgao, null);
+  }
+  return { orgao: null, objeto: null, modalidade: null };
+}
+
+async function enriquecerContratosReais(contratos: ContratoConcorrente[]): Promise<ContratoConcorrente[]> {
+  const isGenerico = (txt?: string | null) =>
+    !txt || /^(Órgão Licitante|Órgão Público|Item homologado|Contratação registrada no histórico da plataforma)$/i.test(txt.trim());
+
+  await Promise.allSettled(
+    contratos.slice(0, 15).map(async (c) => {
+      if (!isGenerico(c.orgao) && !isGenerico(c.objeto)) return;
+      const cnpjOrgaoLimpo = c.cnpjOrgao || (c.numeroControlePncp ? c.numeroControlePncp.slice(0, 14) : null);
+      const info = await resolverDadosCompraPncp(c.numeroControlePncp, cnpjOrgaoLimpo);
+      if (info.orgao && isGenerico(c.orgao)) c.orgao = info.orgao;
+      if (info.objeto && isGenerico(c.objeto)) c.objeto = info.objeto;
+      if (info.modalidade && !c.modalidade) c.modalidade = info.modalidade;
+    })
+  );
+  return contratos;
+}
+
 export class ConcorrentesService {
   async gerarDossie(cnpj: string, userId: string): Promise<DossieConcorrente> {
     const cnpjLimpo = normalizeCnpj(cnpj);
@@ -97,12 +171,14 @@ export class ConcorrentesService {
       this.consultarHistoricoLocal(cnpjLimpo),
     ]);
 
-    const contratos = dedupeContratos([
-      ...pncpResult.contratos,
-      ...transparenciaResult.contratos,
-      ...pncpItensResult.contratos,
-      ...localHistoryResult.contratos,
-    ]);
+    const contratos = await enriquecerContratosReais(
+      dedupeContratos([
+        ...pncpResult.contratos,
+        ...transparenciaResult.contratos,
+        ...pncpItensResult.contratos,
+        ...localHistoryResult.contratos,
+      ])
+    );
 
     const externosParaPersistir = dedupeContratos([
       ...pncpResult.contratos,

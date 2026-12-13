@@ -182,6 +182,7 @@ async function consultarDadosCnpjComFallback(cnpj: string): Promise<{ data: any 
             municipio: est.cidade?.nome || '',
             uf: est.estado?.sigla || '',
             cep: est.cep || '',
+            email: est.email || '',
             ddd_telefone_1: est.ddd1 && est.telefone1 ? `${est.ddd1}${est.telefone1}` : '',
             ddd_telefone_2: est.ddd2 && est.telefone2 ? `${est.ddd2}${est.telefone2}` : '',
             qsa: Array.isArray(j.socios)
@@ -229,6 +230,7 @@ async function consultarDadosCnpjComFallback(cnpj: string): Promise<{ data: any 
             municipio: j.municipio || '',
             uf: j.uf || '',
             cep: String(j.cep || '').replace(/\D/g, ''),
+            email: j.email || '',
             ddd_telefone_1: tel,
             ddd_telefone_2: '',
             qsa: Array.isArray(j.qsa)
@@ -478,6 +480,11 @@ export class ConcorrentesController {
                 const detalhes = irregulares.map((x: any) => x?.tipo || x?.emissor).filter(Boolean).join(', ');
                 return {
                   alerta,
+                  certidoes: certidoes.map((x: any) => ({
+                    emissor: String(x?.emissor || x?.tipo || 'Órgão').trim(),
+                    tipo: String(x?.tipo || '').trim(),
+                    situacao: String(x?.situacao || '').replace(/_/g, ' ').trim(),
+                  })),
                   status: alerta
                     ? `Consta ocorrencia em ${irregulares.length} base(s) APF/TCU${detalhes ? ` (${detalhes})` : ''}`
                     : 'Nada consta na consulta consolidada TCU/APF',
@@ -632,6 +639,8 @@ export class ConcorrentesController {
             situacaoCadastral: brasilData?.descricao_situacao_cadastral || (rfbErro ? 'Falha na consulta RFB' : 'Nao informada'),
             dataAbertura: brasilData?.data_inicio_atividade || null,
             porte,
+            naturezaJuridica: String(brasilData?.natureza_juridica || '').trim() || null,
+            email: String(brasilData?.email || '').trim() || null,
             capitalSocial,
             tempoMercadoMeses,
             titularIndividual,
@@ -657,6 +666,7 @@ export class ConcorrentesController {
             socios,
             tcuStatus: tcuRes.status,
             tcuAlerta: tcuRes.alerta,
+            tcuCertidoes: (tcuRes as any).certidoes || [],
             cguStatus: cguRes.status,
             cguAlerta: cguRes.alerta,
             cadeStatus: cadeRes.status,
@@ -1128,8 +1138,18 @@ export class ConcorrentesController {
       ]);
 
       const mapaUnificado = new Map<string, any>();
+      const objetoEditalParam = normalizeText(String(req.query.objetoEdital || ''));
+      const palavrasObjeto = objetoEditalParam
+        .split(/\s+/)
+        .filter((p) => p.length >= 4 && !['para', 'aquisicao', 'registro', 'precos', 'contratacao', 'servicos', 'fornecimento', 'municipio'].includes(p));
+
       for (const v of porOrgao) {
         if (!v?.cnpj) continue;
+        if (palavrasObjeto.length > 0 && v.objeto) {
+          const objVencedor = normalizeText(String(v.objeto));
+          const temAderenciaObjeto = palavrasObjeto.some((p) => objVencedor.includes(p));
+          if (!temAderenciaObjeto) continue;
+        }
         const prev = mapaUnificado.get(v.cnpj);
         mapaUnificado.set(v.cnpj, {
           cnpj: v.cnpj,

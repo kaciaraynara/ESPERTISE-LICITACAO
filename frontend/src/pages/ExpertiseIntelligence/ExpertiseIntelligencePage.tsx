@@ -15,7 +15,6 @@ import {
   FileText,
   Building2,
   TrendingUp,
-  ExternalLink,
   Compass,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -53,6 +52,8 @@ export const ExpertiseIntelligencePage: React.FC = () => {
   const [editalSelecionadoId, setEditalSelecionadoId] = useState<string>('');
   const [sugeridosAuto, setSugeridosAuto] = useState<Array<{ cnpj: string; razaoSocial: string; uf?: string; totalVitorias?: number; origemAmostra?: string }>>([]);
   const [origemDescobertaMsg, setOrigemDescobertaMsg] = useState<string>('');
+  const [contratoExpandido, setContratoExpandido] = useState<Record<string, boolean>>({});
+  const [cnaesExpandidos, setCnaesExpandidos] = useState<Record<string, boolean>>({});
 
   const atualizarCnpj = (idx: number, val: string) => {
     const copia = [...cnpjs];
@@ -152,6 +153,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
           uf: uf || undefined,
           orgaoCnpj: orgaoCnpj ? sanitizeCnpj(orgaoCnpj) : undefined,
           ownCnpj: ownCnpj || undefined,
+          objetoEdital: objetoTexto || undefined,
         });
         const listaDesc = res?.data?.data?.concorrentesCnae || [];
         const vistos = new Set(listaFinal.map((x) => x.cnpj));
@@ -656,11 +658,13 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Dados Cadastrais e Estrutura */}
+{/* Dados Cadastrais e Estrutura */}
                     <div className="grid grid-cols-2 gap-2.5 rounded-xl bg-slate-50 p-3 text-xs">
                       <div>
-                        <span className="text-[10px] font-semibold text-slate-500 block">Porte</span>
-                        <strong className="text-[#081C3A]">{emp.porte || 'Não informado'}</strong>
+                        <span className="text-[10px] font-semibold text-slate-500 block">Natureza / Porte</span>
+                        <strong className="text-[#081C3A]">
+                          {emp.porte || 'N/I'}{emp.naturezaJuridica ? ` · ${emp.naturezaJuridica.split(' - ').pop()}` : ''}
+                        </strong>
                       </div>
                       <div>
                         <span className="text-[10px] font-semibold text-slate-500 block">Capital Social</span>
@@ -684,18 +688,47 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                     <div className="space-y-1.5 text-xs text-slate-700">
                       <div className="flex items-start gap-2">
                         <Building2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
-                        <div>
+                        <div className="space-y-1 min-w-0">
                           <div>
                             <strong>Responsáveis:</strong>{' '}
                             {emp.socios?.length
-                              ? emp.socios.map((s: any) => s.nome).join(', ')
+                              ? emp.socios.map((s: any) => `${s.nome}${s.qualificacao ? ` (${s.qualificacao})` : ''}`).join(', ')
                               : emp.titularIndividual
                                 ? `Titular (MEI/EI): ${emp.titularIndividual}`
                                 : 'Não informado na RFB'}
                           </div>
                           {emp.endereco && <div className="text-slate-500"><strong>Endereço:</strong> {emp.endereco}</div>}
+                          {(emp.telefones?.length > 0 || emp.email) && (
+                            <div className="text-slate-500">
+                              {emp.telefones?.length > 0 && <span><strong>Tel:</strong> {emp.telefones.join(' / ')}</span>}
+                              {emp.telefones?.length > 0 && emp.email && ' · '}
+                              {emp.email && <span><strong>E-mail:</strong> {emp.email}</span>}
+                            </div>
+                          )}
                           {emp.cnaePrincipal && emp.cnaePrincipal !== 'Nao informado' && (
-                            <div className="text-slate-500"><strong>CNAE Principal:</strong> {emp.cnaePrincipal}</div>
+                            <div className="text-slate-600">
+                              <strong>CNAE Principal:</strong> {emp.cnaePrincipal}
+                            </div>
+                          )}
+                          {Array.isArray(emp.cnaesSecundarios) && emp.cnaesSecundarios.length > 0 && (
+                            <div className="pt-0.5">
+                              <button
+                                type="button"
+                                onClick={() => setCnaesExpandidos((prev) => ({ ...prev, [emp.cnpj]: !prev[emp.cnpj] }))}
+                                className="text-[11px] font-semibold text-[#0070C0] hover:underline"
+                              >
+                                {cnaesExpandidos[emp.cnpj]
+                                  ? `Ocultar ${emp.cnaesSecundarios.length} CNAE(s) secundário(s)`
+                                  : `Ver ${emp.cnaesSecundarios.length} CNAE(s) secundário(s) autorizados`}
+                              </button>
+                              {cnaesExpandidos[emp.cnpj] && (
+                                <ul className="mt-1 space-y-0.5 rounded-lg bg-slate-50 p-2 text-[11px] text-slate-600">
+                                  {emp.cnaesSecundarios.map((sec: any, idxSec: number) => (
+                                    <li key={idxSec}>• {sec.codigo} - {sec.descricao}</li>
+                                  ))}
+                                </ul>
+                              )}
+                            </div>
                           )}
                         </div>
                       </div>
@@ -738,59 +771,84 @@ export const ExpertiseIntelligencePage: React.FC = () => {
 
                       {Array.isArray(act.ultimosContratos) && act.ultimosContratos.length > 0 ? (
                         <div className="space-y-1.5 pt-1">
-                          <div className="text-[11px] font-bold text-slate-500">Últimos contratos oficiais:</div>
-                          {act.ultimosContratos.map((c: any, idxC: number) => (
-                            <div key={idxC} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px]">
-                              <div className="min-w-0">
-                                <div className="truncate font-semibold text-[#081C3A]">{c.orgao}</div>
-                                <div className="truncate text-slate-500">{c.objeto || c.modalidade}</div>
-                              </div>
-                              <div className="shrink-0 text-right">
-                                <div className="font-bold text-emerald-700">{formatMoeda(c.valor)}</div>
-                                <a
-                                  href={c.linkPncp}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#0070C0] hover:underline"
+                          <div className="text-[11px] font-bold text-slate-500">Últimos contratos (clique para detalhar aqui):</div>
+                          {act.ultimosContratos.map((c: any, idxC: number) => {
+                            const keyC = `${emp.cnpj}-${idxC}`;
+                            const aberto = Boolean(contratoExpandido[keyC]);
+                            return (
+                              <div key={idxC} className="rounded-lg bg-slate-50 px-2.5 py-2 text-[11px]">
+                                <button
+                                  type="button"
+                                  onClick={() => setContratoExpandido((prev) => ({ ...prev, [keyC]: !prev[keyC] }))}
+                                  className="flex w-full items-center justify-between gap-2 text-left"
                                 >
-                                  Ver PNCP <ExternalLink className="h-2.5 w-2.5" />
-                                </a>
+                                  <div className="min-w-0">
+                                    <div className="truncate font-semibold text-[#081C3A]">{c.orgao}</div>
+                                    <div className="truncate text-slate-500">{c.objeto}</div>
+                                  </div>
+                                  <div className="shrink-0 text-right">
+                                    <div className="font-bold text-emerald-700">{formatMoeda(c.valor)}</div>
+                                    <div className="text-[10px] font-semibold text-[#0070C0]">
+                                      {aberto ? 'Recolher detalhes' : 'Ver detalhes aqui'}
+                                    </div>
+                                  </div>
+                                </button>
+                                {aberto && (
+                                  <div className="mt-2 border-t border-slate-200 pt-2 space-y-1 text-[11px] text-slate-700">
+                                    <div><strong>Órgão:</strong> {c.orgao}</div>
+                                    <div><strong>Objeto completo:</strong> {c.objeto}</div>
+                                    <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-slate-500">
+                                      {c.modalidade && <span><strong>Modalidade:</strong> {c.modalidade}</span>}
+                                      {c.dataAssinatura && <span><strong>Data:</strong> {c.dataAssinatura}</span>}
+                                      {c.numeroContrato && <span><strong>Nº Contrato/Item:</strong> {c.numeroContrato}</span>}
+                                    </div>
+                                  </div>
+                                )}
                               </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       ) : (
                         <p className="text-[11px] text-slate-500">
-                          Empresa real e validada na Receita Federal, mas sem contratos homologados no PNCP/Compras.gov nos últimos 12 meses (pode atuar no mercado privado ou em portais próprios sem integração ao PNCP).
+                          Empresa real e validada na Receita Federal, mas sem contratos homologados no PNCP/Compras.gov nos últimos 12 meses (atuação provável no mercado privado ou em portais estaduais/municipais sem integração ao PNCP).
                         </p>
                       )}
                     </div>
 
-                    {/* Integridade e Sancoes */}
-                    <div className="rounded-xl bg-slate-50 p-3 text-[11px] space-y-1">
-                      <div>
-                        <strong>TCU / CNJ / CEIS / CNEP:</strong>{' '}
-                        <span className={emp.tcuAlerta || emp.cguAlerta ? 'font-bold text-rose-700' : 'text-emerald-700'}>
-                          {emp.tcuStatus}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                    {/* Integridade e Sancoes (Detalhado dentro da Expertise) */}
+                    <div className="rounded-xl bg-slate-50 p-3 text-[11px] space-y-2">
+                      <div className="font-bold text-[#081C3A]">Checagem de Idoneidade e Sanções</div>
+                      {Array.isArray(emp.tcuCertidoes) && emp.tcuCertidoes.length > 0 ? (
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {emp.tcuCertidoes.map((cert: any, idxCert: number) => {
+                            const okCert = String(cert.situacao || '').toUpperCase().includes('NADA');
+                            return (
+                              <div
+                                key={idxCert}
+                                className={`rounded-lg border px-2 py-1 text-[10px] ${
+                                  okCert
+                                    ? 'border-emerald-200 bg-emerald-50/70 text-emerald-800'
+                                    : 'border-rose-200 bg-rose-50 text-rose-800 font-bold'
+                                }`}
+                              >
+                                <strong>{cert.emissor}:</strong> {cert.situacao}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
                         <div>
-                          <strong>CADE:</strong>{' '}
-                          <span className={emp.cadeAlerta ? 'font-bold text-rose-700' : 'text-slate-600'}>
-                            {emp.cadeStatus || 'Consulta não realizada'}
+                          <strong>TCU / CNJ / CEIS / CNEP:</strong>{' '}
+                          <span className={emp.tcuAlerta || emp.cguAlerta ? 'font-bold text-rose-700' : 'text-emerald-700'}>
+                            {emp.tcuStatus}
                           </span>
                         </div>
-                        {emp.cadeLink && (
-                          <a
-                            href={emp.cadeLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-semibold text-[#0070C0] hover:underline"
-                          >
-                            Consultar no SEI/CADE <ExternalLink className="h-3 w-3" />
-                          </a>
-                        )}
+                      )}
+                      <div className="text-[10px] text-slate-600">
+                        <strong>CADE (Cartel / Condutas):</strong>{' '}
+                        {emp.cadeConsultado
+                          ? emp.cadeStatus
+                          : 'Consulta automática por CNPJ restrita a órgãos públicos (Conecta gov.br).'}
                       </div>
                     </div>
                   </div>
