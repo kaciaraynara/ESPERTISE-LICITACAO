@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ShieldAlert,
@@ -19,6 +19,7 @@ import {
 import toast from 'react-hot-toast';
 import api, { concorrentesApi } from '@/services/api';
 import { useCompany } from '@/contexts/CompanyContext';
+import { EditalSelector, EditalOption } from '@/components/EditalSelector';
 import { formatCnpjMask, isValidCnpj, sanitizeCnpj } from '@/utils/cnpj';
 
 function escapeHtml(text: string): string {
@@ -38,8 +39,11 @@ export const ExpertiseIntelligencePage: React.FC = () => {
   const [codigoCatmat, setCodigoCatmat] = useState('');
   const [aba, setAba] = useState<'geral' | 'motores' | 'grafo' | 'cruzamento' | 'defesa'>('geral');
   const [carregando, setCarregando] = useState(false);
+  const [buscandoSugestoes, setBuscandoSugestoes] = useState(false);
   const [extraindoAta, setExtraindoAta] = useState(false);
   const [resultado, setResultado] = useState<any | null>(null);
+  const [editalSelecionadoId, setEditalSelecionadoId] = useState<string>('');
+  const [sugeridosAuto, setSugeridosAuto] = useState<Array<{ cnpj: string; razaoSocial: string; uf?: string; totalVitorias?: number; origemAmostra?: string }>>([]);
 
   const atualizarCnpj = (idx: number, val: string) => {
     const copia = [...cnpjs];
@@ -60,36 +64,99 @@ export const ExpertiseIntelligencePage: React.FC = () => {
     setCnpjs(cnpjs.filter((_, i) => i !== idx));
   };
 
-  const executarInteligencia = async (cnpjsOverride?: string[] | React.MouseEvent) => {
+  const executarInteligencia = async (cnpjsOverride?: string[] | React.MouseEvent, silencioso = false, processoOverride?: string) => {
     const listaBase = Array.isArray(cnpjsOverride) ? cnpjsOverride : cnpjs;
-    const validos = listaBase
-      .map((c) => sanitizeCnpj(c))
-      .filter((c) => isValidCnpj(c, { optional: false }));
+    const validos = Array.from(
+      new Set(
+        listaBase
+          .map((c) => sanitizeCnpj(c))
+          .filter((c) => isValidCnpj(c, { optional: false }))
+      )
+    );
 
     if (validos.length === 0) {
-      toast.error('Informe ao menos um CNPJ valido para iniciar o cruzamento probatorio.');
+      if (!silencioso) toast.error('Informe ao menos um CNPJ valido para iniciar o cruzamento probatorio.');
       return;
     }
 
+    const refFinal = (processoOverride !== undefined ? processoOverride : processoRef).trim();
     setCarregando(true);
     try {
       const resp = await api.post(
         '/concorrentes/integridade',
         {
           cnpjs: validos,
-          processoRef: processoRef.trim() || undefined,
+          processoRef: refFinal || undefined,
           codigoCatmat: codigoCatmat.trim() || undefined,
         },
         { timeout: 60000 }
       );
       setResultado(resp.data?.data || null);
-      toast.success('Cruzamento de inteligencia concluido.');
+      if (!silencioso) toast.success('Cruzamento de inteligencia concluido.');
     } catch (err: any) {
-      toast.error(err?.response?.data?.error || 'Falha ao executar o cruzamento investigativo.');
+      if (!silencioso) toast.error(err?.response?.data?.error || 'Falha ao executar o cruzamento investigativo.');
     } finally {
       setCarregando(false);
     }
   };
+
+  const carregarConcorrentesAutomatico = async (orgaoCnpj?: string, processoTexto?: string) => {
+    const compAny = selectedCompany as any;
+    const cnae = String(compAny?.cnaePrincipal || compAny?.cnae_principal || compAny?.palavrasChave?.[0] || '').trim();
+    const uf = String(compAny?.estado || compAny?.uf || '').trim();
+    const ownCnpj = String(compAny?.cnpj || '').replace(/\D/g, '');
+    if (!cnae && !orgaoCnpj) return;
+
+    setBuscandoSugestoes(true);
+    try {
+      const res = await concorrentesApi.descoberta({
+        cnae: cnae || undefined,
+        uf: uf || undefined,
+        orgaoCnpj: orgaoCnpj ? sanitizeCnpj(orgaoCnpj) : undefined,
+        ownCnpj: ownCnpj || undefined,
+      });
+      const lista = res?.data?.data?.concorrentesCnae || [];
+      if (!Array.isArray(lista) || lista.length === 0) return;
+
+      setSugeridosAuto(lista.slice(0, 10));
+      const iniciais = lista
+        .slice(0, 3)
+        .map((x: any) => formatCnpjMask(x.cnpj))
+        .filter((x: string) => isValidCnpj(sanitizeCnpj(x), { optional: false }));
+
+      if (iniciais.length > 0) {
+        setCnpjs(iniciais);
+        await executarInteligencia(iniciais, true, processoTexto);
+      }
+    } catch {
+      // Silencioso no carregamento automatico
+    } finally {
+      setBuscandoSugestoes(false);
+    }
+  };
+
+  const handleSelectEdital = (edital: EditalOption) => {
+    setEditalSelecionadoId(edital.id);
+    const refTexto = [edital.numeroEdital, edital.orgao].filter(Boolean).join(' - ');
+    setProcessoRef(refTexto);
+    void carregarConcorrentesAutomatico(edital.cnpjOrgao, refTexto);
+  };
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const paramCnpjs = (params.get('cnpjs') || '')
+      .split(',')
+      .map((x) => formatCnpjMask(x.trim()))
+      .filter((x) => isValidCnpj(sanitizeCnpj(x), { optional: false }));
+
+    if (paramCnpjs.length > 0) {
+      setCnpjs(paramCnpjs);
+      void executarInteligencia(paramCnpjs, true);
+      return;
+    }
+
+    void carregarConcorrentesAutomatico();
+  }, [selectedCompany]);
 
   const handleImportarAtaPdf = async (file?: File) => {
     if (!file) return;
@@ -316,8 +383,43 @@ export const ExpertiseIntelligencePage: React.FC = () => {
         </div>
       </div>
 
+      {sugeridosAuto.length > 0 && (
+        <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="text-xs font-bold text-[#081C3A]">
+              Concorrentes detectados automaticamente (órgão/segmento da empresa ativa):
+            </span>
+            {buscandoSugestoes && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#081C3A]" />}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {sugeridosAuto.map((s) => (
+              <button
+                key={s.cnpj}
+                type="button"
+                onClick={() => {
+                  const masked = formatCnpjMask(s.cnpj);
+                  const next = Array.from(new Set([...cnpjs.filter(Boolean), masked])).slice(0, 6);
+                  setCnpjs(next);
+                  void executarInteligencia(next);
+                }}
+                className="rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-xs font-medium text-blue-900 hover:bg-blue-100 transition cursor-pointer"
+              >
+                + {s.razaoSocial.slice(0, 32)} {s.uf ? `(${s.uf})` : ''} {Number(s.totalVitorias || 0) > 0 ? `· ${s.totalVitorias} vitórias` : '· SICAF/CNAE'}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Entradas */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <EditalSelector
+          label="Vincular Edital do Pipeline / Monitorados (preenche certame e puxa vencedores do órgão)"
+          selectedId={editalSelecionadoId}
+          onSelectEdital={handleSelectEdital}
+          autoSelectFirst={false}
+        />
+
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <input
             type="text"
