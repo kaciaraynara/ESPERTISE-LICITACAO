@@ -73,9 +73,20 @@ export class PrecificacaoController {
         parametrosBdi: body.parametrosBdi,
       });
 
+      const valorEditalNum = body.valorOrcamentoEdital ? Number(body.valorOrcamentoEdital) : 0;
+      const operacaoInterestadual = Boolean(ufOrigem && ufDestino && ufOrigem.toUpperCase() !== ufDestino.toUpperCase());
+      const alertaTeto = valorEditalNum > 0 && resultado.precoSugeridoVenda > valorEditalNum;
+
       return res.json({
         success: true,
-        data: resultado,
+        data: {
+          ...resultado,
+          ufOrigem: String(ufOrigem || '').toUpperCase(),
+          ufDestino: String(ufDestino || '').toUpperCase(),
+          operacaoInterestadual,
+          alertaTeto,
+          valorOrcamentoEdital: valorEditalNum || null,
+        },
       });
     } catch (error: any) {
       return res.status(400).json({

@@ -792,6 +792,7 @@ export const marketplaceApi = {
 
 export const precificacaoApi = {
   calcularViabilidade: (body: any) => api.post('/precificacao/viabilidade', body),
+  calcularMotorTributario: (body: any) => api.post('/precificacao/motor-tributario', body),
 };
 
 
