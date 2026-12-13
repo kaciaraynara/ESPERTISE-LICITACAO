@@ -669,9 +669,23 @@ export class ConcorrentesController {
       const cnae = String(req.query.cnae || '').trim();
       const uf = String(req.query.uf || '').trim() || undefined;
       const orgaoCnpj = String(req.query.orgaoCnpj || '').trim();
+      const ownCnpjParam = String(req.query.ownCnpj || '').replace(/\D/g, '');
+
+      const ownCnpjs = new Set<string>();
+      if (ownCnpjParam.length === 14) ownCnpjs.add(ownCnpjParam);
+      if (req.user?.tenantId) {
+        const minhasEmpresas = await prisma.company.findMany({
+          where: { tenantId: req.user.tenantId },
+          select: { cnpj: true },
+        }).catch(() => []);
+        for (const emp of minhasEmpresas) {
+          const doc = String(emp?.cnpj || '').replace(/\D/g, '');
+          if (doc.length === 14) ownCnpjs.add(doc);
+        }
+      }
 
       let orgaoAlvo = orgaoCnpj;
-      if (!orgaoAlvo && req.user?.tenantId) {
+      if (!orgaoAlvo && req.user?.id) {
         const recentNotice = await prisma.biddingPipeline.findFirst({
           where: { userId: req.user.id },
           include: { notice: { select: { buyerDocument: true } } },
@@ -730,13 +744,18 @@ export class ConcorrentesController {
       }
 
       const concorrentesUnificados = Array.from(mapaUnificado.values())
+        .filter((item) => !ownCnpjs.has(String(item?.cnpj || '').replace(/\D/g, '')))
         .sort((a, b) => (Number(b.totalVitorias || 0) - Number(a.totalVitorias || 0)) || (Number(b.valorTotal || 0) - Number(a.valorTotal || 0)));
+
+      const vencedoresOrgaoFiltrados = porOrgao.filter(
+        (v: any) => !ownCnpjs.has(String(v?.cnpj || '').replace(/\D/g, ''))
+      );
 
       return res.json({
         success: true,
         data: {
           concorrentesCnae: concorrentesUnificados,
-          vencedoresOrgao: porOrgao,
+          vencedoresOrgao: vencedoresOrgaoFiltrados,
         },
       });
     } catch (err: any) {

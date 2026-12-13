@@ -90,10 +90,9 @@ export class ConcorrentesService {
     }
 
     const periodo = buildPeriod();
-    const [pncpResult, transparenciaResult, comprasGovResult, pncpItensResult, localHistoryResult] = await Promise.all([
+    const [pncpResult, transparenciaResult, pncpItensResult, localHistoryResult] = await Promise.all([
       this.consultarPncp(cnpjLimpo, periodo),
       this.consultarPortalTransparencia(cnpjLimpo, userId),
-      this.consultarComprasGov(cnpjLimpo),
       this.consultarResultadosHomologadosPncp14133(cnpjLimpo),
       this.consultarHistoricoLocal(cnpjLimpo),
     ]);
@@ -101,7 +100,6 @@ export class ConcorrentesService {
     const contratos = dedupeContratos([
       ...pncpResult.contratos,
       ...transparenciaResult.contratos,
-      ...comprasGovResult.contratos,
       ...pncpItensResult.contratos,
       ...localHistoryResult.contratos,
     ]);
@@ -109,7 +107,6 @@ export class ConcorrentesService {
     const externosParaPersistir = dedupeContratos([
       ...pncpResult.contratos,
       ...transparenciaResult.contratos,
-      ...comprasGovResult.contratos,
       ...pncpItensResult.contratos,
     ]);
     if (externosParaPersistir.length > 0) {
@@ -127,7 +124,7 @@ export class ConcorrentesService {
       estatisticas,
       historico,
       contratos: historico,
-      fontes: [pncpResult, transparenciaResult, comprasGovResult, pncpItensResult, localHistoryResult].map((result) => ({
+      fontes: [pncpResult, transparenciaResult, pncpItensResult, localHistoryResult].map((result) => ({
         fonte: result.fonte,
         status: result.status,
         totalRegistros: result.contratos.length,
@@ -539,18 +536,29 @@ function mapTransparenciaContrato(raw: Record<string, unknown>, cnpj: string): C
 
 function dedupeContratos(contratos: ContratoConcorrente[]) {
   const map = new Map<string, ContratoConcorrente>();
+  const semanticSeen = new Set<string>();
 
   for (const contrato of contratos) {
+    const orgaoNorm = String(contrato.orgao || '').trim().toLowerCase().slice(0, 50);
+    const objNorm = String(contrato.objeto || '').trim().toLowerCase().slice(0, 60);
+    const dataNorm = String(contrato.dataAssinatura || contrato.dataPublicacao || '').slice(0, 10);
+    const valorNorm = roundMoney(Number(contrato.valor || 0));
+
     const key = [
       contrato.numeroControlePncp,
       contrato.numeroContrato,
-      contrato.orgao,
-      contrato.valor,
-      contrato.dataAssinatura,
+      orgaoNorm,
+      valorNorm,
+      dataNorm,
     ].filter(Boolean).join('|') || contrato.id;
 
-    if (!map.has(key)) {
+    const semanticKey = (orgaoNorm && dataNorm && valorNorm > 0)
+      ? `${orgaoNorm}|${dataNorm}|${valorNorm}|${objNorm}`
+      : null;
+
+    if (!map.has(key) && (!semanticKey || !semanticSeen.has(semanticKey))) {
       map.set(key, contrato);
+      if (semanticKey) semanticSeen.add(semanticKey);
     }
   }
 

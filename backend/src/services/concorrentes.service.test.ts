@@ -75,29 +75,55 @@ describe('concorrentes.service', () => {
     expect(stats.porOrgao[0]).toEqual({ orgao: 'Prefeitura A', total: 2, valorTotal: 1500 });
   });
 
-  test('gerarDossie agrega contratos do Compras.gov mesmo quando PNCP falha', async () => {
-    (consultarComprasGovContratos as jest.Mock).mockResolvedValueOnce([
-      {
-        id: 'CG-100',
-        orgao: 'Ministério da Saúde',
-        objeto: 'Fornecimento Hospitalar',
-        valor: 12500,
-        dataAssinatura: '2026-08-01',
-        modalidade: 'Pregão Eletrônico',
-      },
-    ]);
-
+  test('gerarDossie agrega contratos do Compras.gov 14.133 e deduplica sem dobrar valores entre fontes', async () => {
     const service = new ConcorrentesService();
     jest.spyOn(service as any, 'consultarPncp').mockResolvedValueOnce({
       fonte: 'pncp',
-      status: 'failed',
-      contratos: [],
-      message: 'Timeout',
+      status: 'success',
+      contratos: [
+        {
+          id: 'pncp-1',
+          fonte: 'pncp',
+          numeroContrato: '010/2026',
+          numeroControlePncp: null,
+          objeto: 'Fornecimento Hospitalar',
+          orgao: 'Ministério da Saúde',
+          cnpjOrgao: '00394544000185',
+          modalidade: 'Pregão Eletrônico',
+          categoria: null,
+          valor: 12500,
+          dataAssinatura: '2026-08-01',
+          dataPublicacao: '2026-08-01',
+          vigenciaInicio: null,
+          vigenciaFim: null,
+          situacao: 'Ativo',
+          url: null,
+        },
+      ],
     });
     jest.spyOn(service as any, 'consultarResultadosHomologadosPncp14133').mockResolvedValueOnce({
       fonte: 'comprasgov',
       status: 'success',
-      contratos: [],
+      contratos: [
+        {
+          id: 'pncp14133-1',
+          fonte: 'comprasgov',
+          numeroContrato: 'PNCP-CTRL-1',
+          numeroControlePncp: 'PNCP-CTRL-1',
+          objeto: 'Fornecimento Hospitalar',
+          orgao: 'Ministério da Saúde',
+          cnpjOrgao: '00394544000185',
+          modalidade: 'Pregão Eletrônico',
+          categoria: null,
+          valor: 12500,
+          dataAssinatura: '2026-08-01',
+          dataPublicacao: '2026-08-01',
+          vigenciaInicio: null,
+          vigenciaFim: null,
+          situacao: 'Item Homologado',
+          url: null,
+        },
+      ],
     });
     jest.spyOn(service as any, 'consultarPortalTransparencia').mockResolvedValueOnce({
       fonte: 'portal_transparencia',
@@ -109,11 +135,7 @@ describe('concorrentes.service', () => {
     const dossie = await service.gerarDossie('00.000.000/0001-91', 'user-1');
 
     expect(dossie.contratos).toHaveLength(1);
-    expect(dossie.contratos[0]).toMatchObject({
-      fonte: 'comprasgov',
-      orgao: 'Ministério da Saúde',
-      valor: 12500,
-    });
+    expect(dossie.estatisticas.valorTotalContratado).toBe(12500);
     expect(dossie.fontes.find((f) => f.fonte === 'comprasgov')?.status).toBe('success');
   });
 

@@ -98,12 +98,13 @@ export const InvestigacaoConcorrencialPage: React.FC = () => {
     const compAny = selectedCompany as any;
     const cnae = String(compAny?.cnaePrincipal || compAny?.cnae_principal || compAny?.palavrasChave?.[0] || '').trim();
     const uf = String(compAny?.estado || compAny?.uf || '').trim();
+    const ownCnpj = String(compAny?.cnpj || '').replace(/\D/g, '');
     if (!cnae) return;
 
     let active = true;
     (async () => {
       try {
-        const res = await concorrentesApi.descoberta({ cnae, uf: uf || undefined });
+        const res = await concorrentesApi.descoberta({ cnae, uf: uf || undefined, ownCnpj: ownCnpj || undefined });
         const lista = res?.data?.data?.concorrentesCnae || [];
         if (!active || !Array.isArray(lista) || lista.length === 0) return;
         setSugeridosAuto(lista.slice(0, 10));

@@ -233,7 +233,7 @@ export async function consultarComprasGovPrecoCatmat(codigoItem?: string): Promi
 
 export async function descobrirConcorrentesPorCnae(cnae: string, uf?: string) {
   const codigoCnae = String(cnae || '').replace(/\D/g, '').slice(0, 7);
-  if (!codigoCnae) return [];
+  if (codigoCnae.length < 7) return [];
 
   const buscarFornecedores = async (pagina: number, filtroUf?: string) => {
     try {
@@ -275,27 +275,14 @@ export async function descobrirConcorrentesPorCnae(cnae: string, uf?: string) {
     }
 
     const candidatos = Array.from(mapa.values()).slice(0, 15);
-    const hoje = new Date();
-    const inicio = new Date(hoje.getTime() - 365 * 24 * 60 * 60 * 1000);
-    const fmtPncp = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, '');
 
     await Promise.allSettled(
       candidatos.map(async (cand) => {
-        const [cg, pncp] = await Promise.allSettled([
+        const [cg] = await Promise.allSettled([
           consultarComprasGovContratos(cand.cnpj),
-          fetch(
-            `https://pncp.gov.br/api/consulta/v1/contratos?dataInicial=${fmtPncp(inicio)}&dataFinal=${fmtPncp(hoje)}&pagina=1&tamanhoPagina=10&niFornecedor=${cand.cnpj}`,
-            { headers: { Accept: 'application/json', 'User-Agent': 'Expertise-SaaS/2.0' }, signal: AbortSignal.timeout(4500) }
-          ).then((r) => (r.ok ? r.json() : null)),
         ]);
 
         const listaCg = cg.status === 'fulfilled' && Array.isArray(cg.value) ? cg.value : [];
-        const rawPncp: any = pncp.status === 'fulfilled' ? pncp.value : null;
-        const listaPncpBruta = Array.isArray(rawPncp?.data) ? rawPncp.data : Array.isArray(rawPncp) ? rawPncp : [];
-        const listaPncp = listaPncpBruta.filter((x: any) => {
-          const doc = String(x?.niFornecedor || x?.cnpjFornecedor || x?.fornecedor?.cnpj || '').replace(/\D/g, '');
-          return doc === cand.cnpj;
-        });
 
         let histLocalCount = 0;
         let histLocalValor = 0;
@@ -312,10 +299,9 @@ export async function descobrirConcorrentesPorCnae(cnae: string, uf?: string) {
         }
 
         const valCg = listaCg.reduce((s: number, x: any) => s + Number(x.valor || 0), 0);
-        const valPncp = listaPncp.reduce((s: number, x: any) => s + Number(x.valorGlobal || x.valorInicial || 0), 0);
 
-        cand.totalVitorias = Math.max(listaCg.length + listaPncp.length, histLocalCount);
-        cand.valorTotal = Math.round(Math.max(valCg + valPncp, histLocalValor) * 100) / 100;
+        cand.totalVitorias = Math.max(listaCg.length, histLocalCount);
+        cand.valorTotal = Math.round(Math.max(valCg, histLocalValor) * 100) / 100;
         cand.origemAmostra = cand.totalVitorias > 0 ? 'PNCP_COMPRASGOV_REAL' : 'SICAF_CADASTRO';
       })
     );
