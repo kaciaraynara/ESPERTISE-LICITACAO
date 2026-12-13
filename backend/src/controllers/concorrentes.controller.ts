@@ -46,6 +46,90 @@ const malhaFinaSchema = z.object({
   });
 
 
+async function consultarCadePublico(razaoSocial: string, cnpj: string): Promise<{
+  consultado: boolean;
+  alerta: boolean;
+  status: string;
+  linkConsulta: string;
+}> {
+  const termo = razaoSocial && !razaoSocial.startsWith('Empresa ') ? razaoSocial : cnpj;
+  const linkConsulta = `https://sei.cade.gov.br/sei/modulos/pesquisa/md_pesq_processo_pesquisar.php?acao_externa=protocolo_pesquisar&acao_origem_externa=protocolo_pesquisar&id_orgao_acesso_externo=0`;
+  const cadeToken = process.env.CADE_API_TOKEN || process.env.CONECTA_GOV_TOKEN;
+
+  if (cadeToken) {
+    try {
+      const r = await fetch(
+        `https://apis.cade.gov.br/conduta-anticompetitiva/v1/conduta-anticompetitiva/findByDocumento/${cnpj}`,
+        {
+          headers: { Authorization: `Bearer ${cadeToken}` },
+          signal: AbortSignal.timeout(5000),
+        }
+      );
+      if (r.ok) {
+        const data: any = await r.json();
+        const possui = Boolean(data?.possuiProcesso || data?.resultado === true);
+        return {
+          consultado: true,
+          alerta: possui,
+          status: possui ? 'Processo julgado por conduta anticompetitiva no CADE' : 'Nada consta na base oficial do CADE',
+          linkConsulta,
+        };
+      }
+    } catch {
+      // Tenta pesquisa publica SEI/CADE
+    }
+  }
+
+  try {
+    const form = new URLSearchParams();
+    form.set('txtProtocoloPesquisa', '');
+    form.set('q', termo);
+    form.set('chkSinProcessos', 'P');
+    const r = await fetch(linkConsulta, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'User-Agent': 'Mozilla/5.0 (compatible; ExpertiseLicitatoria/2.0)',
+      },
+      body: form.toString(),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (r.ok) {
+      const html = await r.text();
+      const temBloqueio = /captcha|acesso negado|shape|f5/i.test(html) && !html.includes('pesq_resultado');
+      if (!temBloqueio && html.length > 500) {
+        const matchQtd = html.match(/(\d+)\s+registro\(s\)/i) || html.match(/Exibindo.*?de\s+(\d+)/i);
+        const qtd = matchQtd ? Number(matchQtd[1]) : 0;
+        if (qtd > 0) {
+          return {
+            consultado: true,
+            alerta: true,
+            status: `${qtd} processo(s) publico(s) localizado(s) no SEI/CADE (verificar pertinencia)`,
+            linkConsulta,
+          };
+        }
+        if (/nenhum registro|nenhum processo encontrado|0 registro/i.test(html)) {
+          return {
+            consultado: true,
+            alerta: false,
+            status: 'Nenhum processo publico localizado no SEI/CADE',
+            linkConsulta,
+          };
+        }
+      }
+    }
+  } catch {
+    // Segue com aviso transparente de consulta manual
+  }
+
+  return {
+    consultado: false,
+    alerta: false,
+    status: 'Consulta automatica indisponivel no portal do CADE (use o link oficial)',
+    linkConsulta,
+  };
+}
+
 async function consultarDadosCnpjComFallback(cnpj: string): Promise<{ data: any | null; erro: string | null }> {
   const headers = { Accept: 'application/json', 'User-Agent': 'Expertise-Licitatoria/2.0' };
   let ultimoErro = 'Receita Federal indisponível no momento.';
@@ -80,6 +164,7 @@ async function consultarDadosCnpjComFallback(cnpj: string): Promise<{ data: any 
             descricao_situacao_cadastral: est.situacao_cadastral || 'Nao informada',
             data_inicio_atividade: est.data_inicio_atividade || null,
             porte: j.porte?.descricao || '',
+            capital_social: j.capital_social != null ? Number(j.capital_social) : null,
             natureza_juridica: j.natureza_juridica?.descricao || '',
             opcao_pelo_mei: Boolean(j.simples?.mei === 'Sim'),
             cnae_fiscal: String(est.atividade_principal?.id || '').replace(/\D/g, ''),
@@ -127,6 +212,7 @@ async function consultarDadosCnpjComFallback(cnpj: string): Promise<{ data: any 
             descricao_situacao_cadastral: j.situacao || 'Nao informada',
             data_inicio_atividade: j.abertura ? j.abertura.split('/').reverse().join('-') : null,
             porte: j.porte || '',
+            capital_social: j.capital_social != null ? Number(String(j.capital_social).replace(/[^\d.]/g, '')) || null : null,
             natureza_juridica: j.natureza_juridica || '',
             cnae_fiscal: String(j.atividade_principal?.[0]?.code || '').replace(/\D/g, ''),
             cnae_fiscal_descricao: j.atividade_principal?.[0]?.text || '',
@@ -426,6 +512,82 @@ export class ConcorrentesController {
 
           const brasilData = rfbRes.data;
           const rfbErro = rfbRes.erro;
+          const razaoTemp = brasilData?.razao_social || `Empresa ${cnpj}`;
+
+          const [cadeRes, dossieRes] = await Promise.all([
+            consultarCadePublico(razaoTemp, cnpj),
+            Promise.race([
+              Promise.resolve(concorrentes.gerarDossie(cnpj, String(req.user?.id || 'audit'))).catch(() => null),
+              new Promise<null>((resolve) => setTimeout(() => resolve(null), 9000)),
+            ]),
+          ]);
+
+          const contratosHist = Array.isArray((dossieRes as any)?.historico) ? (dossieRes as any).historico : [];
+          const orgaosMap = new Map<string, { nome: string; quantidade: number; valor: number }>();
+          const modalidadesMap = new Map<string, number>();
+          const descontos: number[] = [];
+
+          for (const c of contratosHist) {
+            const nomeOrg = String(c?.orgao || 'Órgão Público').trim();
+            const val = Number(c?.valor || 0);
+            const prevOrg = orgaosMap.get(nomeOrg) || { nome: nomeOrg, quantidade: 0, valor: 0 };
+            prevOrg.quantidade += 1;
+            prevOrg.valor = Math.round((prevOrg.valor + val) * 100) / 100;
+            orgaosMap.set(nomeOrg, prevOrg);
+
+            const mod = String(c?.modalidade || 'Não informada').trim();
+            modalidadesMap.set(mod, (modalidadesMap.get(mod) || 0) + 1);
+
+            const est = Number((c as any)?.valorEstimado || 0);
+            if (est > 0 && val > 0 && val <= est) {
+              descontos.push(Math.round(((est - val) / est) * 1000) / 10);
+            }
+          }
+
+          const valorTotal12m = Number((dossieRes as any)?.valorTotalVencido || 0);
+          const descontoMedioPercentual =
+            descontos.length > 0
+              ? Math.round((descontos.reduce((a, b) => a + b, 0) / descontos.length) * 10) / 10
+              : null;
+
+          const atuacaoLicitacoes = {
+            totalContratos: contratosHist.length,
+            valorTotalContratado: valorTotal12m,
+            ticketMedio: contratosHist.length > 0 ? Math.round((valorTotal12m / contratosHist.length) * 100) / 100 : 0,
+            descontoMedioPercentual,
+            principaisOrgaos: Array.from(orgaosMap.values())
+              .sort((a, b) => b.quantidade - a.quantidade || b.valor - a.valor)
+              .slice(0, 3),
+            modalidades: Array.from(modalidadesMap.entries())
+              .map(([nome, quantidade]) => ({ nome, quantidade }))
+              .sort((a, b) => b.quantidade - a.quantidade)
+              .slice(0, 3),
+            ultimosContratos: contratosHist.slice(0, 4).map((c: any) => {
+              const pncpCtrl = String(c?.numeroControlePncp || '').trim();
+              const mPncp = pncpCtrl.match(/^(\d{14})-\d+-(\d+)\/(\d{4})$/);
+              const linkPncp = mPncp
+                ? `https://pncp.gov.br/app/editais/${mPncp[1]}/${mPncp[3]}/${Number(mPncp[2])}`
+                : 'https://pncp.gov.br/app/contratos';
+              return {
+                orgao: c?.orgao || 'Órgão Público',
+                objeto: String(c?.objeto || '').slice(0, 140),
+                valor: Number(c?.valor || 0),
+                dataAssinatura: c?.dataAssinatura || null,
+                modalidade: c?.modalidade || null,
+                linkPncp,
+              };
+            }),
+          };
+
+          const capitalSocial =
+            brasilData?.capital_social != null && !Number.isNaN(Number(brasilData.capital_social))
+              ? Number(brasilData.capital_social)
+              : null;
+          let tempoMercadoMeses: number | null = null;
+          if (brasilData?.data_inicio_atividade) {
+            const diffDias = (Date.now() - new Date(brasilData.data_inicio_atividade).getTime()) / (1000 * 60 * 60 * 24);
+            if (diffDias >= 0) tempoMercadoMeses = Math.floor(diffDias / 30);
+          }
 
           const socios = Array.isArray(brasilData?.qsa)
             ? brasilData.qsa.map((s: any) => ({
@@ -470,6 +632,8 @@ export class ConcorrentesController {
             situacaoCadastral: brasilData?.descricao_situacao_cadastral || (rfbErro ? 'Falha na consulta RFB' : 'Nao informada'),
             dataAbertura: brasilData?.data_inicio_atividade || null,
             porte,
+            capitalSocial,
+            tempoMercadoMeses,
             titularIndividual,
             cnaeCodigo,
             cnaePrincipal: brasilData?.cnae_fiscal ? `${brasilData.cnae_fiscal} - ${brasilData.cnae_fiscal_descricao || ''}` : 'Nao informado',
@@ -495,6 +659,11 @@ export class ConcorrentesController {
             tcuAlerta: tcuRes.alerta,
             cguStatus: cguRes.status,
             cguAlerta: cguRes.alerta,
+            cadeStatus: cadeRes.status,
+            cadeConsultado: cadeRes.consultado,
+            cadeAlerta: cadeRes.alerta,
+            cadeLink: cadeRes.linkConsulta,
+            atuacaoLicitacoes,
           };
         })
       );
@@ -538,6 +707,13 @@ export class ConcorrentesController {
               detalhe: `${empA.razaoSocial} foi aberta em ${empA.dataAbertura} (menos de 180 dias).`,
             });
           }
+        }
+        if (empA.capitalSocial !== null && empA.capitalSocial <= 1000 && (empA.atuacaoLicitacoes?.valorTotalContratado || 0) >= 50000) {
+          indicios.push({
+            titulo: 'Capital social reduzido frente ao volume contratado',
+            severidade: 'MODERADO',
+            detalhe: `${empA.razaoSocial} possui capital social de R$ ${empA.capitalSocial.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} diante de R$ ${empA.atuacaoLicitacoes.valorTotalContratado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} em contratos localizados (avaliar qualificação econômico-financeira, Art. 69 da Lei 14.133/2021).`,
+          });
         }
 
         if (exclusiveMeEpp && empA.rfbConsultada && empA.porte && /demais|grande|medio/i.test(empA.porte) && !/me|epp|mei|micro|pequeno/i.test(empA.porte)) {
@@ -779,6 +955,32 @@ export class ConcorrentesController {
         'Análise técnica de eventual homonímia ou compartilhamento predial comercial sem gestão comum.',
       ];
 
+      const recomendacoesEstrategicas: string[] = [];
+      for (const emp of empresas) {
+        const act = emp.atuacaoLicitacoes;
+        if (act && act.totalContratos > 0) {
+          const topOrg = act.principaisOrgaos?.[0];
+          recomendacoesEstrategicas.push(
+            `${emp.razaoSocial}: venceu ${act.totalContratos} contrato(s) recente(s) somando R$ ${act.valorTotalContratado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}${topOrg ? ` (maior atuação em ${topOrg.nome})` : ''}.${act.descontoMedioPercentual !== null ? ` Costuma praticar desconto médio de ${act.descontoMedioPercentual}%.` : ' Prepare margem competitiva e acompanhe os lances desse concorrente.'}`
+          );
+        } else {
+          recomendacoesEstrategicas.push(
+            `${emp.razaoSocial}: sem contratos públicos recentes no PNCP/Compras.gov nos últimos 12 meses (pode atuar em portais locais ou ser entrante no segmento).`
+          );
+        }
+      }
+      if (conexoes.length > 0 || indiciosOperacionais.length > 0) {
+        recomendacoesEstrategicas.push(
+          'Há vínculos objetivos entre concorrentes (sócios, endereço, telefone ou parentesco provável). Caso participem dos mesmos itens na sessão, registre pedido de diligência e verificação de proposta independente (Art. 14 e Art. 155 da Lei 14.133/2021).'
+        );
+      }
+      const inativas = empresas.filter((e) => e.rfbConsultada && !String(e.situacaoCadastral || '').toUpperCase().includes('ATIVA'));
+      if (inativas.length > 0) {
+        recomendacoesEstrategicas.push(
+          `Atenção: ${inativas.map((e) => e.razaoSocial).join(', ')} não está ativa na Receita Federal — solicitar inabilitação imediata caso tente disputar o certame.`
+        );
+      }
+
       const rfbAlgumaOk = empresas.some((e) => e.rfbConsultada);
       return res.json({
         success: true,
@@ -793,6 +995,7 @@ export class ConcorrentesController {
           indiciosOperacionais,
           motores: motoRes,
           precoReferencia: precoRef,
+          recomendacoesEstrategicas,
           linhasDefesa,
           fontesConsultadas: [
             { orgao: 'Base Pública da Receita Federal', escopo: 'CNPJ, quadro societário, CNAE, endereço e situação cadastral', status: rfbAlgumaOk ? 'Consultado' : 'Indisponível no momento' },

@@ -1,6 +1,18 @@
 jest.mock('../services/concorrentes.service', () => ({
   ConcorrentesService: jest.fn().mockImplementation(() => ({
-    gerarDossie: jest.fn(),
+    gerarDossie: jest.fn().mockResolvedValue({
+      cnpj: '11222333000181',
+      periodo: { dataInicial: '20250101', dataFinal: '20260101' },
+      valorTotalVencido: 120000,
+      estatisticas: { totalContratos: 1, valorTotalContratado: 120000, ticketMedio: 120000 },
+      historico: [{
+        id: 'pncp-1', fonte: 'pncp', numeroContrato: '01/2026', numeroControlePncp: '00000000000100-1-000001/2026',
+        objeto: 'Fornecimento de materiais', orgao: 'Prefeitura Teste', cnpjOrgao: '00000000000100',
+        modalidade: 'Pregão Eletrônico', categoria: null, valor: 120000,
+        dataAssinatura: '2026-01-10', dataPublicacao: '2026-01-10', vigenciaInicio: null, vigenciaFim: null,
+      }],
+      contratos: [], fontes: [], geradoEm: new Date().toISOString(),
+    }),
   })),
   extrairCnpjsDeTextoAta: jest.fn().mockReturnValue([]),
   validarCnpjDigitos: jest.fn().mockReturnValue(true),

@@ -303,10 +303,39 @@ export async function descobrirConcorrentesPorCnae(cnae: string, uf?: string) {
         cand.totalVitorias = Math.max(listaCg.length, histLocalCount);
         cand.valorTotal = Math.round(Math.max(valCg, histLocalValor) * 100) / 100;
         cand.origemAmostra = cand.totalVitorias > 0 ? 'PNCP_COMPRASGOV_REAL' : 'SICAF_CADASTRO';
+
+        // Verifica situacao cadastral real na RFB para nao sugerir empresa baixada/inapta
+        try {
+          for (const rfbUrl of [
+            `https://brasilapi.com.br/api/cnpj/v1/${cand.cnpj}`,
+            `https://minhareceita.org/${cand.cnpj}`,
+          ]) {
+            const rRfb = await fetch(rfbUrl, {
+              headers: { Accept: 'application/json', 'User-Agent': 'Expertise-Licitatoria/2.0' },
+              signal: AbortSignal.timeout(4000),
+            });
+            if (rRfb.ok) {
+              const rfbJson: any = await rRfb.json();
+              if (rfbJson && (rfbJson.razao_social || rfbJson.cnpj)) {
+                cand.situacaoCadastral = String(rfbJson.descricao_situacao_cadastral || 'ATIVA').toUpperCase();
+                cand.capitalSocial = rfbJson.capital_social != null ? Number(rfbJson.capital_social) : null;
+                break;
+              }
+            }
+          }
+        } catch {
+          // Mantem candidato sem bloquear se a consulta rapida RFB oscilar
+        }
       })
     );
 
-    return candidatos.sort((a, b) => (b.totalVitorias - a.totalVitorias) || (b.valorTotal - a.valorTotal));
+    const ativos = candidatos.filter((c) => {
+      const sit = String(c.situacaoCadastral || '').toUpperCase();
+      if (!sit) return true;
+      return !/BAIXADA|INAPTA|SUSPENSA|NULA/.test(sit);
+    });
+
+    return ativos.sort((a, b) => (b.totalVitorias - a.totalVitorias) || (b.valorTotal - a.valorTotal));
   } catch {
     return [];
   }
