@@ -1019,11 +1019,22 @@ export const HistoricoConcorrentesPage: React.FC = () => {
               {dossies.some((d) => d.contratos?.length > 0) && (
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-2.5">
                   <h3 className="text-sm font-extrabold text-[#081C3A]">Contratos Recentes Localizados</h3>
-                  {dossies.flatMap((d) => d.contratos || []).slice(0, 12).map((c) => (
+                  {dossies.flatMap((d) => (d.contratos || []).map((c) => ({ ...c, _vencedor: (d as any).razaoSocial || (d as any).empresa?.razaoSocial }))).slice(0, 20).map((c: any) => (
                     <div key={c.id} className="flex items-center justify-between gap-4 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs">
                       <div className="min-w-0">
-                        <div className="font-bold text-[#081C3A] truncate">{c.orgao || 'Órgão'}</div>
+                        <div className="font-bold text-[#081C3A] truncate">{c.orgao || 'Órgão não informado'}</div>
                         <div className="text-slate-600 truncate">{c.objeto || 'Objeto não informado'}</div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[10px] text-slate-500">
+                          {c._vencedor && <span>Vencedora: <strong className="text-slate-700">{c._vencedor}</strong></span>}
+                          {(c.dataAssinatura || c.dataPublicacao) && (
+                            <span>· {new Date(String(c.dataAssinatura || c.dataPublicacao)).toLocaleDateString('pt-BR')}</span>
+                          )}
+                          {c.url && (
+                            <a href={c.url} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline font-semibold">
+                              · Ver no PNCP
+                            </a>
+                          )}
+                        </div>
                       </div>
                       <div className="shrink-0 text-right">
                         <div className="font-bold text-emerald-700">{formatarMoeda(c.valor)}</div>

@@ -45,14 +45,77 @@ export async function consultarComprasGovContratos(cnpj: string, timeoutMs = 800
     if (!r.ok) return [];
     const json: any = await r.json();
     const lista = Array.isArray(json?.resultado) ? json.resultado : [];
-    return lista.map((c: any, idx: number) => ({
-      id: String(c.idCompra || c.numeroControlePNCPCompra || `comprasgov-${idx}`),
-      orgao: String(c.orgaoEntidadeRazaoSocial || c.unidadeOrgaoNomeUnidade || (c.orgaoEntidadeCnpj ? `Órgão CNPJ ${c.orgaoEntidadeCnpj}` : 'Órgão Público')),
-      objeto: String(c.descricaoItem || c.nomeMaterialOuServico || c.numeroControlePNCPCompra || 'Item homologado PNCP/Compras.gov'),
-      valor: Number(c.valorTotalHomologado || c.valorUnitarioHomologado || 0),
-      dataAssinatura: c.dataResultado || c.dataResultadoPncp || null,
-      modalidade: String(c.modalidadeNome || c.modalidadeCompra || 'Pregão Eletrônico / PNCP 14.133'),
-    }));
+    const pncpCache = new Map<string, { orgao?: string; objeto?: string; modalidade?: string }>();
+    const controles = Array.from(new Set<string>(
+      lista
+        .filter((c: any) => !c.orgaoEntidadeRazaoSocial && !c.unidadeOrgaoNomeUnidade && c.numeroControlePNCPCompra)
+        .map((c: any) => String(c.numeroControlePNCPCompra).trim())
+    )).slice(0, 8);
+
+    await Promise.allSettled(
+      controles.map(async (ctrl) => {
+        const m = ctrl.match(/^(\d{14})-\d+-(\d+)\/(\d{4})$/);
+        if (!m) return;
+        try {
+          const rp = await fetch(`https://pncp.gov.br/api/consulta/v1/orgaos/${m[1]}/compras/${m[3]}/${Number(m[2])}`, {
+            signal: AbortSignal.timeout(3500),
+          });
+          if (rp.ok) {
+            const jp: any = await rp.json();
+            const razao = jp?.orgaoEntidade?.razaoSocial || jp?.unidadeOrgao?.nomeUnidade || '';
+            const mun = jp?.unidadeOrgao?.municipioNome && jp?.unidadeOrgao?.ufSigla
+              ? ` (${jp.unidadeOrgao.municipioNome}/${jp.unidadeOrgao.ufSigla})`
+              : '';
+            if (razao || jp?.objetoCompra) {
+              pncpCache.set(ctrl, {
+                orgao: razao ? `${String(razao).trim()}${mun}` : undefined,
+                objeto: jp?.objetoCompra ? String(jp.objetoCompra).trim() : undefined,
+                modalidade: jp?.modalidadeNome ? String(jp.modalidadeNome).trim() : undefined,
+              });
+              return;
+            }
+          }
+        } catch {
+          // tenta BrasilAPI pelo CNPJ do orgao
+        }
+        try {
+          const rb = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${m[1]}`, { signal: AbortSignal.timeout(3000) });
+          if (rb.ok) {
+            const jb: any = await rb.json();
+            if (jb?.razao_social) {
+              const mun = jb?.municipio && jb?.uf ? ` (${jb.municipio}/${jb.uf})` : '';
+              pncpCache.set(ctrl, { orgao: `${String(jb.razao_social).trim()}${mun}` });
+            }
+          }
+        } catch {
+          // ignora
+        }
+      })
+    );
+
+    return lista.map((c: any, idx: number) => {
+      const ctrl = String(c.numeroControlePNCPCompra || '').trim();
+      const extra = ctrl ? pncpCache.get(ctrl) : undefined;
+      return {
+        id: String(c.idCompra || ctrl || `comprasgov-${idx}`),
+        orgao: String(
+          c.orgaoEntidadeRazaoSocial ||
+          c.unidadeOrgaoNomeUnidade ||
+          extra?.orgao ||
+          (c.orgaoEntidadeCnpj ? `Órgão CNPJ ${c.orgaoEntidadeCnpj}` : 'Órgão Público')
+        ),
+        objeto: String(
+          c.descricaoItem ||
+          c.nomeMaterialOuServico ||
+          extra?.objeto ||
+          ctrl ||
+          'Item homologado PNCP/Compras.gov'
+        ),
+        valor: Number(c.valorTotalHomologado || c.valorUnitarioHomologado || 0),
+        dataAssinatura: c.dataResultado || c.dataResultadoPncp || null,
+        modalidade: String(c.modalidadeNome || c.modalidadeCompra || extra?.modalidade || 'Pregão Eletrônico / PNCP 14.133'),
+      };
+    });
   } catch {
     return [];
   }

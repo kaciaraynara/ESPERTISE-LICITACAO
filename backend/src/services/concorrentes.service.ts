@@ -88,67 +88,109 @@ const cacheOrgaoCnpj = new Map<string, string | null>();
 
 async function resolverDadosCompraPncp(numeroControlePncp: string | null, cnpjOrgao: string | null) {
   if (numeroControlePncp) {
-    if (cacheCompraPncp.has(numeroControlePncp)) return cacheCompraPncp.get(numeroControlePncp)!;
-    const m = numeroControlePncp.match(/^(\d{14})-\d+-(\d+)\/(\d{4})$/);
-    if (m) {
-      try {
-        const url = `https://pncp.gov.br/api/pncp/v1/orgaos/${m[1]}/compras/${m[3]}/${Number(m[2])}`;
-        const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(4500) });
-        if (r.ok) {
-          const j: any = await r.json();
-          const razao = j?.orgaoEntidade?.razaoSocial || j?.unidadeOrgao?.nomeUnidade || null;
-          const mun = j?.unidadeOrgao?.municipioNome && j?.unidadeOrgao?.ufSigla
-            ? ` (${j.unidadeOrgao.municipioNome}/${j.unidadeOrgao.ufSigla})`
-            : '';
-          const info = {
-            orgao: razao ? `${String(razao).trim()}${mun}` : null,
-            objeto: j?.objetoCompra ? String(j.objetoCompra).trim() : null,
-            modalidade: j?.modalidadeNome ? String(j.modalidadeNome).trim() : null,
-          };
+    const cached = cacheCompraPncp.get(numeroControlePncp);
+    if (cached && (cached.orgao || cached.objeto)) return cached;
+
+    // 1) Tenta primeiro no banco local (instantaneo e sem rate limit)
+    try {
+      const local = await prisma.procurementNotice.findFirst({
+        where: { externalId: numeroControlePncp },
+        select: { buyerName: true, object: true, modality: true },
+      });
+      if (local && (local.buyerName || local.object)) {
+        const info = {
+          orgao: local.buyerName ? String(local.buyerName).trim() : null,
+          objeto: local.object ? String(local.object).trim() : null,
+          modalidade: local.modality ? String(local.modality).trim() : null,
+        };
+        if (info.orgao && !/^Órgão Licitante$/i.test(info.orgao)) {
           cacheCompraPncp.set(numeroControlePncp, info);
           return info;
         }
-      } catch {
-        // segue para fallback por CNPJ do orgao
-      }
-    }
-    cacheCompraPncp.set(numeroControlePncp, { orgao: null, objeto: null, modalidade: null });
-  }
-
-  if (cnpjOrgao && cnpjOrgao.length === 14) {
-    if (cacheOrgaoCnpj.has(cnpjOrgao)) {
-      return { orgao: cacheOrgaoCnpj.get(cnpjOrgao)!, objeto: null, modalidade: null };
-    }
-    try {
-      const r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpjOrgao}`, {
-        headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(3500),
-      });
-      if (r.ok) {
-        const j: any = await r.json();
-        const nome = j?.razao_social ? String(j.razao_social).trim() : null;
-        const mun = j?.municipio && j?.uf ? ` (${j.municipio}/${j.uf})` : '';
-        const completo = nome ? `${nome}${mun}` : null;
-        cacheOrgaoCnpj.set(cnpjOrgao, completo);
-        return { orgao: completo, objeto: null, modalidade: null };
       }
     } catch {
       // ignora
     }
-    cacheOrgaoCnpj.set(cnpjOrgao, null);
+
+    // 2) Consulta PNCP oficial (consulta/v1 e fallback pncp/v1)
+    const m = numeroControlePncp.match(/^(\d{14})-\d+-(\d+)\/(\d{4})$/);
+    if (m) {
+      const urls = [
+        `https://pncp.gov.br/api/consulta/v1/orgaos/${m[1]}/compras/${m[3]}/${Number(m[2])}`,
+        `https://pncp.gov.br/api/pncp/v1/orgaos/${m[1]}/compras/${m[3]}/${Number(m[2])}`,
+      ];
+      for (const url of urls) {
+        try {
+          const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(4500) });
+          if (r.ok) {
+            const j: any = await r.json();
+            const razao = j?.orgaoEntidade?.razaoSocial || j?.unidadeOrgao?.nomeUnidade || null;
+            const mun = j?.unidadeOrgao?.municipioNome && j?.unidadeOrgao?.ufSigla
+              ? ` (${j.unidadeOrgao.municipioNome}/${j.unidadeOrgao.ufSigla})`
+              : '';
+            const info = {
+              orgao: razao ? `${String(razao).trim()}${mun}` : null,
+              objeto: j?.objetoCompra ? String(j.objetoCompra).trim() : null,
+              modalidade: j?.modalidadeNome ? String(j.modalidadeNome).trim() : null,
+            };
+            if (info.orgao || info.objeto) {
+              cacheCompraPncp.set(numeroControlePncp, info);
+              return info;
+            }
+          }
+        } catch {
+          // tenta proxima URL
+        }
+      }
+    }
+  }
+
+  // 3) Fallback pelo CNPJ do orgao (BrasilAPI / MinhaReceita)
+  const cnpjAlvo = cnpjOrgao && cnpjOrgao.length === 14
+    ? cnpjOrgao
+    : (numeroControlePncp && /^\d{14}/.test(numeroControlePncp) ? numeroControlePncp.slice(0, 14) : null);
+
+  if (cnpjAlvo) {
+    const cachedOrg = cacheOrgaoCnpj.get(cnpjAlvo);
+    if (cachedOrg) {
+      return { orgao: cachedOrg, objeto: null, modalidade: null };
+    }
+    const rfbUrls = [
+      `https://brasilapi.com.br/api/cnpj/v1/${cnpjAlvo}`,
+      `https://minhareceita.org/${cnpjAlvo}`,
+    ];
+    for (const url of rfbUrls) {
+      try {
+        const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(4000) });
+        if (r.ok) {
+          const j: any = await r.json();
+          const nome = j?.razao_social ? String(j.razao_social).trim() : null;
+          const mun = j?.municipio && j?.uf ? ` (${j.municipio}/${j.uf})` : '';
+          const completo = nome ? `${nome}${mun}` : null;
+          if (completo) {
+            cacheOrgaoCnpj.set(cnpjAlvo, completo);
+            return { orgao: completo, objeto: null, modalidade: null };
+          }
+        }
+      } catch {
+        // tenta proximo provedor
+      }
+    }
   }
   return { orgao: null, objeto: null, modalidade: null };
 }
 
 async function enriquecerContratosReais(contratos: ContratoConcorrente[]): Promise<ContratoConcorrente[]> {
   const isGenerico = (txt?: string | null) =>
-    !txt || /^(Órgão Licitante|Órgão Público|Item homologado|Contratação registrada no histórico da plataforma)$/i.test(txt.trim());
+    !txt || /^(Órgão Licitante|Órgão Público|Órgão|Item homologado|Contratação registrada no histórico da plataforma)$/i.test(txt.trim());
 
-  // Agrupa chaves unicas (numeroControlePncp ou cnpjOrgao) para enriquecer TODOS os contratos sem estourar rate limit
+  const extrairCnpjOrgao = (c: ContratoConcorrente) =>
+    c.cnpjOrgao || (c.numeroControlePncp && /^\d{14}/.test(c.numeroControlePncp) ? c.numeroControlePncp.slice(0, 14) : null);
+
   const chavesUnicas = new Map<string, { numeroControlePncp: string | null; cnpjOrgao: string | null }>();
   for (const c of contratos) {
     if (!isGenerico(c.orgao) && !isGenerico(c.objeto) && c.modalidade) continue;
-    const cnpjOrgaoLimpo = c.cnpjOrgao || (c.numeroControlePncp && /^d{14}/.test(c.numeroControlePncp) ? c.numeroControlePncp.slice(0, 14) : null);
+    const cnpjOrgaoLimpo = extrairCnpjOrgao(c);
     const key = c.numeroControlePncp || cnpjOrgaoLimpo;
     if (key && !chavesUnicas.has(key)) {
       chavesUnicas.set(key, { numeroControlePncp: c.numeroControlePncp, cnpjOrgao: cnpjOrgaoLimpo });
@@ -168,7 +210,7 @@ async function enriquecerContratosReais(contratos: ContratoConcorrente[]): Promi
   }
 
   for (const c of contratos) {
-    const cnpjOrgaoLimpo = c.cnpjOrgao || (c.numeroControlePncp && /^d{14}/.test(c.numeroControlePncp) ? c.numeroControlePncp.slice(0, 14) : null);
+    const cnpjOrgaoLimpo = extrairCnpjOrgao(c);
     const key = c.numeroControlePncp || cnpjOrgaoLimpo;
     if (!key) continue;
     const info = resolvidos.get(key) || (c.numeroControlePncp ? cacheCompraPncp.get(c.numeroControlePncp) : undefined);
@@ -345,8 +387,8 @@ export class ConcorrentesService {
           numeroContrato: pncpCtrl || String(c.idCompra || `ITEM-${idx + 1}`),
           numeroControlePncp: pncpCtrl,
           objeto: desc,
-          orgao: String(c.orgaoEntidadeRazaoSocial || 'Órgão Licitante').trim(),
-          cnpjOrgao: c.orgaoEntidadeCnpj ? onlyDigits(String(c.orgaoEntidadeCnpj)) : null,
+          orgao: String(c.orgaoEntidadeRazaoSocial || c.unidadeOrgaoNomeUnidade || c.nomeOrgao || 'Órgão Licitante').trim(),
+          cnpjOrgao: c.orgaoEntidadeCnpj ? onlyDigits(String(c.orgaoEntidadeCnpj)) : (pncpCtrl && /^\d{14}/.test(pncpCtrl) ? pncpCtrl.slice(0, 14) : null),
           modalidade: c.modalidadeNome ? String(c.modalidadeNome).trim() : null,
           categoria: null,
           valor,
