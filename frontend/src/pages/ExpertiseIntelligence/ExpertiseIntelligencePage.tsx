@@ -20,6 +20,7 @@ import {
 import toast from 'react-hot-toast';
 import api, { concorrentesApi } from '@/services/api';
 import { useCompany } from '@/contexts/CompanyContext';
+import { ConcorrentesRankingPanel } from '../../components/ConcorrentesRankingPanel';
 import { EditalSelector, EditalOption } from '@/components/EditalSelector';
 import { formatCnpjMask, isValidCnpj, sanitizeCnpj } from '@/utils/cnpj';
 
@@ -593,23 +594,16 @@ export const ExpertiseIntelligencePage: React.FC = () => {
             </span>
             {buscandoSugestoes && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#081C3A]" />}
           </div>
-          <div className="flex flex-wrap gap-2">
-            {sugeridosAuto.map((s) => (
-              <button
-                key={s.cnpj}
-                type="button"
-                onClick={() => {
-                  const masked = formatCnpjMask(s.cnpj);
-                  const next = Array.from(new Set([...cnpjs.filter(Boolean), masked])).slice(0, 6);
-                  setCnpjs(next);
-                  void executarInteligencia(next);
-                }}
-                className="rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-xs font-medium text-blue-900 hover:bg-blue-100 transition cursor-pointer"
-              >
-                + {s.razaoSocial.slice(0, 32)} {s.uf ? `(${s.uf})` : ''} {s.origemAmostra === 'VENCEDOR_OBJETO_PNCP' ? `· Venceu objeto similar (${Number(s.totalVitorias) ? s.totalVitorias : 1}x)` : s.origemAmostra === 'VENCEDOR_ORGAO_REAL' ? `· Ganhou no órgão (${Number(s.totalVitorias) ? s.totalVitorias : 1}x)` : Number(s.totalVitorias) > 0 ? `· ${s.totalVitorias} vitórias` : '· Sem vitórias PNCP'}
-              </button>
-            ))}
-          </div>
+          <ConcorrentesRankingPanel
+            concorrentes={sugeridosAuto as any}
+            onAuditarCnpj={(cnpjRaw: string) => {
+              const masked = formatCnpjMask(cnpjRaw);
+              const next = Array.from(new Set([...cnpjs.filter(Boolean), masked])).slice(0, 6);
+              setCnpjs(next);
+              void executarInteligencia(next);
+            }}
+            actionLabel="Incluir no Raio-X"
+          />
         </div>
       )}
 

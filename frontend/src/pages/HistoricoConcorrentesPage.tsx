@@ -27,6 +27,7 @@ import api, { concorrentesApi } from '../services/api';
 import { useCompany } from '../contexts/CompanyContext';
 import { formatCnpjMask, isValidCnpj, sanitizeCnpj } from '@/utils/cnpj';
 import EditalSelector from '../components/EditalSelector';
+import { ConcorrentesRankingPanel } from '../components/ConcorrentesRankingPanel';
 
 interface DossieItem {
   cnpj: string;
@@ -105,7 +106,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
         const lista = res?.data?.data?.concorrentesCnae || [];
         if (!active) return;
         if (Array.isArray(lista) && lista.length > 0) {
-          setSugeridos(lista.slice(0, 12));
+          setSugeridos(lista);
           const comVitorias = lista.filter((x: any) => Number(x.totalVitorias || 0) > 0);
           const baseIniciais = comVitorias.length > 0 ? comVitorias : lista;
           const iniciais = baseIniciais.slice(0, 3).map((x: any) => formatCnpjMask(x.cnpj));
@@ -472,30 +473,17 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                 className="rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-xs text-slate-800 outline-none focus:border-[#081C3A]"
               />
             </div>
-            <div className="flex flex-wrap gap-2">
-              {sugeridos
-                .filter((s) => {
-                  const q = buscaSugestao.trim().toLowerCase();
-                  if (!q) return true;
-                  return s.razaoSocial.toLowerCase().includes(q) || s.cnpj.includes(q.replace(/\D/g, ''));
-                })
-                .slice(0, 8)
-                .map((s) => (
-                  <button
-                    key={s.cnpj}
-                    type="button"
-                    onClick={() => {
-                      const masked = formatCnpjMask(s.cnpj);
-                      const next = cnpjs.includes(masked) ? cnpjs : [...cnpjs.filter(Boolean), masked].slice(0, 6);
-                      setCnpjs(next);
-                      void consultarConcorrentes(next, false);
-                    }}
-                    className="rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-xs font-medium text-blue-900 hover:bg-blue-100 transition cursor-pointer"
-                  >
-                    + {s.razaoSocial.slice(0, 32)} {s.uf ? `(${s.uf})` : ''} {Number(s.totalVitorias || 0) > 0 ? `· ${s.totalVitorias} ${s.totalVitorias === 1 ? "vitória" : "vitórias"}` : '· Sem vitórias PNCP'}
-                  </button>
-                ))}
-            </div>
+            <ConcorrentesRankingPanel
+              concorrentes={sugeridos as any}
+              buscaFiltro={buscaSugestao}
+              onAuditarCnpj={(cnpjRaw: string) => {
+                const masked = formatCnpjMask(cnpjRaw);
+                const next = cnpjs.includes(masked) ? cnpjs : [...cnpjs.filter(Boolean), masked].slice(0, 6);
+                setCnpjs(next);
+                void consultarConcorrentes(next, false);
+              }}
+              actionLabel="Auditar Dossiê"
+            />
           </div>
         )}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">

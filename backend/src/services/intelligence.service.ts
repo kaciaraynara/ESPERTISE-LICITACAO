@@ -318,6 +318,210 @@ export function cnaesSaoCompativeis(
   return { compativel: false, tipo: 'NAO_VERIFICADO' };
 }
 
+
+export interface VitoriaRealItem {
+  data: string | null;
+  orgao: string;
+  objeto: string;
+  valor: number;
+  modalidade?: string;
+}
+
+export interface OrgaoGanhoResumo {
+  orgao: string;
+  totalVitorias: number;
+  valorTotal: number;
+  ultimaData: string | null;
+}
+
+export interface ScoreConcorrenciaResult {
+  scoreConcorrencia: number;
+  nivelConcorrencia: 'MUITO_ALTO' | 'ALTO' | 'MODERADO' | 'BAIXO';
+  perfilCompetitivo: 'CONCORRENTE_DIRETO' | 'CONCORRENTE_POTENCIAL' | 'NOVO_ENTRANTE';
+  criteriosScore: {
+    similaridadeObjeto: number;
+    cnaeAtividade: number;
+    historicoParticipacao: number;
+    atuacaoGeografica: number;
+    historicoVitorias: number;
+  };
+}
+
+export function buildHistoricoVitoriasResumo(
+  registros: Array<{
+    data?: string | null;
+    dataAssinatura?: string | null;
+    orgao?: string | null;
+    objeto?: string | null;
+    valor?: number | null;
+    valorHomologado?: number | null;
+    modalidade?: string | null;
+  }>
+): {
+  ultimaVitoria: VitoriaRealItem | null;
+  orgaosGanhos: OrgaoGanhoResumo[];
+  historicoVitorias: VitoriaRealItem[];
+} {
+  const validos: VitoriaRealItem[] = [];
+  for (const r of registros || []) {
+    const orgao = String(r?.orgao || '').trim();
+    const objeto = String(r?.objeto || '').trim();
+    if (!orgao && !objeto) continue;
+    validos.push({
+      data: r?.data ?? r?.dataAssinatura ?? null,
+      orgao: orgao || 'Órgão Público',
+      objeto: objeto || 'Objeto homologado em licitação pública',
+      valor: Math.round(Number(r?.valor ?? r?.valorHomologado ?? 0) * 100) / 100,
+      modalidade: r?.modalidade ? String(r.modalidade) : undefined,
+    });
+  }
+
+  validos.sort((a, b) => {
+    const ta = a.data ? new Date(a.data).getTime() : 0;
+    const tb = b.data ? new Date(b.data).getTime() : 0;
+    return (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0);
+  });
+
+  const mapaOrgaos = new Map<string, OrgaoGanhoResumo>();
+  for (const v of validos) {
+    const key = v.orgao.toUpperCase();
+    const prev = mapaOrgaos.get(key);
+    if (!prev) {
+      mapaOrgaos.set(key, {
+        orgao: v.orgao,
+        totalVitorias: 1,
+        valorTotal: v.valor,
+        ultimaData: v.data,
+      });
+    } else {
+      prev.totalVitorias += 1;
+      prev.valorTotal = Math.round((prev.valorTotal + v.valor) * 100) / 100;
+      if (!prev.ultimaData && v.data) prev.ultimaData = v.data;
+    }
+  }
+
+  const orgaosGanhos = Array.from(mapaOrgaos.values())
+    .sort((a, b) => (b.totalVitorias - a.totalVitorias) || (b.valorTotal - a.valorTotal))
+    .slice(0, 8);
+
+  return {
+    ultimaVitoria: validos[0] || null,
+    orgaosGanhos,
+    historicoVitorias: validos.slice(0, 8),
+  };
+}
+
+export function calcularScoreConcorrencia(params: {
+  objetoEdital?: string;
+  cnaeTipo?: string;
+  ufEdital?: string;
+  municipioEdital?: string;
+  ufEmpresa?: string | null;
+  municipioEmpresa?: string | null;
+  totalVitorias: number;
+  ultimaVitoria?: VitoriaRealItem | null;
+  historicoVitorias?: VitoriaRealItem[];
+  origemAmostra?: string;
+}): ScoreConcorrenciaResult {
+  const norm = (s: string) =>
+    String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+
+  // 1. Similaridade dos objetos (0..35)
+  let similaridadeObjeto = 0;
+  const tokensAlvo = norm(params.objetoEdital || '')
+    .split(/\s+/)
+    .filter((t) => t.length >= 4 && !['para', 'aquisicao', 'registro', 'precos', 'contratacao', 'servicos', 'fornecimento', 'municipio'].includes(t));
+
+  const textosEmpresa = (params.historicoVitorias || []).map((v) => norm(v.objeto)).join(' ');
+  if (tokensAlvo.length > 0 && textosEmpresa) {
+    const hits = tokensAlvo.filter((t) => textosEmpresa.includes(t)).length;
+    const ratio = hits / tokensAlvo.length;
+    similaridadeObjeto = Math.round(Math.min(35, 10 + ratio * 25));
+  } else if (params.origemAmostra === 'VENCEDOR_OBJETO_PNCP' || params.origemAmostra === 'RESULTADO_COMPRA_PNCP') {
+    similaridadeObjeto = 30;
+  } else if (params.cnaeTipo === 'PRINCIPAL_EXATO') {
+    similaridadeObjeto = 22;
+  } else if (params.cnaeTipo === 'PRINCIPAL_CLASSE' || params.cnaeTipo === 'SECUNDARIO_EXATO') {
+    similaridadeObjeto = 16;
+  } else {
+    similaridadeObjeto = 8;
+  }
+
+  // 2. CNAE e atividade economica (0..20)
+  let cnaeAtividade = 6;
+  if (params.cnaeTipo === 'PRINCIPAL_EXATO') cnaeAtividade = 20;
+  else if (params.cnaeTipo === 'PRINCIPAL_CLASSE') cnaeAtividade = 16;
+  else if (params.cnaeTipo === 'SECUNDARIO_EXATO') cnaeAtividade = 14;
+  else if (params.cnaeTipo === 'SECUNDARIO_CLASSE') cnaeAtividade = 10;
+
+  // 3. Historico de participacao / atuacao publica (0..20)
+  const vits = Number(params.totalVitorias || 0);
+  const historicoParticipacao =
+    vits >= 10 ? 20 : vits >= 5 ? 16 : vits >= 2 ? 12 : vits === 1 ? 8 : 4;
+
+  // 4. Atuacao geografica (0..15)
+  let atuacaoGeografica = 5;
+  const ufEd = String(params.ufEdital || '').trim().toUpperCase();
+  const ufEmp = String(params.ufEmpresa || '').trim().toUpperCase();
+  const munEd = norm(params.municipioEdital || '');
+  const munEmp = norm(params.municipioEmpresa || '');
+  if (ufEd && ufEmp && ufEd === ufEmp) {
+    atuacaoGeografica = munEd && munEmp && munEd === munEmp ? 15 : 12;
+  } else if (!ufEd && ufEmp) {
+    atuacaoGeografica = 10;
+  }
+
+  // 5. Historico de vitorias & recencia (0..10)
+  let historicoVitorias = 0;
+  if (vits > 0) {
+    const dtUlt = params.ultimaVitoria?.data ? new Date(params.ultimaVitoria.data).getTime() : 0;
+    const diasDesdeUlt = dtUlt > 0 ? (Date.now() - dtUlt) / (1000 * 60 * 60 * 24) : 999;
+    if (vits >= 3 && diasDesdeUlt <= 180) historicoVitorias = 10;
+    else if (diasDesdeUlt <= 365) historicoVitorias = 8;
+    else historicoVitorias = 5;
+  }
+
+  const scoreConcorrencia = Math.max(
+    0,
+    Math.min(
+      100,
+      similaridadeObjeto + cnaeAtividade + historicoParticipacao + atuacaoGeografica + historicoVitorias
+    )
+  );
+
+  const nivelConcorrencia =
+    scoreConcorrencia >= 80
+      ? 'MUITO_ALTO'
+      : scoreConcorrencia >= 60
+        ? 'ALTO'
+        : scoreConcorrencia >= 35
+          ? 'MODERADO'
+          : 'BAIXO';
+
+  const perfilCompetitivo =
+    vits === 0
+      ? 'NOVO_ENTRANTE'
+      : scoreConcorrencia >= 65
+        ? 'CONCORRENTE_DIRETO'
+        : 'CONCORRENTE_POTENCIAL';
+
+  return {
+    scoreConcorrencia,
+    nivelConcorrencia,
+    perfilCompetitivo,
+    criteriosScore: {
+      similaridadeObjeto,
+      cnaeAtividade,
+      historicoParticipacao,
+      atuacaoGeografica,
+      historicoVitorias,
+    },
+  };
+}
+
 export async function descobrirConcorrentesPorCnae(
   cnae: string,
   uf?: string,
@@ -337,7 +541,7 @@ export async function descobrirConcorrentesPorCnae(
 
   const buscarFornecedores = async (cod: string, pagina: number, filtroUf?: string) => {
     try {
-      const url = `https://dadosabertos.compras.gov.br/modulo-fornecedor/1_consultarFornecedor?pagina=${pagina}&tamanhoPagina=40&codigoCnae=${cod}&ativo=true${filtroUf ? '&uf=' + encodeURIComponent(filtroUf) : ''}`;
+      const url = `https://dadosabertos.compras.gov.br/modulo-fornecedor/1_consultarFornecedor?pagina=${pagina}&tamanhoPagina=50&codigoCnae=${cod}&ativo=true${filtroUf ? '&uf=' + encodeURIComponent(filtroUf) : ''}`;
       const r = await fetch(url, { signal: AbortSignal.timeout(7000) });
       if (!r.ok) return [];
       const json: any = await r.json();
@@ -351,7 +555,9 @@ export async function descobrirConcorrentesPorCnae(
     const consultas = [
       buscarFornecedores(codigoCnae, 1, ufAlvo),
       buscarFornecedores(codigoCnae, 2, ufAlvo),
+      buscarFornecedores(codigoCnae, 3, ufAlvo),
       ...(alvosCnae[1] ? [buscarFornecedores(alvosCnae[1], 1, ufAlvo)] : []),
+      ...(alvosCnae[2] ? [buscarFornecedores(alvosCnae[2], 1, ufAlvo)] : []),
     ];
     const resultadosBrutos = await Promise.all(consultas);
     let bruto = resultadosBrutos.flat();
@@ -408,10 +614,10 @@ export async function descobrirConcorrentesPorCnae(
       return vb - va;
     });
 
-    const candidatos = todosBrutos.slice(0, 8);
+    const candidatos = todosBrutos.slice(0, 20);
 
-    for (let i = 0; i < candidatos.length; i += 8) {
-      const lote = candidatos.slice(i, i + 8);
+    for (let i = 0; i < candidatos.length; i += 10) {
+      const lote = candidatos.slice(i, i + 10);
       await Promise.allSettled(
         lote.map(async (cand) => {
           const [cgRes, rfbRes] = await Promise.allSettled([
@@ -428,6 +634,10 @@ export async function descobrirConcorrentesPorCnae(
           cand.totalVitorias = Math.max(listaCg.length, histLocalCount);
           cand.valorTotal = Math.round(Math.max(valCg, histLocalValor) * 100) / 100;
           cand.origemAmostra = cand.totalVitorias > 0 ? 'PNCP_COMPRASGOV_REAL' : 'SICAF_CADASTRO';
+          const resumoHist = buildHistoricoVitoriasResumo(listaCg);
+          cand.ultimaVitoria = resumoHist.ultimaVitoria;
+          cand.orgaosGanhos = resumoHist.orgaosGanhos;
+          cand.historicoVitorias = resumoHist.historicoVitorias;
 
           const rfb = rfbRes.status === 'fulfilled' ? rfbRes.value : null;
           if (rfb) {

@@ -1,5 +1,6 @@
 import { obterInteligenciaEdital } from '../services/tce-intelligence.service';
 import { consultarPerfilRfbResumido, cnaesSaoCompativeis } from '../services/intelligence.service';
+import { buildHistoricoVitoriasResumo, calcularScoreConcorrencia } from '../services/intelligence.service';
 import { descobrirConcorrentesPorCnae, descobrirVencedoresPorOrgao, descobrirVencedoresPorObjetoPncp } from '../services/intelligence.service';
 
 function extractTransparenciaToken(raw?: string): string {
@@ -1223,6 +1224,10 @@ export class ConcorrentesController {
           totalVitorias: (prev?.totalVitorias || 0) + 1,
           valorTotal: Math.round(((prev?.valorTotal || 0) + Number(v.valorHomologado || 0)) * 100) / 100,
           origemAmostra: 'VENCEDOR_OBJETO_PNCP',
+          vitoriasBrutas: [
+            ...(prev?.vitoriasBrutas || []),
+            { data: v.data || null, orgao: v.orgao || 'Órgão PNCP', objeto: v.objeto || '', valor: Number(v.valorHomologado || 0) },
+          ],
         });
       }
 
@@ -1240,6 +1245,10 @@ export class ConcorrentesController {
           totalVitorias: (prev?.totalVitorias || 0) + 1,
           valorTotal: Math.round(((prev?.valorTotal || 0) + Number(v.valorHomologado || 0)) * 100) / 100,
           origemAmostra: 'VENCEDOR_ORGAO_REAL',
+          vitoriasBrutas: [
+            ...(prev?.vitoriasBrutas || []),
+            { data: v.dataResultado || null, orgao: v.orgaoNome || 'Órgão Licitante', objeto: v.objeto || '', valor: Number(v.valorHomologado || 0) },
+          ],
         });
       }
 
@@ -1248,16 +1257,38 @@ export class ConcorrentesController {
       const candidatosPncpOrgao = Array.from(mapaUnificado.values()).slice(0, 20);
       await Promise.allSettled(
         candidatosPncpOrgao.map(async (item) => {
-          const rfb = await consultarPerfilRfbResumido(item.cnpj);
-          if (!rfb) return;
-          if (rfb.uf) item.uf = rfb.uf;
-          if (rfb.municipio) item.municipio = rfb.municipio;
-          if (rfb.cnaePrincipal) item.cnaePrincipalReal = rfb.cnaePrincipal;
-          if (temPerfilCnae) {
-            const match = cnaesSaoCompativeis(alvosCnaePerfil, rfb.cnaePrincipal, rfb.cnaesSecundarios);
-            if (!match.compativel) {
-              mapaUnificado.delete(item.cnpj);
+          const [rfbRes, cgRes] = await Promise.allSettled([
+            consultarPerfilRfbResumido(item.cnpj),
+            consultarComprasGovContratos(item.cnpj, 3000),
+          ]);
+          const rfb = rfbRes.status === 'fulfilled' ? rfbRes.value : null;
+          if (rfb) {
+            if (rfb.uf) item.uf = rfb.uf;
+            if (rfb.municipio) item.municipio = rfb.municipio;
+            if (rfb.cnaePrincipal) item.cnaePrincipalReal = rfb.cnaePrincipal;
+            if (rfb.situacaoCadastral) item.situacaoCadastral = rfb.situacaoCadastral;
+            if (rfb.capitalSocial != null) item.capitalSocial = rfb.capitalSocial;
+            if (temPerfilCnae) {
+              const match = cnaesSaoCompativeis(alvosCnaePerfil, rfb.cnaePrincipal, rfb.cnaesSecundarios);
+              item.cnaeMatch = match;
+              if (!match.compativel) {
+                mapaUnificado.delete(item.cnpj);
+                return;
+              }
             }
+          }
+          const listaCg = cgRes.status === 'fulfilled' && Array.isArray(cgRes.value) ? cgRes.value : [];
+          const resumoHist = buildHistoricoVitoriasResumo([
+            ...(item.vitoriasBrutas || []),
+            ...listaCg,
+          ]);
+          item.ultimaVitoria = resumoHist.ultimaVitoria;
+          item.orgaosGanhos = resumoHist.orgaosGanhos;
+          item.historicoVitorias = resumoHist.historicoVitorias;
+          if (listaCg.length > item.totalVitorias) {
+            item.totalVitorias = listaCg.length;
+            const valCg = listaCg.reduce((s: number, x: any) => s + Number(x.valor || 0), 0);
+            item.valorTotal = Math.round(Math.max(item.valorTotal || 0, valCg) * 100) / 100;
           }
         })
       );
@@ -1292,10 +1323,46 @@ export class ConcorrentesController {
           return ufItem === uf;
         });
 
-      const comHistoricoReal = listaFiltrada.filter((x) => Number(x.totalVitorias || 0) > 0);
-      const baseOrdenada = (comHistoricoReal.length >= 3 ? comHistoricoReal : listaFiltrada)
-        .sort((a, b) => (Number(b.totalVitorias || 0) - Number(a.totalVitorias || 0)) || (Number(b.valorTotal || 0) - Number(a.valorTotal || 0)));
-      const concorrentesUnificados = baseOrdenada;
+      const enriquecidosScore = listaFiltrada.map((item) => {
+        if (!item.ultimaVitoria && Array.isArray(item.vitoriasBrutas) && item.vitoriasBrutas.length > 0) {
+          const r = buildHistoricoVitoriasResumo(item.vitoriasBrutas);
+          item.ultimaVitoria = r.ultimaVitoria;
+          item.orgaosGanhos = r.orgaosGanhos;
+          item.historicoVitorias = r.historicoVitorias;
+        }
+        const score = calcularScoreConcorrencia({
+          objetoEdital: objetoEditalRaw,
+          cnaeTipo: item.cnaeMatch?.tipo,
+          ufEdital: uf,
+          ufEmpresa: item.uf,
+          municipioEmpresa: item.municipio,
+          totalVitorias: Number(item.totalVitorias || 0),
+          ultimaVitoria: item.ultimaVitoria || null,
+          historicoVitorias: item.historicoVitorias || [],
+          origemAmostra: item.origemAmostra,
+        });
+        return {
+          ...item,
+          vitoriasBrutas: undefined,
+          ...score,
+        };
+      });
+
+      const concorrentesUnificados = enriquecidosScore.sort(
+        (a, b) =>
+          (Number(b.scoreConcorrencia || 0) - Number(a.scoreConcorrencia || 0)) ||
+          (Number(b.totalVitorias || 0) - Number(a.totalVitorias || 0)) ||
+          (Number(b.valorTotal || 0) - Number(a.valorTotal || 0))
+      );
+
+      const resumoRadar = {
+        totalIdentificados: concorrentesUnificados.length,
+        altaSimilaridade: concorrentesUnificados.filter((c) => Number(c.scoreConcorrencia || 0) >= 60).length,
+        atuacaoNaRegiao: uf
+          ? concorrentesUnificados.filter((c) => String(c.uf || '').toUpperCase() === uf).length
+          : concorrentesUnificados.length,
+        novosEntrantes: concorrentesUnificados.filter((c) => c.perfilCompetitivo === 'NOVO_ENTRANTE').length,
+      };
 
       const vencedoresOrgaoFiltrados = porOrgao.filter((v: any) => {
         const doc = String(v?.cnpj || '').replace(/\D/g, '');
@@ -1307,6 +1374,7 @@ export class ConcorrentesController {
       const payloadResp = {
         concorrentesCnae: concorrentesUnificados,
         vencedoresOrgao: vencedoresOrgaoFiltrados,
+        resumoRadar,
       };
       if (CACHE_ENABLED) {
         cacheDescoberta.set(cacheKeyDesc, { exp: Date.now() + CACHE_TTL_MS, val: payloadResp });

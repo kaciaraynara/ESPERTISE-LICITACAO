@@ -1,0 +1,362 @@
+import { useMemo, useState } from 'react';
+import {
+  Award,
+  Building2,
+  ChevronDown,
+  ChevronUp,
+  MapPin,
+  PlusCircle,
+  ShieldCheck,
+  TrendingUp,
+} from 'lucide-react';
+
+export interface ConcorrenteDescobertoItem {
+  cnpj: string;
+  razaoSocial: string;
+  uf?: string | null;
+  municipio?: string | null;
+  porte?: string | null;
+  situacaoCadastral?: string;
+  totalVitorias?: number;
+  valorTotal?: number;
+  origemAmostra?: string;
+  scoreConcorrencia?: number;
+  nivelConcorrencia?: 'MUITO_ALTO' | 'ALTO' | 'MODERADO' | 'BAIXO';
+  perfilCompetitivo?: 'CONCORRENTE_DIRETO' | 'CONCORRENTE_POTENCIAL' | 'NOVO_ENTRANTE';
+  criteriosScore?: {
+    similaridadeObjeto: number;
+    cnaeAtividade: number;
+    historicoParticipacao: number;
+    atuacaoGeografica: number;
+    historicoVitorias: number;
+  };
+  ultimaVitoria?: {
+    data: string | null;
+    orgao: string;
+    objeto: string;
+    valor: number;
+  } | null;
+  orgaosGanhos?: Array<{
+    orgao: string;
+    totalVitorias: number;
+    valorTotal: number;
+    ultimaData?: string | null;
+  }>;
+  historicoVitorias?: Array<{
+    data: string | null;
+    orgao: string;
+    objeto: string;
+    valor: number;
+  }>;
+}
+
+interface ConcorrentesRankingPanelProps {
+  concorrentes: ConcorrenteDescobertoItem[];
+  ufFiltro?: string;
+  buscaFiltro?: string;
+  onAuditarCnpj: (cnpj: string) => void;
+  actionLabel?: string;
+}
+
+function formatCnpj(cnpj: string): string {
+  const d = String(cnpj || '').replace(/\D/g, '');
+  if (d.length !== 14) return cnpj;
+  return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+}
+
+function formatMoney(v?: number | null): string {
+  return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+function formatDateBr(dt?: string | null): string {
+  if (!dt) return 'Data não informada';
+  const d = new Date(dt);
+  if (Number.isNaN(d.getTime())) return String(dt);
+  return d.toLocaleDateString('pt-BR');
+}
+
+function scoreBadgeStyle(score: number): { label: string; cls: string } {
+  if (score >= 80) return { label: 'Muito Alto', cls: 'border-red-200 bg-red-50 text-red-700' };
+  if (score >= 60) return { label: 'Alto', cls: 'border-orange-200 bg-orange-50 text-orange-700' };
+  if (score >= 35) return { label: 'Moderado', cls: 'border-blue-200 bg-blue-50 text-blue-700' };
+  return { label: 'Baixo / Entrante', cls: 'border-slate-200 bg-slate-100 text-slate-600' };
+}
+
+export function ConcorrentesRankingPanel({
+  concorrentes,
+  ufFiltro,
+  buscaFiltro = '',
+  onAuditarCnpj,
+  actionLabel = 'Auditar Dossiê',
+}: ConcorrentesRankingPanelProps) {
+  const [filtroPerfil, setFiltroPerfil] = useState<'TODOS' | 'ALTA' | 'VITORIAS' | 'ENTRANTES'>('TODOS');
+  const [mostrarTodos, setMostrarTodos] = useState(false);
+  const [expandidoCnpj, setExpandidoCnpj] = useState<Record<string, boolean>>({});
+
+  const resumo = useMemo(() => {
+    const total = concorrentes.length;
+    const altaSimilaridade = concorrentes.filter((c) => Number(c.scoreConcorrencia || 0) >= 60).length;
+    const naRegiao = ufFiltro
+      ? concorrentes.filter((c) => String(c.uf || '').toUpperCase() === ufFiltro.toUpperCase()).length
+      : total;
+    const entrantes = concorrentes.filter((c) => Number(c.totalVitorias || 0) === 0).length;
+    return { total, altaSimilaridade, naRegiao, entrantes };
+  }, [concorrentes, ufFiltro]);
+
+  const filtrados = useMemo(() => {
+    const q = buscaFiltro.trim().toLowerCase();
+    const qDigits = q.replace(/\D/g, '');
+    return concorrentes.filter((c) => {
+      if (q) {
+        const matchNome = String(c.razaoSocial || '').toLowerCase().includes(q);
+        const matchCnpj = qDigits ? String(c.cnpj || '').includes(qDigits) : false;
+        const matchOrgao = (c.orgaosGanhos || []).some((o) => o.orgao.toLowerCase().includes(q));
+        if (!matchNome && !matchCnpj && !matchOrgao) return false;
+      }
+      if (filtroPerfil === 'ALTA') return Number(c.scoreConcorrencia || 0) >= 60;
+      if (filtroPerfil === 'VITORIAS') return Number(c.totalVitorias || 0) > 0;
+      if (filtroPerfil === 'ENTRANTES') return Number(c.totalVitorias || 0) === 0;
+      return true;
+    });
+  }, [concorrentes, buscaFiltro, filtroPerfil]);
+
+  const visiveis = mostrarTodos ? filtrados : filtrados.slice(0, 12);
+
+  if (concorrentes.length === 0) return null;
+
+  return (
+    <div className="space-y-4">
+      {/* KPIs do Radar de Concorrentes */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="rounded-xl border border-blue-200/80 bg-white p-3">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Concorrentes identificados</p>
+          <p className="mt-1 text-xl font-black text-[#081C3A]">{resumo.total}</p>
+        </div>
+        <div className="rounded-xl border border-orange-200/80 bg-white p-3">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Alta similaridade (60+)</p>
+          <p className="mt-1 text-xl font-black text-orange-600">{resumo.altaSimilaridade}</p>
+        </div>
+        <div className="rounded-xl border border-emerald-200/80 bg-white p-3">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            {ufFiltro ? `Atuação em ${ufFiltro}` : 'Atuação regional'}
+          </p>
+          <p className="mt-1 text-xl font-black text-emerald-700">{resumo.naRegiao}</p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Novos entrantes (CNAE)</p>
+          <p className="mt-1 text-xl font-black text-slate-700">{resumo.entrantes}</p>
+        </div>
+      </div>
+
+      {/* Filtros de Perfil */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { id: 'TODOS', label: `Todos (${concorrentes.length})` },
+            { id: 'ALTA', label: `Alta similaridade (${resumo.altaSimilaridade})` },
+            { id: 'VITORIAS', label: `Com vitórias (${concorrentes.length - resumo.entrantes})` },
+            { id: 'ENTRANTES', label: `Novos entrantes (${resumo.entrantes})` },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFiltroPerfil(tab.id as any)}
+              className={`rounded-full px-3 py-1 text-xs font-bold transition cursor-pointer ${
+                filtroPerfil === tab.id
+                  ? 'bg-[#081C3A] text-white'
+                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {filtrados.length > 12 && (
+          <button
+            type="button"
+            onClick={() => setMostrarTodos((v) => !v)}
+            className="text-xs font-bold text-[#0070C0] hover:underline cursor-pointer"
+          >
+            {mostrarTodos ? 'Mostrar top 12' : `Ver todos os ${filtrados.length} concorrentes`}
+          </button>
+        )}
+      </div>
+
+      {/* Cards Ricos de Concorrentes */}
+      <div className="grid gap-3 md:grid-cols-2">
+        {visiveis.map((c) => {
+          const score = Number(c.scoreConcorrencia || 0);
+          const badge = scoreBadgeStyle(score);
+          const aberto = Boolean(expandidoCnpj[c.cnpj]);
+          const temHistorico = (c.historicoVitorias?.length || 0) > 0;
+          const temOrgaos = (c.orgaosGanhos?.length || 0) > 0;
+
+          return (
+            <div
+              key={c.cnpj}
+              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-blue-300"
+            >
+              <div className="space-y-3">
+                {/* Cabecalho + Score */}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h4 className="truncate text-sm font-black text-[#081C3A]" title={c.razaoSocial}>
+                      {c.razaoSocial}
+                    </h4>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                      <span className="font-mono font-semibold text-slate-700">{formatCnpj(c.cnpj)}</span>
+                      {(c.municipio || c.uf) && (
+                        <span className="inline-flex items-center gap-0.5">
+                          <MapPin className="h-3 w-3 text-slate-400" />
+                          {[c.municipio, c.uf].filter(Boolean).join(' / ')}
+                        </span>
+                      )}
+                      {c.porte && (
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                          {c.porte}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {c.scoreConcorrencia != null && (
+                    <div className={`shrink-0 rounded-xl border px-2.5 py-1.5 text-center ${badge.cls}`}>
+                      <div className="text-base font-black leading-none">{score}</div>
+                      <div className="mt-0.5 text-[9px] font-bold uppercase tracking-wider">{badge.label}</div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Criterios do Score */}
+                {c.criteriosScore && (
+                  <div className="grid grid-cols-5 gap-1 rounded-xl bg-slate-50 p-2 text-center text-[10px]">
+                    <div>
+                      <span className="block font-bold text-slate-800">{c.criteriosScore.similaridadeObjeto}/35</span>
+                      <span className="text-slate-500">Objeto</span>
+                    </div>
+                    <div>
+                      <span className="block font-bold text-slate-800">{c.criteriosScore.cnaeAtividade}/20</span>
+                      <span className="text-slate-500">CNAE</span>
+                    </div>
+                    <div>
+                      <span className="block font-bold text-slate-800">{c.criteriosScore.historicoParticipacao}/20</span>
+                      <span className="text-slate-500">Atuação</span>
+                    </div>
+                    <div>
+                      <span className="block font-bold text-slate-800">{c.criteriosScore.atuacaoGeografica}/15</span>
+                      <span className="text-slate-500">Região</span>
+                    </div>
+                    <div>
+                      <span className="block font-bold text-slate-800">{c.criteriosScore.historicoVitorias}/10</span>
+                      <span className="text-slate-500">Vitórias</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Resumo de Vitorias e Ultima Vitoria */}
+                <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 font-bold text-slate-800">
+                      <Award className="h-3.5 w-3.5 text-amber-600" />
+                      {Number(c.totalVitorias || 0)} vitória(s) registrada(s)
+                    </span>
+                    {Number(c.valorTotal || 0) > 0 && (
+                      <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
+                        <TrendingUp className="h-3.5 w-3.5" />
+                        {formatMoney(c.valorTotal)}
+                      </span>
+                    )}
+                  </div>
+
+                  {c.ultimaVitoria ? (
+                    <div className="mt-2 border-t border-slate-200/70 pt-2 text-[11px] text-slate-600">
+                      <p className="font-bold text-slate-800">
+                        Última vitória: {formatDateBr(c.ultimaVitoria.data)} · {formatMoney(c.ultimaVitoria.valor)}
+                      </p>
+                      <p className="mt-0.5 font-medium text-slate-700">{c.ultimaVitoria.orgao}</p>
+                      <p className="mt-0.5 line-clamp-2 text-slate-500">{c.ultimaVitoria.objeto}</p>
+                    </div>
+                  ) : (
+                    <p className="mt-1.5 text-[11px] text-slate-500">
+                      Sem vitórias registradas no PNCP/Compras.gov nos últimos 12 meses (empresa ativa no mesmo CNAE).
+                    </p>
+                  )}
+                </div>
+
+                {/* Orgaos em que Ganhou */}
+                {temOrgaos && (
+                  <div>
+                    <p className="mb-1.5 flex items-center gap-1 text-[11px] font-bold text-slate-700">
+                      <Building2 className="h-3.5 w-3.5 text-[#0070C0]" />
+                      Órgãos em que ganhou:
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(c.orgaosGanhos || []).slice(0, 4).map((o, i) => (
+                        <span
+                          key={`org-${i}`}
+                          className="rounded-lg border border-blue-100 bg-blue-50/70 px-2 py-0.5 text-[10px] font-semibold text-[#081C3A]"
+                          title={`${o.orgao} — ${o.totalVitorias} vitória(s) · ${formatMoney(o.valorTotal)}`}
+                        >
+                          {o.orgao.slice(0, 34)} ({o.totalVitorias}x)
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Historico de Vitorias Expansivel */}
+                {aberto && temHistorico && (
+                  <div className="rounded-xl border border-slate-200 bg-white p-2.5 text-[11px]">
+                    <p className="mb-1.5 font-bold text-slate-700">Histórico recente de vitórias:</p>
+                    <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1">
+                      {(c.historicoVitorias || []).map((h, i) => (
+                        <div key={`hist-${i}`} className="rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5">
+                          <div className="flex items-center justify-between gap-2 font-bold text-slate-800">
+                            <span className="truncate">{h.orgao}</span>
+                            <span className="shrink-0 text-emerald-700">{formatMoney(h.valor)}</span>
+                          </div>
+                          <p className="text-[10px] text-slate-500">
+                            {formatDateBr(h.data)} · {h.objeto.slice(0, 90)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Rodape de acoes */}
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                {temHistorico ? (
+                  <button
+                    type="button"
+                    onClick={() => setExpandidoCnpj((prev) => ({ ...prev, [c.cnpj]: !prev[c.cnpj] }))}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-[#081C3A] cursor-pointer"
+                  >
+                    {aberto ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                    {aberto ? 'Ocultar histórico' : `Histórico (${c.historicoVitorias?.length})`}
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    Cadastro RFB/SICAF ativo
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => onAuditarCnpj(c.cnpj)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#081C3A] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#0f2b56] cursor-pointer"
+                >
+                  <PlusCircle className="h-3.5 w-3.5" />
+                  {actionLabel}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
