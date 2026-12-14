@@ -610,7 +610,7 @@ export async function descobrirVencedoresPorObjetoPncp(objetoEdital: string, uf?
         return {
           cnpj: doc,
           razaoSocial: String(c?.nomeRazaoSocialFornecedor || 'Vencedor PNCP').trim(),
-          uf: c?.unidadeOrgao?.ufSigla || it?.uf || uf || null,
+          uf: null as string | null,
           porte: null,
           valorHomologado: Number(c?.valorGlobal || c?.valorInicial || 0),
           objeto: String(c?.objetoContrato || it?.description || '').trim(),

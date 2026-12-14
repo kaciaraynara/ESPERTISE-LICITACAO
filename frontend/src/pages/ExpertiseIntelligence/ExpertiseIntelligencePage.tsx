@@ -114,11 +114,11 @@ export const ExpertiseIntelligencePage: React.FC = () => {
     }
   };
 
-  const carregarConcorrentesAutomatico = async (orgaoCnpj?: string, processoTexto?: string, objetoTexto?: string, numeroControlePNCP?: string) => {
+  const carregarConcorrentesAutomatico = async (orgaoCnpj?: string, processoTexto?: string, objetoTexto?: string, numeroControlePNCP?: string, ufEditalParam?: string) => {
     const compAny = selectedCompany as any;
     const cnae = String(compAny?.cnaePrincipal || compAny?.cnae_principal || compAny?.palavrasChave?.[0] || '').trim();
     const cnaesSec = Array.isArray(compAny?.cnaesSecundarios) ? compAny.cnaesSecundarios.join(',') : '';
-    const uf = String(compAny?.estado || compAny?.uf || '').trim().toUpperCase();
+    const uf = String(ufEditalParam || compAny?.estado || compAny?.uf || compAny?.ufSede || '').trim().toUpperCase();
     const ownCnpj = String(compAny?.cnpj || '').replace(/\D/g, '');
     if (!cnae && !orgaoCnpj && !numeroControlePNCP) return;
 
@@ -217,7 +217,9 @@ export const ExpertiseIntelligencePage: React.FC = () => {
     const objTexto = String(edital.objeto || '').trim();
     setProcessoRef(refTexto);
     setObjetoEdital(objTexto);
-    void carregarConcorrentesAutomatico(edital.cnpjOrgao, refTexto, objTexto, edital.numeroControlePNCP);
+    const matchUf = String(edital.orgao || '').match(/\b[-/]\s*([A-Z]{2})\b/);
+    const ufEdital = String((edital as any).uf || (matchUf ? matchUf[1] : '') || '').trim().toUpperCase();
+    void carregarConcorrentesAutomatico(edital.cnpjOrgao, refTexto, objTexto, edital.numeroControlePNCP, ufEdital);
   };
 
   useEffect(() => {

@@ -513,7 +513,7 @@ export const concorrentesApi = {
     api.get('/concorrentes/descoberta', { params }),
   pncpCompra: (params: { numeroControlePNCP: string; ownCnpj?: string }) =>
     api.get('/concorrentes/pncp-compra', { params }),
-  mercado: (params: { orgao?: string; cnpjOrgao?: string; objeto?: string; cnae?: string }) =>
+  mercado: (params: { orgao?: string; cnpjOrgao?: string; objeto?: string; cnae?: string; uf?: string; apenasUf?: boolean }) =>
     api.get('/concorrentes/mercado', { params }),
   getDossie: (cnpj: string) => api.get(`/concorrentes/${encodeURIComponent(cnpj)}/dossie`),
   malhaFina: (body: { cnpjs: string[]; licitacaoId?: string }) =>

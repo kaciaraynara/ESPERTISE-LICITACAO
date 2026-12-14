@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { prisma } from '../database/prisma';
 import { evaluateCnaeCompatibility } from './cnae-compatibility.service';
+import { consultarPerfilRfbResumido, cnaesSaoCompativeis } from './intelligence.service';
 import { consultarComprasGovContratos } from './intelligence.service';
 
 type FonteDossie = 'pncp' | 'portal_transparencia' | 'comprasgov';
@@ -911,6 +912,8 @@ export async function investigarMercadoPorOrgaoOuObjeto(params: {
   cnpjOrgao?: string;
   objeto?: string;
   cnae?: string;
+  uf?: string;
+  apenasUf?: boolean;
 }): Promise<MercadoOrgaoResultado> {
   const orgaoInput = String(params.orgao || '').trim();
   let cnpjOrgao = onlyDigits(params.cnpjOrgao || '');
@@ -919,6 +922,8 @@ export async function investigarMercadoPorOrgaoOuObjeto(params: {
   }
   const objetoInput = String(params.objeto || '').trim();
   const cnaeInput = String(params.cnae || '').trim();
+  const ufInput = String(params.uf || '').trim().toUpperCase();
+  const apenasUfInput = Boolean(params.apenasUf && /^[A-Z]{2}$/.test(ufInput));
 
   // 1. Resolve CNPJ do órgão e editais com valor estimado no PostgreSQL
   const noticeWhere: any[] = [];
@@ -1119,6 +1124,7 @@ export async function investigarMercadoPorOrgaoOuObjeto(params: {
                 ordenacao: '-data',
                 pagina: 1,
                 tam_pagina: 12,
+                ...(apenasUfInput ? { ufs: ufInput } : {}),
               },
               timeout: 7000,
             });
@@ -1146,6 +1152,8 @@ export async function investigarMercadoPorOrgaoOuObjeto(params: {
               const fornCnpj = onlyDigits(String(d.niFornecedor || ''));
               const fornNome = String(d.nomeRazaoSocialFornecedor || '').trim();
               if (!fornCnpj || !fornNome) return;
+              const objTexto = String(d.objetoContrato || item.description || objetoInput).trim();
+              if (!casaObjeto(objTexto)) return;
               const valorHom = roundMoney(Number(d.valorGlobal || d.valorInicial || 0));
               contratosMercado.push({
                 id: String(d.numeroControlePNCP || `pncp-search-${orgCnpj}-${ano}-${seq}`),
@@ -1175,15 +1183,38 @@ export async function investigarMercadoPorOrgaoOuObjeto(params: {
 
   await Promise.allSettled(tasks);
 
-  const rankingDominante = buildRankingDominante(contratosMercado);
-  const comDesconto = contratosMercado.filter((c) => c.descontoPercentual !== null);
+  let contratosFiltrados = contratosMercado;
+  if (apenasUfInput || cnaeInput) {
+    const cnpjsUnicos = Array.from(new Set(contratosMercado.map((c) => onlyDigits(c.fornecedorCnpj || '')).filter((d) => d.length === 14))).slice(0, 15);
+    const mapaRfb = new Map<string, any>();
+    await Promise.allSettled(
+      cnpjsUnicos.map(async (doc) => {
+        const rfb = await consultarPerfilRfbResumido(doc);
+        if (rfb) mapaRfb.set(doc, rfb);
+      })
+    );
+    contratosFiltrados = contratosMercado.filter((c) => {
+      const doc = onlyDigits(c.fornecedorCnpj || '');
+      const rfb = mapaRfb.get(doc);
+      if (!rfb) return !apenasUfInput;
+      if (apenasUfInput && rfb.uf !== ufInput) return false;
+      if (cnaeInput) {
+        const match = cnaesSaoCompativeis([cnaeInput], rfb.cnaePrincipal, rfb.cnaesSecundarios);
+        if (!match.compativel) return false;
+      }
+      return true;
+    });
+  }
+
+  const rankingDominante = buildRankingDominante(contratosFiltrados);
+  const comDesconto = contratosFiltrados.filter((c) => c.descontoPercentual !== null);
   const descontoMedioMercado =
     comDesconto.length > 0
       ? Math.round((comDesconto.reduce((s, c) => s + Number(c.descontoPercentual), 0) / comDesconto.length) * 100) / 100
       : null;
 
   return {
-    contratosMercado: contratosMercado.slice(0, 50),
+    contratosMercado: contratosFiltrados.slice(0, 50),
     rankingDominante: rankingDominante.slice(0, 20),
     descontosDisponiveisCount: comDesconto.length,
     descontoMedioMercado,

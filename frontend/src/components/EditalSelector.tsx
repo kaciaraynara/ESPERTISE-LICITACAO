@@ -10,6 +10,7 @@ export interface EditalOption {
   numeroControlePNCP?: string;
   orgao: string;
   cnpjOrgao?: string;
+  uf?: string;
   modalidade: string;
   dataCertame?: string;
   objeto?: string;

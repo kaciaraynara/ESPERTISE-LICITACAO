@@ -1108,6 +1108,8 @@ export class ConcorrentesController {
       const cnpjOrgao = String(req.query.cnpjOrgao || '').trim() || undefined;
       const objeto = String(req.query.objeto || '').trim() || undefined;
       const cnae = String(req.query.cnae || '').trim() || undefined;
+      const uf = String(req.query.uf || '').trim().toUpperCase() || undefined;
+      const apenasUf = String(req.query.apenasUf || '').toLowerCase() === 'true';
 
       if (!orgao && !cnpjOrgao && !objeto) {
         return res.status(400).json({
@@ -1116,7 +1118,7 @@ export class ConcorrentesController {
         });
       }
 
-      const data = await investigarMercadoPorOrgaoOuObjeto({ orgao, cnpjOrgao, objeto, cnae });
+      const data = await investigarMercadoPorOrgaoOuObjeto({ orgao, cnpjOrgao, objeto, cnae, uf, apenasUf });
       return res.json({ success: true, data });
     } catch (err: any) {
       return res.status(500).json({ success: false, message: err?.message || 'Erro ao consultar mercado do órgão.' });
@@ -1242,7 +1244,7 @@ export class ConcorrentesController {
 
       // Valida CNAE real e UF real na Receita Federal dos vencedores vindos de PNCP/Orgao
       const alvosCnaePerfil = [cnae, ...cnaesSecundarios].filter(Boolean);
-      const candidatosPncpOrgao = Array.from(mapaUnificado.values()).slice(0, 10);
+      const candidatosPncpOrgao = Array.from(mapaUnificado.values()).slice(0, 20);
       await Promise.allSettled(
         candidatosPncpOrgao.map(async (item) => {
           const rfb = await consultarPerfilRfbResumido(item.cnpj);

@@ -85,7 +85,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
     const compAny = selectedCompany as any;
     const cnae = String(compAny?.cnaePrincipal || compAny?.cnae_principal || compAny?.palavrasChave?.[0] || compAny?.nicho?.[0] || '').trim();
     const cnaesSec = Array.isArray(compAny?.cnaesSecundarios) ? compAny.cnaesSecundarios.join(',') : '';
-    const uf = String(compAny?.estado || compAny?.uf || '').trim().toUpperCase();
+    const uf = String(compAny?.estado || compAny?.uf || compAny?.ufSede || '').trim().toUpperCase();
     const ownCnpj = String(compAny?.cnpj || '').replace(/\D/g, '');
     setSugeridos([]);
     setDossies([]);
@@ -165,7 +165,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
     }
   };
 
-  const investigarMercadoOrgao = async (orgOverride?: string | unknown, objOverride?: string) => {
+  const investigarMercadoOrgao = async (orgOverride?: string | unknown, objOverride?: string, ufEditalOverride?: string) => {
     const org = (typeof orgOverride === 'string' ? orgOverride : orgaoBusca).trim();
     const obj = (typeof objOverride === 'string' ? objOverride : objetoBusca).trim();
     if (!org && !obj) {
@@ -177,11 +177,16 @@ export const HistoricoConcorrentesPage: React.FC = () => {
       const cnpjLimpo = sanitizeCnpj(org);
       const compAny = selectedCompany as any;
       const cnaeEmpresa = String(compAny?.cnaePrincipal || compAny?.cnae_principal || '').trim() || undefined;
+      const ufEmpresa = String(compAny?.estado || compAny?.uf || compAny?.ufSede || '').trim().toUpperCase();
+      const ufFiltro = (ufEditalOverride || ufEmpresa || '').trim().toUpperCase();
+      const usarApenasUf = escopoRegiao === 'UF' && /^[A-Z]{2}$/.test(ufFiltro);
       const ownCnpj = String(compAny?.cnpj || '').replace(/\D/g, '');
       let resp = await concorrentesApi.mercado({
         ...(cnpjLimpo.length === 14 ? { cnpjOrgao: cnpjLimpo } : { orgao: org || undefined }),
         objeto: obj || undefined,
         cnae: cnaeEmpresa,
+        uf: usarApenasUf ? ufFiltro : undefined,
+        apenasUf: usarApenasUf,
       });
       let dadosMercado = resp.data?.data || null;
 
@@ -192,7 +197,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
 
       if (qtdInicial === 0 && org && obj) {
         // Busca contratos reais do mesmo objeto em outros orgaos do PNCP (sem contaminar com outros ramos da prefeitura)
-        const respObj = await concorrentesApi.mercado({ objeto: obj, cnae: cnaeEmpresa });
+        const respObj = await concorrentesApi.mercado({ objeto: obj, cnae: cnaeEmpresa, uf: usarApenasUf ? ufFiltro : undefined, apenasUf: usarApenasUf });
         const dObj = respObj?.data?.data;
         const qtdObj = (Array.isArray(dObj?.contratosMercado) ? dObj.contratosMercado.length : 0);
         if (qtdObj > 0) {
@@ -265,11 +270,13 @@ export const HistoricoConcorrentesPage: React.FC = () => {
     setOrgaoBusca(orgAlvo);
     setObjetoBusca(objAlvo);
     if (orgAlvo || objAlvo) {
-      void investigarMercadoOrgao(orgAlvo, objAlvo);
+      const matchUfOrgao = String(edital.orgao || '').match(/\b[-/]\s*([A-Z]{2})\b/);
+      const ufEditalResolvida = String(edital.uf || (matchUfOrgao ? matchUfOrgao[1] : '') || '').trim().toUpperCase();
+      void investigarMercadoOrgao(orgAlvo, objAlvo, ufEditalResolvida);
       const compAny = selectedCompany as any;
       const cnaeEd = String(compAny?.cnaePrincipal || compAny?.cnae_principal || '').trim();
       const cnaesSecEd = Array.isArray(compAny?.cnaesSecundarios) ? compAny.cnaesSecundarios.join(',') : '';
-      const ufEd = String(edital.uf || compAny?.estado || compAny?.uf || '').trim().toUpperCase();
+      const ufEd = String(ufEditalResolvida || compAny?.estado || compAny?.uf || compAny?.ufSede || '').trim().toUpperCase();
       const ownEd = String(compAny?.cnpj || '').replace(/\D/g, '');
       setDisputaEdital(null);
       if (edital.numeroControlePNCP) {
