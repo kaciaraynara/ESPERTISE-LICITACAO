@@ -231,7 +231,7 @@ export async function consultarComprasGovPrecoCatmat(codigoItem?: string): Promi
 }
 
 
-export async function descobrirConcorrentesPorCnae(cnae: string, uf?: string) {
+export async function descobrirConcorrentesPorCnae(cnae: string, uf?: string, apenasUf = false) {
   const codigoCnae = String(cnae || '').replace(/\D/g, '').slice(0, 7);
   if (codigoCnae.length < 7) return [];
 
@@ -253,7 +253,7 @@ export async function descobrirConcorrentesPorCnae(cnae: string, uf?: string) {
       buscarFornecedores(2, uf),
     ]);
     let bruto = [...pag1Uf, ...pag2Uf];
-    if (bruto.length < 8 && uf) {
+    if (!apenasUf && bruto.length < 8 && uf) {
       const pag1Nac = await buscarFornecedores(1);
       bruto = [...bruto, ...pag1Nac];
     }
@@ -265,7 +265,7 @@ export async function descobrirConcorrentesPorCnae(cnae: string, uf?: string) {
       mapa.set(cnpj, {
         cnpj,
         razaoSocial: String(f.nomeRazaoSocialFornecedor || f.nome || f.razaoSocial || f.nomeFantasia || 'Fornecedor Habilitado').trim(),
-        uf: f.ufSigla || f.uf || f.siglaUf || uf || null,
+        uf: f.ufSigla || f.uf || f.siglaUf || (apenasUf ? uf : null) || null,
         municipio: f.nomeMunicipio || f.municipio || null,
         porte: f.porteEmpresaNome || f.porteEmpresa || f.porte || null,
         cnae: codigoCnae,

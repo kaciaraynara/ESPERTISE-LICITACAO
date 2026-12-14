@@ -1125,8 +1125,13 @@ export class ConcorrentesController {
   async descoberta(req: AuthRequest, res: Response) {
     try {
       const cnae = String(req.query.cnae || '').trim();
-      const uf = String(req.query.uf || '').trim() || undefined;
-      const orgaoCnpj = String(req.query.orgaoCnpj || '').trim();
+      const cnaesSecRaw = String(req.query.cnaesSecundarios || '').trim();
+      const cnaesSecundarios = cnaesSecRaw
+        ? cnaesSecRaw.split(',').map((s) => s.trim()).filter(Boolean)
+        : [];
+      const uf = String(req.query.uf || '').trim().toUpperCase() || undefined;
+      const apenasUf = String(req.query.apenasUf || '').toLowerCase() === 'true';
+      const orgaoCnpj = String(req.query.orgaoCnpj || '').replace(/\D/g, '');
       const ownCnpjParam = String(req.query.ownCnpj || '').replace(/\D/g, '');
 
       const ownCnpjs = new Set<string>();
@@ -1142,18 +1147,17 @@ export class ConcorrentesController {
         }
       }
 
-      let orgaoAlvo = orgaoCnpj;
-      if (!orgaoAlvo && req.user?.id) {
-        const recentNotice = await prisma.biddingPipeline.findFirst({
-          where: { userId: req.user.id },
-          include: { notice: { select: { buyerDocument: true } } },
-          orderBy: { createdAt: 'desc' },
-        }).catch(() => null);
-        orgaoAlvo = String(recentNotice?.notice?.buyerDocument || '').replace(/\D/g, '');
-      }
-
+      // Nunca contamina a descoberta por CNAE com orgao aleatorio do funil; so consulta orgao quando informado explicitamente
+      const orgaoAlvo = orgaoCnpj.length === 14 ? orgaoCnpj : '';
       const objetoEditalRaw = String(req.query.objetoEdital || '').trim();
-      const cacheKeyDesc = JSON.stringify({ cnae, uf: uf || '', orgaoAlvo: orgaoAlvo || '', obj: objetoEditalRaw.slice(0, 80) });
+      const cacheKeyDesc = JSON.stringify({
+        cnae,
+        cnaesSecundarios,
+        uf: uf || '',
+        apenasUf,
+        orgaoAlvo,
+        obj: objetoEditalRaw.slice(0, 80),
+      });
       if (CACHE_ENABLED) {
         const hitDesc = cacheDescoberta.get(cacheKeyDesc);
         if (hitDesc && hitDesc.exp > Date.now()) {
@@ -1161,9 +1165,21 @@ export class ConcorrentesController {
         }
       }
 
+      const temPerfilCnae = Boolean(cnae || cnaesSecundarios.length > 0);
+      const compatObjeto = (objTexto?: string | null): boolean => {
+        if (!temPerfilCnae) return true;
+        const txt = String(objTexto || '').trim();
+        if (!txt) return false;
+        const aval = evaluateCnaeCompatibility(
+          { cnaePrincipal: cnae || undefined, cnaesSecundarios },
+          txt,
+        );
+        return aval.cnaeCompativel && !aval.bloqueadoPorTermoNegativo;
+      };
+
       const [porObjetoPncp, porCnae, porOrgao, locaisDb] = await Promise.all([
         objetoEditalRaw ? descobrirVencedoresPorObjetoPncp(objetoEditalRaw, uf) : Promise.resolve([]),
-        cnae ? descobrirConcorrentesPorCnae(cnae, uf) : Promise.resolve([]),
+        cnae ? descobrirConcorrentesPorCnae(cnae, uf, apenasUf) : Promise.resolve([]),
         orgaoAlvo ? descobrirVencedoresPorOrgao(orgaoAlvo) : Promise.resolve([]),
         prisma.biddingHistory.groupBy({
           by: ['bidderDocument'],
@@ -1178,11 +1194,12 @@ export class ConcorrentesController {
       const mapaUnificado = new Map<string, any>();
       for (const v of porObjetoPncp as any[]) {
         if (!v?.cnpj) continue;
+        if (temPerfilCnae && !compatObjeto(v.objeto)) continue;
         const prev = mapaUnificado.get(v.cnpj);
         mapaUnificado.set(v.cnpj, {
           cnpj: v.cnpj,
           razaoSocial: v.razaoSocial || prev?.razaoSocial || 'Vencedor PNCP',
-          uf: v.uf || prev?.uf || uf || null,
+          uf: v.uf || prev?.uf || null,
           porte: v.porte || prev?.porte || null,
           cnae,
           totalVitorias: (prev?.totalVitorias || 0) + 1,
@@ -1190,17 +1207,18 @@ export class ConcorrentesController {
           origemAmostra: 'VENCEDOR_OBJETO_PNCP',
         });
       }
-      const objetoEditalParam = normalizeText(String(req.query.objetoEdital || ''));
+
+      const objetoEditalParam = normalizeText(objetoEditalRaw);
       const palavrasObjeto = objetoEditalParam
         .split(/\s+/)
         .filter((p) => p.length >= 4 && !['para', 'aquisicao', 'registro', 'precos', 'contratacao', 'servicos', 'fornecimento', 'municipio'].includes(p));
 
       for (const v of porOrgao) {
         if (!v?.cnpj) continue;
+        if (temPerfilCnae && !compatObjeto(v.objeto)) continue;
         if (palavrasObjeto.length > 0 && v.objeto) {
           const objVencedor = normalizeText(String(v.objeto));
-          const temAderenciaObjeto = palavrasObjeto.some((p) => objVencedor.includes(p));
-          if (!temAderenciaObjeto) continue;
+          if (!palavrasObjeto.some((p) => objVencedor.includes(p))) continue;
         }
         const prev = mapaUnificado.get(v.cnpj);
         mapaUnificado.set(v.cnpj, {
@@ -1214,6 +1232,7 @@ export class ConcorrentesController {
           origemAmostra: 'VENCEDOR_ORGAO_REAL',
         });
       }
+
       for (const item of porCnae) {
         if (!item?.cnpj) continue;
         const prev = mapaUnificado.get(item.cnpj);
@@ -1223,6 +1242,7 @@ export class ConcorrentesController {
           mapaUnificado.set(item.cnpj, { ...prev, totalVitorias: item.totalVitorias, valorTotal: item.valorTotal });
         }
       }
+
       for (const row of locaisDb as any[]) {
         const doc = String(row?.bidderDocument || '').replace(/\D/g, '');
         if (doc.length !== 14) continue;
@@ -1237,19 +1257,28 @@ export class ConcorrentesController {
 
       const concorrentesUnificados = Array.from(mapaUnificado.values())
         .filter((item) => !ownCnpjs.has(String(item?.cnpj || '').replace(/\D/g, '')))
+        .filter((item) => {
+          if (!apenasUf || !uf) return true;
+          const ufItem = String(item?.uf || '').trim().toUpperCase();
+          return !ufItem || ufItem === uf;
+        })
         .sort((a, b) => (Number(b.totalVitorias || 0) - Number(a.totalVitorias || 0)) || (Number(b.valorTotal || 0) - Number(a.valorTotal || 0)));
 
-      const vencedoresOrgaoFiltrados = porOrgao.filter(
-        (v: any) => !ownCnpjs.has(String(v?.cnpj || '').replace(/\D/g, ''))
-      );
-
-      return res.json({
-        success: true,
-        data: {
-          concorrentesCnae: concorrentesUnificados,
-          vencedoresOrgao: vencedoresOrgaoFiltrados,
-        },
+      const vencedoresOrgaoFiltrados = porOrgao.filter((v: any) => {
+        const doc = String(v?.cnpj || '').replace(/\D/g, '');
+        if (ownCnpjs.has(doc)) return false;
+        if (temPerfilCnae && !compatObjeto(v.objeto)) return false;
+        return true;
       });
+
+      const payloadResp = {
+        concorrentesCnae: concorrentesUnificados,
+        vencedoresOrgao: vencedoresOrgaoFiltrados,
+      };
+      if (CACHE_ENABLED) {
+        cacheDescoberta.set(cacheKeyDesc, { exp: Date.now() + CACHE_TTL_MS, val: payloadResp });
+      }
+      return res.json({ success: true, data: payloadResp });
     } catch (err: any) {
       return res.status(500).json({ success: false, message: err?.message || 'Erro ao descobrir concorrentes' });
     }

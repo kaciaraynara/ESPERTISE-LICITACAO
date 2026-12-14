@@ -509,7 +509,7 @@ export const noticesApi = {
 };
 
 export const concorrentesApi = {
-  descoberta: (params: { cnae?: string; uf?: string; orgaoCnpj?: string; ownCnpj?: string; objetoEdital?: string }) =>
+  descoberta: (params: { cnae?: string; cnaesSecundarios?: string; uf?: string; apenasUf?: boolean; orgaoCnpj?: string; ownCnpj?: string; objetoEdital?: string }) =>
     api.get('/concorrentes/descoberta', { params }),
   pncpCompra: (params: { numeroControlePNCP: string; ownCnpj?: string }) =>
     api.get('/concorrentes/pncp-compra', { params }),

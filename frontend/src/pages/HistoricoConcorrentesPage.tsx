@@ -71,6 +71,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
   const { selectedCompany } = useCompany();
   const [sugeridos, setSugeridos] = useState<Array<{ cnpj: string; razaoSocial: string; uf?: string; porte?: string; totalVitorias?: number }>>([]);
   const [buscaSugestao, setBuscaSugestao] = useState('');
+  const [escopoRegiao, setEscopoRegiao] = useState<'UF' | 'BRASIL'>('UF');
   const [orgaoBusca, setOrgaoBusca] = useState('');
   const [objetoBusca, setObjetoBusca] = useState('');
   const [carregandoMercado, setCarregandoMercado] = useState(false);
@@ -82,18 +83,25 @@ export const HistoricoConcorrentesPage: React.FC = () => {
   useEffect(() => {
     const compAny = selectedCompany as any;
     const cnae = String(compAny?.cnaePrincipal || compAny?.cnae_principal || compAny?.palavrasChave?.[0] || compAny?.nicho?.[0] || '').trim();
-    const uf = String(compAny?.estado || compAny?.uf || '').trim();
+    const cnaesSec = Array.isArray(compAny?.cnaesSecundarios) ? compAny.cnaesSecundarios.join(',') : '';
+    const uf = String(compAny?.estado || compAny?.uf || '').trim().toUpperCase();
+    const ownCnpj = String(compAny?.cnpj || '').replace(/\D/g, '');
+    setSugeridos([]);
+    setDossies([]);
+    setCnpjs(['']);
     if (!cnae) return;
 
     let active = true;
     (async () => {
       try {
-        let res = await concorrentesApi.descoberta({ cnae, uf: uf || undefined });
-        let lista = res?.data?.data?.concorrentesCnae || [];
-        if ((!Array.isArray(lista) || lista.length === 0) && uf) {
-          res = await concorrentesApi.descoberta({ cnae });
-          lista = res?.data?.data?.concorrentesCnae || [];
-        }
+        const res = await concorrentesApi.descoberta({
+          cnae,
+          cnaesSecundarios: cnaesSec || undefined,
+          uf: escopoRegiao === 'UF' && uf ? uf : undefined,
+          apenasUf: escopoRegiao === 'UF' && Boolean(uf),
+          ownCnpj: ownCnpj || undefined,
+        });
+        const lista = res?.data?.data?.concorrentesCnae || [];
         if (!active) return;
         if (Array.isArray(lista) && lista.length > 0) {
           setSugeridos(lista.slice(0, 12));
@@ -111,7 +119,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [selectedCompany]);
+  }, [selectedCompany, escopoRegiao]);
 
   const atualizarCnpj = (idx: number, valor: string) => {
     const copia = [...cnpjs];
@@ -343,9 +351,27 @@ export const HistoricoConcorrentesPage: React.FC = () => {
         {sugeridos.length > 0 && (
           <div className="mb-4 w-full rounded-xl border border-blue-200 bg-blue-50/70 p-3 space-y-2">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-blue-900">
-                Vencedores reais do seu segmento (PNCP / Compras.gov.br) — clique para incluir no comparativo:
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs font-semibold text-blue-900">
+                  Concorrentes reais do seu CNAE ({escopoRegiao === 'UF' ? ((selectedCompany as any)?.uf || 'Sua UF') : 'Brasil'}):
+                </p>
+                <div className="inline-flex rounded-lg border border-blue-200 bg-white p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setEscopoRegiao('UF')}
+                    className={`px-2 py-0.5 rounded-md cursor-pointer ${escopoRegiao === 'UF' ? 'bg-[#081C3A] text-white' : 'text-slate-600'}`}
+                  >
+                    Minha Região
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEscopoRegiao('BRASIL')}
+                    className={`px-2 py-0.5 rounded-md cursor-pointer ${escopoRegiao === 'BRASIL' ? 'bg-[#081C3A] text-white' : 'text-slate-600'}`}
+                  >
+                    Todo o Brasil
+                  </button>
+                </div>
+              </div>
               <input
                 type="text"
                 value={buscaSugestao}
