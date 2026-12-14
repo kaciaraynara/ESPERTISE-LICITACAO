@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import {
   FileCheck2,
   CheckCircle2,
@@ -8,6 +9,7 @@ import {
   ShieldCheck,
   RefreshCw,
   Eye,
+  ExternalLink,
 } from 'lucide-react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
@@ -65,7 +67,7 @@ export const CertidoesPage: React.FC = () => {
   useEffect(() => {
     if (!companyId) return;
     void carregarCertidoes(selectedCompany);
-  }, [companyId]);
+  }, [companyId, selectedCompany, carregarCertidoes]);
 
   const sincronizarCertidoes = async () => {
     if (!selectedCompany || sincronizando) return;
@@ -302,12 +304,26 @@ export const CertidoesPage: React.FC = () => {
                           <span>Visualizar</span>
                         </button>
                       ) : (
-                        <a
-                          href="/fornecedor/habilitacao"
-                          className="inline-flex items-center gap-1 rounded-lg bg-slate-100 hover:bg-slate-200 px-2.5 py-1 text-[11px] font-bold text-[#081c3a] transition"
-                        >
-                          Anexar
-                        </a>
+                        <div className="inline-flex items-center justify-center gap-1.5">
+                          {c.urlEmissao && (
+                            <a
+                              href={c.urlEmissao}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 text-[11px] font-bold text-brand-blue transition"
+                              title="Emitir gratuitamente no portal oficial do órgão"
+                            >
+                              <span>Emitir</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                          <Link
+                            to="/fornecedor/habilitacao"
+                            className="inline-flex items-center gap-1 rounded-lg bg-slate-100 hover:bg-slate-200 px-2.5 py-1 text-[11px] font-bold text-[#081c3a] transition"
+                          >
+                            Anexar
+                          </Link>
+                        </div>
                       )}
                     </td>
                   </tr>

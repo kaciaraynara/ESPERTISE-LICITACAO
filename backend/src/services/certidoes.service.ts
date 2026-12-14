@@ -2,6 +2,37 @@ import { prisma } from '../database/prisma';
 import { Prisma } from '@prisma/client';
 import { storageService } from './storage.service';
 
+
+const SEFAZ_UF_URLS: Record<string, string> = {
+  AC: 'https://sefaznet.ac.gov.br/sefazonline/servlet/hpfc01',
+  AL: 'https://contribuinte.sefaz.al.gov.br/certidao/',
+  AM: 'https://online.sefaz.am.gov.br/certidaoNegativa.asp',
+  AP: 'https://www.sefaz.ap.gov.br/sate/seg/SEGf_AcessarFuncao.jsp?cdFuncao=DIA_060',
+  BA: 'https://servicos.sefaz.ba.gov.br/sistemas/DSCRE/Modulos/Publico/EmissaoCertidao.aspx',
+  CE: 'https://consultapublica.sefaz.ce.gov.br/certidaonegativa/preparar-consultar',
+  DF: 'https://ww1.receita.fazenda.df.gov.br/cidadao/certidoes/Certidao',
+  ES: 'https://sefaz.es.gov.br/emissao-de-certidoes',
+  GO: 'https://www.sefaz.go.gov.br/Certidao/Emissao/',
+  MA: 'https://sistemas1.sefaz.ma.gov.br/certidao/',
+  MG: 'https://www2.fazenda.mg.gov.br/sol/ctrl/SOL/CDT/SERVICO_829?ACAO=INICIAR',
+  MS: 'https://servicos.efazenda.ms.gov.br/pndfis/Home/Emissao',
+  MT: 'https://www.sefaz.mt.gov.br/cnd/certidao/servlet/ServletRotd?origem=60',
+  PA: 'https://app.sefa.pa.gov.br/emissao-certidao/template.action',
+  PB: 'https://www.sefaz.pb.gov.br/servirtual/certidoes/emissao-de-certidao-de-debitos-cidadao',
+  PE: 'https://efisco.sefaz.pe.gov.br/sfi_trb_gcc/PREmitirCertidaoRegularidadeFiscal',
+  PI: 'https://webas.sefaz.pi.gov.br/certidao/',
+  PR: 'https://www.cdw.fazenda.pr.gov.br/cdw/emissao/certidaoAutomatica',
+  RJ: 'https://www4.fazenda.rj.gov.br/certidao-fiscal-web/emitirCertidao.jsf',
+  RN: 'https://uvt2.set.rn.gov.br/#/services/certidao-negativa/emitir',
+  RO: 'https://portalcontribuinte.sefin.ro.gov.br/Publico/certidao_negativa.jsp',
+  RR: 'https://portalapp.sefaz.rr.gov.br/siate/servlet/wp_siate_emitircnd',
+  RS: 'https://www.sefaz.rs.gov.br/sat/CertidaoSitFiscalSolic.aspx',
+  SC: 'https://sat.sef.sc.gov.br/tax.NET/Sat.CtaCte.Web/SolicitacaoCnd.aspx',
+  SE: 'https://security.sefaz.se.gov.br/SIC/sisc/certidao/emitir',
+  SP: 'https://www.dividaativa.pge.sp.gov.br/sc/pages/crda/emitirCrda.jsf',
+  TO: 'https://www.sefaz.to.gov.br/cnd/',
+};
+
 export interface CertidaoDef {
   id: string;
   tipoDb: string;
@@ -46,8 +77,8 @@ export const CERTIDOES_CATALOGO: CertidaoDef[] = [
     nome: 'Certidão Negativa de Falência, Concordata e Recuperação Judicial',
     orgao: 'Tribunal de Justiça do Estado (Comarca da Sede)',
     esfera: 'JUDICIAL',
-    urlEmissao: 'https://esaj.tjsp.jus.br/sco/abrirCadastro.do',
-    urlValidacao: 'https://esaj.tjsp.jus.br/sco/abrirAutenticidade.do',
+    urlEmissao: '',
+    urlValidacao: '',
   },
   {
     id: 'cnd-estadual',
@@ -55,8 +86,8 @@ export const CERTIDOES_CATALOGO: CertidaoDef[] = [
     nome: 'Certidão Negativa de Débitos Tributários da Dívida Ativa do Estado (ICMS)',
     orgao: 'Secretaria da Fazenda e Planejamento Estadual / PGE',
     esfera: 'ESTADUAL',
-    urlEmissao: 'https://www.dividaativa.pge.sp.gov.br/sc/pages/crda/emitirCrda.jsf',
-    urlValidacao: 'https://www.dividaativa.pge.sp.gov.br/sc/pages/crda/consultarCrda.jsf',
+    urlEmissao: '',
+    urlValidacao: '',
   },
   {
     id: 'cnd-municipal',
@@ -64,8 +95,8 @@ export const CERTIDOES_CATALOGO: CertidaoDef[] = [
     nome: 'Certidão Negativa de Tributos Imobiliários e Mobiliários (ISS / Taxas)',
     orgao: 'Secretaria Municipal da Fazenda / Prefeitura da Sede',
     esfera: 'MUNICIPAL',
-    urlEmissao: 'https://duc.prefeitura.sp.gov.br/certidoes/formas_anonimas.aspx',
-    urlValidacao: 'https://duc.prefeitura.sp.gov.br/certidoes/formas_anonimas.aspx',
+    urlEmissao: '',
+    urlValidacao: '',
   },
 ];
 
@@ -149,6 +180,7 @@ export class CertidoesService {
    */
   async listarCertidoes(userId: string, companyId?: string): Promise<CertidaoViewItem[]> {
     // 1. Busca empresa
+    let companyUf = "";
     const company = await prisma.company.findFirst({
       where: companyId ? { id: companyId, userId } : { userId },
       orderBy: { createdAt: 'asc' },
