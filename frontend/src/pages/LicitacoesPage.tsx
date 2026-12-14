@@ -278,7 +278,7 @@ export default function LicitacoesPage({
   });
   const [tipoObjetoAtivo, setTipoObjetoAtivo] = useState<'TODAS' | ObjectTypeOption>('TODAS');
   const [modoRemoto, setModoRemoto] = useState<'TODOS' | 'DISPUTA_ONLINE' | 'REMOTO_100'>('TODOS');
-  const [incluirSemClassificacao, setIncluirSemClassificacao] = useState(true);
+  const [incluirSemClassificacao, setIncluirSemClassificacao] = useState(false);
   const [dataPublicacao, setDataPublicacao] = useState('');
   const [ordenacao, setOrdenacao] = useState<'recentes' | 'encerramento' | 'maior_valor' | 'menor_valor' | 'relevancia'>('recentes');
   const [visualizacao, setVisualizacao] = useState<'detalhada' | 'compacta'>('detalhada');
@@ -426,7 +426,7 @@ export default function LicitacoesPage({
       ramos,
       palavras,
       tiposObjeto: tipos as ObjectTypeOption[],
-      incluirSemClassificacao: emp?.radarIncluirSemClassificacao ?? true,
+      incluirSemClassificacao: emp?.radarIncluirSemClassificacao ?? false,
       ufs: regioes,
     };
   }, [selectedCompany]);
@@ -649,7 +649,7 @@ export default function LicitacoesPage({
     setModalidadeAtiva('TODAS');
     setTipoObjetoAtivo('TODAS');
     setModoRemoto('TODOS');
-    setIncluirSemClassificacao(true);
+    setIncluirSemClassificacao(false);
     setDataPublicacao('');
     setOrdenacao('recentes');
     setPerfilAtivo(false);
@@ -1205,14 +1205,6 @@ export default function LicitacoesPage({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {facets && (facets.semClassificacao ?? 0) > 0 && (
-              <span
-                title="Editais do PNCP ainda sem categoria de objeto (Bens/Serviços/Obras) informada pelo órgão — inclusos na aba Todas."
-                className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600"
-              >
-                + {(facets.semClassificacao ?? 0).toLocaleString('pt-BR')} em classificação
-              </span>
-            )}
             {facets && facets.novas24h > 0 && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
                 <span className="h-2 w-2 rounded-full bg-emerald-500" />
@@ -1231,7 +1223,7 @@ export default function LicitacoesPage({
                   }}
                   className="h-3.5 w-3.5 accent-[#0070C0]"
                 />
-                + sem classificação ({(facets?.semClassificacao ?? 0).toLocaleString('pt-BR')})
+                Incluir sem categoria ({(facets?.semClassificacao ?? 0).toLocaleString('pt-BR')})
               </label>
             )}
 

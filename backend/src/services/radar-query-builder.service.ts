@@ -1,4 +1,13 @@
 export type RadarObjectType = 'BENS' | 'SERVICOS' | 'OBRAS';
+
+export const REAL_OBRAS_SQL_CONDITION = `(
+  object_type = 'OBRAS' AND (
+    public.immutable_unaccent(COALESCE(object, '')) ~* '\\y(obra|obras|engenharia|reforma|construc|paviment|drenag|asfalt|terraplen|edificac|saneamento|infraestrutura|ampliac|demolic|ponte|manutencao predial|alvenaria|impermeabiliz)\\y'
+    OR public.immutable_unaccent(COALESCE(object, '')) !~* '\\y(medicamento|farmaco|hospitalar|moveis|mobiliario|poltrona|cadeira|mesa|ar[- ]?condicionado|eletrodomestico|cozinha|utensilio|aliment|cafe|uniforme|vestuario|software|licenca|informatica|veiculo|combustivel|papelaria|material escolar|limpeza)\\y'
+  )
+)`;
+
+
 export type RadarSortOrder = 'recentes' | 'encerramento' | 'maior_valor' | 'menor_valor' | 'relevancia';
 
 export interface RadarSqlQueryInput {
@@ -351,11 +360,20 @@ export function buildRadarSqlQuery(input: RadarSqlQueryInput): BuiltRadarSqlQuer
   const includeUnclassified = input.incluirSemClassificacao === true;
 
   if (hasObjectTypeFilter) {
-    const pTypes = addParam(selectedObjectTypes);
+    const typeClauses: string[] = [];
+    const nonObras = selectedObjectTypes.filter((t) => t !== 'OBRAS');
+    if (nonObras.length > 0) {
+      const pTypes = addParam(nonObras);
+      typeClauses.push(`object_type = ANY(${pTypes}::text[])`);
+    }
+    if (selectedObjectTypes.includes('OBRAS')) {
+      typeClauses.push(REAL_OBRAS_SQL_CONDITION);
+    }
     if (includeUnclassified) {
-      fullConditions.push(`(object_type = ANY(${pTypes}::text[]) OR object_type IS NULL)`);
-    } else {
-      fullConditions.push(`object_type = ANY(${pTypes}::text[])`);
+      typeClauses.push(`object_type IS NULL`);
+    }
+    if (typeClauses.length > 0) {
+      fullConditions.push(`(${typeClauses.join(' OR ')})`);
     }
   }
 

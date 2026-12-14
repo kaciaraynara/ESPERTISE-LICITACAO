@@ -1,3 +1,4 @@
+import { REAL_OBRAS_SQL_CONDITION } from './radar-query-builder.service';
 import {
   FiltrosBusca,
   LicitacaoPNCP,
@@ -1181,7 +1182,7 @@ export async function listarLicitacoes(
         count(*)::int AS todas,
         count(*) FILTER (WHERE object_type = 'BENS')::int AS bens,
         count(*) FILTER (WHERE object_type = 'SERVICOS')::int AS servicos,
-        count(*) FILTER (WHERE object_type = 'OBRAS')::int AS obras,
+        count(*) FILTER (WHERE ${REAL_OBRAS_SQL_CONDITION})::int AS obras,
         count(*) FILTER (WHERE object_type IS NULL)::int AS sem_classificacao,
         count(*) FILTER (WHERE published_at >= NOW() - INTERVAL '24 hours')::int AS novas_24h,
         count(*) FILTER (WHERE closing_at > NOW() AND closing_at <= NOW() + INTERVAL '48 hours')::int AS encerrando_48h,
