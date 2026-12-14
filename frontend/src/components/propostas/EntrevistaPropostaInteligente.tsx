@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   ChevronRight,
   ChevronDown,
-  ChevronUp,
   Store,
   ShieldCheck,
 } from 'lucide-react';
@@ -89,7 +88,8 @@ export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligen
   onAbrirFornecedoresPrimeiroItem,
   onAtualizarResumoCondicoes,
 }) => {
-  const [expandida, setExpandida] = useState(false);
+  const [indiceAtual, setIndiceAtual] = useState<number>(0);
+  const [concluida, setConcluida] = useState<boolean>(false);
   const [respostas, setRespostas] = useState<Record<string, { valor: string; rotulo: string }>>({});
 
   const perfil = useMemo(() => detectarPerfilCnae(company, objetoEdital), [company, objetoEdital]);
@@ -152,6 +152,8 @@ export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligen
     onAplicarValidade(validadeEditalValida);
 
     setRespostas(iniciais);
+    setIndiceAtual(0);
+    setConcluida(false);
     onAtualizarResumoCondicoes(Object.values(iniciais).map((item) => item.rotulo));
   }, [objetoEdital, temItemFisico, perfil.segmento, entregaOutroEstado, ufEmpresa, ufDestino, prazoEditalValido, validadeEditalValida]);
 
@@ -374,18 +376,25 @@ export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligen
     onAplicarEstrategiaPreco,
   ]);
 
-  const totalRespondidas = Object.keys(respostas).length;
   const totalPerguntas = perguntas.length;
-  const progressoPct = Math.round((totalRespondidas / totalPerguntas) * 100);
+  const passoSeguro = Math.min(indiceAtual, Math.max(0, totalPerguntas - 1));
+  const perguntaAtual = perguntas[passoSeguro];
+  const respondidasCount = concluida ? totalPerguntas : Math.min(totalPerguntas, Math.max(passoSeguro, Object.keys(respostas).length));
+  const progressoPct = Math.round(((concluida ? totalPerguntas : passoSeguro) / Math.max(1, totalPerguntas)) * 100);
   const selecionouRevenda = respostas.origemFornecimento?.valor === 'revenda';
+
+  const escolherOpcaoWizard = (id: string, valor: string, rotulo: string, acao: () => void) => {
+    registrarResposta(id, valor, rotulo, acao);
+    if (passoSeguro + 1 < totalPerguntas) {
+      setIndiceAtual(passoSeguro + 1);
+    } else {
+      setConcluida(true);
+    }
+  };
 
   return (
     <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setExpandida((prev) => !prev)}
-        className="w-full px-6 py-4 bg-gradient-to-r from-[#0B192C] to-[#162C4A] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left cursor-pointer"
-      >
+      <div className="px-6 py-4 bg-gradient-to-r from-[#0B192C] to-[#162C4A] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start gap-3">
           <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center shrink-0 mt-0.5">
             <Sparkles className="w-5 h-5 text-[#F97316]" />
@@ -396,24 +405,39 @@ export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligen
                 {perfil.rotulo}
               </span>
               <span className="text-[11px] font-bold text-emerald-300">
-                {totalRespondidas} de {totalPerguntas} definidas · {progressoPct}%
+                {concluida ? 'Todas respondidas · 100%' : `Pergunta ${passoSeguro + 1} de ${totalPerguntas}`}
               </span>
             </div>
             <h2 className="text-sm sm:text-base font-bold mt-1 text-white">
-              Ajuste Rápido da Proposta
+              {concluida ? 'Configuração da Proposta Concluída' : 'Assistente Rápido da Proposta'}
             </h2>
-            <p className="text-xs text-slate-300 mt-0.5">
-              {Object.values(respostas).map((r) => r.rotulo).slice(0, 3).join(' · ') || `Configurado automaticamente para ${company?.razaoSocial || 'sua empresa'}`}
-            </p>
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-          <span className="text-xs font-bold text-slate-200">
-            {expandida ? 'Recolher' : 'Abrir ajustes'}
-          </span>
-          {expandida ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+
+        <div className="flex items-center gap-2 shrink-0">
+          {!concluida ? (
+            <button
+              type="button"
+              onClick={() => setConcluida(true)}
+              className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 transition cursor-pointer"
+            >
+              Usar padrão automático
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setConcluida(false);
+                setIndiceAtual(0);
+              }}
+              className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition cursor-pointer inline-flex items-center gap-1"
+            >
+              <span>Alterar respostas</span>
+              <ChevronDown className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
-      </button>
+      </div>
 
       <div className="h-1.5 bg-slate-100 w-full">
         <div
@@ -422,96 +446,94 @@ export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligen
         />
       </div>
 
-      {expandida && (
-        <div className="p-6 space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {perguntas.map((pergunta) => {
-              const escolhida = respostas[pergunta.id];
+      {!concluida && perguntaAtual ? (
+        <div className="p-6 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-sm sm:text-base font-extrabold text-[#0B192C]">
+                {perguntaAtual.titulo}
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">{perguntaAtual.ajuda}</p>
+            </div>
+            {passoSeguro > 0 && (
+              <button
+                type="button"
+                onClick={() => setIndiceAtual(passoSeguro - 1)}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 shrink-0 cursor-pointer"
+              >
+                ← Voltar
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {perguntaAtual.opcoes.map((op) => {
+              const ativa = respostas[perguntaAtual.id]?.valor === op.valor;
               return (
-                <div
-                  key={pergunta.id}
-                  className={`rounded-xl border p-4 transition-all ${
-                    escolhida
-                      ? 'border-emerald-200 bg-emerald-50/30'
-                      : 'border-slate-200 bg-slate-50/50'
+                <button
+                  key={op.valor}
+                  type="button"
+                  onClick={() => escolherOpcaoWizard(perguntaAtual.id, op.valor, op.rotulo, op.aplicar)}
+                  className={`text-left rounded-xl border p-4 transition-all cursor-pointer ${
+                    ativa
+                      ? 'border-[#0B192C] bg-[#0B192C] text-white shadow-sm'
+                      : 'border-slate-200 bg-slate-50/60 text-[#0B192C] hover:border-[#F97316] hover:bg-orange-50/40'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2 mb-1.5">
-                    <h3 className="text-xs font-extrabold text-[#0B192C] leading-snug">
-                      {pergunta.titulo}
-                    </h3>
-                    {escolhida && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold">{op.rotulo}</span>
+                    <ChevronRight className={`w-4 h-4 shrink-0 ${ativa ? 'text-[#F97316]' : 'text-slate-400'}`} />
                   </div>
-                  <p className="text-[11px] text-slate-500 mb-3 leading-relaxed">
-                    {pergunta.ajuda}
+                  <p className={`text-[11px] mt-1.5 ${ativa ? 'text-slate-200' : 'text-slate-500'}`}>
+                    {op.detalhe}
                   </p>
-                  <div className="space-y-2">
-                    {pergunta.opcoes.map((op) => {
-                      const ativa = escolhida?.valor === op.valor;
-                      return (
-                        <button
-                          key={op.valor}
-                          type="button"
-                          onClick={() =>
-                            registrarResposta(pergunta.id, op.valor, op.rotulo, op.aplicar)
-                          }
-                          className={`w-full text-left rounded-xl border px-3 py-2.5 transition-all cursor-pointer ${
-                            ativa
-                              ? 'border-[#0B192C] bg-[#0B192C] text-white shadow-xs'
-                              : 'border-slate-200 bg-white text-[#0B192C] hover:border-[#F97316] hover:bg-orange-50/30'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold">{op.rotulo}</span>
-                            <ChevronRight
-                              className={`w-3.5 h-3.5 shrink-0 ${
-                                ativa ? 'text-[#F97316]' : 'text-slate-400'
-                              }`}
-                            />
-                          </div>
-                          <p
-                            className={`text-[11px] mt-0.5 ${
-                              ativa ? 'text-slate-200' : 'text-slate-500'
-                            }`}
-                          >
-                            {op.detalhe}
-                          </p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <div className="p-5 space-y-3 bg-emerald-50/30">
+          <div className="flex items-center gap-2 text-xs font-bold text-emerald-900">
+            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>Respostas aplicadas na sua proposta ({respondidasCount} de {totalPerguntas}):</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {perguntas.map((pItem, idx) => {
+              const r = respostas[pItem.id];
+              return (
+                <button
+                  key={pItem.id}
+                  type="button"
+                  onClick={() => {
+                    setConcluida(false);
+                    setIndiceAtual(idx);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#F97316] transition cursor-pointer"
+                  title="Clique para alterar esta resposta"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>{r ? r.rotulo : 'Padrão automático'}</span>
+                </button>
               );
             })}
           </div>
 
           {selecionouRevenda && (
-            <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-2.5">
-                <Store className="w-5 h-5 text-[#0070C0] shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-xs font-extrabold text-[#0B192C]">
-                    Atalho de Fornecedores Ativado
-                  </p>
-                  <p className="text-[11px] text-slate-700 mt-0.5">
-                    Na tabela de itens abaixo, use o botão <strong>Cotar / Revenda</strong> para localizar distribuidores e enviar pedido de orçamento pronto.
-                  </p>
-                </div>
+            <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2">
+                <Store className="w-4 h-4 text-[#0070C0] shrink-0 mt-0.5" />
+                <p className="text-xs text-slate-700">
+                  Use o botão <strong>Cotar</strong> em cada item da planilha abaixo para pesquisar distribuidores e pedir orçamento.
+                </p>
               </div>
               <button
                 type="button"
                 onClick={onAbrirFornecedoresPrimeiroItem}
-                className="px-3.5 py-2 rounded-xl bg-[#0070C0] hover:bg-blue-700 text-white text-xs font-bold shrink-0 cursor-pointer transition"
+                className="px-3 py-1.5 rounded-lg bg-[#0070C0] hover:bg-blue-700 text-white text-xs font-bold shrink-0 cursor-pointer"
               >
                 Ver Fornecedores do 1º Item
               </button>
-            </div>
-          )}
-
-          {totalRespondidas === totalPerguntas && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 flex items-center gap-2.5 text-emerald-900 text-xs font-bold">
-              <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
-              Tudo pronto! Suas condições já foram aplicadas na proposta e nos valores abaixo.
             </div>
           )}
         </div>

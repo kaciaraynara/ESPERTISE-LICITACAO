@@ -492,7 +492,7 @@ export const CriarPropostaPage: React.FC = () => {
       });
 
     if (edital.itens && edital.itens.length > 0) {
-      setItensTabela(ordenarItensPorNumero(edital.itens));
+      setItensTabela(autoPrecificarItens(edital.itens));
       return;
     }
 
@@ -528,7 +528,7 @@ export const CriarPropostaPage: React.FC = () => {
             };
           })
         );
-        setItensTabela(normalizados);
+        setItensTabela(autoPrecificarItens(normalizados));
         setPaginaItens(1);
       } else {
         const valorRef = Number((Number(edital.valorEstimado || 0) || 0).toFixed(2));
@@ -705,6 +705,29 @@ export const CriarPropostaPage: React.FC = () => {
     }
   };
 
+  const autoPrecificarItens = (lista: SavedEditalItem[]): SavedEditalItem[] => {
+    const imp = Number(tributosPercentual || 6);
+    const frt = Number(fretePercentual || 3);
+    const divisor = Math.max(0.2, 1 - (imp + frt + 15) / 100);
+    return ordenarItensPorNumero(lista).map((it) => {
+      const est = Number(it.valorUnitarioEstimado || 0);
+      let custo = Number(it.custoDiretoUnitario || 0);
+      let prop = Number(it.valorUnitarioProposto || 0);
+      if (est > 0 && custo <= 0) {
+        custo = Number((est * 0.65).toFixed(2));
+      }
+      if (prop <= 0 && custo > 0) {
+        const calc = Number((custo / divisor).toFixed(2));
+        prop = est > 0 ? Math.min(Number((est * 0.95).toFixed(2)), calc) : calc;
+      }
+      return {
+        ...it,
+        custoDiretoUnitario: custo,
+        valorUnitarioProposto: prop,
+      };
+    });
+  };
+
   const handleAplicarEstrategiaEntrevista = (estrategia: 'teto_95' | 'competitivo' | 'minimo') => {
     if (estrategia === 'teto_95') {
       setMargemAplicada(null);
@@ -712,9 +735,11 @@ export const CriarPropostaPage: React.FC = () => {
         ordenarItensPorNumero(
           prev.map((item) => {
             const ref = Number(item.valorUnitarioEstimado || 0);
+            const custoBase = Number(item.custoDiretoUnitario || 0) > 0 ? Number(item.custoDiretoUnitario) : (ref > 0 ? Number((ref * 0.65).toFixed(2)) : 0);
             return {
               ...item,
-              valorUnitarioProposto: Number(item.custoDiretoUnitario || 0) > 0 && ref > 0 ? Number((ref * 0.95).toFixed(2)) : 0,
+              custoDiretoUnitario: custoBase,
+              valorUnitarioProposto: ref > 0 ? Number((ref * 0.95).toFixed(2)) : Number(item.valorUnitarioProposto || 0),
             };
           })
         )
