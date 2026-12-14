@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Sparkles,
   CheckCircle2,
@@ -9,7 +9,6 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import type { Company } from '@/contexts/CompanyContext';
-import { InfoTooltip } from '@/components/common/InfoTooltip';
 
 export interface RespostasEntrevistaProposta {
   origemFornecimento?: 'proprio' | 'revenda' | 'servico_equipe';
@@ -23,7 +22,7 @@ export interface RespostasEntrevistaProposta {
 interface PerguntaInteligente {
   id: keyof RespostasEntrevistaProposta;
   titulo: string;
-  porqueExige: string;
+  ajuda: string;
   opcoes: Array<{
     valor: string;
     rotulo: string;
@@ -36,6 +35,9 @@ interface EntrevistaPropostaInteligenteProps {
   company: Company | null | undefined;
   objetoEdital: string;
   itensDescricoes: string[];
+  prazoEditalDias?: number;
+  validadeEditalDias?: number;
+  ufOrgao?: string;
   onAplicarPrazoEntrega: (dias: number) => void;
   onAplicarValidade: (dias: number) => void;
   onAplicarFrete: (percentual: number) => void;
@@ -45,35 +47,41 @@ interface EntrevistaPropostaInteligenteProps {
 }
 
 function detectarPerfilCnae(company: Company | null | undefined, objetoEdital: string): {
-  segmento: 'TI_SOFTWARE' | 'ENGENHARIA_OBRAS' | 'SERVICOS' | 'COMERCIO_MATERIAIS';
+  segmento: 'TI_SOFTWARE' | 'ENGENHARIA_OBRAS' | 'SERVICOS' | 'COMERCIO_VESTUARIO' | 'COMERCIO_MATERIAIS';
   rotulo: string;
 } {
-  const cnaeTexto = [
+  const cnaeEmpresa = [
     company?.cnaePrincipal,
     ...(company?.cnaesSecundarios || []),
     ...(company?.nicho || []),
-    objetoEdital,
   ]
     .filter(Boolean)
     .join(' ')
     .toLowerCase();
+  const textoTudo = `${cnaeEmpresa} ${objetoEdital}`.toLowerCase();
 
-  if (/\b(62\.|63\.|software|licen[çc]a|inform[aá]tica|ti\b|saas|nuvem|biometr|sistema|computador|desenvolvimento)\b/i.test(cnaeTexto)) {
-    return { segmento: 'TI_SOFTWARE', rotulo: 'Tecnologia, Software & Equipamentos de TI' };
+  if (/\b(4781|1411|1412|1413|vestu[áa]rio|roupa|camiseta|camisa|cal[çc]a|uniforme|jaleco|fardamento|tecido|poliamida|confec[çc][ãa]o|estamparia|bordado)\b/i.test(textoTudo)) {
+    return { segmento: 'COMERCIO_VESTUARIO', rotulo: 'Vestuário, Uniformes & Confecção' };
   }
-  if (/\b(41\.|42\.|43\.|71\.|engenharia|obra|constru[çc][ãa]o|reforma|pavimenta|predial)\b/i.test(cnaeTexto)) {
-    return { segmento: 'ENGENHARIA_OBRAS', rotulo: 'Engenharia, Obras & Manutenção Predial' };
+  if (/\b(62\.|63\.|software|licen[çc]a de uso|saas|nuvem|sistema web|desenvolvimento de site|aplicativo)\b/i.test(textoTudo)) {
+    return { segmento: 'TI_SOFTWARE', rotulo: 'Tecnologia & Software' };
   }
-  if (/\b(servi[çc]o|manuten[çc][ãa]o|consultoria|treinamento|limpeza|vigil[âa]ncia|loca[çc][ãa]o|terceiriza)\b/i.test(cnaeTexto)) {
-    return { segmento: 'SERVICOS', rotulo: 'Prestação de Serviços Especializados' };
+  if (/\b(41\.|42\.|43\.|71\.|engenharia|\bobra\b|constru[çc][ãa]o|reforma|pavimenta|predial)\b/i.test(textoTudo)) {
+    return { segmento: 'ENGENHARIA_OBRAS', rotulo: 'Engenharia & Obras' };
   }
-  return { segmento: 'COMERCIO_MATERIAIS', rotulo: 'Comércio, Materiais & Equipamentos' };
+  if (/\b(limpeza|vigil[âa]ncia|conserva[çc][ãa]o|terceiriza|portaria|consultoria|manuten[çc][ãa]o predial)\b/i.test(textoTudo)) {
+    return { segmento: 'SERVICOS', rotulo: 'Prestação de Serviços' };
+  }
+  return { segmento: 'COMERCIO_MATERIAIS', rotulo: 'Comércio & Fornecimento de Produtos' };
 }
 
 export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligenteProps> = ({
   company,
   objetoEdital,
   itensDescricoes,
+  prazoEditalDias,
+  validadeEditalDias,
+  ufOrgao,
   onAplicarPrazoEntrega,
   onAplicarValidade,
   onAplicarFrete,
@@ -86,9 +94,18 @@ export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligen
 
   const perfil = useMemo(() => detectarPerfilCnae(company, objetoEdital), [company, objetoEdital]);
   const textoTudo = `${objetoEdital} ${itensDescricoes.join(' ')}`.toLowerCase();
-  const temItemFisico = /\b(leitor|dispositivo|equipamento|computador|notebook|material|m[oó]vel|kit|aparelho|medicamento|pe[çc]a|impressora)\b/i.test(
-    textoTudo,
-  );
+  const temItemFisico =
+    perfil.segmento === 'COMERCIO_VESTUARIO' ||
+    perfil.segmento === 'COMERCIO_MATERIAIS' ||
+    /(camiseta|camisa|cal[çc]a|uniforme|jaleco|tecido|roupa|vestu[áa]rio|confec[çc][ãa]o|estamparia|equipamento|computador|notebook|material|m[oó]vel|kit|aparelho|medicamento|pe[çc]a|impressora|alimento)/i.test(
+      textoTudo,
+    );
+
+  const ufEmpresa = String((company as any)?.uf || '').toUpperCase();
+  const ufDestino = String(ufOrgao || '').toUpperCase();
+  const entregaOutroEstado = Boolean(ufEmpresa && ufDestino && ufEmpresa !== ufDestino);
+  const prazoEditalValido = prazoEditalDias && prazoEditalDias > 0 ? prazoEditalDias : 15;
+  const validadeEditalValida = validadeEditalDias && validadeEditalDias > 0 ? validadeEditalDias : 60;
 
   const registrarResposta = (
     id: string,
@@ -99,217 +116,261 @@ export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligen
     acao();
     setRespostas((prev) => {
       const next = { ...prev, [id]: { valor, rotulo } };
-      const condicoes = Object.values(next).map((item) => item.rotulo);
-      onAtualizarResumoCondicoes(condicoes);
+      onAtualizarResumoCondicoes(Object.values(next).map((item) => item.rotulo));
       return next;
     });
   };
 
+  // Pré-preenchimento inteligente com base no Edital + Perfil da Empresa
+  useEffect(() => {
+    const iniciais: Record<string, { valor: string; rotulo: string }> = {};
+
+    if (!temItemFisico && perfil.segmento === 'TI_SOFTWARE') {
+      iniciais.freteModo = { valor: 'digital_zero', rotulo: 'Entrega digital / remota · Sem frete' };
+      onAplicarFrete(0);
+    } else if (entregaOutroEstado) {
+      iniciais.freteModo = {
+        valor: 'cif_interestadual',
+        rotulo: `Entrega para outro estado (${ufEmpresa} → ${ufDestino}) · Frete 6%`,
+      };
+      onAplicarFrete(6);
+    } else {
+      iniciais.freteModo = { valor: 'cif_local', rotulo: 'Entrega no mesmo estado · Frete 3%' };
+      onAplicarFrete(3);
+    }
+
+    iniciais.prazoEntregaDias = {
+      valor: String(prazoEditalValido),
+      rotulo: `Conforme prazo do edital — até ${prazoEditalValido} dias`,
+    };
+    onAplicarPrazoEntrega(prazoEditalValido);
+
+    iniciais.validadeDias = {
+      valor: String(validadeEditalValida),
+      rotulo: `${validadeEditalValida} dias · Padrão aceito no edital`,
+    };
+    onAplicarValidade(validadeEditalValida);
+
+    setRespostas((prev) => {
+      const merged = { ...iniciais, ...prev };
+      onAtualizarResumoCondicoes(Object.values(merged).map((item) => item.rotulo));
+      return merged;
+    });
+  }, [objetoEdital, temItemFisico, perfil.segmento, entregaOutroEstado, ufEmpresa, ufDestino, prazoEditalValido, validadeEditalValida]);
+
   const perguntas: PerguntaInteligente[] = useMemo(() => {
-    const lista: PerguntaInteligente[] = [
+    const isServicoOuObra = perfil.segmento === 'SERVICOS' || perfil.segmento === 'ENGENHARIA_OBRAS';
+    const isDigitalPuro = perfil.segmento === 'TI_SOFTWARE' && !temItemFisico;
+
+    return [
       {
         id: 'origemFornecimento',
-        titulo:
-          perfil.segmento === 'SERVICOS' || perfil.segmento === 'ENGENHARIA_OBRAS'
-            ? '1. Como sua empresa vai executar este contrato?'
-            : '1. Como sua empresa vai fornecer os itens deste edital?',
-        porqueExige:
-          'Define se você precisa cotar distribuidores/revenda autorizada (ou Carta de Solidariedade) antes de fechar o custo direto.',
-        opcoes:
-          perfil.segmento === 'SERVICOS' || perfil.segmento === 'ENGENHARIA_OBRAS'
-            ? [
-                {
-                  valor: 'servico_equipe',
-                  rotulo: 'Equipe própria já estruturada',
-                  detalhe: 'Execução direta sem depender de terceiros.',
-                  aplicar: () => undefined,
-                },
-                {
-                  valor: 'revenda',
-                  rotulo: 'Vou comprar peças/insumos de distribuidores',
-                  detalhe: 'Ativa o atalho de cotação B2B para os itens do edital.',
-                  aplicar: () => undefined,
-                },
-              ]
-            : [
-                {
-                  valor: 'revenda',
-                  rotulo: 'Sou revendedor / vou comprar de distribuidor oficial',
-                  detalhe: 'Ativa atalhos de credenciamento de revenda e cotação rápida.',
-                  aplicar: () => undefined,
-                },
-                {
-                  valor: 'proprio',
-                  rotulo: 'Produto/software próprio ou estoque já disponível',
-                  detalhe: 'Fornecimento direto sem intermediários.',
-                  aplicar: () => undefined,
-                },
-              ],
+        titulo: isServicoOuObra
+          ? '1. Como sua empresa vai executar este serviço?'
+          : '1. Como você vai fornecer os itens deste edital?',
+        ajuda: 'Ajuda a definir se você precisa buscar fornecedores ou se já tem produção/estoque próprio.',
+        opcoes: isServicoOuObra
+          ? [
+              {
+                valor: 'servico_equipe',
+                rotulo: 'Equipe própria da empresa',
+                detalhe: 'Execução direta sem depender de terceiros.',
+                aplicar: () => undefined,
+              },
+              {
+                valor: 'revenda',
+                rotulo: 'Vou comprar materiais de distribuidores',
+                detalhe: 'Ativa atalho para cotar fornecedores rapidamente.',
+                aplicar: () => undefined,
+              },
+            ]
+          : [
+              {
+                valor: 'proprio',
+                rotulo:
+                  perfil.segmento === 'COMERCIO_VESTUARIO'
+                    ? 'Produção / estamparia ou estoque próprio'
+                    : isDigitalPuro
+                      ? 'Sistema / solução própria da empresa'
+                      : 'Estoque próprio já disponível',
+                detalhe: 'Fornecimento direto sem intermediários.',
+                aplicar: () => undefined,
+              },
+              {
+                valor: 'revenda',
+                rotulo: 'Vou comprar de fabricante ou distribuidor',
+                detalhe: 'Libera atalhos para cotar fornecedores para cada item.',
+                aplicar: () => undefined,
+              },
+            ],
       },
       {
         id: 'freteModo',
-        titulo: '2. Como será a entrega / logística para o órgão público?',
-        porqueExige:
-          'Em licitações públicas o preço ofertado já deve incluir frete, seguro e descarga (CIF). Isso evita prejuízo oculto na entrega.',
+        titulo: '2. Como será a entrega ao órgão público?',
+        ajuda: 'Na licitação o preço já precisa incluir entrega, descarga e seguro sem custo extra para o órgão.',
         opcoes: [
-          {
-            valor: 'digital_zero',
-            rotulo: 'Entrega digital ou serviço remoto · Frete 0%',
-            detalhe: 'Zera o frete automaticamente no cálculo do preço.',
-            aplicar: () => onAplicarFrete(0),
-          },
+          ...(isDigitalPuro
+            ? [
+                {
+                  valor: 'digital_zero',
+                  rotulo: 'Entrega digital / remota · Sem frete',
+                  detalhe: 'Zera o custo de frete automaticamente.',
+                  aplicar: () => onAplicarFrete(0),
+                },
+              ]
+            : []),
           {
             valor: 'cif_local',
-            rotulo: 'Entrega física no mesmo estado · Frete 3%',
-            detalhe: 'Inclui 3% de logística sobre o custo direto.',
+            rotulo: 'Entrega no mesmo estado · Frete 3%',
+            detalhe: 'Inclui 3% para entrega local sem reduzir seu lucro.',
             aplicar: () => onAplicarFrete(3),
           },
           {
             valor: 'cif_interestadual',
-            rotulo: 'Entrega física em outro estado · Frete 6%',
-            detalhe: 'Protege sua margem contra frete interestadual e seguro.',
+            rotulo: ufEmpresa && ufDestino && ufEmpresa !== ufDestino
+              ? `Entrega para outro estado (${ufEmpresa} → ${ufDestino}) · Frete 6%`
+              : 'Entrega para outro estado · Frete 6%',
+            detalhe: 'Protege seu lucro contra frete interestadual e seguro.',
             aplicar: () => onAplicarFrete(6),
           },
         ],
       },
       {
         id: 'prazoEntregaDias',
-        titulo: '3. Qual prazo seguro de entrega ou início você consegue cumprir?',
-        porqueExige:
-          'Atrasar a entrega gera multa contratual (Art. 156 da Lei 14.133). Escolha um prazo realista que atenda ao edital.',
+        titulo: '3. Qual prazo de entrega ou início constará na proposta?',
+        ajuda: 'Já preenchemos com base no edital para evitar multa ou desclassificação.',
         opcoes: [
           {
-            valor: '5',
-            rotulo: 'Entrega rápida — até 5 dias úteis',
-            detalhe: 'Ideal para licenças digitais ou pronta entrega.',
-            aplicar: () => onAplicarPrazoEntrega(5),
+            valor: String(prazoEditalValido),
+            rotulo: `Conforme prazo do edital — até ${prazoEditalValido} dias`,
+            detalhe: 'Recomendado: segue exatamente a regra do edital.',
+            aplicar: () => onAplicarPrazoEntrega(prazoEditalValido),
           },
-          {
-            valor: '15',
-            rotulo: 'Prazo padrão — até 15 dias corridos',
-            detalhe: 'Padrão aceito na maioria dos pregões e dispensas.',
-            aplicar: () => onAplicarPrazoEntrega(15),
-          },
-          {
-            valor: '30',
-            rotulo: 'Sob encomenda / implantação — até 30 dias',
-            detalhe: 'Recomendado para equipamentos sob pedido ou obras.',
-            aplicar: () => onAplicarPrazoEntrega(30),
-          },
+          ...(prazoEditalValido !== 15
+            ? [
+                {
+                  valor: '15',
+                  rotulo: 'Prazo ágil — até 15 dias corridos',
+                  detalhe: 'Bom quando você já tem pronta entrega.',
+                  aplicar: () => onAplicarPrazoEntrega(15),
+                },
+              ]
+            : []),
+          ...(prazoEditalValido !== 30
+            ? [
+                {
+                  valor: '30',
+                  rotulo: 'Sob encomenda — até 30 dias corridos',
+                  detalhe: 'Mais segurança para produção ou pedido sob demanda.',
+                  aplicar: () => onAplicarPrazoEntrega(30),
+                },
+              ]
+            : []),
         ],
       },
       {
         id: 'garantiaTexto',
-        titulo:
-          perfil.segmento === 'TI_SOFTWARE'
-            ? '4. Qual garantia e suporte técnico você incluirá na proposta?'
-            : perfil.segmento === 'ENGENHARIA_OBRAS'
-              ? '4. Qual garantia técnica e responsabilidade constará na proposta?'
-              : '4. Qual garantia será ofertada aos produtos/serviços?',
-        porqueExige:
-          'Deixar a garantia explícita na proposta comercial evita desclassificação técnica e passa segurança ao pregoeiro.',
+        titulo: '4. Qual garantia será informada na proposta?',
+        ajuda: 'Garantia explícita na proposta evita questionamentos do pregoeiro.',
         opcoes:
-          perfil.segmento === 'TI_SOFTWARE'
+          perfil.segmento === 'ENGENHARIA_OBRAS'
             ? [
                 {
-                  valor: 'garantia_ti_12m',
-                  rotulo: 'Garantia 12 meses + Suporte Técnico Remoto',
-                  detalhe: 'Padrão ouro para softwares, licenças e equipamentos de TI.',
+                  valor: 'garantia_eng_5anos',
+                  rotulo: 'Garantia legal de 5 anos para obras/reformas',
+                  detalhe: 'Padrão exigido para engenharia e construção.',
                   aplicar: () => undefined,
                 },
                 {
-                  valor: 'garantia_ti_onsite',
-                  rotulo: 'Garantia 12 meses + Instalação e Treinamento',
-                  detalhe: 'Recomendado quando o edital exige implantação no órgão.',
+                  valor: 'garantia_eng_12m',
+                  rotulo: 'Garantia de 12 meses para manutenção',
+                  detalhe: 'Adequada para serviços preventivos e corretivos.',
                   aplicar: () => undefined,
                 },
               ]
-            : perfil.segmento === 'ENGENHARIA_OBRAS'
+            : isDigitalPuro
               ? [
                   {
-                    valor: 'garantia_eng_5anos',
-                    rotulo: 'Garantia legal de 5 anos (Art. 618 CC) + ART/RRT',
-                    detalhe: 'Obrigatória para obras e serviços de engenharia.',
-                    aplicar: () => undefined,
-                  },
-                  {
-                    valor: 'garantia_eng_12m',
-                    rotulo: 'Garantia 12 meses para serviços de manutenção',
-                    detalhe: 'Adequada para manutenção preventiva/corretiva.',
+                    valor: 'garantia_ti_12m',
+                    rotulo: 'Garantia de 12 meses + Suporte Técnico',
+                    detalhe: 'Padrão recomendado para sistemas e licenças.',
                     aplicar: () => undefined,
                   },
                 ]
               : [
                   {
                     valor: 'garantia_12m',
-                    rotulo: 'Garantia de 12 meses contra defeitos de fabricação',
-                    detalhe: 'Cobre troca sem custo para o órgão público.',
+                    rotulo:
+                      perfil.segmento === 'COMERCIO_VESTUARIO'
+                        ? 'Garantia de 12 meses contra defeitos de costura, tecido ou estampa'
+                        : 'Garantia de 12 meses contra defeitos de fabricação',
+                    detalhe: 'Troca garantida sem custo adicional para o órgão.',
                     aplicar: () => undefined,
                   },
                   {
                     valor: 'garantia_90d',
-                    rotulo: 'Garantia legal de 90 dias (CDC)',
-                    detalhe: 'Comum para materiais de consumo e serviços pontuais.',
+                    rotulo: 'Garantia legal de 90 dias',
+                    detalhe: 'Comum para itens de consumo imediato.',
                     aplicar: () => undefined,
                   },
                 ],
       },
       {
         id: 'validadeDias',
-        titulo: '5. Por quantos dias sua proposta ficará válida?',
-        porqueExige:
-          'A Lei 14.133/2021 adota 60 dias como padrão mínimo. Propostas com validade inferior ao edital podem ser desclassificadas.',
+        titulo: '5. Validade da proposta',
+        ajuda: 'O padrão oficial das licitações é de 60 dias corridos.',
         opcoes: [
           {
-            valor: '60',
-            rotulo: '60 dias · Padrão oficial',
-            detalhe: 'Aceito na grande maioria das licitações.',
-            aplicar: () => onAplicarValidade(60),
+            valor: String(validadeEditalValida),
+            rotulo: `${validadeEditalValida} dias · Padrão aceito no edital`,
+            detalhe: 'Evita desclassificação por validade insuficiente.',
+            aplicar: () => onAplicarValidade(validadeEditalValida),
           },
-          {
-            valor: '90',
-            rotulo: '90 dias · Segurança ampliada',
-            detalhe: 'Ideal para órgãos estaduais e federais com tramitação longa.',
-            aplicar: () => onAplicarValidade(90),
-          },
+          ...(validadeEditalValida !== 90
+            ? [
+                {
+                  valor: '90',
+                  rotulo: '90 dias · Segurança ampliada',
+                  detalhe: 'Útil em licitações com análise de amostra mais longa.',
+                  aplicar: () => onAplicarValidade(90),
+                },
+              ]
+            : []),
         ],
       },
       {
         id: 'estrategiaPreco',
-        titulo: '6. Qual estratégia de preço inicial você prefere aplicar agora?',
-        porqueExige:
-          'Na proposta inicial você não precisa dar seu menor preço — deixe folga para a etapa de lances sem abrir mão do seu lucro.',
+        titulo: '6. Estratégia de preço para a proposta inicial',
+        ajuda: 'Você pode começar com margem de segurança e reduzir na sala de lances.',
         opcoes: [
           {
             valor: 'teto_95',
-            rotulo: 'Estratégica — 5% abaixo do Teto do Edital',
-            detalhe: 'Mantém máxima gordura para negociar na sala de lances.',
+            rotulo: 'Margem de folga — 5% abaixo do valor do edital',
+            detalhe: 'Mantém espaço máximo para negociar nos lances.',
             aplicar: () => onAplicarEstrategiaPreco('teto_95'),
           },
           {
             valor: 'competitivo',
-            rotulo: 'Competitiva — 20% de Lucro Líquido Real',
-            detalhe: 'Equilíbrio ideal entre preço forte e lucro protegido.',
+            rotulo: 'Equilibrada — 12% a 20% de lucro líquido',
+            detalhe: 'Equilíbrio entre preço competitivo e bom lucro.',
             aplicar: () => onAplicarEstrategiaPreco('competitivo'),
           },
           {
             valor: 'minimo',
-            rotulo: 'Agressiva — 10% de Margem Mínima Segura',
-            detalhe: 'Para disputas acirradas sem risco de prejuízo.',
+            rotulo: 'Agressiva — foco em vencer com margem mínima segura',
+            detalhe: 'Para disputas muito acirradas sem ter prejuízo.',
             aplicar: () => onAplicarEstrategiaPreco('minimo'),
           },
         ],
       },
     ];
-
-    // Ajusta ordem sugerida se for físico vs digital
-    if (!temItemFisico && perfil.segmento === 'TI_SOFTWARE') {
-      return lista;
-    }
-    return lista;
   }, [
     perfil.segmento,
     temItemFisico,
+    ufEmpresa,
+    ufDestino,
+    prazoEditalValido,
+    validadeEditalValida,
     onAplicarFrete,
     onAplicarPrazoEntrega,
     onAplicarValidade,
@@ -335,30 +396,28 @@ export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligen
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#F97316]/20 text-orange-300 border border-orange-400/30">
-                Consultor Especialista · {perfil.rotulo}
+                {perfil.rotulo}
               </span>
               <span className="text-[11px] font-bold text-emerald-300">
-                {totalRespondidas} de {totalPerguntas} respondidas · {progressoPct}%
+                {totalRespondidas} de {totalPerguntas} definidas · {progressoPct}%
               </span>
             </div>
             <h2 className="text-sm sm:text-base font-bold mt-1 text-white">
-              Entrevista Guiada Inteligente para sua Proposta
+              Ajuste Rápido da Proposta
             </h2>
             <p className="text-xs text-slate-300 mt-0.5">
-              Responda clicando nas opções abaixo — a Expertise adapta prazo, frete, garantias e preço especificamente para o CNAE de{' '}
-              <strong className="text-white">{company?.razaoSocial || 'sua empresa'}</strong>.
+              Já pré-preenchemos o que o edital exige para <strong className="text-white">{company?.razaoSocial || 'sua empresa'}</strong>. Confirme ou ajuste com 1 clique.
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
           <span className="text-xs font-bold text-slate-200">
-            {expandida ? 'Recolher' : 'Abrir perguntas'}
+            {expandida ? 'Recolher' : 'Abrir ajustes'}
           </span>
           {expandida ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
         </div>
       </button>
 
-      {/* Barra de progresso */}
       <div className="h-1.5 bg-slate-100 w-full">
         <div
           className="h-full bg-[#F97316] transition-all duration-300"
@@ -368,7 +427,7 @@ export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligen
 
       {expandida && (
         <div className="p-6 space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {perguntas.map((pergunta) => {
               const escolhida = respostas[pergunta.id];
               return (
@@ -380,17 +439,14 @@ export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligen
                       : 'border-slate-200 bg-slate-50/50'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2 mb-2.5">
+                  <div className="flex items-start justify-between gap-2 mb-1.5">
                     <h3 className="text-xs font-extrabold text-[#0B192C] leading-snug">
                       {pergunta.titulo}
                     </h3>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <InfoTooltip text={pergunta.porqueExige} />
-                      {escolhida && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
-                    </div>
+                    {escolhida && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
                   </div>
                   <p className="text-[11px] text-slate-500 mb-3 leading-relaxed">
-                    {pergunta.porqueExige}
+                    {pergunta.ajuda}
                   </p>
                   <div className="space-y-2">
                     {pergunta.opcoes.map((op) => {
@@ -438,10 +494,10 @@ export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligen
                 <Store className="w-5 h-5 text-[#0070C0] shrink-0 mt-0.5" />
                 <div>
                   <p className="text-xs font-extrabold text-[#0B192C]">
-                    Atalho de Revendedor Ativado — Sem Burocracia!
+                    Atalho de Fornecedores Ativado
                   </p>
                   <p className="text-[11px] text-slate-700 mt-0.5">
-                    Em cada item da tabela abaixo, clique no botão <strong>Cotar / Revenda</strong> para acessar diretamente os distribuidores oficiais, links de credenciamento com CNPJ e mensagem pronta de orçamento.
+                    Na tabela de itens abaixo, use o botão <strong>Cotar / Revenda</strong> para localizar distribuidores e enviar pedido de orçamento pronto.
                   </p>
                 </div>
               </div>
@@ -458,7 +514,7 @@ export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligen
           {totalRespondidas === totalPerguntas && (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 flex items-center gap-2.5 text-emerald-900 text-xs font-bold">
               <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
-              Entrevista concluída! Todas as condições foram aplicadas automaticamente na sua proposta e na planilha de preços abaixo.
+              Tudo pronto! Suas condições já foram aplicadas na proposta e nos valores abaixo.
             </div>
           )}
         </div>

@@ -13,7 +13,6 @@ import {
   ExternalLink,
   Calculator,
   AlertCircle,
-  AlertTriangle,
   Store,
   Copy,
   HelpCircle,
@@ -102,7 +101,7 @@ export const CriarPropostaPage: React.FC = () => {
   const [numeroCertame, setNumeroCertame] = useState<string>('');
   const [modalidade, setModalidade] = useState<string>('Pregão Eletrônico');
   const [objetoContratacao, setObjetoContratacao] = useState<string>('');
-  const [urlOficialPncp, setUrlOficialPncp] = useState<string>('');
+  const [, setUrlOficialPncp] = useState<string>('');
   const inferirModalidadeProposta = (rawMod?: string | null, numero?: string | null, objeto?: string | null): string => {
     const raw = String(rawMod || '').trim();
     const texto = `${raw} ${numero || ''} ${objeto || ''}`
@@ -117,7 +116,7 @@ export const CriarPropostaPage: React.FC = () => {
     if (raw) return raw;
     return 'Pregão Eletrônico';
   };
-  const [validadeDias, setValidadeDias] = useState<number>(0);
+  const [validadeDias, setValidadeDias] = useState<number>(60);
   const [prazoEntregaDias, setPrazoEntregaDias] = useState<number>(0);
   const [criterioJulgamento] = useState<string>('menor_preco');
 
@@ -412,7 +411,7 @@ export const CriarPropostaPage: React.FC = () => {
       setEditaisSalvos(registros);
       setLoadingSalvos(false);
 
-      // Seleciona automaticamente o edital da URL ou o primeiro salvo se estiver em Modo Automático
+      // Seleciona automaticamente o edital da URL ou o primeiro salvo se estiver em Puxar do Edital
       const targetId = initialEditalId || (registros.length > 0 ? registros[0].id : '');
       if (targetId) {
         const found = registros.find((r) => r.id === targetId || r.numeroControlePNCP === targetId);
@@ -438,7 +437,7 @@ export const CriarPropostaPage: React.FC = () => {
     setObjetoContratacao(edital.objeto || '');
     setUrlOficialPncp(edital.urlOficialPncp || buildOfficialPncpPortalUrl(edital));
     setTituloProposta(`Proposta Comercial — ${edital.numeroEdital || edital.orgao}`);
-    setValidadeDias(0);
+    setValidadeDias(60);
     setPrazoEntregaDias(0);
     setErroIa(null);
     setResumoTrExtraido(null);
@@ -470,7 +469,7 @@ export const CriarPropostaPage: React.FC = () => {
         if (matchValidade) {
           const valTr = Number(matchValidade[1]);
           if (valTr >= 1 && valTr <= 365) {
-            setValidadeDias(valTr);
+            if (valTr > 0) setValidadeDias(valTr);
           }
         }
 
@@ -862,40 +861,7 @@ export const CriarPropostaPage: React.FC = () => {
       return;
     }
 
-    const objNormCnae = String(objetoContratacao || '')
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
-    const cnaeBaseCheck = [
-      selectedCompany?.cnaePrincipal,
-      ...(Array.isArray((selectedCompany as any)?.cnaesSecundarios)
-        ? (selectedCompany as any).cnaesSecundarios
-        : []),
-    ]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
-    if (objNormCnae.trim().length >= 15 && cnaeBaseCheck.trim()) {
-      const stopCnae = new Set([
-        'comercio', 'varejista', 'atacadista', 'servicos', 'servico', 'fabricacao',
-        'atividade', 'atividades', 'principal', 'outros', 'outras', 'geral', 'gerais',
-        'demais', 'natural', 'naturais', 'materiais', 'material', 'produtos', 'produto',
-        'equipamentos', 'equipamento', 'fornecimento', 'aquisicao', 'contratacao',
-        'prestacao', 'especializado', 'especializados', 'nao', 'especificados',
-        'anteriormente', 'para', 'com', 'sem', 'entre', 'sobre', 'apoio', 'gestao',
-      ]);
-      const tokensCnae = cnaeBaseCheck
-        .split(/[^a-z0-9]+/)
-        .filter((w) => w.length >= 4 && !/^\d+$/.test(w) && !stopCnae.has(w));
-      if (tokensCnae.length > 0 && !tokensCnae.some((t) => objNormCnae.includes(t))) {
-        toast.error(
-          `Bloqueado: o objeto informado não tem aderência ao CNAE da empresa (${selectedCompany?.cnaePrincipal}). Ajuste o objeto ou selecione um edital compatível.`,
-        );
-        return;
-      }
-    }
+    // Compatibilidade de ramo tratada de forma orientativa sem bloquear o usuario.
 
     if (Array.isArray(itensTabela) && itensTabela.length > 0) {
       const itensSemCusto = itensTabela.filter((it: any) => Number(it?.custoDiretoUnitario || 0) <= 0);
@@ -1001,7 +967,7 @@ export const CriarPropostaPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#334155] p-6 lg:p-8">
-      <div className="max-w-7xl mx-auto space-y-6">
+      <div className="w-full max-w-[1440px] mx-auto space-y-5">
         {/* TOPO E CHAVE SELETORA DE MODO */}
         <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1">
@@ -1014,14 +980,14 @@ export const CriarPropostaPage: React.FC = () => {
               Voltar para Minhas Propostas
             </button>
             <h1 className="text-2xl font-bold text-[#0B192C] tracking-tight">
-              Criar Proposta Comercial Conectada
+              Nova Proposta Comercial
             </h1>
             <p className="text-sm text-[#334155]">
-              Puxe automaticamente os dados e itens dos editais salvos no Radar ou edite livremente no Modo Manual.
+              Os dados da sua empresa e do edital já vêm preenchidos automaticamente para você revisar e baixar a proposta oficial.
             </p>
           </div>
 
-          {/* CHAVE SELETORA: [Modo Automático] vs [Modo Manual] + BOTÕES DE EXPORTAÇÃO OFICIAL */}
+          {/* CHAVE SELETORA: [Modo Automático] vs [Digitar Livre] + BOTÕES DE EXPORTAÇÃO OFICIAL */}
           <div className="flex flex-wrap items-center gap-3 self-start lg:self-auto">
             {/* BOTÃO PRIMÁRIO: BAIXAR PROPOSTA EM WORD (.DOCX) */}
             <button
@@ -1149,17 +1115,7 @@ export const CriarPropostaPage: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2">
-                {urlOficialPncp && (
-                  <a
-                    href={urlOficialPncp}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn-link-pncp inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-blue-50 hover:bg-blue-100 text-[#0B192C] border border-blue-200 rounded-xl text-xs font-bold transition-all w-full"
-                  >
-                    <span>Ver no Portal Oficial do PNCP ↗</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                )}
+                
               </div>
             </div>
           </div>
@@ -1170,12 +1126,12 @@ export const CriarPropostaPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Building2 className="w-5 h-5 text-[#0B192C]" />
                 <h2 className="text-base font-bold text-[#0B192C]">
-                  2. Dados do Órgão Licitante e Certame
+                  2. Dados do Órgão e da Licitação
                 </h2>
               </div>
               <span className="text-[11px] font-bold px-2.5 py-1 rounded-md bg-slate-100 text-slate-700">
                 {modoPreenchimento === 'automatico'
-                  ? 'Preenchimento Automático Ativo'
+                  ? 'Preenchimento Automático'
                   : 'Edição Livre Habilitada'}
               </span>
             </div>
@@ -1245,41 +1201,41 @@ export const CriarPropostaPage: React.FC = () => {
               />
               {(() => {
                 const objNorm = String(objetoContratacao || '')
-                  .toLowerCase()
                   .normalize('NFD')
-                  .replace(/[\u0300-\u036f]/g, '');
+                  .replace(/[\u0300-\u036f]/g, '')
+                  .toLowerCase();
                 const cnaeBase = [
                   selectedCompany?.cnaePrincipal,
                   ...(Array.isArray((selectedCompany as any)?.cnaesSecundarios) ? (selectedCompany as any).cnaesSecundarios : []),
                 ]
                   .filter(Boolean)
                   .join(' ')
-                  .toLowerCase()
                   .normalize('NFD')
-                  .replace(/[\u0300-\u036f]/g, '');
+                  .replace(/[\u0300-\u036f]/g, '')
+                  .toLowerCase();
                 if (objNorm.trim().length < 15 || !cnaeBase.trim()) return null;
-                const stopCnae = new Set([
-                  'comercio', 'varejista', 'atacadista', 'servicos', 'servico', 'fabricacao',
-                  'atividade', 'atividades', 'principal', 'outros', 'outras', 'geral', 'gerais',
-                  'demais', 'natural', 'naturais', 'materiais', 'material', 'produtos', 'produto',
-                  'equipamentos', 'equipamento', 'fornecimento', 'aquisicao', 'contratacao',
-                  'prestacao', 'especializado', 'especializados', 'nao', 'especificados',
-                  'anteriormente', 'para', 'com', 'sem', 'entre', 'sobre', 'apoio', 'gestao',
-                ]);
+
+                const familias: Array<[RegExp, RegExp]> = [
+                  [/4781|1411|1412|1413|vestuario|roupa|confecc/, /vestuario|roupa|camiseta|camisa|calca|uniforme|jaleco|fardamento|tecido|poliamida|confecc|estamparia|bordado|calcado|acessorio/],
+                  [/620|631|software|tecnologia|informatica|sistemas/, /software|sistema|site|portal|aplicativo|ti\b|tecnologia|nuvem|saas|licenca|dados|suporte|informatica/],
+                  [/412|421|422|431|432|433|439|711|engenharia|construc/, /obra|engenharia|reforma|construc|paviment|eletric|hidraulic|predial|manutencao/],
+                  [/4771|4644|medicamento|farmac|saude|hospital/, /medicamento|farmac|hospital|clinica|odonto|laborator|reagente|seringa|luva/],
+                ];
+                const bateFamilia = familias.some(([rxCnae, rxObj]) => rxCnae.test(cnaeBase) && rxObj.test(objNorm));
+                if (bateFamilia) return null;
+
                 const tokensCnae = cnaeBase
-                  .split(/[^a-z0-9]+/)
-                  .filter((w) => w.length >= 4 && !/^\d+$/.test(w) && !stopCnae.has(w));
-                if (tokensCnae.length === 0) return null;
-                const temAderencia = tokensCnae.some((t) => objNorm.includes(t));
-                if (temAderencia) return null;
+                  .replace(/[^a-z0-9\s]/g, ' ')
+                  .split(/\s+/)
+                  .filter((w) => w.length >= 4 && !/^\d+$/.test(w) && !new Set(['comercio','varejista','atacadista','servicos','artigos','outros','outras','atividade','atividades','producao','prestacao','geral','gerais']).has(w));
+                if (tokensCnae.length === 0 || tokensCnae.some((t) => objNorm.includes(t))) return null;
+
                 return (
-                  <div className="mt-2 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-950 flex items-start gap-2">
-                    <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-2.5 flex items-start gap-2.5 text-xs text-amber-900">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     <div>
-                      <strong className="font-bold block">Bloqueio de Compatibilidade de CNAE</strong>
-                      <span>
-                        O objeto informado não apresenta termos compatíveis com o ramo cadastrado da empresa — {selectedCompany?.cnaePrincipal}. A geração e o envio ficam bloqueados até ajustar o objeto ou selecionar um edital compatível.
-                      </span>
+                      <strong>Atenção ao ramo de atividade:</strong> Confira se este objeto está coberto pelo CNAE principal ou secundário de{' '}
+                      <strong>{selectedCompany?.razaoSocial}</strong> antes de enviar.
                     </div>
                   </div>
                 );
@@ -1364,7 +1320,7 @@ export const CriarPropostaPage: React.FC = () => {
                     )}
                     {resumoTrExtraido.exigePocOuAmostra && (
                       <p className="text-amber-900 font-semibold">
-                        <strong>Atenção — Amostra / Prova de Conceito (POC):</strong> prevista no Termo de Referência (considere custos de envio/deslocamento).
+                        <strong>Atenção — Amostra / Demonstração:</strong> prevista no Termo de Referência (considere custos de envio/deslocamento).
                       </p>
                     )}
                   </div>
@@ -1386,6 +1342,8 @@ export const CriarPropostaPage: React.FC = () => {
 
           {/* ENTREVISTA GUIADA INTELIGENTE POR CNAE + EDITAL */}
           <EntrevistaPropostaInteligente
+            prazoEditalDias={prazoEntregaDias}
+            validadeEditalDias={validadeDias}
             company={selectedCompany}
             objetoEdital={objetoContratacao}
             itensDescricoes={itensTabela.map((i) => i.descricao)}
