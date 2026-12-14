@@ -1,3 +1,4 @@
+import { obterInteligenciaEdital } from '../services/tce-intelligence.service';
 import { consultarPerfilRfbResumido, cnaesSaoCompativeis } from '../services/intelligence.service';
 import { descobrirConcorrentesPorCnae, descobrirVencedoresPorOrgao, descobrirVencedoresPorObjetoPncp } from '../services/intelligence.service';
 
@@ -1313,6 +1314,25 @@ export class ConcorrentesController {
       return res.json({ success: true, data: payloadResp });
     } catch (err: any) {
       return res.status(500).json({ success: false, message: err?.message || 'Erro ao descobrir concorrentes' });
+    }
+  }
+
+  async inteligenciaEdital(req: AuthRequest, res: Response) {
+    try {
+      const data = await obterInteligenciaEdital({
+        numeroControlePNCP: String(req.query.numeroControlePNCP || '').trim() || undefined,
+        numeroEdital: String(req.query.numeroEdital || '').trim() || undefined,
+        orgao: String(req.query.orgao || '').trim() || undefined,
+        municipio: String(req.query.municipio || '').trim() || undefined,
+        uf: String(req.query.uf || '').trim() || undefined,
+        dataAbertura: String(req.query.dataAbertura || '').trim() || undefined,
+      });
+      return res.json({ success: true, data });
+    } catch (error: any) {
+      return res.status(500).json({
+        success: false,
+        message: error?.message || 'Erro ao consultar inteligência do edital e TCE.',
+      });
     }
   }
 

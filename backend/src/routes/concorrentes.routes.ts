@@ -38,6 +38,12 @@ router.get(
 );
 
 router.get(
+  '/inteligencia-edital',
+  fornecedor,
+  handle(controller.inteligenciaEdital.bind(controller) as unknown as RequestHandler),
+);
+
+router.get(
   '/pncp-compra',
   fornecedor,
   planCompetitorHistoryFeature,

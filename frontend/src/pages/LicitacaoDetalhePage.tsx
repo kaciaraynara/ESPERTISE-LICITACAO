@@ -31,6 +31,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { useCompany } from '@/contexts/CompanyContext';
 import { isUserFreePlan } from '@/components/monetization/PremiumFeatureGuard';
 import { PaywallModal } from '@/components/monetization/PaywallModal';
+import { EditalInteligenciaPanel } from '@/components/EditalInteligenciaPanel';
 
 
 type Score = {
@@ -723,6 +724,15 @@ export default function LicitacaoDetalhePage() {
               </Link>
             </div>
           </section>
+
+          <EditalInteligenciaPanel
+            numeroControlePNCP={(lic as any).numeroControlePNCP || lic.id}
+            numeroEdital={(lic as any).numeroEdital}
+            orgao={lic.orgao}
+            municipio={lic.municipio}
+            uf={lic.uf}
+            dataAbertura={lic.data_abertura}
+          />
 
           <section className="grid gap-6 xl:grid-cols-[1.05fr_0.95fr]">
             <div className="rounded-[28px] border border-gray-100 bg-white p-5 shadow-sm shadow-[0_4px_20px_rgba(30,58,138,0.05)]">
