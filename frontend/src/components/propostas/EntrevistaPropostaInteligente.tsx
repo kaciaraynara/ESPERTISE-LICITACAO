@@ -60,7 +60,7 @@ function detectarPerfilCnae(company: Company | null | undefined, objetoEdital: s
     .toLowerCase();
   const textoTudo = `${cnaeEmpresa} ${objetoEdital}`.toLowerCase();
 
-  if (/\b(4781|1411|1412|1413|vestu[áa]rio|roupa|camiseta|camisa|cal[çc]a|uniforme|jaleco|fardamento|tecido|poliamida|confec[çc][ãa]o|estamparia|bordado)\b/i.test(textoTudo)) {
+  if (/\b(4781|1411|1412|1413|vestu[áa]rio|roupa|camiseta|camisa|cal[çc]a|uniforme|jaleco|fardamento|tecido|poliamida|confec[çc][ãa]o|estamparia|bordado|bota|botina|sapato|tenis|calcado|cal[çc]ado|sandalia|mochila|bone)\b/i.test(textoTudo)) {
     return { segmento: 'COMERCIO_VESTUARIO', rotulo: 'Vestuário, Uniformes & Confecção' };
   }
   if (/\b(62\.|63\.|software|licen[çc]a de uso|saas|nuvem|sistema web|desenvolvimento de site|aplicativo)\b/i.test(textoTudo)) {
@@ -89,7 +89,7 @@ export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligen
   onAbrirFornecedoresPrimeiroItem,
   onAtualizarResumoCondicoes,
 }) => {
-  const [expandida, setExpandida] = useState(true);
+  const [expandida, setExpandida] = useState(false);
   const [respostas, setRespostas] = useState<Record<string, { valor: string; rotulo: string }>>({});
 
   const perfil = useMemo(() => detectarPerfilCnae(company, objetoEdital), [company, objetoEdital]);
@@ -151,11 +151,8 @@ export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligen
     };
     onAplicarValidade(validadeEditalValida);
 
-    setRespostas((prev) => {
-      const merged = { ...iniciais, ...prev };
-      onAtualizarResumoCondicoes(Object.values(merged).map((item) => item.rotulo));
-      return merged;
-    });
+    setRespostas(iniciais);
+    onAtualizarResumoCondicoes(Object.values(iniciais).map((item) => item.rotulo));
   }, [objetoEdital, temItemFisico, perfil.segmento, entregaOutroEstado, ufEmpresa, ufDestino, prazoEditalValido, validadeEditalValida]);
 
   const perguntas: PerguntaInteligente[] = useMemo(() => {
@@ -406,7 +403,7 @@ export const EntrevistaPropostaInteligente: React.FC<EntrevistaPropostaInteligen
               Ajuste Rápido da Proposta
             </h2>
             <p className="text-xs text-slate-300 mt-0.5">
-              Já pré-preenchemos o que o edital exige para <strong className="text-white">{company?.razaoSocial || 'sua empresa'}</strong>. Confirme ou ajuste com 1 clique.
+              {Object.values(respostas).map((r) => r.rotulo).slice(0, 3).join(' · ') || `Configurado automaticamente para ${company?.razaoSocial || 'sua empresa'}`}
             </p>
           </div>
         </div>

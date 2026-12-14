@@ -272,6 +272,7 @@ export class PropostaDocumentoService {
       const companyId = overridePayload?.companyId;
       companyRecord = await prisma.company.findFirst({
         where: companyId ? { id: String(companyId), userId } : { userId },
+        include: { user: true },
       });
     }
 
@@ -294,18 +295,24 @@ export class PropostaDocumentoService {
       ]
         .filter(Boolean)
         .join(', ') ||
-      'Sede Administrativa Comercial registrada no Cadastro Nacional (SICAF / PNCP)';
+      [companyRecord?.municipio, companyRecord?.uf].filter(Boolean).join('/') || '';
     const contato =
       overridePayload?.empresa?.contato ||
       [companyRecord?.email, companyRecord?.telefone].filter(Boolean).join(' | ') ||
-      'Contato comercial oficial registrado no processo';
+      companyRecord?.user?.email || '';
     const dadosBancarios =
       overridePayload?.empresa?.dadosBancarios ||
-      'Dados bancários conforme cadastro da proponente no SICAF / Contrato Social';
+      [
+        overridePayload?.empresa?.bancoNome ? `Banco: ${overridePayload.empresa.bancoNome}` : null,
+        overridePayload?.empresa?.bancoAgencia ? `Ag.: ${overridePayload.empresa.bancoAgencia}` : null,
+        overridePayload?.empresa?.bancoConta ? `CC: ${overridePayload.empresa.bancoConta}` : null,
+        overridePayload?.empresa?.bancoPix ? `PIX: ${overridePayload.empresa.bancoPix}` : null,
+      ].filter(Boolean).join(' | ') || '';
     const representanteLegal =
       overridePayload?.empresa?.representanteLegal ||
       companyRecord?.representanteLegal ||
-      'Representante Legal Constituído';
+      (companyRecord?.user as any)?.fullName || (companyRecord?.user as any)?.nome || (companyRecord?.user as any)?.name ||
+      '';
 
     const orgaoNome =
       overridePayload?.orgaoLicitante ||
@@ -870,9 +877,6 @@ export class PropostaDocumentoService {
               ['III. Elaboração Independente e Exequibilidade: ', 'Esta proposta foi elaborada de forma totalmente independente, sem ajuste prévio com outros concorrentes, e os preços ofertados são plenamente exequíveis para entrega/execução dentro dos padrões exigidos.'],
               ['IV. Ausência de Vínculo / Nepotismo (Art. 14, IV, Lei 14.133/2021): ', 'Não mantemos vínculo técnico, comercial, econômico, financeiro, trabalhista ou civil com dirigente do órgão contratante ou agente público que atue na licitação, fiscalização ou gestão do contrato, nem deles somos cônjuge, companheiro ou parente até o terceiro grau.'],
               ['V. Menor Aprendiz e Reserva de Cargos (Art. 68, VI e Art. 63, IV): ', 'Não empregamos menor de 18 anos em trabalho noturno, perigoso ou insalubre nem menor de 16 anos (salvo aprendiz a partir de 14 anos), e cumprimos a reserva legal de cargos para pessoa com deficiência e reabilitado da Previdência Social.'],
-              ...(/\b(ME|EPP|MEI)\b/i.test(String(dados.empresa.porte || ''))
-                ? [['VI. Enquadramento ME/EPP (Lei Complementar nº 123/2006): ', `Declaramos que esta empresa se enquadra como ${dados.empresa.porte}, fazendo jus aos benefícios legais previstos na LC nº 123/2006.`]]
-                : []),
             ].map(([tituloDecl, corpoDecl]) =>
               new Paragraph({
                 spacing: { after: 90 },
@@ -982,7 +986,7 @@ export class PropostaDocumentoService {
       doc.text(`Razão Social: ${dados.empresa.razaoSocial} | CNPJ: ${dados.empresa.cnpj}`);
       doc.text(`Endereço Completo: ${dados.empresa.enderecoCompleto}`);
       doc.text(`Contato: ${dados.empresa.contato}`);
-      doc.text(`Dados Bancários: ${dados.empresa.dadosBancarios}`);
+      if (dados.empresa.dadosBancarios) doc.text(`Dados Bancários: ${dados.empresa.dadosBancarios}`);
       doc.moveDown(0.3);
       doc.text(
         `Órgão Comprador: ${dados.orgaoComprador.nome}${dados.orgaoComprador.cnpj ? ` (CNPJ: ${dados.orgaoComprador.cnpj})` : ''}`

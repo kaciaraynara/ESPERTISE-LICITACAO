@@ -967,7 +967,7 @@ export const CriarPropostaPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#334155] p-6 lg:p-8">
-      <div className="w-full max-w-[1440px] mx-auto space-y-5">
+      <div className="w-full space-y-5">
         {/* TOPO E CHAVE SELETORA DE MODO */}
         <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1">
@@ -1070,6 +1070,21 @@ export const CriarPropostaPage: React.FC = () => {
             </button>
           </div>
         )}
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex items-center gap-3">
+            <span className="w-6 h-6 rounded-full bg-[#0B192C] text-white text-xs font-bold flex items-center justify-center shrink-0">1</span>
+            <span className="text-xs text-slate-700"><strong className="text-[#0B192C]">Passo 1:</strong> Escolha o edital salvo para puxar órgão, prazos e itens.</span>
+          </div>
+          <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex items-center gap-3">
+            <span className="w-6 h-6 rounded-full bg-[#0B192C] text-white text-xs font-bold flex items-center justify-center shrink-0">2</span>
+            <span className="text-xs text-slate-700"><strong className="text-[#0B192C]">Passo 2:</strong> Confira os itens, informe Marca/Modelo e preços abaixo.</span>
+          </div>
+          <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex items-center gap-3">
+            <span className="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shrink-0">3</span>
+            <span className="text-xs text-slate-700"><strong className="text-[#0B192C]">Passo 3:</strong> Baixe em <strong>Word ou PDF</strong> oficial ou salve a proposta.</span>
+          </div>
+        </div>
 
         <form onSubmit={handleGerarProposta} className="space-y-6">
           {/* SEÇÃO 1: SELETOR DE EDITAL SALVO NO RADAR */}
@@ -1216,7 +1231,7 @@ export const CriarPropostaPage: React.FC = () => {
                 if (objNorm.trim().length < 15 || !cnaeBase.trim()) return null;
 
                 const familias: Array<[RegExp, RegExp]> = [
-                  [/4781|1411|1412|1413|vestuario|roupa|confecc/, /vestuario|roupa|camiseta|camisa|calca|uniforme|jaleco|fardamento|tecido|poliamida|confecc|estamparia|bordado|calcado|acessorio/],
+                  [/4781|1411|1412|1413|vestuario|roupa|confecc/, /vestuario|roupa|camiseta|camisa|calca|uniforme|jaleco|fardamento|tecido|poliamida|confecc|estamparia|bordado|calcado|acessorio|bota|botina|sapato|tenis|sandalia|mochila|bone|meia/],
                   [/620|631|software|tecnologia|informatica|sistemas/, /software|sistema|site|portal|aplicativo|ti\b|tecnologia|nuvem|saas|licenca|dados|suporte|informatica/],
                   [/412|421|422|431|432|433|439|711|engenharia|construc/, /obra|engenharia|reforma|construc|paviment|eletric|hidraulic|predial|manutencao/],
                   [/4771|4644|medicamento|farmac|saude|hospital/, /medicamento|farmac|hospital|clinica|odonto|laborator|reagente|seringa|luva/],
