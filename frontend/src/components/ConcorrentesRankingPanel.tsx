@@ -16,6 +16,8 @@ export interface ConcorrenteDescobertoItem {
   uf?: string | null;
   municipio?: string | null;
   porte?: string | null;
+  cnaePrincipal?: string | null;
+  cnaeDescricao?: string | null;
   situacaoCadastral?: string;
   totalVitorias?: number;
   valorTotal?: number;

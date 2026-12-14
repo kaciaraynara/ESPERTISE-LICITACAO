@@ -47,7 +47,7 @@ export async function consultarComprasGovContratos(cnpj: string, timeoutMs = 800
   };
 
   const hoje = new Date();
-  const doisAnosAtras = new Date(hoje.getTime() - 730 * 24 * 60 * 60 * 1000);
+  const janela360 = new Date(hoje.getTime() - 360 * 24 * 60 * 60 * 1000);
   const fmtIso = (d: Date) => d.toISOString().slice(0, 10);
   const fmtPncp = (d: Date) => fmtIso(d).replace(/-/g, '');
   const tokenTransp = extractTransparenciaToken(process.env.TRANSPARENCIA_API_TOKEN || process.env.PORTAL_TRANSPARENCIA_TOKEN);
@@ -55,7 +55,7 @@ export async function consultarComprasGovContratos(cnpj: string, timeoutMs = 800
   const [rComprasGov, rPncpContratos, rTransparencia, rLocal] = await Promise.allSettled([
     // 1) Compras.gov.br Itens Homologados PNCP 14.133
     (async (): Promise<VictoriaItem[]> => {
-      const url = `https://dadosabertos.compras.gov.br/modulo-contratacoes/3_consultarResultadoItensContratacoes_PNCP_14133?pagina=1&tamanhoPagina=25&dataResultadoPncpInicial=${fmtIso(doisAnosAtras)}&dataResultadoPncpFinal=${fmtIso(hoje)}&niFornecedor=${limpo}`;
+      const url = `https://dadosabertos.compras.gov.br/modulo-contratacoes/3_consultarResultadoItensContratacoes_PNCP_14133?pagina=1&tamanhoPagina=25&dataResultadoPncpInicial=${fmtIso(janela360)}&dataResultadoPncpFinal=${fmtIso(hoje)}&niFornecedor=${limpo}`;
       const r = await fetch(url, { signal: AbortSignal.timeout(Math.min(timeoutMs, 6500)) });
       if (!r.ok) return [];
       const json: any = await r.json();
@@ -131,7 +131,7 @@ export async function consultarComprasGovContratos(cnpj: string, timeoutMs = 800
 
     // 2) PNCP Contratos Oficiais (Prefeituras, Camaras, Estados e Orgaos Federais)
     (async (): Promise<VictoriaItem[]> => {
-      const url = `https://pncp.gov.br/api/consulta/v1/contratos?dataInicial=${fmtPncp(doisAnosAtras)}&dataFinal=${fmtPncp(hoje)}&cnpjFornecedor=${limpo}&pagina=1&tamanhoPagina=25`;
+      const url = `https://pncp.gov.br/api/consulta/v1/contratos?dataInicial=${fmtPncp(janela360)}&dataFinal=${fmtPncp(hoje)}&cnpjFornecedor=${limpo}&pagina=1&tamanhoPagina=25`;
       const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(Math.min(timeoutMs, 6500)) });
       if (!r.ok) return [];
       const json: any = await r.json();

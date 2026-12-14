@@ -1095,9 +1095,9 @@ export const ExpertiseIntelligencePage: React.FC = () => {
           {/* ABA FONTES OFICIAIS E RESUMO */}
           {aba === 'motores' && (() => {
             const emps = Array.isArray(resultado.empresas) ? resultado.empresas : [];
-            const totalContratos = emps.reduce((acc: number, e: any) => acc + Number(e.totalContratos || 0), 0);
-            const valorTotal = emps.reduce((acc: number, e: any) => acc + Number(e.valorTotalContratos || 0), 0);
-            const comHistorico = emps.filter((e: any) => Number(e.totalContratos || 0) > 0).length;
+            const totalContratos = emps.reduce((acc: number, e: any) => acc + Number(e.atuacaoLicitacoes?.totalContratos ?? e.totalContratos ?? 0), 0);
+            const valorTotal = emps.reduce((acc: number, e: any) => acc + Number(e.atuacaoLicitacoes?.valorTotalContratado ?? e.valorTotalContratos ?? 0), 0);
+            const comHistorico = emps.filter((e: any) => Number(e.atuacaoLicitacoes?.totalContratos ?? e.totalContratos ?? 0) > 0).length;
             const comAlerta = emps.filter((e: any) => e.tcuAlerta || e.cguAlerta).length;
             const totalVinculos = Array.isArray(resultado.vinculos) ? resultado.vinculos.length : 0;
 

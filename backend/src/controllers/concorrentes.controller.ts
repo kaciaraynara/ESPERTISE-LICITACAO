@@ -1001,7 +1001,7 @@ export class ConcorrentesController {
         if (act && act.totalContratos > 0) {
           const topOrg = act.principaisOrgaos?.[0];
           recomendacoesEstrategicas.push(
-            `${emp.razaoSocial}: venceu ${act.totalContratos} contrato(s) recente(s) somando R$ ${act.valorTotalContratado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}${topOrg ? ` (maior atuação em ${topOrg.nome})` : ''}.${act.descontoMedioPercentual !== null ? ` Costuma praticar desconto médio de ${act.descontoMedioPercentual}%.` : ' Prepare margem competitiva e acompanhe os lances desse concorrente.'}`
+            `${emp.razaoSocial}: venceu ${act.totalContratos} contrato(s) recente(s) somando R$ ${act.valorTotalContratado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} (ticket médio de R$ ${Number(act.ticketMedio || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })})${topOrg ? ` — maior atuação em ${topOrg.nome}` : ''}${act.modalidades?.[0]?.nome ? ` via ${act.modalidades[0].nome}` : ''}.${act.descontoMedioPercentual !== null ? ` Desconto médio apurado de ${act.descontoMedioPercentual}%.` : (act.ultimosContratos?.[0]?.objeto ? ` Objeto recente: ${act.ultimosContratos[0].objeto.slice(0, 90)}.` : '')}`
           );
         } else {
           recomendacoesEstrategicas.push(
