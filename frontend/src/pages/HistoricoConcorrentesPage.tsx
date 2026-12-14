@@ -301,7 +301,14 @@ export const HistoricoConcorrentesPage: React.FC = () => {
         }).then((r) => {
           const listaEd = r?.data?.data?.concorrentesCnae || [];
           if (Array.isArray(listaEd) && listaEd.length > 0) {
-            setSugeridos(listaEd.slice(0, 12));
+            setSugeridos(listaEd);
+            const comVitoriasEd = listaEd.filter((x: any) => Number(x.totalVitorias || 0) > 0);
+            const baseEd = comVitoriasEd.length > 0 ? comVitoriasEd : listaEd;
+            const iniciaisEd = baseEd.slice(0, 3).map((x: any) => formatCnpjMask(x.cnpj));
+            setCnpjs((prev) => (prev.some((c) => c.trim().length > 0) ? prev : iniciaisEd));
+            if (iniciaisEd.length > 0 && dossies.length === 0) {
+              void consultarConcorrentes(iniciaisEd, true);
+            }
           }
         }).catch(() => {});
       }

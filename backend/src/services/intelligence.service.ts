@@ -36,89 +36,196 @@ export async function consultarComprasGovContratos(cnpj: string, timeoutMs = 800
 }>> {
   const limpo = cnpj.replace(/\D/g, '');
   if (limpo.length !== 14) return [];
-  try {
-    const hoje = new Date();
-    const inicio = new Date(hoje.getTime() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const fim = hoje.toISOString().slice(0, 10);
-    const url = `https://dadosabertos.compras.gov.br/modulo-contratacoes/3_consultarResultadoItensContratacoes_PNCP_14133?pagina=1&tamanhoPagina=20&dataResultadoPncpInicial=${inicio}&dataResultadoPncpFinal=${fim}&niFornecedor=${limpo}`;
-    const r = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
-    if (!r.ok) return [];
-    const json: any = await r.json();
-    const lista = Array.isArray(json?.resultado) ? json.resultado : [];
-    const pncpCache = new Map<string, { orgao?: string; objeto?: string; modalidade?: string }>();
-    const controles = Array.from(new Set<string>(
-      lista
-        .filter((c: any) => !c.orgaoEntidadeRazaoSocial && !c.unidadeOrgaoNomeUnidade && c.numeroControlePNCPCompra)
-        .map((c: any) => String(c.numeroControlePNCPCompra).trim())
-    )).slice(0, 8);
 
-    await Promise.allSettled(
-      controles.map(async (ctrl) => {
-        const m = ctrl.match(/^(\d{14})-\d+-(\d+)\/(\d{4})$/);
-        if (!m) return;
-        try {
-          const rp = await fetch(`https://pncp.gov.br/api/consulta/v1/orgaos/${m[1]}/compras/${m[3]}/${Number(m[2])}`, {
-            signal: AbortSignal.timeout(3500),
-          });
-          if (rp.ok) {
-            const jp: any = await rp.json();
-            const razao = jp?.orgaoEntidade?.razaoSocial || jp?.unidadeOrgao?.nomeUnidade || '';
-            const mun = jp?.unidadeOrgao?.municipioNome && jp?.unidadeOrgao?.ufSigla
-              ? ` (${jp.unidadeOrgao.municipioNome}/${jp.unidadeOrgao.ufSigla})`
-              : '';
-            if (razao || jp?.objetoCompra) {
-              pncpCache.set(ctrl, {
-                orgao: razao ? `${String(razao).trim()}${mun}` : undefined,
-                objeto: jp?.objetoCompra ? String(jp.objetoCompra).trim() : undefined,
-                modalidade: jp?.modalidadeNome ? String(jp.modalidadeNome).trim() : undefined,
-              });
-              return;
-            }
-          }
-        } catch {
-          // tenta BrasilAPI pelo CNPJ do orgao
-        }
-        try {
-          const rb = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${m[1]}`, { signal: AbortSignal.timeout(3000) });
-          if (rb.ok) {
-            const jb: any = await rb.json();
-            if (jb?.razao_social) {
-              const mun = jb?.municipio && jb?.uf ? ` (${jb.municipio}/${jb.uf})` : '';
-              pncpCache.set(ctrl, { orgao: `${String(jb.razao_social).trim()}${mun}` });
-            }
-          }
-        } catch {
-          // ignora
-        }
-      })
-    );
+  type VictoriaItem = {
+    id: string;
+    orgao: string;
+    objeto: string;
+    valor: number;
+    dataAssinatura: string | null;
+    modalidade: string;
+  };
 
-    return lista.map((c: any, idx: number) => {
-      const ctrl = String(c.numeroControlePNCPCompra || '').trim();
-      const extra = ctrl ? pncpCache.get(ctrl) : undefined;
-      return {
-        id: String(c.idCompra || ctrl || `comprasgov-${idx}`),
-        orgao: String(
-          c.orgaoEntidadeRazaoSocial ||
-          c.unidadeOrgaoNomeUnidade ||
-          extra?.orgao ||
-          (c.orgaoEntidadeCnpj ? `Órgão CNPJ ${c.orgaoEntidadeCnpj}` : 'Órgão Público')
-        ),
-        objeto: String(
-          c.descricaoItem ||
-          c.nomeMaterialOuServico ||
-          extra?.objeto ||
-          ctrl ||
-          'Item homologado PNCP/Compras.gov'
-        ),
-        valor: Number(c.valorTotalHomologado || c.valorUnitarioHomologado || 0),
-        dataAssinatura: c.dataResultado || c.dataResultadoPncp || null,
-        modalidade: String(c.modalidadeNome || c.modalidadeCompra || extra?.modalidade || 'Pregão Eletrônico / PNCP 14.133'),
-      };
-    });
-  } catch {
-    return [];
+  const hoje = new Date();
+  const doisAnosAtras = new Date(hoje.getTime() - 730 * 24 * 60 * 60 * 1000);
+  const fmtIso = (d: Date) => d.toISOString().slice(0, 10);
+  const fmtPncp = (d: Date) => fmtIso(d).replace(/-/g, '');
+  const tokenTransp = extractTransparenciaToken(process.env.TRANSPARENCIA_API_TOKEN || process.env.PORTAL_TRANSPARENCIA_TOKEN);
+
+  const [rComprasGov, rPncpContratos, rTransparencia, rLocal] = await Promise.allSettled([
+    // 1) Compras.gov.br Itens Homologados PNCP 14.133
+    (async (): Promise<VictoriaItem[]> => {
+      const url = `https://dadosabertos.compras.gov.br/modulo-contratacoes/3_consultarResultadoItensContratacoes_PNCP_14133?pagina=1&tamanhoPagina=25&dataResultadoPncpInicial=${fmtIso(doisAnosAtras)}&dataResultadoPncpFinal=${fmtIso(hoje)}&niFornecedor=${limpo}`;
+      const r = await fetch(url, { signal: AbortSignal.timeout(Math.min(timeoutMs, 6500)) });
+      if (!r.ok) return [];
+      const json: any = await r.json();
+      const lista = Array.isArray(json?.resultado) ? json.resultado : [];
+      if (lista.length === 0) return [];
+
+      const pncpCache = new Map<string, { orgao?: string; objeto?: string; modalidade?: string }>();
+      const controles = Array.from(new Set<string>(
+        lista
+          .filter((c: any) => !c.orgaoEntidadeRazaoSocial && !c.unidadeOrgaoNomeUnidade && c.numeroControlePNCPCompra)
+          .map((c: any) => String(c.numeroControlePNCPCompra).trim())
+      )).slice(0, 8);
+
+      await Promise.allSettled(
+        controles.map(async (ctrl: string) => {
+          const m = ctrl.match(/^(\d{14})-\d+-(\d+)\/(\d{4})$/);
+          if (!m) return;
+          try {
+            const rp = await fetch(`https://pncp.gov.br/api/consulta/v1/orgaos/${m[1]}/compras/${m[3]}/${Number(m[2])}`, {
+              signal: AbortSignal.timeout(3500),
+            });
+            if (rp.ok) {
+              const jp: any = await rp.json();
+              const razao = jp?.orgaoEntidade?.razaoSocial || jp?.unidadeOrgao?.nomeUnidade || '';
+              const mun = jp?.unidadeOrgao?.municipioNome && jp?.unidadeOrgao?.ufSigla
+                ? ` (${jp.unidadeOrgao.municipioNome}/${jp.unidadeOrgao.ufSigla})`
+                : '';
+              if (razao || jp?.objetoCompra) {
+                pncpCache.set(ctrl, {
+                  orgao: razao ? `${String(razao).trim()}${mun}` : undefined,
+                  objeto: jp?.objetoCompra ? String(jp.objetoCompra).trim() : undefined,
+                  modalidade: jp?.modalidadeNome ? String(jp.modalidadeNome).trim() : undefined,
+                });
+                return;
+              }
+            }
+          } catch {
+            // fallback BrasilAPI
+          }
+          try {
+            const rb = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${m[1]}`, { signal: AbortSignal.timeout(3000) });
+            if (rb.ok) {
+              const jb: any = await rb.json();
+              if (jb?.razao_social) {
+                const mun = jb?.municipio && jb?.uf ? ` (${jb.municipio}/${jb.uf})` : '';
+                pncpCache.set(ctrl, { orgao: `${String(jb.razao_social).trim()}${mun}` });
+              }
+            }
+          } catch {
+            // ignora
+          }
+        })
+      );
+
+      return lista.map((c: any, idx: number) => {
+        const ctrl = String(c.numeroControlePNCPCompra || '').trim();
+        const extra = ctrl ? pncpCache.get(ctrl) : undefined;
+        return {
+          id: String(c.idCompra || ctrl || `comprasgov-${idx}`),
+          orgao: String(
+            c.orgaoEntidadeRazaoSocial ||
+            c.unidadeOrgaoNomeUnidade ||
+            extra?.orgao ||
+            (c.orgaoEntidadeCnpj ? `Órgão CNPJ ${c.orgaoEntidadeCnpj}` : 'Órgão Público')
+          ),
+          objeto: String(c.descricaoItem || c.nomeMaterialOuServico || extra?.objeto || ctrl || 'Item homologado PNCP/Compras.gov'),
+          valor: Number(c.valorTotalHomologado || c.valorUnitarioHomologado || 0),
+          dataAssinatura: c.dataResultado || c.dataResultadoPncp || null,
+          modalidade: String(c.modalidadeNome || c.modalidadeCompra || extra?.modalidade || 'Pregão Eletrônico / PNCP 14.133'),
+        };
+      });
+    })(),
+
+    // 2) PNCP Contratos Oficiais (Prefeituras, Camaras, Estados e Orgaos Federais)
+    (async (): Promise<VictoriaItem[]> => {
+      const url = `https://pncp.gov.br/api/consulta/v1/contratos?dataInicial=${fmtPncp(doisAnosAtras)}&dataFinal=${fmtPncp(hoje)}&cnpjFornecedor=${limpo}&pagina=1&tamanhoPagina=25`;
+      const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(Math.min(timeoutMs, 6500)) });
+      if (!r.ok) return [];
+      const json: any = await r.json();
+      const lista = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
+      return lista.map((c: any, idx: number) => {
+        const razao = c?.orgaoEntidade?.razaoSocial || c?.unidadeOrgao?.nomeUnidade || c?.nomeOrgao || 'Órgão Público';
+        const mun = c?.unidadeOrgao?.municipioNome && c?.unidadeOrgao?.ufSigla
+          ? ` (${c.unidadeOrgao.municipioNome}/${c.unidadeOrgao.ufSigla})`
+          : '';
+        return {
+          id: String(c.numeroControlePNCP || c.numeroControlePncpCompra || `pncp-ctr-${idx}`),
+          orgao: `${String(razao).trim()}${mun}`,
+          objeto: String(c.objetoContrato || c.objeto || 'Contrato publicado no PNCP').trim(),
+          valor: Number(c.valorGlobal || c.valorInicial || 0),
+          dataAssinatura: c.dataAssinatura || c.dataPublicacaoPncp || null,
+          modalidade: String(c.tipoContrato?.nome || c.modalidadeNome || 'Contrato PNCP'),
+        };
+      });
+    })(),
+
+    // 3) Portal da Transparencia Federal (quando token estiver configurado)
+    (async (): Promise<VictoriaItem[]> => {
+      if (!tokenTransp) return [];
+      const url = `https://api.portaldatransparencia.gov.br/api-de-dados/contratos?cnpjFornecedor=${limpo}&pagina=1`;
+      const r = await fetch(url, {
+        headers: { 'chave-api-dados': tokenTransp, Accept: 'application/json' },
+        signal: AbortSignal.timeout(5500),
+      });
+      if (!r.ok) return [];
+      const lista: any = await r.json();
+      if (!Array.isArray(lista)) return [];
+      return lista.slice(0, 20).map((c: any, idx: number) => {
+        const orgaoNome = c?.unidadeGestora?.orgaoVinculado?.nome || c?.unidadeGestora?.orgaoMaximo?.nome || c?.unidadeGestora?.nome || 'Órgão Federal';
+        return {
+          id: String(c.id || c.numero || `transp-${idx}`),
+          orgao: String(orgaoNome).trim(),
+          objeto: String(c.objeto || 'Contrato Portal da Transparência').trim(),
+          valor: Number(c.valorFinalCompra || c.valorInicialCompra || 0),
+          dataAssinatura: c.dataAssinatura || c.dataPublicacaoDOU || null,
+          modalidade: String(c.modalidadeCompra?.descricao || 'Portal da Transparência'),
+        };
+      });
+    })(),
+
+    // 4) Banco Local Indexado (biddingHistory)
+    (async (): Promise<VictoriaItem[]> => {
+      try {
+        const rows = await prisma.biddingHistory.findMany({
+          where: { bidderDocument: limpo, isWinner: true },
+          orderBy: { eventAt: 'desc' },
+          take: 25,
+        });
+        return rows.map((r: any) => {
+          const meta = (r.metadata && typeof r.metadata === 'object' ? r.metadata : {}) as Record<string, any>;
+          return {
+            id: `local-${r.id}`,
+            orgao: String(meta.orgaoNome || 'Órgão Público').trim(),
+            objeto: String(meta.objeto || 'Contrato registrado no histórico').trim(),
+            valor: Number(r.bidValue || 0),
+            dataAssinatura: r.eventAt ? new Date(r.eventAt).toISOString().slice(0, 10) : null,
+            modalidade: String(meta.modalidade || 'Histórico PNCP'),
+          };
+        });
+      } catch {
+        return [];
+      }
+    })(),
+  ]);
+
+  const combinados: VictoriaItem[] = [
+    ...(rPncpContratos.status === 'fulfilled' ? rPncpContratos.value : []),
+    ...(rComprasGov.status === 'fulfilled' ? rComprasGov.value : []),
+    ...(rTransparencia.status === 'fulfilled' ? rTransparencia.value : []),
+    ...(rLocal.status === 'fulfilled' ? rLocal.value : []),
+  ];
+
+  // Deduplica mantendo preferencialmente registros com orgao real (nao generico)
+  const vistos = new Map<string, VictoriaItem>();
+  const isOrgaoGenerico = (o: string) => /^(Órgão Licitante|Órgão Público|Órgão CNPJ)/i.test(o.trim());
+  for (const item of combinados) {
+    const dt = item.dataAssinatura ? String(item.dataAssinatura).slice(0, 10) : 'sem-data';
+    const val = Math.round(Number(item.valor || 0));
+    const chave = `${dt}|${val}|${item.objeto.slice(0, 28).toUpperCase()}`;
+    const prev = vistos.get(chave);
+    if (!prev || (isOrgaoGenerico(prev.orgao) && !isOrgaoGenerico(item.orgao))) {
+      vistos.set(chave, item);
+    }
   }
+
+  return Array.from(vistos.values()).sort((a, b) => {
+    const ta = a.dataAssinatura ? new Date(a.dataAssinatura).getTime() : 0;
+    const tb = b.dataAssinatura ? new Date(b.dataAssinatura).getTime() : 0;
+    return (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0);
+  });
 }
 
 export async function consultarCguCeisCnep(cnpj: string): Promise<{
