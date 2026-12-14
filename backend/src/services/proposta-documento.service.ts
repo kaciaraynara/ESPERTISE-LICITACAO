@@ -28,20 +28,29 @@ export interface ItemDocumentoProposta {
 
 export interface DadosEstruturadosPropostaOficial {
   propostaId: string;
+  tipoProposta?: 'INICIAL' | 'READEQUADA';
   titulo: string;
   empresa: {
     razaoSocial: string;
     nomeFantasia?: string;
     cnpj: string;
+    inscricaoEstadual?: string;
+    inscricaoMunicipal?: string;
+    porte?: string;
     enderecoCompleto: string;
     contato: string;
     dadosBancarios: string;
     representanteLegal: string;
+    representanteCpf?: string;
+    representanteCargo?: string;
   };
   orgaoComprador: {
     nome: string;
     cnpj?: string;
     numeroEditalProcesso: string;
+    processoNumero?: string;
+    uasg?: string;
+    criterioJulgamento?: string;
     modalidade: string;
     objeto: string;
   };
@@ -51,6 +60,8 @@ export interface DadosEstruturadosPropostaOficial {
   condicoesComerciais: {
     validadeDias: number;
     prazoEntregaDias: number;
+    tipoDiasEntrega?: string;
+    localEntrega?: string;
     condicoesPagamento: string;
     garantia: string;
   };
@@ -128,6 +139,16 @@ function converterBlocoAte999(n: number): string {
   }
 
   return partes.join(' e ');
+}
+
+export function numeroInteiroPorExtenso(n: number): string {
+  const inteiro = Math.max(0, Math.floor(Number.isFinite(n) ? n : 0));
+  if (inteiro === 0) return 'zero';
+  if (inteiro < 1000) return converterBlocoAte999(inteiro);
+  const milhares = Math.floor(inteiro / 1000);
+  const resto = inteiro % 1000;
+  const pMil = milhares === 1 ? 'mil' : `${converterBlocoAte999(milhares)} mil`;
+  return resto > 0 ? `${pMil} e ${converterBlocoAte999(resto)}` : pMil;
 }
 
 export function valorPorExtensoBRL(valor: number): string {
@@ -352,7 +373,12 @@ export class PropostaDocumentoService {
           Math.abs(totalOverride - totalCalculadoLinha) <= 0.02
           ? totalOverride
           : totalCalculadoLinha;
-      const ehServicoOuObraItem = /(?:servi[çc]o|obra|engenharia|constru[çc][ãa]o|reforma|manuten[çc][ãa]o|projeto|execu[çc][ãa]o|limpeza|vigil[âa]ncia|loca[çc][ãa]o)/i.test(`${objeto} ${modalidade}`);
+      const ehCompraProdutosItem =
+        /aquisi[çc][ãa]o|fornecimento|compra|uniforme|vestu[áa]rio|fardamento|camisa|cal[çc]a|jaleco|equipamento|mobili[áa]rio|material|medicamento|alimento/i.test(objeto) &&
+        !/loca[çc][ãa]o de m[ãa]o de obra|terceiriza[çc][ãa]o|dedica[çc][ãa]o exclusiva|postos? de trabalho/i.test(objeto);
+      const ehServicoOuObraItem =
+        !ehCompraProdutosItem &&
+        /(?:servi[çc]o|obra|engenharia|constru[çc][ãa]o|reforma|manuten[çc][ãa]o|projeto|execu[çc][ãa]o|limpeza|vigil[âa]ncia|loca[çc][ãa]o)/i.test(`${objeto} ${modalidade}`);
       const marcaModelo =
         [it.marca, it.modelo, it.marcaModelo].filter(Boolean).join(' / ') ||
         (ehServicoOuObraItem ? 'Execução Técnica Especializada' : 'Conforme especificação técnica do Termo de Referência');
@@ -367,6 +393,8 @@ export class PropostaDocumentoService {
         valorTotal: total,
       };
     });
+
+    itens.sort((a, b) => a.numero.localeCompare(b.numero, 'pt-BR', { numeric: true }));
 
     const valorGlobalTotal = Number(
       itens.reduce((acc, item) => acc + item.valorTotal, 0).toFixed(2)
@@ -396,24 +424,53 @@ export class PropostaDocumentoService {
       year: 'numeric',
     });
 
+    const tipoProposta: 'INICIAL' | 'READEQUADA' =
+      String(overridePayload?.tipoProposta || dbProposal?.tipoProposta || '').toUpperCase() === 'READEQUADA'
+        ? 'READEQUADA'
+        : 'INICIAL';
+    const porteEmpresa = String(overridePayload?.empresa?.porte || companyRecord?.porte || '').trim() || undefined;
+    const ieEmpresa = String(overridePayload?.empresa?.inscricaoEstadual || companyRecord?.inscricaoEstadual || '').trim() || undefined;
+    const imEmpresa = String(overridePayload?.empresa?.inscricaoMunicipal || companyRecord?.inscricaoMunicipal || '').trim() || undefined;
+    const repCpf = String(overridePayload?.empresa?.representanteCpf || companyRecord?.representanteCpf || '').trim() || undefined;
+    const repCargo = String(overridePayload?.empresa?.representanteCargo || companyRecord?.representanteCargo || '').trim() || undefined;
+    const processoNumero = String(overridePayload?.processoNumero || (dbProposal?.procurementNotice as any)?.processNumber || '').trim() || undefined;
+    const uasg = String(overridePayload?.uasg || (dbProposal?.procurementNotice as any)?.uasg || '').trim() || undefined;
+    const criterioJulgamento = String(overridePayload?.criterioJulgamento || (dbProposal?.procurementNotice as any)?.judgmentCriteria || '').trim() || undefined;
+    const localEntrega = String(
+      overridePayload?.localEntrega ||
+      (dbProposal?.procurementNotice as any)?.deliveryLocation ||
+      `Sede do órgão licitante (${orgaoNome}) ou local indicado no Termo de Referência`
+    ).trim();
+    const tipoDiasEntrega = String(overridePayload?.tipoDiasEntrega || 'corridos').trim();
+
     return {
       propostaId: dbProposal?.id || proposalId || 'PROPOSTA-OFICIAL',
+      tipoProposta,
       titulo:
         overridePayload?.titulo ||
         dbProposal?.titulo ||
         `Proposta Comercial — ${numeroEditalProcesso}`,
       empresa: {
         razaoSocial,
+        nomeFantasia: overridePayload?.empresa?.nomeFantasia || companyRecord?.nomeFantasia || undefined,
         cnpj,
+        inscricaoEstadual: ieEmpresa,
+        inscricaoMunicipal: imEmpresa,
+        porte: porteEmpresa,
         enderecoCompleto,
         contato,
         dadosBancarios,
         representanteLegal,
+        representanteCpf: repCpf,
+        representanteCargo: repCargo,
       },
       orgaoComprador: {
         nome: orgaoNome,
         cnpj: orgaoCnpj || undefined,
         numeroEditalProcesso,
+        processoNumero,
+        uasg,
+        criterioJulgamento,
         modalidade,
         objeto,
       },
@@ -421,8 +478,10 @@ export class PropostaDocumentoService {
       valorGlobalTotal,
       valorGlobalPorExtenso,
       condicoesComerciais: {
-        validadeDias: validadeDias >= 1 ? validadeDias : 60,
-        prazoEntregaDias: prazoEntregaDias >= 1 ? prazoEntregaDias : 15,
+        validadeDias,
+        prazoEntregaDias,
+        tipoDiasEntrega,
+        localEntrega,
         condicoesPagamento,
         garantia,
       },
@@ -606,7 +665,7 @@ export class PropostaDocumentoService {
               spacing: { after: 120 },
               children: [
                 new TextRun({
-                  text: 'PROPOSTA COMERCIAL OFICIAL — LEI FEDERAL Nº 14.133/2021',
+                  text: `PROPOSTA COMERCIAL ${dados.tipoProposta || 'INICIAL'} — LEI FEDERAL Nº 14.133/2021`,
                   bold: true,
                   size: 26,
                   font: 'Calibri',
@@ -752,7 +811,7 @@ export class PropostaDocumentoService {
               children: [
                 new TextRun({ text: '• Validade da Proposta: ', bold: true, size: 20, font: 'Calibri' }),
                 new TextRun({
-                  text: `${dados.condicoesComerciais.validadeDias} dias corridos, a contar da data de sua apresentação, nos termos do Art. 90, § 3º da Lei nº 14.133/2021.`,
+                  text: `${dados.condicoesComerciais.validadeDias} (${numeroInteiroPorExtenso(dados.condicoesComerciais.validadeDias)}) dias corridos, a contar da data de abertura da sessão pública (Art. 90, § 3º da Lei nº 14.133/2021).`,
                   size: 20,
                   font: 'Calibri',
                 }),
@@ -763,7 +822,7 @@ export class PropostaDocumentoService {
               children: [
                 new TextRun({ text: '• Prazo de Entrega / Execução: ', bold: true, size: 20, font: 'Calibri' }),
                 new TextRun({
-                  text: `Até ${dados.condicoesComerciais.prazoEntregaDias} dias corridos após o recebimento da Nota de Empenho / Ordem de Fornecimento.`,
+                  text: `Até ${dados.condicoesComerciais.prazoEntregaDias} (${numeroInteiroPorExtenso(dados.condicoesComerciais.prazoEntregaDias)}) dias ${dados.condicoesComerciais.tipoDiasEntrega || 'corridos'} após o recebimento da Ordem de Fornecimento / Serviço ou Nota de Empenho. Local: ${dados.condicoesComerciais.localEntrega || 'Conforme Termo de Referência'}, com frete, carga, descarga e seguro inclusos.`,
                   size: 20,
                   font: 'Calibri',
                 }),
@@ -794,66 +853,35 @@ export class PropostaDocumentoService {
 
             // BLOCO 4: DECLARAÇÕES LEGAIS OBRIGATÓRIAS (ART. 63 DA LEI 14.133/2021)
             new Paragraph({
-              heading: HeadingLevel.HEADING_2,
-              spacing: { before: 180, after: 100 },
+              spacing: { before: 220, after: 100 },
               children: [
                 new TextRun({
-                  text: '4. DECLARAÇÕES LEGAIS OBRIGATÓRIAS (ART. 63 DA LEI Nº 14.133/2021)',
+                  text: '4. DECLARAÇÕES LEGAIS OBRIGATÓRIAS (LEI Nº 14.133/2021)',
                   bold: true,
                   size: 22,
-                  font: 'Calibri',
                   color: '0B192C',
-                }),
-              ],
-            }),
-            new Paragraph({
-              spacing: { after: 80 },
-              children: [
-                new TextRun({
-                  text: 'I. Cumprimento do Art. 7º, XXXIII da Constituição Federal: ',
-                  bold: true,
-                  size: 19,
-                  font: 'Calibri',
-                }),
-                new TextRun({
-                  text: 'Declaramos, sob as penas da lei e para fins do disposto no inciso VI do Art. 68 da Lei Federal nº 14.133/2021, que não empregamos menor de 18 (dezoito) anos em trabalho noturno, perigoso ou insalubre e não empregamos menor de 16 (dezesseis) anos, salvo menor, a partir de 14 (quatorze) anos, na condição de aprendiz.',
-                  size: 19,
                   font: 'Calibri',
                 }),
               ],
             }),
-            new Paragraph({
-              spacing: { after: 80 },
-              children: [
-                new TextRun({
-                  text: 'II. Inexistência de Fatos Impeditivos e Habilitação (Art. 63, I): ',
-                  bold: true,
-                  size: 19,
-                  font: 'Calibri',
-                }),
-                new TextRun({
-                  text: 'Declaramos que atendemos integralmente aos requisitos de habilitação exigidos no edital e que inexistem fatos impeditivos ou supervenientes para nossa habilitação e contratação com a Administração Pública.',
-                  size: 19,
-                  font: 'Calibri',
-                }),
-              ],
-            }),
-            new Paragraph({
-              spacing: { after: 80 },
-              children: [
-                new TextRun({
-                  text: 'III. Elaboração Independente de Proposta e Reserva de Cargos (Art. 63, IV e § 1º): ',
-                  bold: true,
-                  size: 19,
-                  font: 'Calibri',
-                }),
-                new TextRun({
-                  text: 'Declaramos que esta proposta foi elaborada de maneira independente, que compreende a integralidade dos custos para atendimento dos direitos trabalhistas assegurados na Constituição Federal e nas leis trabalhistas, e que cumprimos as exigências de reserva de cargos para pessoa com deficiência e para reabilitado da Previdência Social.',
-                  size: 19,
-                  font: 'Calibri',
-                }),
-              ],
-            }),
+            ...[
+              ['I. Inclusão Integral de Custos (Art. 63, § 1º, Lei 14.133/2021): ', 'Nos preços propostos estão inclusos todos os custos diretos e indiretos, tributos, encargos sociais e trabalhistas, despesas administrativas, lucro, seguros, fretes, embalagens e quaisquer outras despesas incidentes sobre o objeto licitado.'],
+              ['II. Submissão ao Edital e Inexistência de Impedimentos (Art. 63, I): ', 'Conhecemos e aceitamos integralmente todas as cláusulas, especificações técnicas, prazos e sanções do Edital e seus Anexos, inexistindo fatos impeditivos para nossa habilitação e contratação.'],
+              ['III. Elaboração Independente e Exequibilidade: ', 'Esta proposta foi elaborada de forma totalmente independente, sem ajuste prévio com outros concorrentes, e os preços ofertados são plenamente exequíveis para entrega/execução dentro dos padrões exigidos.'],
+              ['IV. Ausência de Vínculo / Nepotismo (Art. 14, IV, Lei 14.133/2021): ', 'Não mantemos vínculo técnico, comercial, econômico, financeiro, trabalhista ou civil com dirigente do órgão contratante ou agente público que atue na licitação, fiscalização ou gestão do contrato, nem deles somos cônjuge, companheiro ou parente até o terceiro grau.'],
+              ['V. Menor Aprendiz e Reserva de Cargos (Art. 68, VI e Art. 63, IV): ', 'Não empregamos menor de 18 anos em trabalho noturno, perigoso ou insalubre nem menor de 16 anos (salvo aprendiz a partir de 14 anos), e cumprimos a reserva legal de cargos para pessoa com deficiência e reabilitado da Previdência Social.'],
+              ...(/\b(ME|EPP|MEI)\b/i.test(String(dados.empresa.porte || ''))
+                ? [['VI. Enquadramento ME/EPP (Lei Complementar nº 123/2006): ', `Declaramos que esta empresa se enquadra como ${dados.empresa.porte}, fazendo jus aos benefícios legais previstos na LC nº 123/2006.`]]
+                : []),
+            ].map(([tituloDecl, corpoDecl]) =>
+              new Paragraph({
+                spacing: { after: 90 },
+                children: [
+                  new TextRun({ text: tituloDecl, bold: true, size: 19, font: 'Calibri' }),
+                  new TextRun({ text: corpoDecl, size: 19, font: 'Calibri' }),
+                ],
+              })
+            ),
 
             // BLOCO 5: FECHO E ASSINATURA
             new Paragraph({
@@ -937,7 +965,7 @@ export class PropostaDocumentoService {
         .font('Helvetica-Bold')
         .fontSize(13)
         .fillColor('#0B192C')
-        .text('PROPOSTA COMERCIAL OFICIAL — LEI FEDERAL Nº 14.133/2021', {
+        .text(`PROPOSTA COMERCIAL ${dados.tipoProposta || 'INICIAL'} — LEI FEDERAL Nº 14.133/2021`, {
           align: 'center',
         });
       doc.moveDown(0.8);
@@ -1067,10 +1095,10 @@ export class PropostaDocumentoService {
       doc.moveDown(0.3);
       doc.font('Helvetica').fontSize(9).fillColor('#334155');
       doc.text(
-        `• Validade da Proposta: ${dados.condicoesComerciais.validadeDias} dias corridos, contados da data de apresentação (Art. 90, § 3º da Lei nº 14.133/2021).`
+        `• Validade da Proposta: ${dados.condicoesComerciais.validadeDias} (${numeroInteiroPorExtenso(dados.condicoesComerciais.validadeDias)}) dias corridos, contados da sessão pública de abertura (Art. 90, § 3º da Lei nº 14.133/2021).`
       );
       doc.text(
-        `• Prazo de Entrega: ${dados.condicoesComerciais.prazoEntregaDias} dias corridos após o recebimento da Ordem de Fornecimento / Empenho.`
+        `• Prazo e Local de Entrega: Até ${dados.condicoesComerciais.prazoEntregaDias} (${numeroInteiroPorExtenso(dados.condicoesComerciais.prazoEntregaDias)}) dias ${dados.condicoesComerciais.tipoDiasEntrega || 'corridos'} após Ordem de Fornecimento / Empenho. Local: ${dados.condicoesComerciais.localEntrega || 'Conforme Termo de Referência'} (frete, carga, descarga e seguro inclusos).`
       );
       doc.text(`• Condições de Pagamento: ${dados.condicoesComerciais.condicoesPagamento}`);
       doc.text(`• Garantia Técnica: ${dados.condicoesComerciais.garantia}`);
@@ -1085,17 +1113,20 @@ export class PropostaDocumentoService {
         .text('4. DECLARAÇÕES LEGAIS OBRIGATÓRIAS (ART. 63 DA LEI Nº 14.133/2021)', 40);
       doc.moveDown(0.3);
       doc.font('Helvetica').fontSize(8.5).fillColor('#334155');
-      doc.text(
-        '1) Declaração de Cumprimento do Art. 7º, XXXIII da CF/88 (Art. 68, VI da Lei 14.133/2021): Declaramos que não empregamos menor de 18 anos em trabalho noturno, perigoso ou insalubre e não empregamos menor de 16 anos, salvo na condição de aprendiz a partir de 14 anos.'
-      );
-      doc.moveDown(0.2);
-      doc.text(
-        '2) Declaração de Inexistência de Fatos Impeditivos (Art. 63, I da Lei 14.133/2021): Declaramos que cumprimos plenamente os requisitos de habilitação definidos no edital e que inexistem fatos impeditivos para nossa participação e contratação.'
-      );
-      doc.moveDown(0.2);
-      doc.text(
-        '3) Declaração de Elaboração Independente de Proposta e Integralidade de Custos (Art. 63, § 1º e IV): Declaramos que a proposta foi elaborada de forma independente, compreende a integralidade dos custos trabalhistas e tributários e atende à reserva legal de cargos para PcD e reabilitados.'
-      );
+      const declaracoesPdf = [
+        '1) Inclusão de Custos (Art. 63, § 1º, Lei 14.133/2021): Nos preços propostos estão inclusos todos os custos diretos e indiretos, tributos, encargos trabalhistas, fretes, seguros e demais despesas incidentes sobre o objeto.',
+        '2) Submissão ao Edital e Habilitação (Art. 63, I): Conhecemos e aceitamos todas as cláusulas do Edital e Termo de Referência, inexistindo fatos impeditivos para nossa contratação.',
+        '3) Elaboração Independente e Exequibilidade: Esta proposta foi elaborada de forma independente e seus preços são plenamente exequíveis para entrega/execução nos prazos exigidos.',
+        '4) Ausência de Vínculo / Nepotismo (Art. 14, IV): Não mantemos vínculo nem parentesco até o 3º grau com dirigente do órgão ou agente público atuante no certame.',
+        '5) Menor Aprendiz e Reserva PcD (Art. 68, VI e Art. 63, IV): Não empregamos menor em desacordo com o Art. 7º, XXXIII da CF/88 e cumprimos a reserva legal de cargos para PcD e reabilitados.',
+      ];
+      if (/\b(ME|EPP|MEI)\b/i.test(String(dados.empresa.porte || ''))) {
+        declaracoesPdf.push(`6) Enquadramento ME/EPP (LC nº 123/2006): Declaramos enquadramento como ${dados.empresa.porte}, fazendo jus aos benefícios legais aplicáveis.`);
+      }
+      for (const decl of declaracoesPdf) {
+        doc.text(decl);
+        doc.moveDown(0.2);
+      }
       doc.moveDown(1.2);
 
       // BLOCO 5: FECHO E ASSINATURA
