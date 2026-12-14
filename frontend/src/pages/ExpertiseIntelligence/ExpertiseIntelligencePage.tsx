@@ -52,6 +52,8 @@ export const ExpertiseIntelligencePage: React.FC = () => {
   const [editalSelecionadoId, setEditalSelecionadoId] = useState<string>('');
   const [escopoRegiao, setEscopoRegiao] = useState<'UF' | 'BRASIL'>('UF');
   const [sugeridosAuto, setSugeridosAuto] = useState<Array<{ cnpj: string; razaoSocial: string; uf?: string; totalVitorias?: number; origemAmostra?: string }>>([]);
+  const [disputaPncp, setDisputaPncp] = useState<any | null>(null);
+  const [mostrarItensDisputa, setMostrarItensDisputa] = useState(false);
   const [origemDescobertaMsg, setOrigemDescobertaMsg] = useState<string>('');
   const [contratoExpandido, setContratoExpandido] = useState<Record<string, boolean>>({});
   const [cnaesExpandidos, setCnaesExpandidos] = useState<Record<string, boolean>>({});
@@ -121,6 +123,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
     if (!cnae && !orgaoCnpj && !numeroControlePNCP) return;
 
     setBuscandoSugestoes(true);
+    if (numeroControlePNCP) setDisputaPncp(null);
     try {
       let listaFinal: Array<{ cnpj: string; razaoSocial: string; uf?: string; totalVitorias?: number; origemAmostra?: string }> = [];
 
@@ -131,6 +134,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
             ownCnpj: ownCnpj || undefined,
           });
           const d = pncpRes?.data?.data;
+          if (d) setDisputaPncp(d);
           const daAta = Array.isArray(d?.participantesAta)
             ? d.participantesAta.map((p: any) => ({
                 cnpj: p.cnpj,
@@ -470,6 +474,114 @@ export const ExpertiseIntelligencePage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {disputaPncp && (disputaPncp.vencedoresCompra?.length > 0 || disputaPncp.participantesAta?.length > 0) && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-extrabold text-[#081C3A]">
+                Resultado da Disputa Encerrada (PNCP)
+              </h2>
+              <p className="text-xs text-slate-600">
+                Vencedores homologados, valores fechados e participantes identificados {disputaPncp.ataEncontrada ? `na ${disputaPncp.ataEncontrada}` : 'neste edital'}.
+              </p>
+            </div>
+            {disputaPncp.itensDetalhados?.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setMostrarItensDisputa((v) => !v)}
+                className="rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100 cursor-pointer"
+              >
+                {mostrarItensDisputa ? 'Ocultar itens' : `Ver itens vencidos (${disputaPncp.itensDetalhados.length})`}
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            <div className="rounded-xl border border-emerald-200 bg-white p-2.5">
+              <div className="text-[11px] font-semibold text-slate-500">Itens Homologados</div>
+              <div className="text-sm font-extrabold text-[#081C3A]">
+                {disputaPncp.resumoDisputa?.itensHomologados ?? 0} / {disputaPncp.resumoDisputa?.totalItens ?? 0}
+              </div>
+            </div>
+            <div className="rounded-xl border border-emerald-200 bg-white p-2.5">
+              <div className="text-[11px] font-semibold text-slate-500">Valor Total Homologado</div>
+              <div className="text-sm font-extrabold text-emerald-700">
+                {formatMoeda(disputaPncp.resumoDisputa?.valorTotalHomologado || 0)}
+              </div>
+            </div>
+            <div className="rounded-xl border border-emerald-200 bg-white p-2.5">
+              <div className="text-[11px] font-semibold text-slate-500">Economia vs Estimado</div>
+              <div className="text-sm font-extrabold text-[#081C3A]">
+                {disputaPncp.resumoDisputa?.economiaPercentual != null ? `${disputaPncp.resumoDisputa.economiaPercentual}%` : 'Não informado'}
+              </div>
+            </div>
+            <div className="rounded-xl border border-emerald-200 bg-white p-2.5">
+              <div className="text-[11px] font-semibold text-slate-500">Participantes na Ata</div>
+              <div className="text-sm font-extrabold text-[#081C3A]">
+                {disputaPncp.participantesAta?.length ?? 0}
+              </div>
+            </div>
+          </div>
+
+          {disputaPncp.vencedoresCompra?.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-emerald-900">Vencedores por valor ganho (clique para auditar):</div>
+              <div className="flex flex-wrap gap-2">
+                {disputaPncp.vencedoresCompra.map((v: any) => (
+                  <button
+                    key={v.cnpj}
+                    type="button"
+                    onClick={() => {
+                      const masked = formatCnpjMask(v.cnpj);
+                      const next = Array.from(new Set([...cnpjs.filter(Boolean), masked])).slice(0, 6);
+                      setCnpjs(next);
+                      void executarInteligencia(next);
+                    }}
+                    className="rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-left text-xs hover:bg-emerald-100 cursor-pointer"
+                  >
+                    <span className="font-bold text-[#081C3A]">{v.razaoSocial}</span>
+                    <span className="text-slate-500"> · {formatCnpjMask(v.cnpj)}</span>
+                    <span className="ml-1.5 font-extrabold text-emerald-700">{formatMoeda(v.valorTotal)}</span>
+                    <span className="text-slate-500"> ({v.totalVitorias} {v.totalVitorias === 1 ? 'item' : 'itens'})</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {mostrarItensDisputa && disputaPncp.itensDetalhados?.length > 0 && (
+            <div className="overflow-x-auto rounded-xl border border-emerald-200 bg-white">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600">
+                  <tr>
+                    <th className="p-2">Item</th>
+                    <th className="p-2">Descrição</th>
+                    <th className="p-2">Vencedor</th>
+                    <th className="p-2 text-right">Estimado</th>
+                    <th className="p-2 text-right">Homologado</th>
+                    <th className="p-2 text-right">Desconto</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {disputaPncp.itensDetalhados.map((it: any) => (
+                    <tr key={it.numeroItem} className="border-b border-slate-100">
+                      <td className="p-2 font-bold text-[#081C3A]">#{it.numeroItem}</td>
+                      <td className="p-2 max-w-xs truncate text-slate-700" title={it.descricao}>{it.descricao}</td>
+                      <td className="p-2 text-slate-700">{it.vencedorNome || 'Sem vencedor'}</td>
+                      <td className="p-2 text-right text-slate-500">{formatMoeda(it.valorTotalEstimado)}</td>
+                      <td className="p-2 text-right font-bold text-emerald-700">{formatMoeda(it.valorTotalHomologado)}</td>
+                      <td className="p-2 text-right font-semibold text-[#081C3A]">
+                        {it.descontoPercentual != null ? `${it.descontoPercentual}%` : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {sugeridosAuto.length > 0 && (
         <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4">

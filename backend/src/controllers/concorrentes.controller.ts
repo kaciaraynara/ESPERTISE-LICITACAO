@@ -1328,10 +1328,10 @@ export class ConcorrentesController {
       const headers = { Accept: 'application/json', 'User-Agent': 'Expertise-Licitatoria/2.0' };
 
       const [itensResp, arquivosResp] = await Promise.all([
-        fetch(`${base}/itens?pagina=1&tamanhoPagina=15`, { headers, signal: AbortSignal.timeout(7000) })
+        fetch(`${base}/itens?pagina=1&tamanhoPagina=20`, { headers, signal: AbortSignal.timeout(5500) })
           .then((r) => (r.ok ? r.json() : []))
           .catch(() => []),
-        fetch(`${base}/arquivos`, { headers, signal: AbortSignal.timeout(7000) })
+        fetch(`${base}/arquivos`, { headers, signal: AbortSignal.timeout(5500) })
           .then((r) => (r.ok ? r.json() : []))
           .catch(() => []),
       ]);
@@ -1339,77 +1339,136 @@ export class ConcorrentesController {
       const itens = Array.isArray(itensResp) ? itensResp : Array.isArray((itensResp as any)?.data) ? (itensResp as any).data : [];
       const arquivos = Array.isArray(arquivosResp) ? arquivosResp : Array.isArray((arquivosResp as any)?.data) ? (arquivosResp as any).data : [];
 
-      // Busca resultados homologados dos primeiros 5 itens da compra
       const resultadosPorItem = await Promise.all(
-        itens.slice(0, 5).map(async (it: any) => {
+        itens.slice(0, 20).map(async (it: any) => {
           const numItem = it?.numeroItem;
-          if (!numItem) return [];
+          if (!numItem) return { it, resultados: [] as any[] };
           try {
-            const r = await fetch(`${base}/itens/${numItem}/resultados`, { headers, signal: AbortSignal.timeout(5000) });
-            if (!r.ok) return [];
+            const r = await fetch(`${base}/itens/${numItem}/resultados`, { headers, signal: AbortSignal.timeout(3500) });
+            if (!r.ok) return { it, resultados: [] as any[] };
             const data: any = await r.json();
-            return Array.isArray(data) ? data : [];
+            return { it, resultados: Array.isArray(data) ? data : [] };
           } catch {
-            return [];
+            return { it, resultados: [] as any[] };
           }
         })
       );
 
       const mapaVencedores = new Map<string, any>();
-      for (const lista of resultadosPorItem) {
-        for (const resItem of lista) {
+      const itensDetalhados: any[] = [];
+      let totalEstimadoGeral = 0;
+      let totalHomologadoGeral = 0;
+      let itensHomologados = 0;
+
+      for (const { it, resultados } of resultadosPorItem) {
+        const qtd = Number(it?.quantidade || 1);
+        const unitEst = it?.valorUnitarioEstimado != null ? Number(it.valorUnitarioEstimado) : null;
+        const totalEst = it?.valorTotal != null ? Number(it.valorTotal) : unitEst != null ? unitEst * qtd : null;
+        if (totalEst && totalEst > 0) totalEstimadoGeral += totalEst;
+
+        const vencedorPrincipal = resultados.find((r: any) => String(r?.niFornecedor || '').replace(/\D/g, '').length === 14) || null;
+        let vencedorCnpj: string | null = null;
+        let vencedorNome: string | null = null;
+        let unitHom: number | null = null;
+        let totalHom: number | null = null;
+        let descontoPct: number | null = null;
+
+        for (const resItem of resultados) {
           const doc = String(resItem?.niFornecedor || '').replace(/\D/g, '');
-          if (doc.length !== 14 || (ownCnpj && doc === ownCnpj)) continue;
-          const prev = mapaVencedores.get(doc);
-          mapaVencedores.set(doc, {
-            cnpj: doc,
-            razaoSocial: String(resItem?.nomeRazaoSocialFornecedor || prev?.razaoSocial || 'Vencedor PNCP').trim(),
-            porte: resItem?.porteFornecedorNome || prev?.porte || null,
-            totalVitorias: (prev?.totalVitorias || 0) + 1,
-            valorTotal: Math.round(((prev?.valorTotal || 0) + Number(resItem?.valorTotalHomologado || resItem?.valorUnitarioHomologado || 0)) * 100) / 100,
-            origemAmostra: 'RESULTADO_COMPRA_PNCP',
-          });
+          if (doc.length !== 14) continue;
+          const valTot = Number(resItem?.valorTotalHomologado || (Number(resItem?.valorUnitarioHomologado || 0) * qtd) || 0);
+          if (!ownCnpj || doc !== ownCnpj) {
+            const prev = mapaVencedores.get(doc);
+            mapaVencedores.set(doc, {
+              cnpj: doc,
+              razaoSocial: String(resItem?.nomeRazaoSocialFornecedor || prev?.razaoSocial || 'Vencedor PNCP').trim(),
+              porte: resItem?.porteFornecedorNome || prev?.porte || null,
+              totalVitorias: (prev?.totalVitorias || 0) + 1,
+              valorTotal: Math.round(((prev?.valorTotal || 0) + valTot) * 100) / 100,
+              itensGanhos: [...(prev?.itensGanhos || []), Number(it?.numeroItem || 0)].filter(Boolean),
+              origemAmostra: 'RESULTADO_COMPRA_PNCP',
+            });
+          }
         }
+
+        if (vencedorPrincipal) {
+          vencedorCnpj = String(vencedorPrincipal.niFornecedor || '').replace(/\D/g, '') || null;
+          vencedorNome = String(vencedorPrincipal.nomeRazaoSocialFornecedor || 'Vencedor PNCP').trim();
+          unitHom = vencedorPrincipal.valorUnitarioHomologado != null ? Number(vencedorPrincipal.valorUnitarioHomologado) : null;
+          totalHom = Number(vencedorPrincipal.valorTotalHomologado || (unitHom != null ? unitHom * qtd : 0)) || null;
+          if (totalHom && totalHom > 0) {
+            itensHomologados += 1;
+            totalHomologadoGeral += totalHom;
+          }
+          if (totalEst && totalEst > 0 && totalHom && totalHom > 0) {
+            descontoPct = Math.round(((totalEst - totalHom) / totalEst) * 1000) / 10;
+          }
+        }
+
+        itensDetalhados.push({
+          numeroItem: it?.numeroItem,
+          descricao: it?.descricao || '',
+          quantidade: qtd,
+          unidadeMedida: it?.unidadeMedida || 'UN',
+          valorUnitarioEstimado: unitEst,
+          valorTotalEstimado: totalEst ? Math.round(totalEst * 100) / 100 : null,
+          vencedorCnpj,
+          vencedorNome,
+          valorUnitarioHomologado: unitHom,
+          valorTotalHomologado: totalHom ? Math.round(totalHom * 100) / 100 : null,
+          descontoPercentual: descontoPct,
+        });
       }
 
-      // Tenta localizar e ler Ata / Termo de Julgamento/Homologação em PDF publicada no PNCP
-      let participantesAta: Array<{ cnpj: string; cnpjFormatado: string; razaoSocial: string | null }> = [];
+      // Le ate 2 PDFs (Ata / Julgamento / Homologacao) em paralelo para capturar todos os participantes
+      const candsAta = arquivos
+        .filter((a: any) => /ata|homolog|julgamento|resultado|sess[aã]o/i.test(String(a?.titulo || a?.tipoDocumentoNome || '')))
+        .slice(0, 2);
+      const mapaAta = new Map<string, { cnpj: string; cnpjFormatado: string; razaoSocial: string | null }>();
       let ataEncontrada: string | null = null;
-      const candAta = arquivos.find((a: any) =>
-        /ata|homolog|julgamento|resultado|sess[aã]o/i.test(String(a?.titulo || a?.tipoDocumentoNome || ''))
-      );
-      if (candAta?.url || candAta?.uri) {
-        try {
-          const urlDoc = String(candAta.url || candAta.uri);
-          const rPdf = await fetch(urlDoc, { signal: AbortSignal.timeout(8000) });
+
+      await Promise.allSettled(
+        candsAta.map(async (candAta: any) => {
+          const urlDoc = String(candAta?.url || candAta?.uri || '').trim();
+          if (!urlDoc) return;
+          const rPdf = await fetch(urlDoc, { signal: AbortSignal.timeout(5500) });
           const ctype = String(rPdf.headers.get('content-type') || '');
-          if (rPdf.ok && (ctype.includes('pdf') || urlDoc.toLowerCase().endsWith('.pdf'))) {
-            const buf = Buffer.from(await rPdf.arrayBuffer());
-            if (buf.length > 0 && buf.length <= 5 * 1024 * 1024) {
-              const parsed = await extrairTextoPdfBuffer(buf);
-              participantesAta = extrairCnpjsDeTextoAta(parsed.text, ownCnpj).slice(0, 12);
-              if (participantesAta.length > 0) {
-                ataEncontrada = String(candAta.titulo || candAta.tipoDocumentoNome || 'Ata PNCP');
-              }
-            }
+          if (!rPdf.ok || (!ctype.includes('pdf') && !urlDoc.toLowerCase().endsWith('.pdf'))) return;
+          const buf = Buffer.from(await rPdf.arrayBuffer());
+          if (buf.length === 0 || buf.length > 5 * 1024 * 1024) return;
+          const parsed = await extrairTextoPdfBuffer(buf);
+          const extraidos = extrairCnpjsDeTextoAta(parsed.text, ownCnpj).slice(0, 20);
+          if (extraidos.length > 0 && !ataEncontrada) {
+            ataEncontrada = String(candAta.titulo || candAta.tipoDocumentoNome || 'Ata PNCP');
           }
-        } catch {
-          // Segue sem interromper se o anexo PNCP nao for PDF legivel
-        }
-      }
+          for (const pAta of extraidos) {
+            if (!mapaAta.has(pAta.cnpj)) mapaAta.set(pAta.cnpj, pAta);
+          }
+        })
+      );
+
+      const economiaPercentual =
+        totalEstimadoGeral > 0 && totalHomologadoGeral > 0
+          ? Math.round(((totalEstimadoGeral - totalHomologadoGeral) / totalEstimadoGeral) * 1000) / 10
+          : null;
 
       return res.json({
         success: true,
         data: {
           numeroControlePNCP,
           ataEncontrada,
-          participantesAta,
-          vencedoresCompra: Array.from(mapaVencedores.values()),
-          itensResumo: itens.slice(0, 5).map((it: any) => ({
-            numeroItem: it?.numeroItem,
-            descricao: it?.descricao,
-            valorUnitarioEstimado: it?.valorUnitarioEstimado ?? null,
-          })),
+          participantesAta: Array.from(mapaAta.values()),
+          vencedoresCompra: Array.from(mapaVencedores.values()).sort((a, b) => b.valorTotal - a.valorTotal),
+          itensResumo: itensDetalhados.slice(0, 10),
+          itensDetalhados,
+          resumoDisputa: {
+            totalItens: itens.length,
+            itensHomologados,
+            valorTotalEstimado: Math.round(totalEstimadoGeral * 100) / 100,
+            valorTotalHomologado: Math.round(totalHomologadoGeral * 100) / 100,
+            economiaPercentual,
+            totalParticipantesAta: mapaAta.size,
+          },
         },
       });
     } catch (err: any) {

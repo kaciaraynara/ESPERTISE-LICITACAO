@@ -79,6 +79,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
   const [ultimaConsultaMercado, setUltimaConsultaMercado] = useState<string | null>(null);
   const [avisoEscopoMercado, setAvisoEscopoMercado] = useState<string>('');
   const [contratoMercadoAberto, setContratoMercadoAberto] = useState<number | null>(null);
+  const [disputaEdital, setDisputaEdital] = useState<any | null>(null);
 
   useEffect(() => {
     const compAny = selectedCompany as any;
@@ -270,6 +271,16 @@ export const HistoricoConcorrentesPage: React.FC = () => {
       const cnaesSecEd = Array.isArray(compAny?.cnaesSecundarios) ? compAny.cnaesSecundarios.join(',') : '';
       const ufEd = String(edital.uf || compAny?.estado || compAny?.uf || '').trim().toUpperCase();
       const ownEd = String(compAny?.cnpj || '').replace(/\D/g, '');
+      setDisputaEdital(null);
+      if (edital.numeroControlePNCP) {
+        void concorrentesApi.pncpCompra({
+          numeroControlePNCP: edital.numeroControlePNCP,
+          ownCnpj: ownEd || undefined,
+        }).then((pRes) => {
+          const d = pRes?.data?.data;
+          if (d) setDisputaEdital(d);
+        }).catch(() => {});
+      }
       if (cnaeEd) {
         void concorrentesApi.descoberta({
           cnae: cnaeEd,
@@ -355,6 +366,55 @@ export const HistoricoConcorrentesPage: React.FC = () => {
           label="Edital salvo para mapear concorrentes"
           onSelectEdital={handleSelecionarEditalConcorrentes}
         />
+        {disputaEdital && (disputaEdital.vencedoresCompra?.length > 0 || disputaEdital.participantesAta?.length > 0) && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-extrabold text-[#081C3A]">
+                Disputa Encerrada (PNCP): {disputaEdital.resumoDisputa?.itensHomologados ?? 0}/{disputaEdital.resumoDisputa?.totalItens ?? 0} itens homologados · Total: R$ {Number(disputaEdital.resumoDisputa?.valorTotalHomologado || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+              </span>
+              {disputaEdital.resumoDisputa?.economiaPercentual != null && (
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800">
+                  Economia {disputaEdital.resumoDisputa.economiaPercentual}%
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(disputaEdital.vencedoresCompra || []).map((v: any) => (
+                <button
+                  key={v.cnpj}
+                  type="button"
+                  onClick={() => {
+                    const masked = formatCnpjMask(v.cnpj);
+                    const next = cnpjs.includes(masked) ? cnpjs : [...cnpjs.filter(Boolean), masked].slice(0, 6);
+                    setCnpjs(next);
+                    void consultarConcorrentes(next, false);
+                  }}
+                  className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-xs font-medium text-[#081C3A] hover:bg-emerald-100 cursor-pointer"
+                >
+                  + Vencedor: <strong>{v.razaoSocial}</strong> · R$ {Number(v.valorTotal || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} ({v.totalVitorias}x)
+                </button>
+              ))}
+              {(disputaEdital.participantesAta || [])
+                .filter((pa: any) => !(disputaEdital.vencedoresCompra || []).some((v: any) => v.cnpj === pa.cnpj))
+                .slice(0, 6)
+                .map((pa: any) => (
+                  <button
+                    key={pa.cnpj}
+                    type="button"
+                    onClick={() => {
+                      const masked = formatCnpjMask(pa.cnpj);
+                      const next = cnpjs.includes(masked) ? cnpjs : [...cnpjs.filter(Boolean), masked].slice(0, 6);
+                      setCnpjs(next);
+                      void consultarConcorrentes(next, false);
+                    }}
+                    className="rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-xs font-medium text-blue-900 hover:bg-blue-50 cursor-pointer"
+                  >
+                    + Participante Ata: {pa.razaoSocial || formatCnpjMask(pa.cnpj)}
+                  </button>
+                ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Painel de entrada dinamica com + Adicionar CNPJ */}

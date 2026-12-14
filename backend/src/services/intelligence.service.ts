@@ -26,7 +26,7 @@ export interface EmpresaReceitaResumo {
   socios: Array<{ nome: string; qualificacao: string }>;
 }
 
-export async function consultarComprasGovContratos(cnpj: string): Promise<Array<{
+export async function consultarComprasGovContratos(cnpj: string, timeoutMs = 8000): Promise<Array<{
   id: string;
   orgao: string;
   objeto: string;
@@ -41,7 +41,7 @@ export async function consultarComprasGovContratos(cnpj: string): Promise<Array<
     const inicio = new Date(hoje.getTime() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const fim = hoje.toISOString().slice(0, 10);
     const url = `https://dadosabertos.compras.gov.br/modulo-contratacoes/3_consultarResultadoItensContratacoes_PNCP_14133?pagina=1&tamanhoPagina=20&dataResultadoPncpInicial=${inicio}&dataResultadoPncpFinal=${fim}&niFornecedor=${limpo}`;
-    const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    const r = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
     if (!r.ok) return [];
     const json: any = await r.json();
     const lista = Array.isArray(json?.resultado) ? json.resultado : [];
@@ -246,48 +246,55 @@ export async function consultarPerfilRfbResumido(cnpj: string): Promise<{
   const hit = rfbPerfilCache.get(limpo);
   if (hit && hit.exp > Date.now()) return hit.val;
 
-  for (const rfbUrl of [
-    `https://brasilapi.com.br/api/cnpj/v1/${limpo}`,
-    `https://minhareceita.org/${limpo}`,
-    `https://publica.cnpj.ws/cnpj/${limpo}`,
-  ]) {
+  const parseRfbJson = (j: any) => {
+    const sitRaw = j?.descricao_situacao_cadastral || j?.estabelecimento?.situacao_cadastral;
+    if (!j || (!j.razao_social && !j.cnpj && !sitRaw)) throw new Error('invalido');
+    const ufRaw = String(j.uf || j.estabelecimento?.estado?.sigla || '').trim().toUpperCase();
+    const munRaw = String(j.municipio || j.estabelecimento?.cidade?.nome || '').trim();
+    const cnaePrinc = String(j.cnae_fiscal || j.estabelecimento?.atividade_principal?.id || '').replace(/\D/g, '').slice(0, 7) || null;
+    const secArrRaw = Array.isArray(j.cnaes_secundarios)
+      ? j.cnaes_secundarios
+      : Array.isArray(j.estabelecimento?.atividades_secundarias)
+      ? j.estabelecimento.atividades_secundarias
+      : [];
+    const cnaesSec = secArrRaw
+      .map((s: any) => String(s?.codigo || s?.id || s || '').replace(/\D/g, '').slice(0, 7))
+      .filter((c: string) => c.length >= 4);
+    return {
+      uf: /^[A-Z]{2}$/.test(ufRaw) ? ufRaw : null,
+      municipio: munRaw || null,
+      situacaoCadastral: sitRaw ? String(sitRaw).toUpperCase() : 'ATIVA',
+      capitalSocial: j.capital_social != null ? Number(j.capital_social) : null,
+      cnaePrincipal: cnaePrinc,
+      cnaesSecundarios: Array.from(new Set<string>(cnaesSec)),
+    };
+  };
+
+  const fetchRfb = async (url: string, ms: number) => {
+    const r = await fetch(url, {
+      headers: { Accept: 'application/json', 'User-Agent': 'Expertise-Licitatoria/2.0' },
+      signal: AbortSignal.timeout(ms),
+    });
+    if (!r.ok) throw new Error('http');
+    return parseRfbJson(await r.json());
+  };
+
+  try {
+    const val = await (Promise as any).any([
+      fetchRfb(`https://brasilapi.com.br/api/cnpj/v1/${limpo}`, 2400),
+      fetchRfb(`https://minhareceita.org/${limpo}`, 2400),
+    ]);
+    rfbPerfilCache.set(limpo, { exp: Date.now() + 30 * 60 * 1000, val });
+    return val;
+  } catch {
     try {
-      const rRfb = await fetch(rfbUrl, {
-        headers: { Accept: 'application/json', 'User-Agent': 'Expertise-Licitatoria/2.0' },
-        signal: AbortSignal.timeout(2800),
-      });
-      if (!rRfb.ok) continue;
-      const j: any = await rRfb.json();
-      const sitRaw = j?.descricao_situacao_cadastral || j?.estabelecimento?.situacao_cadastral;
-      if (!j || (!j.razao_social && !j.cnpj && !sitRaw)) continue;
-
-      const ufRaw = String(j.uf || j.estabelecimento?.estado?.sigla || '').trim().toUpperCase();
-      const munRaw = String(j.municipio || j.estabelecimento?.cidade?.nome || '').trim();
-      const cnaePrinc = String(j.cnae_fiscal || j.estabelecimento?.atividade_principal?.id || '').replace(/\D/g, '').slice(0, 7) || null;
-      const secArrRaw = Array.isArray(j.cnaes_secundarios)
-        ? j.cnaes_secundarios
-        : Array.isArray(j.estabelecimento?.atividades_secundarias)
-        ? j.estabelecimento.atividades_secundarias
-        : [];
-      const cnaesSec = secArrRaw
-        .map((s: any) => String(s?.codigo || s?.id || s || '').replace(/\D/g, '').slice(0, 7))
-        .filter((c: string) => c.length >= 4);
-
-      const val = {
-        uf: /^[A-Z]{2}$/.test(ufRaw) ? ufRaw : null,
-        municipio: munRaw || null,
-        situacaoCadastral: sitRaw ? String(sitRaw).toUpperCase() : 'ATIVA',
-        capitalSocial: j.capital_social != null ? Number(j.capital_social) : null,
-        cnaePrincipal: cnaePrinc,
-        cnaesSecundarios: Array.from(new Set<string>(cnaesSec)),
-      };
+      const val = await fetchRfb(`https://publica.cnpj.ws/cnpj/${limpo}`, 2200);
       rfbPerfilCache.set(limpo, { exp: Date.now() + 30 * 60 * 1000, val });
       return val;
     } catch {
-      // tenta proxima fonte RFB
+      return null;
     }
   }
-  return null;
 }
 
 export function cnaesSaoCompativeis(
@@ -401,14 +408,14 @@ export async function descobrirConcorrentesPorCnae(
       return vb - va;
     });
 
-    const candidatos = todosBrutos.slice(0, 12);
+    const candidatos = todosBrutos.slice(0, 8);
 
-    for (let i = 0; i < candidatos.length; i += 4) {
-      const lote = candidatos.slice(i, i + 4);
+    for (let i = 0; i < candidatos.length; i += 8) {
+      const lote = candidatos.slice(i, i + 8);
       await Promise.allSettled(
         lote.map(async (cand) => {
           const [cgRes, rfbRes] = await Promise.allSettled([
-            consultarComprasGovContratos(cand.cnpj),
+            consultarComprasGovContratos(cand.cnpj, 3500),
             consultarPerfilRfbResumido(cand.cnpj),
           ]);
 
