@@ -174,9 +174,13 @@ export const HistoricoConcorrentesPage: React.FC = () => {
     setCarregandoMercado(true);
     try {
       const cnpjLimpo = sanitizeCnpj(org);
+      const compAny = selectedCompany as any;
+      const cnaeEmpresa = String(compAny?.cnaePrincipal || compAny?.cnae_principal || '').trim() || undefined;
+      const ownCnpj = String(compAny?.cnpj || '').replace(/\D/g, '');
       let resp = await concorrentesApi.mercado({
         ...(cnpjLimpo.length === 14 ? { cnpjOrgao: cnpjLimpo } : { orgao: org || undefined }),
         objeto: obj || undefined,
+        cnae: cnaeEmpresa,
       });
       let dadosMercado = resp.data?.data || null;
 
@@ -187,7 +191,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
 
       if (qtdInicial === 0 && org && obj) {
         // Busca contratos reais do mesmo objeto em outros orgaos do PNCP (sem contaminar com outros ramos da prefeitura)
-        const respObj = await concorrentesApi.mercado({ objeto: obj });
+        const respObj = await concorrentesApi.mercado({ objeto: obj, cnae: cnaeEmpresa });
         const dObj = respObj?.data?.data;
         const qtdObj = (Array.isArray(dObj?.contratosMercado) ? dObj.contratosMercado.length : 0);
         if (qtdObj > 0) {
@@ -221,7 +225,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
         new Set(
           candidatosBrutos
             .map((item) => sanitizeCnpj(String(item?.cnpj || item?.cnpjFornecedor || item?.niFornecedor || '')))
-            .filter((cnpj) => isValidCnpj(cnpj, { optional: false })),
+            .filter((cnpj) => isValidCnpj(cnpj, { optional: false }) && (!ownCnpj || cnpj !== ownCnpj)),
         ),
       ).slice(0, 3);
 
@@ -261,6 +265,27 @@ export const HistoricoConcorrentesPage: React.FC = () => {
     setObjetoBusca(objAlvo);
     if (orgAlvo || objAlvo) {
       void investigarMercadoOrgao(orgAlvo, objAlvo);
+      const compAny = selectedCompany as any;
+      const cnaeEd = String(compAny?.cnaePrincipal || compAny?.cnae_principal || '').trim();
+      const cnaesSecEd = Array.isArray(compAny?.cnaesSecundarios) ? compAny.cnaesSecundarios.join(',') : '';
+      const ufEd = String(edital.uf || compAny?.estado || compAny?.uf || '').trim().toUpperCase();
+      const ownEd = String(compAny?.cnpj || '').replace(/\D/g, '');
+      if (cnaeEd) {
+        void concorrentesApi.descoberta({
+          cnae: cnaeEd,
+          cnaesSecundarios: cnaesSecEd || undefined,
+          uf: escopoRegiao === 'UF' && ufEd ? ufEd : undefined,
+          apenasUf: escopoRegiao === 'UF' && Boolean(ufEd),
+          orgaoCnpj: edital.cnpjOrgao ? sanitizeCnpj(edital.cnpjOrgao) : undefined,
+          objetoEdital: String(edital.objeto || '').trim() || undefined,
+          ownCnpj: ownEd || undefined,
+        }).then((r) => {
+          const listaEd = r?.data?.data?.concorrentesCnae || [];
+          if (Array.isArray(listaEd) && listaEd.length > 0) {
+            setSugeridos(listaEd.slice(0, 12));
+          }
+        }).catch(() => {});
+      }
     }
   };
 

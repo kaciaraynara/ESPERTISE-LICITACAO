@@ -231,13 +231,106 @@ export async function consultarComprasGovPrecoCatmat(codigoItem?: string): Promi
 }
 
 
-export async function descobrirConcorrentesPorCnae(cnae: string, uf?: string, apenasUf = false) {
-  const codigoCnae = String(cnae || '').replace(/\D/g, '').slice(0, 7);
-  if (codigoCnae.length < 7) return [];
+const rfbPerfilCache = new Map<string, { exp: number; val: any }>();
 
-  const buscarFornecedores = async (pagina: number, filtroUf?: string) => {
+export async function consultarPerfilRfbResumido(cnpj: string): Promise<{
+  uf: string | null;
+  municipio: string | null;
+  situacaoCadastral: string | null;
+  capitalSocial: number | null;
+  cnaePrincipal: string | null;
+  cnaesSecundarios: string[];
+} | null> {
+  const limpo = String(cnpj || '').replace(/\D/g, '');
+  if (limpo.length !== 14) return null;
+  const hit = rfbPerfilCache.get(limpo);
+  if (hit && hit.exp > Date.now()) return hit.val;
+
+  for (const rfbUrl of [
+    `https://brasilapi.com.br/api/cnpj/v1/${limpo}`,
+    `https://minhareceita.org/${limpo}`,
+    `https://publica.cnpj.ws/cnpj/${limpo}`,
+  ]) {
     try {
-      const url = `https://dadosabertos.compras.gov.br/modulo-fornecedor/1_consultarFornecedor?pagina=${pagina}&tamanhoPagina=25&codigoCnae=${codigoCnae}&ativo=true${filtroUf ? '&uf=' + encodeURIComponent(filtroUf) : ''}`;
+      const rRfb = await fetch(rfbUrl, {
+        headers: { Accept: 'application/json', 'User-Agent': 'Expertise-Licitatoria/2.0' },
+        signal: AbortSignal.timeout(2800),
+      });
+      if (!rRfb.ok) continue;
+      const j: any = await rRfb.json();
+      const sitRaw = j?.descricao_situacao_cadastral || j?.estabelecimento?.situacao_cadastral;
+      if (!j || (!j.razao_social && !j.cnpj && !sitRaw)) continue;
+
+      const ufRaw = String(j.uf || j.estabelecimento?.estado?.sigla || '').trim().toUpperCase();
+      const munRaw = String(j.municipio || j.estabelecimento?.cidade?.nome || '').trim();
+      const cnaePrinc = String(j.cnae_fiscal || j.estabelecimento?.atividade_principal?.id || '').replace(/\D/g, '').slice(0, 7) || null;
+      const secArrRaw = Array.isArray(j.cnaes_secundarios)
+        ? j.cnaes_secundarios
+        : Array.isArray(j.estabelecimento?.atividades_secundarias)
+        ? j.estabelecimento.atividades_secundarias
+        : [];
+      const cnaesSec = secArrRaw
+        .map((s: any) => String(s?.codigo || s?.id || s || '').replace(/\D/g, '').slice(0, 7))
+        .filter((c: string) => c.length >= 4);
+
+      const val = {
+        uf: /^[A-Z]{2}$/.test(ufRaw) ? ufRaw : null,
+        municipio: munRaw || null,
+        situacaoCadastral: sitRaw ? String(sitRaw).toUpperCase() : 'ATIVA',
+        capitalSocial: j.capital_social != null ? Number(j.capital_social) : null,
+        cnaePrincipal: cnaePrinc,
+        cnaesSecundarios: Array.from(new Set<string>(cnaesSec)),
+      };
+      rfbPerfilCache.set(limpo, { exp: Date.now() + 30 * 60 * 1000, val });
+      return val;
+    } catch {
+      // tenta proxima fonte RFB
+    }
+  }
+  return null;
+}
+
+export function cnaesSaoCompativeis(
+  cnaesAlvo: string[],
+  cnaePrincipalCand?: string | null,
+  cnaesSecCand: string[] = [],
+): { compativel: boolean; tipo: 'PRINCIPAL_EXATO' | 'PRINCIPAL_CLASSE' | 'SECUNDARIO_EXATO' | 'NAO_VERIFICADO' } {
+  const alvos = Array.from(
+    new Set(cnaesAlvo.map((c) => String(c || '').replace(/\D/g, '').slice(0, 7)).filter((c) => c.length >= 4))
+  );
+  if (alvos.length === 0) return { compativel: true, tipo: 'NAO_VERIFICADO' };
+  const princ = String(cnaePrincipalCand || '').replace(/\D/g, '').slice(0, 7);
+  const secs = cnaesSecCand.map((c) => String(c || '').replace(/\D/g, '').slice(0, 7)).filter((c) => c.length >= 4);
+
+  if (!princ && secs.length === 0) return { compativel: true, tipo: 'NAO_VERIFICADO' };
+  if (princ && alvos.some((a) => a === princ)) return { compativel: true, tipo: 'PRINCIPAL_EXATO' };
+  if (princ && alvos.some((a) => a.slice(0, 4) === princ.slice(0, 4))) return { compativel: true, tipo: 'PRINCIPAL_CLASSE' };
+  if (secs.some((s) => alvos.some((a) => a === s || a.slice(0, 4) === s.slice(0, 4)))) {
+    return { compativel: true, tipo: 'SECUNDARIO_EXATO' };
+  }
+  return { compativel: false, tipo: 'NAO_VERIFICADO' };
+}
+
+export async function descobrirConcorrentesPorCnae(
+  cnae: string,
+  uf?: string,
+  apenasUf = false,
+  cnaesSecundarios: string[] = [],
+) {
+  const alvosCnae = Array.from(
+    new Set(
+      [cnae, ...cnaesSecundarios]
+        .map((c) => String(c || '').replace(/\D/g, '').slice(0, 7))
+        .filter((c) => c.length === 7)
+    )
+  ).slice(0, 3);
+  if (alvosCnae.length === 0) return [];
+  const codigoCnae = alvosCnae[0];
+  const ufAlvo = uf ? String(uf).trim().toUpperCase() : undefined;
+
+  const buscarFornecedores = async (cod: string, pagina: number, filtroUf?: string) => {
+    try {
+      const url = `https://dadosabertos.compras.gov.br/modulo-fornecedor/1_consultarFornecedor?pagina=${pagina}&tamanhoPagina=40&codigoCnae=${cod}&ativo=true${filtroUf ? '&uf=' + encodeURIComponent(filtroUf) : ''}`;
       const r = await fetch(url, { signal: AbortSignal.timeout(7000) });
       if (!r.ok) return [];
       const json: any = await r.json();
@@ -248,13 +341,15 @@ export async function descobrirConcorrentesPorCnae(cnae: string, uf?: string, ap
   };
 
   try {
-    const [pag1Uf, pag2Uf] = await Promise.all([
-      buscarFornecedores(1, uf),
-      buscarFornecedores(2, uf),
-    ]);
-    let bruto = [...pag1Uf, ...pag2Uf];
-    if (!apenasUf && bruto.length < 8 && uf) {
-      const pag1Nac = await buscarFornecedores(1);
+    const consultas = [
+      buscarFornecedores(codigoCnae, 1, ufAlvo),
+      buscarFornecedores(codigoCnae, 2, ufAlvo),
+      ...(alvosCnae[1] ? [buscarFornecedores(alvosCnae[1], 1, ufAlvo)] : []),
+    ];
+    const resultadosBrutos = await Promise.all(consultas);
+    let bruto = resultadosBrutos.flat();
+    if (!apenasUf && bruto.length < 10 && ufAlvo) {
+      const pag1Nac = await buscarFornecedores(codigoCnae, 1);
       bruto = [...bruto, ...pag1Nac];
     }
 
@@ -262,10 +357,11 @@ export async function descobrirConcorrentesPorCnae(cnae: string, uf?: string, ap
     for (const f of bruto) {
       const cnpj = String(f.cnpj || f.niFornecedor || '').replace(/\D/g, '');
       if (cnpj.length !== 14 || mapa.has(cnpj)) continue;
+      const ufFornecedor = String(f.ufSigla || f.uf || f.siglaUf || '').trim().toUpperCase();
       mapa.set(cnpj, {
         cnpj,
         razaoSocial: String(f.nomeRazaoSocialFornecedor || f.nome || f.razaoSocial || f.nomeFantasia || 'Fornecedor Habilitado').trim(),
-        uf: f.ufSigla || f.uf || f.siglaUf || (apenasUf ? uf : null) || null,
+        uf: /^[A-Z]{2}$/.test(ufFornecedor) ? ufFornecedor : null,
         municipio: f.nomeMunicipio || f.municipio || null,
         porte: f.porteEmpresaNome || f.porteEmpresa || f.porte || null,
         cnae: codigoCnae,
@@ -274,62 +370,68 @@ export async function descobrirConcorrentesPorCnae(cnae: string, uf?: string, ap
       });
     }
 
-    const candidatos = Array.from(mapa.values()).slice(0, 8);
+    const todosBrutos = Array.from(mapa.values());
+    // Prioriza quem ja possui historico real de vitorias no banco antes de fatiar a amostra
+    const mapaVitoriasDb = new Map<string, { count: number; valor: number }>();
+    try {
+      const cnpjsLista = todosBrutos.map((c) => c.cnpj);
+      if (cnpjsLista.length > 0) {
+        const grouped = await prisma.biddingHistory.groupBy({
+          by: ['bidderDocument'],
+          where: { bidderDocument: { in: cnpjsLista }, isWinner: true },
+          _count: { id: true },
+          _sum: { bidValue: true },
+        });
+        for (const g of grouped as any[]) {
+          if (g?.bidderDocument) {
+            mapaVitoriasDb.set(String(g.bidderDocument), {
+              count: Number(g?._count?.id || 0),
+              valor: Number(g?._sum?.bidValue || 0),
+            });
+          }
+        }
+      }
+    } catch {
+      // Banco indisponivel em teste unitario isolado
+    }
 
-    // Processa em lotes de 3 para nao sofrer bloqueio por excesso de requisicoes na Receita Federal
+    todosBrutos.sort((a, b) => {
+      const va = mapaVitoriasDb.get(a.cnpj)?.count || 0;
+      const vb = mapaVitoriasDb.get(b.cnpj)?.count || 0;
+      return vb - va;
+    });
+
+    const candidatos = todosBrutos.slice(0, 12);
+
     for (let i = 0; i < candidatos.length; i += 4) {
       const lote = candidatos.slice(i, i + 4);
       await Promise.allSettled(
         lote.map(async (cand) => {
-          const [cg] = await Promise.allSettled([
+          const [cgRes, rfbRes] = await Promise.allSettled([
             consultarComprasGovContratos(cand.cnpj),
+            consultarPerfilRfbResumido(cand.cnpj),
           ]);
 
-          const listaCg = cg.status === 'fulfilled' && Array.isArray(cg.value) ? cg.value : [];
-
-          let histLocalCount = 0;
-          let histLocalValor = 0;
-          try {
-            const histRows = await prisma.biddingHistory.findMany({
-              where: { bidderDocument: cand.cnpj, isWinner: true },
-              select: { bidValue: true },
-              take: 50,
-            });
-            histLocalCount = histRows.length;
-            histLocalValor = histRows.reduce((s, r) => s + Number(r.bidValue || 0), 0);
-          } catch {
-            // Banco indisponivel em teste unitario isolado
-          }
-
+          const listaCg = cgRes.status === 'fulfilled' && Array.isArray(cgRes.value) ? cgRes.value : [];
+          const dbInfo = mapaVitoriasDb.get(cand.cnpj);
+          const histLocalCount = dbInfo?.count || 0;
+          const histLocalValor = dbInfo?.valor || 0;
           const valCg = listaCg.reduce((s: number, x: any) => s + Number(x.valor || 0), 0);
 
           cand.totalVitorias = Math.max(listaCg.length, histLocalCount);
           cand.valorTotal = Math.round(Math.max(valCg, histLocalValor) * 100) / 100;
           cand.origemAmostra = cand.totalVitorias > 0 ? 'PNCP_COMPRASGOV_REAL' : 'SICAF_CADASTRO';
 
-          // Verifica situacao cadastral real na RFB (BrasilAPI -> MinhaReceita -> CNPJ.ws)
-          try {
-            for (const rfbUrl of [
-              `https://brasilapi.com.br/api/cnpj/v1/${cand.cnpj}`,
-              `https://minhareceita.org/${cand.cnpj}`,
-              `https://publica.cnpj.ws/cnpj/${cand.cnpj}`,
-            ]) {
-              const rRfb = await fetch(rfbUrl, {
-                headers: { Accept: 'application/json', 'User-Agent': 'Expertise-Licitatoria/2.0' },
-                signal: AbortSignal.timeout(2800),
-              });
-              if (rRfb.ok) {
-                const rfbJson: any = await rRfb.json();
-                const sitRaw = rfbJson?.descricao_situacao_cadastral || rfbJson?.estabelecimento?.situacao_cadastral;
-                if (rfbJson && (rfbJson.razao_social || rfbJson.cnpj || sitRaw)) {
-                  cand.situacaoCadastral = String(sitRaw || 'ATIVA').toUpperCase();
-                  cand.capitalSocial = rfbJson.capital_social != null ? Number(rfbJson.capital_social) : null;
-                  break;
-                }
-              }
-            }
-          } catch {
-            // Segue sem travar
+          const rfb = rfbRes.status === 'fulfilled' ? rfbRes.value : null;
+          if (rfb) {
+            if (rfb.situacaoCadastral) cand.situacaoCadastral = rfb.situacaoCadastral;
+            if (rfb.capitalSocial != null) cand.capitalSocial = rfb.capitalSocial;
+            if (rfb.uf) cand.uf = rfb.uf;
+            if (rfb.municipio) cand.municipio = rfb.municipio;
+            if (rfb.cnaePrincipal) cand.cnaePrincipalReal = rfb.cnaePrincipal;
+            cand.cnaeMatch = cnaesSaoCompativeis(alvosCnae, rfb.cnaePrincipal, rfb.cnaesSecundarios);
+          } else {
+            cand.cnaeMatch = { compativel: true, tipo: 'NAO_VERIFICADO' };
           }
         })
       );
@@ -337,11 +439,27 @@ export async function descobrirConcorrentesPorCnae(cnae: string, uf?: string, ap
 
     const ativos = candidatos.filter((c) => {
       const sit = String(c.situacaoCadastral || '').toUpperCase();
-      if (!sit) return true;
-      return !/BAIXADA|INAPTA|SUSPENSA|NULA/.test(sit);
+      if (sit && /BAIXADA|INAPTA|SUSPENSA|NULA/.test(sit)) return false;
+      if (c.cnaeMatch && c.cnaeMatch.compativel === false) return false;
+      if (apenasUf && ufAlvo) {
+        const ufCand = String(c.uf || '').trim().toUpperCase();
+        if (!ufCand || ufCand !== ufAlvo) return false;
+      }
+      return true;
     });
 
-    return ativos.sort((a, b) => (b.totalVitorias - a.totalVitorias) || (b.valorTotal - a.valorTotal));
+    const pesoTipo = (t?: string) =>
+      t === 'PRINCIPAL_EXATO' ? 4 : t === 'PRINCIPAL_CLASSE' ? 3 : t === 'SECUNDARIO_EXATO' ? 2 : 1;
+
+    return ativos.sort((a, b) => {
+      const winA = a.totalVitorias > 0 ? 1 : 0;
+      const winB = b.totalVitorias > 0 ? 1 : 0;
+      if (winB !== winA) return winB - winA;
+      const pB = pesoTipo(b.cnaeMatch?.tipo);
+      const pA = pesoTipo(a.cnaeMatch?.tipo);
+      if (pB !== pA) return pB - pA;
+      return (b.totalVitorias - a.totalVitorias) || (b.valorTotal - a.valorTotal);
+    });
   } catch {
     return [];
   }

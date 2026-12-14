@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { prisma } from '../database/prisma';
+import { evaluateCnaeCompatibility } from './cnae-compatibility.service';
 import { consultarComprasGovContratos } from './intelligence.service';
 
 type FonteDossie = 'pncp' | 'portal_transparencia' | 'comprasgov';
@@ -987,10 +988,16 @@ export async function investigarMercadoPorOrgaoOuObjeto(params: {
     .slice(0, 4);
 
   const casaObjeto = (texto: string) => {
-    if (tokensObjeto.length === 0) return true;
     const norm = String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (cnaeInput) {
+      const aval = evaluateCnaeCompatibility({ cnaePrincipal: cnaeInput }, texto);
+      if (!aval.cnaeCompativel || aval.bloqueadoPorTermoNegativo) return false;
+    }
+    if (tokensObjeto.length === 0) return true;
     if (norm.includes(tokensObjeto.join(' '))) return true;
-    return tokensObjeto.every((t) => norm.includes(t)) || norm.includes(tokensObjeto[0]);
+    const hits = tokensObjeto.filter((t) => norm.includes(t)).length;
+    if (tokensObjeto.length === 1) return hits === 1;
+    return hits >= Math.min(2, tokensObjeto.length);
   };
 
   if (cnpjOrgao.length === 14) {

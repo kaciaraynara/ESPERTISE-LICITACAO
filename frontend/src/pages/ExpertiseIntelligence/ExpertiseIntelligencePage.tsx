@@ -50,6 +50,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
   const [extraindoAta, setExtraindoAta] = useState(false);
   const [resultado, setResultado] = useState<any | null>(null);
   const [editalSelecionadoId, setEditalSelecionadoId] = useState<string>('');
+  const [escopoRegiao, setEscopoRegiao] = useState<'UF' | 'BRASIL'>('UF');
   const [sugeridosAuto, setSugeridosAuto] = useState<Array<{ cnpj: string; razaoSocial: string; uf?: string; totalVitorias?: number; origemAmostra?: string }>>([]);
   const [origemDescobertaMsg, setOrigemDescobertaMsg] = useState<string>('');
   const [contratoExpandido, setContratoExpandido] = useState<Record<string, boolean>>({});
@@ -114,7 +115,8 @@ export const ExpertiseIntelligencePage: React.FC = () => {
   const carregarConcorrentesAutomatico = async (orgaoCnpj?: string, processoTexto?: string, objetoTexto?: string, numeroControlePNCP?: string) => {
     const compAny = selectedCompany as any;
     const cnae = String(compAny?.cnaePrincipal || compAny?.cnae_principal || compAny?.palavrasChave?.[0] || '').trim();
-    const uf = String(compAny?.estado || compAny?.uf || '').trim();
+    const cnaesSec = Array.isArray(compAny?.cnaesSecundarios) ? compAny.cnaesSecundarios.join(',') : '';
+    const uf = String(compAny?.estado || compAny?.uf || '').trim().toUpperCase();
     const ownCnpj = String(compAny?.cnpj || '').replace(/\D/g, '');
     if (!cnae && !orgaoCnpj && !numeroControlePNCP) return;
 
@@ -150,7 +152,9 @@ export const ExpertiseIntelligencePage: React.FC = () => {
       if (listaFinal.length < 2) {
         const res = await concorrentesApi.descoberta({
           cnae: cnae || undefined,
-          uf: uf || undefined,
+          cnaesSecundarios: cnaesSec || undefined,
+          uf: escopoRegiao === 'UF' && uf ? uf : undefined,
+          apenasUf: escopoRegiao === 'UF' && Boolean(uf),
           orgaoCnpj: orgaoCnpj ? sanitizeCnpj(orgaoCnpj) : undefined,
           ownCnpj: ownCnpj || undefined,
           objetoEdital: objetoTexto || undefined,
@@ -177,7 +181,16 @@ export const ExpertiseIntelligencePage: React.FC = () => {
       }
 
       setSugeridosAuto(listaFinal.slice(0, 10));
-      const iniciais = listaFinal
+      const comHistorico = listaFinal.filter(
+        (x) =>
+          x.origemAmostra === 'ATA_PNCP' ||
+          x.origemAmostra === 'RESULTADO_COMPRA_PNCP' ||
+          x.origemAmostra === 'VENCEDOR_ORGAO_REAL' ||
+          x.origemAmostra === 'VENCEDOR_OBJETO_PNCP' ||
+          Number(x.totalVitorias || 0) > 0
+      );
+      const baseIniciais = comHistorico.length > 0 ? comHistorico : listaFinal;
+      const iniciais = baseIniciais
         .slice(0, 3)
         .map((x: any) => formatCnpjMask(x.cnpj))
         .filter((x: string) => isValidCnpj(sanitizeCnpj(x), { optional: false }));
@@ -217,7 +230,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
     }
 
     void carregarConcorrentesAutomatico();
-  }, [selectedCompany]);
+  }, [selectedCompany, escopoRegiao]);
 
   const handleImportarAtaPdf = async (file?: File) => {
     if (!file) return;
@@ -394,7 +407,23 @@ export const ExpertiseIntelligencePage: React.FC = () => {
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setEscopoRegiao('UF')}
+              className={`px-2.5 py-1.5 rounded-lg cursor-pointer ${escopoRegiao === 'UF' ? 'bg-[#081C3A] text-white' : 'text-slate-600'}`}
+            >
+              Minha Região ({(selectedCompany as any)?.estado || (selectedCompany as any)?.uf || 'UF'})
+            </button>
+            <button
+              type="button"
+              onClick={() => setEscopoRegiao('BRASIL')}
+              className={`px-2.5 py-1.5 rounded-lg cursor-pointer ${escopoRegiao === 'BRASIL' ? 'bg-[#081C3A] text-white' : 'text-slate-600'}`}
+            >
+              Todo o Brasil
+            </button>
+          </div>
           <input
             ref={ataInputRef}
             type="file"

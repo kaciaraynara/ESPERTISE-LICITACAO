@@ -1,3 +1,4 @@
+import { consultarPerfilRfbResumido, cnaesSaoCompativeis } from '../services/intelligence.service';
 import { descobrirConcorrentesPorCnae, descobrirVencedoresPorOrgao, descobrirVencedoresPorObjetoPncp } from '../services/intelligence.service';
 
 function extractTransparenciaToken(raw?: string): string {
@@ -1179,7 +1180,7 @@ export class ConcorrentesController {
 
       const [porObjetoPncp, porCnae, porOrgao, locaisDb] = await Promise.all([
         objetoEditalRaw ? descobrirVencedoresPorObjetoPncp(objetoEditalRaw, uf) : Promise.resolve([]),
-        cnae ? descobrirConcorrentesPorCnae(cnae, uf, apenasUf) : Promise.resolve([]),
+        cnae ? descobrirConcorrentesPorCnae(cnae, uf, apenasUf, cnaesSecundarios) : Promise.resolve([]),
         orgaoAlvo ? descobrirVencedoresPorOrgao(orgaoAlvo) : Promise.resolve([]),
         prisma.biddingHistory.groupBy({
           by: ['bidderDocument'],
@@ -1191,15 +1192,29 @@ export class ConcorrentesController {
         }).catch(() => []),
       ]);
 
+      const objetoEditalParam = normalizeText(objetoEditalRaw);
+      const palavrasObjeto = objetoEditalParam
+        .split(/\s+/)
+        .filter((p) => p.length >= 4 && !['para', 'aquisicao', 'registro', 'precos', 'contratacao', 'servicos', 'fornecimento', 'municipio', 'empresa', 'especializada', 'material', 'materiais'].includes(p));
+
+      const casaPalavrasObjeto = (texto?: string | null): boolean => {
+        if (palavrasObjeto.length === 0) return true;
+        const objNorm = normalizeText(String(texto || ''));
+        if (!objNorm) return false;
+        const hits = palavrasObjeto.filter((p) => objNorm.includes(p)).length;
+        return hits >= Math.min(2, palavrasObjeto.length);
+      };
+
       const mapaUnificado = new Map<string, any>();
       for (const v of porObjetoPncp as any[]) {
         if (!v?.cnpj) continue;
         if (temPerfilCnae && !compatObjeto(v.objeto)) continue;
+        if (!casaPalavrasObjeto(v.objeto)) continue;
         const prev = mapaUnificado.get(v.cnpj);
         mapaUnificado.set(v.cnpj, {
           cnpj: v.cnpj,
           razaoSocial: v.razaoSocial || prev?.razaoSocial || 'Vencedor PNCP',
-          uf: v.uf || prev?.uf || null,
+          uf: (v as any).uf || prev?.uf || null,
           porte: v.porte || prev?.porte || null,
           cnae,
           totalVitorias: (prev?.totalVitorias || 0) + 1,
@@ -1208,23 +1223,15 @@ export class ConcorrentesController {
         });
       }
 
-      const objetoEditalParam = normalizeText(objetoEditalRaw);
-      const palavrasObjeto = objetoEditalParam
-        .split(/\s+/)
-        .filter((p) => p.length >= 4 && !['para', 'aquisicao', 'registro', 'precos', 'contratacao', 'servicos', 'fornecimento', 'municipio'].includes(p));
-
       for (const v of porOrgao) {
         if (!v?.cnpj) continue;
         if (temPerfilCnae && !compatObjeto(v.objeto)) continue;
-        if (palavrasObjeto.length > 0 && v.objeto) {
-          const objVencedor = normalizeText(String(v.objeto));
-          if (!palavrasObjeto.some((p) => objVencedor.includes(p))) continue;
-        }
+        if (!casaPalavrasObjeto(v.objeto)) continue;
         const prev = mapaUnificado.get(v.cnpj);
         mapaUnificado.set(v.cnpj, {
           cnpj: v.cnpj,
           razaoSocial: v.razaoSocial || prev?.razaoSocial || 'Empresa Vencedora',
-          uf: prev?.uf || uf || null,
+          uf: (v as any).uf || prev?.uf || null,
           porte: v.porte || prev?.porte || null,
           cnae,
           totalVitorias: (prev?.totalVitorias || 0) + 1,
@@ -1232,6 +1239,25 @@ export class ConcorrentesController {
           origemAmostra: 'VENCEDOR_ORGAO_REAL',
         });
       }
+
+      // Valida CNAE real e UF real na Receita Federal dos vencedores vindos de PNCP/Orgao
+      const alvosCnaePerfil = [cnae, ...cnaesSecundarios].filter(Boolean);
+      const candidatosPncpOrgao = Array.from(mapaUnificado.values()).slice(0, 10);
+      await Promise.allSettled(
+        candidatosPncpOrgao.map(async (item) => {
+          const rfb = await consultarPerfilRfbResumido(item.cnpj);
+          if (!rfb) return;
+          if (rfb.uf) item.uf = rfb.uf;
+          if (rfb.municipio) item.municipio = rfb.municipio;
+          if (rfb.cnaePrincipal) item.cnaePrincipalReal = rfb.cnaePrincipal;
+          if (temPerfilCnae) {
+            const match = cnaesSaoCompativeis(alvosCnaePerfil, rfb.cnaePrincipal, rfb.cnaesSecundarios);
+            if (!match.compativel) {
+              mapaUnificado.delete(item.cnpj);
+            }
+          }
+        })
+      );
 
       for (const item of porCnae) {
         if (!item?.cnpj) continue;
@@ -1255,14 +1281,18 @@ export class ConcorrentesController {
         }
       }
 
-      const concorrentesUnificados = Array.from(mapaUnificado.values())
+      const listaFiltrada = Array.from(mapaUnificado.values())
         .filter((item) => !ownCnpjs.has(String(item?.cnpj || '').replace(/\D/g, '')))
         .filter((item) => {
           if (!apenasUf || !uf) return true;
           const ufItem = String(item?.uf || '').trim().toUpperCase();
-          return !ufItem || ufItem === uf;
-        })
+          return ufItem === uf;
+        });
+
+      const comHistoricoReal = listaFiltrada.filter((x) => Number(x.totalVitorias || 0) > 0);
+      const baseOrdenada = (comHistoricoReal.length >= 3 ? comHistoricoReal : listaFiltrada)
         .sort((a, b) => (Number(b.totalVitorias || 0) - Number(a.totalVitorias || 0)) || (Number(b.valorTotal || 0) - Number(a.valorTotal || 0)));
+      const concorrentesUnificados = baseOrdenada;
 
       const vencedoresOrgaoFiltrados = porOrgao.filter((v: any) => {
         const doc = String(v?.cnpj || '').replace(/\D/g, '');
