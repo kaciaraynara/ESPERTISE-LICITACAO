@@ -675,7 +675,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
             {[
               { id: 'dossie', label: 'Dossiê dos Concorrentes' },
               { id: 'vinculos', label: `Vínculos e Alertas (${(resultado.indicios?.length || 0) + (resultado.indiciosOperacionais?.length || 0)})` },
-              { id: 'motores', label: 'Análise Jurídica e Preço' },
+              { id: 'motores', label: 'Fontes Oficiais e Resumo' },
             ].map((t) => (
               <button
                 key={t.id}
@@ -952,41 +952,57 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                       )}
                     </div>
 
-                    {/* Integridade e Sancoes (Detalhado dentro da Expertise) */}
+                    {/* Integridade e Sancoes */}
                     <div className="rounded-xl bg-slate-50 p-3 text-[11px] space-y-2">
-                      <div className="font-bold text-[#081C3A]">Checagem de Idoneidade e Sanções</div>
-                      {Array.isArray(emp.tcuCertidoes) && emp.tcuCertidoes.length > 0 ? (
-                        <div className="grid grid-cols-2 gap-1.5">
-                          {emp.tcuCertidoes.map((cert: any, idxCert: number) => {
-                            const okCert = String(cert.situacao || '').toUpperCase().includes('NADA');
-                            return (
-                              <div
-                                key={idxCert}
-                                className={`rounded-lg border px-2 py-1 text-[10px] ${
-                                  okCert
-                                    ? 'border-emerald-200 bg-emerald-50/70 text-emerald-800'
-                                    : 'border-rose-200 bg-rose-50 text-rose-800 font-bold'
-                                }`}
-                              >
-                                <strong>{cert.emissor}:</strong> {cert.situacao}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <div>
-                          <strong>TCU / CNJ / CEIS / CNEP:</strong>{' '}
-                          <span className={emp.tcuAlerta || emp.cguAlerta ? 'font-bold text-rose-700' : 'text-emerald-700'}>
-                            {emp.tcuStatus}
-                          </span>
-                        </div>
-                      )}
-                      <div className="text-[10px] text-slate-600">
-                        <strong>CADE (Cartel / Condutas):</strong>{' '}
-                        {emp.cadeConsultado
-                          ? emp.cadeStatus
-                          : 'Consulta automática por CNPJ restrita a órgãos públicos (Conecta gov.br).'}
-                      </div>
+                      <div className="font-bold text-[#081C3A]">Situação Cadastral e Sanções</div>
+                      {(() => {
+                        const certs = (Array.isArray(emp.tcuCertidoes) ? emp.tcuCertidoes : []).filter(
+                          (cert: any) => !/INDISPON/i.test(String(cert.situacao || ''))
+                        );
+                        const vistos = new Set<string>();
+                        const unicos: any[] = [];
+                        let transpIdx = 0;
+                        for (const cert of certs) {
+                          let emissor = String(cert.emissor || '').trim();
+                          if (/portal da transpar/i.test(emissor)) {
+                            transpIdx += 1;
+                            emissor = transpIdx === 1 ? 'CGU / CEIS (Inidôneas)' : 'CGU / CNEP (Punidas)';
+                          }
+                          const key = `${emissor}|${cert.situacao}`;
+                          if (vistos.has(key)) continue;
+                          vistos.add(key);
+                          unicos.push({ ...cert, emissor });
+                        }
+                        if (unicos.length === 0) {
+                          return (
+                            <div>
+                              <strong>TCU / CGU:</strong>{' '}
+                              <span className={emp.tcuAlerta || emp.cguAlerta ? 'font-bold text-rose-700' : 'text-emerald-700'}>
+                                {emp.tcuStatus || 'Nada consta nas bases públicas consultadas'}
+                              </span>
+                            </div>
+                          );
+                        }
+                        return (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                            {unicos.map((cert: any, idxCert: number) => {
+                              const okCert = String(cert.situacao || '').toUpperCase().includes('NADA');
+                              return (
+                                <div
+                                  key={idxCert}
+                                  className={`rounded-lg border px-2 py-1 text-[10px] ${
+                                    okCert
+                                      ? 'border-emerald-200 bg-emerald-50/70 text-emerald-800'
+                                      : 'border-rose-200 bg-rose-50 text-rose-800 font-bold'
+                                  }`}
+                                >
+                                  <strong>{cert.emissor}:</strong> {cert.situacao}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
                 );
@@ -1076,39 +1092,66 @@ export const ExpertiseIntelligencePage: React.FC = () => {
             </div>
           )}
 
-          {/* ABA ANALISE JURIDICA E MOTORES */}
-          {aba === 'motores' && (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h2 className="mb-3 flex items-center gap-2 text-sm font-extrabold text-[#081C3A]">
-                  <Cpu className="h-4 w-4 text-[#F97316]" /> Motores Investigativos Acionados
-                </h2>
-                <div className="space-y-2.5">
-                  {(resultado.motores || []).map((m: any) => (
-                    <div key={m.motor} className="rounded-xl bg-slate-50 p-3 text-xs">
-                      <div className="font-bold text-[#081C3A]">{m.motor}</div>
-                      <div className="mt-0.5 text-slate-700">{m.status}</div>
-                      <div className="mt-0.5 text-[11px] font-semibold text-[#0070C0]">{m.baseLegal}</div>
+          {/* ABA FONTES OFICIAIS E RESUMO */}
+          {aba === 'motores' && (() => {
+            const emps = Array.isArray(resultado.empresas) ? resultado.empresas : [];
+            const totalContratos = emps.reduce((acc: number, e: any) => acc + Number(e.totalContratos || 0), 0);
+            const valorTotal = emps.reduce((acc: number, e: any) => acc + Number(e.valorTotalContratos || 0), 0);
+            const comHistorico = emps.filter((e: any) => Number(e.totalContratos || 0) > 0).length;
+            const comAlerta = emps.filter((e: any) => e.tcuAlerta || e.cguAlerta).length;
+            const totalVinculos = Array.isArray(resultado.vinculos) ? resultado.vinculos.length : 0;
+
+            return (
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <h2 className="mb-3 flex items-center gap-2 text-sm font-extrabold text-[#081C3A]">
+                    <Cpu className="h-4 w-4 text-[#F97316]" /> Fontes Oficiais Consultadas
+                  </h2>
+                  <div className="space-y-2.5 text-xs">
+                    <div className="rounded-xl bg-slate-50 p-3">
+                      <div className="font-bold text-[#081C3A]">Receita Federal (CNPJ e Quadro Societário)</div>
+                      <div className="mt-0.5 text-slate-700">{emps.length} empresa(s) verificada(s) em tempo real</div>
                     </div>
-                  ))}
+                    <div className="rounded-xl bg-slate-50 p-3">
+                      <div className="font-bold text-[#081C3A]">PNCP, Compras.gov.br e Portal da Transparência</div>
+                      <div className="mt-0.5 text-slate-700">{totalContratos} contrato(s) público(s) localizado(s) para comparação</div>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-3">
+                      <div className="font-bold text-[#081C3A]">TCU e CGU (CEIS / CNEP)</div>
+                      <div className="mt-0.5 text-slate-700">
+                        {comAlerta > 0
+                          ? `${comAlerta} empresa(s) com apontamento ou restrição cadastral`
+                          : 'Nenhuma sanção ou impedimento vigente localizado nas bases consultadas'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <h2 className="mb-3 flex items-center gap-2 text-sm font-extrabold text-[#081C3A]">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Resumo Objetivo dos Dados
+                  </h2>
+                  <ul className="space-y-2 text-xs text-slate-700">
+                    <li className="flex items-start gap-2 rounded-xl bg-slate-50 p-3">
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                      <span>
+                        <strong>{comHistorico} de {emps.length}</strong> empresa(s) possuem contratos públicos registrados, somando{' '}
+                        <strong>{valorTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</strong>.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2 rounded-xl bg-slate-50 p-3">
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                      <span>
+                        {totalVinculos > 0
+                          ? `Foram identificados ${totalVinculos} vínculo(s) societário(s) ou cadastral(is) em comum entre os CNPJs analisados.`
+                          : 'Não foram encontrados sócios, endereços ou contatos em comum entre os CNPJs analisados.'}
+                      </span>
+                    </li>
+                  </ul>
                 </div>
               </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h2 className="mb-3 flex items-center gap-2 text-sm font-extrabold text-[#081C3A]">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Pontos de Verificação e Contraditório
-                </h2>
-                <ul className="space-y-2 text-xs text-slate-700">
-                  {(resultado.linhasDefesa || []).map((l: string, idx: number) => (
-                    <li key={idx} className="flex items-start gap-2 rounded-xl bg-slate-50 p-3">
-                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                      <span>{l}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          )}
+            );
+          })()}
         </>
       )}
     </div>

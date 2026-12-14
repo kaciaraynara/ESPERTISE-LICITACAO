@@ -83,6 +83,17 @@ const pncpConsultaApi = axios.create({
   },
 });
 
+function buildPncpPublicUrl(ctrl?: string | null): string | null {
+  const raw = String(ctrl || '').trim();
+  if (!raw) return null;
+  const m = raw.match(/^(\d{14})-(\d+)-(\d+)\/(\d{4})$/);
+  if (m) {
+    const tipo = m[2] === '2' ? 'contratos' : 'editais';
+    return `https://pncp.gov.br/app/${tipo}/${m[1]}/${m[4]}/${Number(m[3])}`;
+  }
+  return null;
+}
+
 const cacheCompraPncp = new Map<string, { orgao: string | null; objeto: string | null; modalidade: string | null }>();
 const cacheOrgaoCnpj = new Map<string, string | null>();
 
@@ -219,6 +230,10 @@ async function enriquecerContratosReais(contratos: ContratoConcorrente[]): Promi
     if (info.objeto && isGenerico(c.objeto)) c.objeto = info.objeto;
     if (info.modalidade && !c.modalidade) c.modalidade = info.modalidade;
   }
+  for (const c of contratos) {
+    const fixedUrl = buildPncpPublicUrl(c.numeroControlePncp);
+    if (fixedUrl) c.url = fixedUrl;
+  }
   return contratos;
 }
 
@@ -300,7 +315,7 @@ export class ConcorrentesService {
           vigenciaInicio: null,
           vigenciaFim: null,
           situacao: 'Homologado (Índice Histórico)',
-          url: r.externalNoticeId ? `https://pncp.gov.br/app/editais/${r.externalNoticeId}` : null,
+          url: buildPncpPublicUrl(meta.numeroControlePncp || r.externalNoticeId),
         };
       });
       return { fonte: 'pncp', status: 'success', contratos };
@@ -397,7 +412,7 @@ export class ConcorrentesService {
           vigenciaInicio: null,
           vigenciaFim: null,
           situacao: 'Item Homologado (PNCP 14.133)',
-          url: pncpCtrl ? `https://pncp.gov.br/app/editais/${pncpCtrl}` : null,
+          url: buildPncpPublicUrl(pncpCtrl),
         };
       });
       return {
@@ -1096,7 +1111,7 @@ export async function investigarMercadoPorOrgaoOuObjeto(params: {
               valorEstimado: valorEstimado ? roundMoney(valorEstimado) : null,
               descontoPercentual: descCalc.descontoPercentual,
               statusDesconto: descCalc.statusDesconto,
-              urlOficial: pncpCtrl ? `https://pncp.gov.br/app/editais?q=${encodeURIComponent(pncpCtrl)}` : null,
+              urlOficial: buildPncpPublicUrl(pncpCtrl),
             });
           }
         })
