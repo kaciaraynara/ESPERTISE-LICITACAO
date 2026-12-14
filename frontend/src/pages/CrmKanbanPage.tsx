@@ -24,6 +24,7 @@ interface Oportunidade {
   stage: string;
   notes?: string;
   createdAt?: string;
+  isOnlySaved?: boolean;
   notice?: {
     id?: string;
     objetoCompra?: string;
@@ -160,6 +161,7 @@ export default function CrmKanbanPage() {
           id: nid,
           noticeId: nid,
           stage: 'ANALISE',
+          isOnlySaved: true,
           title: ed.numeroEdital || ed.orgao || 'Edital Salvo',
           notes: ed.objeto || '',
           notice: {
@@ -198,10 +200,22 @@ export default function CrmKanbanPage() {
 
     setMovendoId(op.id);
     try {
-      await crmApi.moveOportunidade(op.id, { stage: proximo });
-      setOportunidades((prev) =>
-        prev.map((item) => (item.id === op.id ? { ...item, stage: proximo } : item))
-      );
+      if (op.isOnlySaved) {
+        const created = await crmApi.createOportunidade({
+          noticeId: op.noticeId || op.id,
+          stage: proximo,
+          notes: op.notes || '',
+        });
+        const newId = created?.data?.data?.id || created?.data?.id || op.id;
+        setOportunidades((prev) =>
+          prev.map((item) => (item.id === op.id ? { ...item, id: newId, stage: proximo, isOnlySaved: false } : item))
+        );
+      } else {
+        await crmApi.moveOportunidade(op.id, { stage: proximo });
+        setOportunidades((prev) =>
+          prev.map((item) => (item.id === op.id ? { ...item, stage: proximo } : item))
+        );
+      }
       toast.success('Etapa atualizada.');
     } catch (error: any) {
       toast.error(
@@ -215,7 +229,12 @@ export default function CrmKanbanPage() {
   const handleRemover = async (id: string) => {
     setMovendoId(id);
     try {
-      await crmApi.removeOportunidade(id);
+      const target = oportunidades.find((item) => item.id === id);
+      if (target?.isOnlySaved) {
+        // Card apenas salvo fora do CRM: remove da visualizacao local sem chamar DELETE /crm/oportunidades/:id
+      } else {
+        await crmApi.removeOportunidade(id);
+      }
       setOportunidades((prev) => prev.filter((item) => item.id !== id));
       toast.success('Oportunidade removida da Gestão de Disputas.');
     } catch (error: any) {
