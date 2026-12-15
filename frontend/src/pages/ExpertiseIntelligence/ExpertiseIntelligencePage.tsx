@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ShieldAlert,
-  Plus,
   Trash2,
   Search,
   Loader2,
@@ -64,13 +63,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
 
 
 
-  const adicionarCnpj = () => {
-    if (cnpjs.length >= 6) {
-      toast.error('Limite de 6 empresas por matriz investigativa.');
-      return;
-    }
-    setCnpjs([...cnpjs, '']);
-  };
+
 
   const removerCnpj = (idx: number) => {
     if (cnpjs.length <= 1) return;
@@ -426,7 +419,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
               Auditoria de Concorrentes
             </h1>
             <p className="text-xs text-slate-500">
-              Dossiê completo dos concorrentes: quem são, quanto faturam em licitações, onde mais ganham, sanções reais e vínculos ocultos.
+              Análise completa de concorrentes: histórico de vitórias, atuação em órgãos públicos, sanções oficiais e verificação de possíveis vínculos.
             </p>
           </div>
         </div>
@@ -463,14 +456,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
             {extraindoAta ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
             Importar Ata da Sessão (PDF)
           </button>
-          <button
-            type="button"
-            onClick={adicionarCnpj}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#081C3A] px-3 py-2 text-xs font-bold text-[#081C3A] hover:bg-slate-50"
-          >
-            <Plus className="h-4 w-4" />
-            Adicionar CNPJ
-          </button>
+          
           {temAchadosRelevantes && (
             <button
               type="button"
@@ -629,7 +615,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
           label="Vincular Edital do Pipeline / Monitorados (preenche certame e busca concorrentes reais)"
           selectedId={editalSelecionadoId}
           onSelectEdital={handleSelectEdital}
-          autoSelectFirst={false}
+          autoSelectFirst={true}
         />
 
         <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">

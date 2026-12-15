@@ -260,7 +260,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
     if (orgAlvo || objAlvo) {
       const matchUfOrgao = String(edital.orgao || '').match(/\b[-/]\s*([A-Z]{2})\b/);
       const ufEditalResolvida = String(edital.uf || (matchUfOrgao ? matchUfOrgao[1] : '') || '').trim().toUpperCase();
-      void investigarMercadoOrgao(orgAlvo, objAlvo, ufEditalResolvida);
+      void investigarMercadoOrgao(orgAlvo, '', ufEditalResolvida);
       const compAny = selectedCompany as any;
       const cnaeEd = String(compAny?.cnaePrincipal || compAny?.cnae_principal || '').trim();
       const cnaesSecEd = Array.isArray(compAny?.cnaesSecundarios) ? compAny.cnaesSecundarios.join(',') : '';
@@ -336,7 +336,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
   const modalidadesMapa: Record<string, number> = {};
   dossies.forEach((d) => {
     Object.entries(d.estatisticas?.porModalidade || {}).forEach(([mod, qtd]) => {
-      const limpo = /^(demais|me|epp|me\/epp|microempresa)$/i.test(String(mod).trim())
+      const limpo = /^(demais|me|epp|me\/epp|microempresa|n[aã]o informad[ao])$/i.test(String(mod).trim())
         ? 'Pregão / PNCP 14.133'
         : String(mod).trim();
       modalidadesMapa[limpo] = (modalidadesMapa[limpo] || 0) + qtd;
@@ -483,7 +483,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                 setCnpjs(next);
                 void consultarConcorrentes(next, false);
               }}
-              actionLabel="Auditar Dossiê"
+              actionLabel="Investigar Concorrente"
             />
           </div>
         )}

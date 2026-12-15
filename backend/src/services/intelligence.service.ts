@@ -96,13 +96,17 @@ export async function consultarComprasGovContratos(cnpj: string, timeoutMs = 800
             // fallback BrasilAPI
           }
           try {
-            const rb = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${m[1]}`, { signal: AbortSignal.timeout(3000) });
-            if (rb.ok) {
-              const jb: any = await rb.json();
-              if (jb?.razao_social) {
-                const mun = jb?.municipio && jb?.uf ? ` (${jb.municipio}/${jb.uf})` : '';
-                pncpCache.set(ctrl, { orgao: `${String(jb.razao_social).trim()}${mun}` });
-              }
+            let jb: any = null;
+            const rb = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${m[1]}`, { signal: AbortSignal.timeout(2500) }).catch(() => null);
+            if (rb && rb.ok) {
+              jb = await rb.json();
+            } else {
+              const rm = await fetch(`https://minhareceita.org/${m[1]}`, { signal: AbortSignal.timeout(2500) }).catch(() => null);
+              if (rm && rm.ok) jb = await rm.json();
+            }
+            if (jb?.razao_social) {
+              const mun = jb?.municipio && jb?.uf ? ` (${jb.municipio}/${jb.uf})` : '';
+              pncpCache.set(ctrl, { orgao: `${String(jb.razao_social).trim()}${mun}` });
             }
           } catch {
             // ignora

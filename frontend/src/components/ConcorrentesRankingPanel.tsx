@@ -91,7 +91,7 @@ export function ConcorrentesRankingPanel({
   ufFiltro,
   buscaFiltro = '',
   onAuditarCnpj,
-  actionLabel = 'Auditar Dossiê',
+  actionLabel = 'Investigar Concorrente',
 }: ConcorrentesRankingPanelProps) {
   const temComVitorias = concorrentes.some((c) => Number(c.totalVitorias || 0) > 0);
   const [filtroPerfil, setFiltroPerfil] = useState<'TODOS' | 'ALTA' | 'VITORIAS' | 'ENTRANTES'>(
@@ -244,32 +244,6 @@ export function ConcorrentesRankingPanel({
                     </div>
                   )}
                 </div>
-
-                {/* Criterios do Score */}
-                {c.criteriosScore && (
-                  <div className="grid grid-cols-5 gap-1 rounded-xl bg-slate-50 p-2 text-center text-[10px]">
-                    <div>
-                      <span className="block font-bold text-slate-800">{c.criteriosScore.similaridadeObjeto}/35</span>
-                      <span className="text-slate-500">Objeto</span>
-                    </div>
-                    <div>
-                      <span className="block font-bold text-slate-800">{c.criteriosScore.cnaeAtividade}/20</span>
-                      <span className="text-slate-500">CNAE</span>
-                    </div>
-                    <div>
-                      <span className="block font-bold text-slate-800">{c.criteriosScore.historicoParticipacao}/20</span>
-                      <span className="text-slate-500">Atuação</span>
-                    </div>
-                    <div>
-                      <span className="block font-bold text-slate-800">{c.criteriosScore.atuacaoGeografica}/15</span>
-                      <span className="text-slate-500">Região</span>
-                    </div>
-                    <div>
-                      <span className="block font-bold text-slate-800">{c.criteriosScore.historicoVitorias}/10</span>
-                      <span className="text-slate-500">Vitórias</span>
-                    </div>
-                  </div>
-                )}
 
                 {/* Resumo de Vitorias e Ultima Vitoria */}
                 <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs">
