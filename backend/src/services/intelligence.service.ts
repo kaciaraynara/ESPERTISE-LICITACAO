@@ -831,14 +831,14 @@ export async function descobrirConcorrentesPorCnae(
       return vb - va;
     });
 
-    const candidatos = todosBrutos.slice(0, 20);
+    const candidatos = todosBrutos.slice(0, 12);
 
-    for (let i = 0; i < candidatos.length; i += 10) {
-      const lote = candidatos.slice(i, i + 10);
+    for (let i = 0; i < candidatos.length; i += 12) {
+      const lote = candidatos.slice(i, i + 12);
       await Promise.allSettled(
         lote.map(async (cand) => {
           const [cgRes, rfbRes] = await Promise.allSettled([
-            consultarComprasGovContratos(cand.cnpj, 3500),
+            consultarComprasGovContratos(cand.cnpj, 2500),
             consultarPerfilRfbResumido(cand.cnpj),
           ]);
 

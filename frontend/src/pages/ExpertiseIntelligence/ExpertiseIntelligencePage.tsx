@@ -171,6 +171,23 @@ export const ExpertiseIntelligencePage: React.FC = () => {
             listaFinal.push(item);
           }
         }
+        // Fallback automatico para todo o Brasil caso o filtro regional venha vazio
+        if (listaFinal.length === 0 && escopoRegiao === 'UF' && uf) {
+          const resBr = await concorrentesApi.descoberta({
+            cnae: cnae || undefined,
+            cnaesSecundarios: cnaesSec || undefined,
+            apenasUf: false,
+            orgaoCnpj: orgaoCnpj ? sanitizeCnpj(orgaoCnpj) : undefined,
+            ownCnpj: ownCnpj || undefined,
+            objetoEdital: objetoTexto || undefined,
+          });
+          for (const item of resBr?.data?.data?.concorrentesCnae || []) {
+            if (item?.cnpj && !vistos.has(item.cnpj)) {
+              vistos.add(item.cnpj);
+              listaFinal.push(item);
+            }
+          }
+        }
       }
 
       if (listaFinal.length === 0) return;
@@ -397,7 +414,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
       : '#16a34a';
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
+    <div className="mx-auto max-w-7xl space-y-6 p-4 pb-24 md:p-6 md:pb-24">
       {/* Cabecalho */}
       <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:flex-row md:items-center">
         <div className="flex items-center gap-3">
@@ -695,6 +712,13 @@ export const ExpertiseIntelligencePage: React.FC = () => {
           )}
         </div>
 
+        {(buscandoSugestoes || carregando) && (
+          <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs font-semibold text-blue-900">
+            <Loader2 className="h-4 w-4 animate-spin text-[#081C3A]" />
+            <span>Buscando concorrentes ativos e executando as 6 verificações de risco automaticamente...</span>
+          </div>
+        )}
+
         <div className="flex justify-end">
           <button
             type="button"
@@ -798,6 +822,82 @@ export const ExpertiseIntelligencePage: React.FC = () => {
               </ul>
             </div>
           )}
+
+          {/* Painel das 6 Verificacoes sempre visivel na visao principal */}
+              {(() => {
+                const ops: any[] = Array.isArray(resultado.indiciosOperacionais) ? resultado.indiciosOperacionais : [];
+                const inds: any[] = Array.isArray(resultado.indicios) ? resultado.indicios : [];
+                const conns: any[] = Array.isArray(resultado.conexoes) ? resultado.conexoes : [];
+                const emps: any[] = Array.isArray(resultado.empresas) ? resultado.empresas : [];
+                const checks = [
+                  {
+                    titulo: 'Sócios, Endereço e Contato',
+                    sub: 'Receita Federal',
+                    alerta: conns.length > 0 || ops.some((o) => o.tipo === 'MESMO_ENDERECO' || o.tipo === 'MESMO_CEP' || o.tipo === 'MESMO_TELEFONE'),
+                  },
+                  {
+                    titulo: 'Parentesco Provável entre Sócios',
+                    sub: 'Cruzamento de sobrenomes',
+                    alerta: ops.some((o) => o.tipo === 'PARENTESCO_PROVAVEL'),
+                  },
+                  {
+                    titulo: 'Atuação no Mesmo Órgão (Rodízio)',
+                    sub: 'Histórico PNCP',
+                    alerta: ops.some((o) => o.tipo === 'ATUACAO_SOBREPOSTA_ORGAO'),
+                  },
+                  {
+                    titulo: 'Mesma Contratação no PNCP',
+                    sub: 'Licitações simultâneas',
+                    alerta: ops.some((o) => o.tipo === 'CONTRATACAO_SIMULTANEA_PNCP'),
+                  },
+                  {
+                    titulo: 'Empresa Recém-Aberta c/ Contratos',
+                    sub: 'Abertura < 6 meses',
+                    alerta: ops.some((o) => o.tipo === 'EMPRESA_RECEM_ABERTA'),
+                  },
+                  {
+                    titulo: 'Sanções, CEPIM e Leniência',
+                    sub: 'TCU e CGU / Transparência',
+                    alerta: emps.some((e) => e.tcuAlerta || e.cguAlerta) || ops.some((o) => o.tipo === 'SANCAO_OR_LENIENCIA_CGU') || inds.some((i) => /TCU|CGU|CEIS|CNEP|CEPIM|Leni/i.test(String(i.titulo || ''))),
+                  },
+                ];
+                return (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-sm font-extrabold text-[#081C3A]">
+                        6 Verificações Investigativas Executadas (Plano Master)
+                      </h2>
+                      <span className="text-[11px] text-slate-500">
+                        Cruzamento automático em bases oficiais — aponta indícios objetivos, sem acusação formal
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {checks.map((ck) => (
+                        <div
+                          key={ck.titulo}
+                          className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+                            ck.alerta
+                              ? 'border-rose-200 bg-rose-50/80 text-rose-900'
+                              : 'border-emerald-200 bg-emerald-50/60 text-emerald-900'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="font-bold leading-snug">{ck.titulo}</div>
+                            <div className="text-[10px] opacity-80">{ck.sub}</div>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              ck.alerta ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'
+                            }`}
+                          >
+                            {ck.alerta ? 'Indício' : 'Limpo'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
 
           {/* ABA DOSSIE DOS CONCORRENTES */}
           {aba === 'dossie' && (
@@ -1053,80 +1153,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
           {aba === 'vinculos' && (
             <div className="space-y-5">
               {/* Painel didatico das 6 verificacoes sempre visivel */}
-              {(() => {
-                const ops: any[] = Array.isArray(resultado.indiciosOperacionais) ? resultado.indiciosOperacionais : [];
-                const inds: any[] = Array.isArray(resultado.indicios) ? resultado.indicios : [];
-                const conns: any[] = Array.isArray(resultado.conexoes) ? resultado.conexoes : [];
-                const emps: any[] = Array.isArray(resultado.empresas) ? resultado.empresas : [];
-                const checks = [
-                  {
-                    titulo: 'Sócios, Endereço e Contato',
-                    sub: 'Receita Federal',
-                    alerta: conns.length > 0 || ops.some((o) => o.tipo === 'MESMO_ENDERECO' || o.tipo === 'MESMO_CEP' || o.tipo === 'MESMO_TELEFONE'),
-                  },
-                  {
-                    titulo: 'Parentesco Provável entre Sócios',
-                    sub: 'Cruzamento de sobrenomes',
-                    alerta: ops.some((o) => o.tipo === 'PARENTESCO_PROVAVEL'),
-                  },
-                  {
-                    titulo: 'Atuação no Mesmo Órgão (Rodízio)',
-                    sub: 'Histórico PNCP',
-                    alerta: ops.some((o) => o.tipo === 'ATUACAO_SOBREPOSTA_ORGAO'),
-                  },
-                  {
-                    titulo: 'Mesma Contratação no PNCP',
-                    sub: 'Licitações simultâneas',
-                    alerta: ops.some((o) => o.tipo === 'CONTRATACAO_SIMULTANEA_PNCP'),
-                  },
-                  {
-                    titulo: 'Empresa Recém-Aberta c/ Contratos',
-                    sub: 'Abertura < 6 meses',
-                    alerta: ops.some((o) => o.tipo === 'EMPRESA_RECEM_ABERTA'),
-                  },
-                  {
-                    titulo: 'Sanções, CEPIM e Leniência',
-                    sub: 'TCU e CGU / Transparência',
-                    alerta: emps.some((e) => e.tcuAlerta || e.cguAlerta) || ops.some((o) => o.tipo === 'SANCAO_OR_LENIENCIA_CGU') || inds.some((i) => /TCU|CGU|CEIS|CNEP|CEPIM|Leni/i.test(String(i.titulo || ''))),
-                  },
-                ];
-                return (
-                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <h2 className="text-sm font-extrabold text-[#081C3A]">
-                        6 Verificações Investigativas Executadas (Plano Master)
-                      </h2>
-                      <span className="text-[11px] text-slate-500">
-                        Cruzamento automático em bases oficiais — aponta indícios objetivos, sem acusação formal
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                      {checks.map((ck) => (
-                        <div
-                          key={ck.titulo}
-                          className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
-                            ck.alerta
-                              ? 'border-rose-200 bg-rose-50/80 text-rose-900'
-                              : 'border-emerald-200 bg-emerald-50/60 text-emerald-900'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className="font-bold truncate">{ck.titulo}</div>
-                            <div className="text-[10px] opacity-80">{ck.sub}</div>
-                          </div>
-                          <span
-                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                              ck.alerta ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'
-                            }`}
-                          >
-                            {ck.alerta ? 'Indício' : 'Limpo'}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })()}
+
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
                 <h2 className="flex items-center gap-2 text-sm font-extrabold text-[#081C3A]">

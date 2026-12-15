@@ -276,29 +276,43 @@ export const HistoricoConcorrentesPage: React.FC = () => {
           if (d) setDisputaEdital(d);
         }).catch(() => {});
       }
-      if (cnaeEd) {
-        void concorrentesApi.descoberta({
-          cnae: cnaeEd,
-          cnaesSecundarios: cnaesSecEd || undefined,
-          uf: escopoRegiao === 'UF' && ufEd ? ufEd : undefined,
-          apenasUf: escopoRegiao === 'UF' && Boolean(ufEd),
-          orgaoCnpj: edital.cnpjOrgao ? sanitizeCnpj(edital.cnpjOrgao) : undefined,
-          objetoEdital: String(edital.objeto || '').trim() || undefined,
-          ownCnpj: ownEd || undefined,
-        }).then((r) => {
-          const listaEd = r?.data?.data?.concorrentesCnae || [];
+      void (async () => {
+        try {
+          const r = await concorrentesApi.descoberta({
+            cnae: cnaeEd || undefined,
+            cnaesSecundarios: cnaesSecEd || undefined,
+            uf: escopoRegiao === 'UF' && ufEd ? ufEd : undefined,
+            apenasUf: escopoRegiao === 'UF' && Boolean(ufEd),
+            orgaoCnpj: edital.cnpjOrgao ? sanitizeCnpj(edital.cnpjOrgao) : undefined,
+            objetoEdital: String(edital.objeto || '').trim() || undefined,
+            ownCnpj: ownEd || undefined,
+          });
+          let listaEd = r?.data?.data?.concorrentesCnae || [];
+          if ((!Array.isArray(listaEd) || listaEd.length === 0) && escopoRegiao === 'UF' && ufEd) {
+            const rBr = await concorrentesApi.descoberta({
+              cnae: cnaeEd || undefined,
+              cnaesSecundarios: cnaesSecEd || undefined,
+              apenasUf: false,
+              orgaoCnpj: edital.cnpjOrgao ? sanitizeCnpj(edital.cnpjOrgao) : undefined,
+              objetoEdital: String(edital.objeto || '').trim() || undefined,
+              ownCnpj: ownEd || undefined,
+            });
+            listaEd = rBr?.data?.data?.concorrentesCnae || [];
+          }
           if (Array.isArray(listaEd) && listaEd.length > 0) {
             setSugeridos(listaEd);
             const comVitoriasEd = listaEd.filter((x: any) => Number(x.totalVitorias || 0) > 0);
             const baseEd = comVitoriasEd.length > 0 ? comVitoriasEd : listaEd;
             const iniciaisEd = baseEd.slice(0, 3).map((x: any) => formatCnpjMask(x.cnpj));
-            setCnpjs((prev) => (prev.some((c) => c.trim().length > 0) ? prev : iniciaisEd));
-            if (iniciaisEd.length > 0 && dossies.length === 0) {
+            if (iniciaisEd.length > 0) {
+              setCnpjs(iniciaisEd);
               void consultarConcorrentes(iniciaisEd, true);
             }
           }
-        }).catch(() => {});
-      }
+        } catch {
+          // segue silenciosamente
+        }
+      })();
     }
   };
 
@@ -563,27 +577,40 @@ export const HistoricoConcorrentesPage: React.FC = () => {
           </div>
         </div>
 
+        {(carregando || carregandoMercado) && (
+          <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-900">
+            <Loader2 className="h-4 w-4 animate-spin text-[#081C3A]" />
+            <span>Consultando histórico real de vitórias e contratos no PNCP e Compras.gov...</span>
+          </div>
+        )}
+
         {(mostrarBuscaOrgaoManual || !mercadoResultado) && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          <input
-            type="text"
-            value={orgaoBusca}
-            onChange={(e) => setOrgaoBusca(e.target.value)}
-            autoComplete="off" placeholder="Nome ou CNPJ do órgão comprador (ex: Prefeitura de Fortaleza)"
-            className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-[#081C3A]"
-          />
-          <input
-            type="text"
-            value={objetoBusca}
-            onChange={(e) => setObjetoBusca(e.target.value)}
-            placeholder="Objeto ou item do edital (opcional, ex: uniforme, software)"
-            className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-[#081C3A]"
-          />
+        <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-3">
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-slate-600">Órgão comprador (Nome ou CNPJ)</label>
+            <input
+              type="text"
+              value={orgaoBusca}
+              onChange={(e) => setOrgaoBusca(e.target.value)}
+              autoComplete="off" placeholder="Ex: Prefeitura de Fortaleza ou 00.000.000/0001-00"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-[#081C3A]"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-slate-600">Palavras-chave do objeto (opcional)</label>
+            <input
+              type="text"
+              value={objetoBusca}
+              onChange={(e) => setObjetoBusca(e.target.value)}
+              placeholder="Ex: uniforme, software, material escolar"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-[#081C3A]"
+            />
+          </div>
           <button
             type="button"
             disabled={carregandoMercado}
             onClick={investigarMercadoOrgao}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#081C3A] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-[42px] items-center justify-center gap-2 rounded-xl bg-[#081C3A] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
           >
             {carregandoMercado ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4 text-[#F97316]" />}
             Investigar Mercado Real

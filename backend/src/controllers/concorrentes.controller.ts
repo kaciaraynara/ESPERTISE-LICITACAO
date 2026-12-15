@@ -1340,12 +1340,12 @@ export class ConcorrentesController {
 
       // Valida CNAE real e UF real na Receita Federal dos vencedores vindos de PNCP/Orgao
       const alvosCnaePerfil = [cnae, ...cnaesSecundarios].filter(Boolean);
-      const candidatosPncpOrgao = Array.from(mapaUnificado.values()).slice(0, 20);
+      const candidatosPncpOrgao = Array.from(mapaUnificado.values()).slice(0, 12);
       await Promise.allSettled(
         candidatosPncpOrgao.map(async (item) => {
           const [rfbRes, cgRes] = await Promise.allSettled([
             consultarPerfilRfbResumido(item.cnpj),
-            consultarComprasGovContratos(item.cnpj, 3000),
+            consultarComprasGovContratos(item.cnpj, 2200),
           ]);
           const rfb = rfbRes.status === 'fulfilled' ? rfbRes.value : null;
           if (rfb) {
