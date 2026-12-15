@@ -861,8 +861,8 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                       margin={{ left: 10, right: 20 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                      <XAxis type="number" tick={{ fontSize: 11 }} />
-                      <YAxis dataKey="nome" type="category" width={150} tick={{ fontSize: 11 }} />
+                      <XAxis type="number" tick={{ fontSize: 10 }} tickFormatter={(v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })} />
+                      <YAxis dataKey="nome" type="category" width={185} tick={{ fontSize: 11 }} />
                       <Tooltip formatter={(val: any) => formatarMoeda(Number(val || 0))} />
                       <Bar dataKey="valor" fill="#F97316" radius={[0, 6, 6, 0]} />
                     </BarChart>
@@ -884,8 +884,8 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={dadosGraficoÓrgãos} layout="vertical" margin={{ left: 10, right: 20 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                        <XAxis type="number" tick={{ fontSize: 11 }} />
-                        <YAxis dataKey="nome" type="category" width={150} tick={{ fontSize: 11 }} />
+                        <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+                        <YAxis dataKey="nome" type="category" width={185} tick={{ fontSize: 11 }} />
                         <Tooltip />
                         <Bar dataKey="contratos" fill="#081C3A" radius={[0, 6, 6, 0]} />
                       </BarChart>

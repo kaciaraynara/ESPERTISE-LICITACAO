@@ -628,7 +628,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
             type="text"
             value={codigoCatmat}
             onChange={(e) => setCodigoCatmat(e.target.value)}
-            placeholder="Código CATMAT p/ preço médio (opcional)"
+            placeholder="Código do item no Compras.gov (opcional)"
             className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#081C3A]"
           />
         </div>
@@ -673,9 +673,9 @@ export const ExpertiseIntelligencePage: React.FC = () => {
         <>
           <div className="flex flex-wrap gap-2">
             {[
-              { id: 'dossie', label: 'Dossiê dos Concorrentes' },
-              { id: 'vinculos', label: `Vínculos e Alertas (${(resultado.indicios?.length || 0) + (resultado.indiciosOperacionais?.length || 0)})` },
-              { id: 'motores', label: 'Fontes Oficiais e Resumo' },
+              { id: 'dossie', label: 'Raio-X dos Concorrentes' },
+              { id: 'vinculos', label: `Investigação de Conluio e Riscos (${(resultado.indicios?.length || 0) + (resultado.indiciosOperacionais?.length || 0)})` },
+              { id: 'motores', label: 'Resumo e Fontes Oficiais' },
             ].map((t) => (
               <button
                 key={t.id}
@@ -1010,9 +1010,85 @@ export const ExpertiseIntelligencePage: React.FC = () => {
             </div>
           )}
 
-          {/* ABA VINCULOS E ALERTAS */}
+          {/* ABA INVESTIGACAO DE CONLUIO E RISCOS */}
           {aba === 'vinculos' && (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div className="space-y-5">
+              {/* Painel didatico das 6 verificacoes sempre visivel */}
+              {(() => {
+                const ops: any[] = Array.isArray(resultado.indiciosOperacionais) ? resultado.indiciosOperacionais : [];
+                const inds: any[] = Array.isArray(resultado.indicios) ? resultado.indicios : [];
+                const conns: any[] = Array.isArray(resultado.conexoes) ? resultado.conexoes : [];
+                const emps: any[] = Array.isArray(resultado.empresas) ? resultado.empresas : [];
+                const checks = [
+                  {
+                    titulo: 'Sócios, Endereço e Contato',
+                    sub: 'Receita Federal',
+                    alerta: conns.length > 0 || ops.some((o) => o.tipo === 'MESMO_ENDERECO' || o.tipo === 'MESMO_CEP' || o.tipo === 'MESMO_TELEFONE'),
+                  },
+                  {
+                    titulo: 'Parentesco Provável entre Sócios',
+                    sub: 'Cruzamento de sobrenomes',
+                    alerta: ops.some((o) => o.tipo === 'PARENTESCO_PROVAVEL'),
+                  },
+                  {
+                    titulo: 'Atuação no Mesmo Órgão (Rodízio)',
+                    sub: 'Histórico PNCP',
+                    alerta: ops.some((o) => o.tipo === 'ATUACAO_SOBREPOSTA_ORGAO'),
+                  },
+                  {
+                    titulo: 'Mesma Contratação no PNCP',
+                    sub: 'Licitações simultâneas',
+                    alerta: ops.some((o) => o.tipo === 'CONTRATACAO_SIMULTANEA_PNCP'),
+                  },
+                  {
+                    titulo: 'Empresa Recém-Aberta c/ Contratos',
+                    sub: 'Abertura < 6 meses',
+                    alerta: ops.some((o) => o.tipo === 'EMPRESA_RECEM_ABERTA'),
+                  },
+                  {
+                    titulo: 'Sanções, CEPIM e Leniência',
+                    sub: 'TCU e CGU / Transparência',
+                    alerta: emps.some((e) => e.tcuAlerta || e.cguAlerta) || ops.some((o) => o.tipo === 'SANCAO_OR_LENIENCIA_CGU') || inds.some((i) => /TCU|CGU|CEIS|CNEP|CEPIM|Leni/i.test(String(i.titulo || ''))),
+                  },
+                ];
+                return (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-sm font-extrabold text-[#081C3A]">
+                        6 Verificações Investigativas Executadas (Plano Master)
+                      </h2>
+                      <span className="text-[11px] text-slate-500">
+                        Cruzamento automático em bases oficiais — aponta indícios objetivos, sem acusação formal
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {checks.map((ck) => (
+                        <div
+                          key={ck.titulo}
+                          className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+                            ck.alerta
+                              ? 'border-rose-200 bg-rose-50/80 text-rose-900'
+                              : 'border-emerald-200 bg-emerald-50/60 text-emerald-900'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="font-bold truncate">{ck.titulo}</div>
+                            <div className="text-[10px] opacity-80">{ck.sub}</div>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              ck.alerta ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'
+                            }`}
+                          >
+                            {ck.alerta ? 'Indício' : 'Limpo'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
                 <h2 className="flex items-center gap-2 text-sm font-extrabold text-[#081C3A]">
                   <Network className="h-4 w-4 text-[#F97316]" /> Conexões Societárias e Cadastrais
@@ -1065,7 +1141,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                 {resultado.precoReferencia && (resultado.precoReferencia.consultado || codigoCatmat.trim()) && (
                   <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-3.5 text-xs space-y-2 mt-3">
                     <div className="flex items-center justify-between">
-                      <strong className="text-[#081C3A]">Referência de Preços CATMAT (Compras.gov.br)</strong>
+                      <strong className="text-[#081C3A]">Referência de Preços no Governo Federal (Compras.gov.br)</strong>
                       <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#0070C0] border border-blue-200">
                         {resultado.precoReferencia.consultado ? `${resultado.precoReferencia.amostras || 0} amostra(s)` : 'Não consultado'}
                       </span>
@@ -1090,6 +1166,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                 )}
               </div>
             </div>
+          </div>
           )}
 
           {/* ABA FONTES OFICIAIS E RESUMO */}
