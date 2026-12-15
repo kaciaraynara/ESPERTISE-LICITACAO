@@ -1492,6 +1492,18 @@ export default function LicitacoesPage({
 
                       <button
                         type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate('/fornecedor/historico-concorrentes');
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-[#081C3A] hover:border-[#0070C0] hover:text-[#0070C0] transition shadow-xs cursor-pointer"
+                        title="Mapear empresas concorrentes do ramo"
+                      >
+                        <span>Concorrentes</span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={(e) => handleAlternarSalvar(edital, e)}
                         disabled={salvandoEste}
                         className={`rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer ${

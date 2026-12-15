@@ -220,6 +220,11 @@ export function ConcorrentesRankingPanel({
                         </span>
                       )}
                     </div>
+                    {(c.cnaePrincipal || c.cnaeDescricao) && (
+                      <div className="mt-1 text-[10px] text-slate-600 truncate" title={`${c.cnaePrincipal || ''} ${c.cnaeDescricao || ''}`}>
+                        CNAE: <strong>{c.cnaePrincipal || ''}</strong> {c.cnaeDescricao ? `— ${c.cnaeDescricao}` : ''}
+                      </div>
+                    )}
                   </div>
 
                   {c.scoreConcorrencia != null && (

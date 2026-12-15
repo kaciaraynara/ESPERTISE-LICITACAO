@@ -130,17 +130,30 @@ export default function CrmKanbanPage() {
         crmApi.getOportunidades(),
         licitacoesApi.listarSalvos(),
       ]);
-      const rawCrm =
-        resCrm.status === 'fulfilled'
-          ? resCrm.value?.data?.items || resCrm.value?.data?.data || resCrm.value?.data || []
-          : [];
-      const listaCrm: Oportunidade[] = Array.isArray(rawCrm) ? rawCrm : [];
+      const extractArr = (payload: any, keys: string[]): any[] => {
+        if (Array.isArray(payload)) return payload;
+        if (!payload || typeof payload !== 'object') return [];
+        for (const k of keys) {
+          if (Array.isArray(payload[k])) return payload[k];
+        }
+        if (payload.data && typeof payload.data === 'object') {
+          if (Array.isArray(payload.data)) return payload.data;
+          for (const k of keys) {
+            if (Array.isArray(payload.data[k])) return payload.data[k];
+          }
+        }
+        return [];
+      };
 
-      const rawSalvos =
-        resSalvos.status === 'fulfilled'
-          ? resSalvos.value?.data?.items || resSalvos.value?.data?.data || resSalvos.value?.data || []
+      const listaCrm: Oportunidade[] =
+        resCrm.status === 'fulfilled'
+          ? extractArr(resCrm.value?.data, ['items', 'oportunidades', 'data'])
           : [];
-      const listaSalvos: any[] = Array.isArray(rawSalvos) ? rawSalvos : [];
+
+      const listaSalvos: any[] =
+        resSalvos.status === 'fulfilled'
+          ? extractArr(resSalvos.value?.data, ['items', 'salvos', 'editais', 'data'])
+          : [];
 
       const vistos = new Set<string>();
       for (const op of listaCrm) {
