@@ -1,10 +1,9 @@
 export type RadarObjectType = 'BENS' | 'SERVICOS' | 'OBRAS';
 
 export const REAL_OBRAS_SQL_CONDITION = `(
-  object_type = 'OBRAS' AND (
-    public.immutable_unaccent(COALESCE(object, '')) ~* '\\y(obra|obras|engenharia|reforma|construc|paviment|drenag|asfalt|terraplen|edificac|saneamento|infraestrutura|ampliac|demolic|ponte|manutencao predial|alvenaria|impermeabiliz)\\y'
-    OR public.immutable_unaccent(COALESCE(object, '')) !~* '\\y(medicamento|farmaco|hospitalar|moveis|mobiliario|poltrona|cadeira|mesa|ar[- ]?condicionado|eletrodomestico|cozinha|utensilio|aliment|cafe|uniforme|vestuario|software|licenca|informatica|veiculo|combustivel|papelaria|material escolar|limpeza)\\y'
-  )
+  object_type = 'OBRAS'
+  AND public.immutable_unaccent(COALESCE(object, '')) ~* '\\y(obra|obras|engenharia|reforma|construc|paviment|drenag|asfalt|terraplen|edificac|saneamento|ampliac|demolic|ponte|manutencao predial|alvenaria|impermeabiliz|infraestrutura viaria|infraestrutura urbana)\\y'
+  AND public.immutable_unaccent(COALESCE(object, '')) !~* '\\y(mao de obra|dedicacao exclusiva|infraestrutura de ti|infraestrutura de tic|infraestrutura de rede|infraestrutura de redes|infraestrutura de dados|infraestrutura de nuvem|infraestrutura tecnologica|vigilancia|portaria|cozinha|medicamento|farmaco|hospitalar|moveis|mobiliario|poltrona|cadeira|mesa|ar[- ]?condicionado|eletrodomestico|utensilio|aliment|cafe|uniforme|vestuario|software|licenca|informatica|veiculo|combustivel|papelaria|material escolar|limpeza)\\y'
 )`;
 
 

@@ -75,19 +75,21 @@ const SEGMENT_RULES: SegmentRule[] = [
   },
   {
     id: 'ti_software',
-    cnaePrefixes: /^(582|62|63|4651|4751|9511)/,
-    cnaeTextTriggers: ['software', 'informatica', 'tecnologia da informacao', 'sistemas', 'computacao', 'processamento de dados'],
+    cnaePrefixes: /^(262|582|62|63|4651|4751|9511)/,
+    cnaeTextTriggers: ['software', 'informatica', 'tecnologia da informacao', 'sistemas', 'computacao', 'processamento de dados', 'equipamentos de informatica'],
     positiveTerms: [
-      'software', 'sistema', 'sistemas', 'tecnologia', 'informatica', 'computador',
-      'computadores', 'notebook', 'servidor', 'servidores', 'rede de dados', 'nuvem',
-      'cloud', 'suporte tecnico', 'licenca', 'licenciamento', 'desenvolvimento',
+      'software', 'tecnologia da informacao', 'informatica', 'computador',
+      'computadores', 'notebook', 'monitor', 'servidor de rede', 'servidores de rede', 'servidor rack', 'servidor torre', 'rede de dados', 'nuvem',
+      'cloud', 'suporte tecnico', 'licenca de software', 'licenciamento', 'desenvolvimento de sistemas',
       'banco de dados', 'datacenter', 'ciberseguranca', 'impressora', 'periferico',
-      'saas', 'erp', 'aplicativo',
+      'saas', 'erp', 'aplicativo', 'microcomputador', 'workstation', 'switch', 'roteador', 'nobreak',
     ],
     negativeBlockers: [
+      'servidores publicos', 'servidor publico', 'folha de pagamento', 'instituicao financeira',
+      'seguro automotivo', 'seguro veicular', 'instrumentos musicais', 'instrumento musical',
       'rede de esgoto', 'esgotamento sanitario', 'pavimentacao', 'asfalto', 'terraplenagem',
       'obra civil', 'merenda escolar', 'genero alimenticio', 'generos alimenticios',
-      'medicamento', 'medicamentos', 'lavadora de roupa', 'vestuario', 'fardamento',
+      'medicamento', 'medicamentos', 'lavadora de roupa', 'vestuario', 'fardamento', 'aparelho auditivo',
     ],
   },
   {

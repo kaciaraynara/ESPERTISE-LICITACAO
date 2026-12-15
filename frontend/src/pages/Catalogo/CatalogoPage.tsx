@@ -45,7 +45,7 @@ export const CatalogoPage: React.FC = () => {
   // Estado da pesquisa oficial CATMAT / CATSER + Preços Públicos
   const [termoOficial, setTermoOficial] = useState('');
   const [codigoOficial, setCodigoOficial] = useState('');
-  const [tipoOficial, setTipoOficial] = useState<'TODOS' | 'MATERIAL' | 'SERVICO'>('SERVICO');
+  const [tipoOficial, setTipoOficial] = useState<'TODOS' | 'MATERIAL' | 'SERVICO'>('TODOS');
   const [ufOficial, setUfOficial] = useState('');
   const [consultandoOficial, setConsultandoOficial] = useState(false);
   const [resultadoOficial, setResultadoOficial] = useState<any>(null);
@@ -344,10 +344,10 @@ export const CatalogoPage: React.FC = () => {
             <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2">
               <Tag size={28} className="mx-auto text-[#EA580C]" />
               <h3 className="text-sm font-black text-slate-900">
-                Consulte Preços Homologados do Governo Federal
+                Consulte Preços de Referência e Praticados no Governo
               </h3>
               <p className="text-xs text-slate-500 max-w-xl mx-auto">
-                Digite um produto, serviço ou código CATMAT/CATSER e clique em <strong>Buscar Preços</strong> para enxergar o menor preço, mediana recomendada e amostras reais do Compras.gov.br e PNCP.
+                Digite um produto, serviço ou código oficial e clique em <strong>Buscar Preços</strong> para enxergar o menor preço, a mediana recomendada e amostras reais do Compras.gov.br e PNCP.
               </p>
             </div>
           )}

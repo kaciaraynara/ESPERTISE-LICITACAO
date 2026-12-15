@@ -167,67 +167,79 @@ router.get('/metricas', async (req, res, next) => {
     const resolverPortalDisputaCrm = (notice: any): string => {
       if (!notice) return 'Portal não informado';
       const raw = (notice.rawPayload || {}) as any;
+      const meta = (notice.metadata || {}) as any;
       const texto = [
         notice.url,
         raw.linkSistemaOrigem,
+        meta.linkSistemaOrigem,
         raw.uri,
         notice.source,
-        notice.object,
       ]
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
-      if (texto.includes('bnc.org.br') || texto.includes('bolsa nacional de compras') || /\bbnc\b/.test(texto)) return 'BNC';
+      if (texto.includes('bnc.org.br') || texto.includes('bolsa nacional de compras')) return 'BNC';
       if (texto.includes('comprasnet') || texto.includes('compras.gov.br') || texto.includes('cnetmobile')) return 'Compras.gov.br';
       if (texto.includes('portaldecompraspublicas')) return 'Portal de Compras Públicas';
       if (texto.includes('bll.org.br') || texto.includes('bllcompras')) return 'BLL Compras';
       if (texto.includes('licitanet')) return 'Licitanet';
+      if (texto.includes('licitardigital')) return 'Licitar Digital';
       if (texto.includes('bbmnet')) return 'BBMNET';
-      if (texto.includes('licitacoes-e')) return 'Licitações-e (BB)';
+      if (texto.includes('licitacoes-e')) return 'Licitações-e';
       if (texto.includes('bec.sp.gov.br')) return 'BEC/SP';
       const src = String(notice.source || '').trim();
-      return src && src.toUpperCase() !== 'PNCP' ? src : 'PNCP (Portal Nacional)';
+      return src && src.toUpperCase() !== 'PNCP' ? src : 'PNCP';
     };
 
     // Desempenho por portal (baseado nos editais do usuário)
-    const portaisMap = new Map<string, { total: number; vitorias: number; valorTotal: number }>();
+    const portaisMap = new Map<string, { total: number; vitorias: number; derrotas: number; valorTotal: number }>();
     for (const item of pipelines) {
       const portal = resolverPortalDisputaCrm(item.notice);
-      const atual = portaisMap.get(portal) || { total: 0, vitorias: 0, valorTotal: 0 };
+      const atual = portaisMap.get(portal) || { total: 0, vitorias: 0, derrotas: 0, valorTotal: 0 };
+      const stageNorm = normalizarStageFunil(item.stage);
       atual.total += 1;
-      if (item.stage === 'GANHO') {
+      if (stageNorm === 'GANHO') {
         atual.vitorias += 1;
+      } else if (stageNorm === 'PERDIDO') {
+        atual.derrotas += 1;
       }
       atual.valorTotal += item.notice?.estimatedValue ? Number(item.notice.estimatedValue) : 0;
       portaisMap.set(portal, atual);
     }
 
-    const desempenhoPorPortal = Array.from(portaisMap.entries()).map(([portal, stats]) => ({
-      portal,
-      total: stats.total,
-      vitorias: stats.vitorias,
-      valorTotal: stats.valorTotal,
-      winRate: stats.total > 0 ? Math.round((stats.vitorias / stats.total) * 100 * 10) / 10 : 0,
-    }));
+    const desempenhoPorPortal = Array.from(portaisMap.entries()).map(([portal, stats]) => {
+      const encerrados = stats.vitorias + stats.derrotas;
+      return {
+        portal,
+        total: stats.total,
+        vitorias: stats.vitorias,
+        encerrados,
+        valorTotal: stats.valorTotal,
+        winRate: encerrados > 0 ? Math.round((stats.vitorias / encerrados) * 100 * 10) / 10 : 0,
+      };
+    });
 
     // Últimas movimentações
-    const ultimasOportunidades = pipelines.slice(0, 10).map((p) => ({
-      id: p.id,
-      stage: p.stage,
-      stageLabel: STAGE_LABELS[p.stage] || p.stage,
-      updatedAt: p.updatedAt,
-      notice: p.notice
-        ? {
-            id: p.notice.id,
-            noticeNumber: p.notice.noticeNumber,
-            buyerName: p.notice.buyerName,
-            object: p.notice.object,
-            estimatedValue: p.notice.estimatedValue ? Number(p.notice.estimatedValue) : 0,
+    const ultimasOportunidades = pipelines.slice(0, 10).map((p) => {
+      const stageNorm = normalizarStageFunil(p.stage);
+      return {
+        id: p.id,
+        stage: stageNorm,
+        stageLabel: STAGE_LABELS[stageNorm] || 'Em Análise',
+        updatedAt: p.updatedAt,
+        notice: p.notice
+          ? {
+              id: p.notice.id,
+              noticeNumber: p.notice.noticeNumber,
+              buyerName: p.notice.buyerName,
+              object: p.notice.object,
+              estimatedValue: p.notice.estimatedValue ? Number(p.notice.estimatedValue) : 0,
             portalName: resolverPortalDisputaCrm(p.notice),
             uf: p.notice.uf,
           }
         : null,
-    }));
+      };
+    });
 
     res.json({
       success: true,

@@ -76,9 +76,9 @@ function extractSubgroupKeywords(cnae: string): string[] {
   if (/^(10|11|463|472|56)/.test(digits)) {
     return ['alimentos', 'alimentação', 'merenda', 'refeições', 'hortifruti', 'gêneros alimentícios', 'refeição'];
   }
-  // Tecnologia, TI, Software, Informática
-  if (/^(62|63|582|4651|4751|9511)/.test(digits)) {
-    return ['software', 'sistema', 'tecnologia', 'informática', 'computador', 'sistemas', 'suporte técnico', 'licença'];
+  // Tecnologia, TI, Software, Informática e Hardware (inclui 262 - Fabricação de equipamentos de informática)
+  if (/^(262|62|63|582|4651|4751|9511)/.test(digits)) {
+    return ['software', 'tecnologia', 'informática', 'computador', 'notebook', 'monitor', 'suporte técnico', 'licença'];
   }
   // Saúde, medicamentos, hospitalar
   if (/^(21|4644|4645|4664|4771|4773|86)/.test(digits)) {

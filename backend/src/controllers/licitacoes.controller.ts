@@ -417,7 +417,11 @@ export class LicitacoesController {
         ),
         nicho: Array.isArray(company?.nicho) ? company.nicho : [],
         uf: company?.uf || (typeof body.companyUf === 'string' ? body.companyUf : null),
-        porte: company?.porte || 'ME/EPP',
+        porte:
+          company?.porte ||
+          (/(?:^|[\s,])S\.?\/?A\.?(?:$|[\s,.])|SOCIEDADE\s+AN[OÔ]NIMA/i.test(String(company?.razaoSocial || ''))
+            ? 'DEMAIS'
+            : 'ME/EPP'),
       };
 
       let docsStats = {

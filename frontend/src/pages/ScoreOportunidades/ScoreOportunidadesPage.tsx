@@ -1078,10 +1078,10 @@ export const ScoreOportunidadesPage: React.FC = () => {
                         </span>
                       ) : null}
 
-                      {/* Selo ME/EPP */}
-                      {(item.valor !== null && item.valor <= 80000) && (
+                      {/* Selo ME/EPP (evita falso positivo em valores unitários irrisórios) */}
+                      {(item.valor !== null && item.valor >= 1000 && item.valor <= 80000) && (
                         <span className="rounded-full bg-purple-50 border border-purple-200 px-2.5 py-0.5 text-xs font-semibold text-purple-700">
-                          Exclusivo ME/EPP
+                          Exclusivo ME e EPP
                         </span>
                       )}
 

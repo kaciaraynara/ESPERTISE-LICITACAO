@@ -141,7 +141,7 @@ export const DashboardPage: React.FC = () => {
             <strong className="text-slate-700">
               {selectedCompany?.razaoSocial || selectedCompany?.nomeFantasia || 'ativa'}
             </strong>
-            .
+            {String(selectedCompany?.razaoSocial || selectedCompany?.nomeFantasia || '').trim().endsWith('.') ? '' : '.'}
           </p>
         </div>
 
@@ -278,7 +278,7 @@ export const DashboardPage: React.FC = () => {
             </div>
           </div>
           <p className="text-[11px] text-slate-500 pt-3 border-t border-slate-100 mt-3">
-            Editais abertos no PNCP filtrados pelo CNAE da empresa (escopo distinto do Radar geral)
+            Editais abertos compatíveis com a atividade da sua empresa
           </p>
         </div>
 
@@ -298,7 +298,7 @@ export const DashboardPage: React.FC = () => {
                 {carregando ? (
                   <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
                 ) : (
-                  `${kpis.encerram5DiasCount} editais`
+                  `${kpis.encerram5DiasCount.toLocaleString('pt-BR')} editais`
                 )}
               </strong>
               <span className="text-xs font-medium text-amber-800 block mt-0.5">
@@ -503,7 +503,7 @@ export const DashboardPage: React.FC = () => {
 
                       <div className="flex items-center gap-2">
                         <Link
-                          to={`/fornecedor/leitor-editais?edital=${ed.id}`}
+                          to={`/fornecedor/leitor-editais?edital=${encodeURIComponent(ed.id)}`}
                           className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold transition shadow-xs inline-flex items-center gap-1"
                         >
                           <FileText size={13} className="text-[#0B192C]" />
