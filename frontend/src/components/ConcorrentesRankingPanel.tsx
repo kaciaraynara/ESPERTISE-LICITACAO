@@ -155,7 +155,7 @@ export function ConcorrentesRankingPanel({
           <p className="mt-1 text-xl font-black text-emerald-700">{resumo.naRegiao}</p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-3">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Em standby (0 vitórias)</p>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Para consulta aprofundada</p>
           <p className="mt-1 text-xl font-black text-slate-700">{resumo.entrantes}</p>
         </div>
       </div>
@@ -164,9 +164,9 @@ export function ConcorrentesRankingPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
-            { id: 'VITORIAS', label: `Ativos com vitórias (${concorrentes.length - resumo.entrantes})` },
+            { id: 'VITORIAS', label: `Com contratos no resumo (${concorrentes.length - resumo.entrantes})` },
             { id: 'ALTA', label: `Alta similaridade (${resumo.altaSimilaridade})` },
-            { id: 'ENTRANTES', label: `Em standby · 0 vitórias (${resumo.entrantes})` },
+            { id: 'ENTRANTES', label: `Consulta detalhada (${resumo.entrantes})` },
             { id: 'TODOS', label: `Todos (${concorrentes.length})` },
           ].map((tab) => (
             <button
@@ -270,7 +270,7 @@ export function ConcorrentesRankingPanel({
                     </div>
                   ) : (
                     <p className="mt-1.5 text-[11px] text-slate-500">
-                      Sem vitórias registradas no PNCP/Compras.gov nos últimos 12 meses (empresa ativa no mesmo CNAE).
+                      Empresa ativa no mesmo CNAE. Clique em <strong>Investigar Concorrente</strong> para puxar o histórico completo nos portais oficiais (PNCP, Compras.gov, Transparência e Diários Oficiais).
                     </p>
                   )}
                 </div>

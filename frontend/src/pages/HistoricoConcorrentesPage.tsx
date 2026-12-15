@@ -85,45 +85,13 @@ export const HistoricoConcorrentesPage: React.FC = () => {
   const [disputaEdital, setDisputaEdital] = useState<any | null>(null);
 
   useEffect(() => {
-    const compAny = selectedCompany as any;
-    const cnae = String(compAny?.cnaePrincipal || compAny?.cnae_principal || compAny?.palavrasChave?.[0] || compAny?.nicho?.[0] || '').trim();
-    const cnaesSec = Array.isArray(compAny?.cnaesSecundarios) ? compAny.cnaesSecundarios.join(',') : '';
-    const uf = String(compAny?.estado || compAny?.uf || compAny?.ufSede || '').trim().toUpperCase();
-    const ownCnpj = String(compAny?.cnpj || '').replace(/\D/g, '');
     setSugeridos([]);
     setDossies([]);
+    setMercadoResultado(null);
+    setDisputaEdital(null);
+    setAvisoEscopoMercado('');
     setCnpjs(['']);
-    if (!cnae) return;
-
-    let active = true;
-    (async () => {
-      try {
-        const res = await concorrentesApi.descoberta({
-          cnae,
-          cnaesSecundarios: cnaesSec || undefined,
-          uf: escopoRegiao === 'UF' && uf ? uf : undefined,
-          apenasUf: escopoRegiao === 'UF' && Boolean(uf),
-          ownCnpj: ownCnpj || undefined,
-        });
-        const lista = res?.data?.data?.concorrentesCnae || [];
-        if (!active) return;
-        if (Array.isArray(lista) && lista.length > 0) {
-          setSugeridos(lista);
-          const comVitorias = lista.filter((x: any) => Number(x.totalVitorias || 0) > 0);
-          const baseIniciais = comVitorias.length > 0 ? comVitorias : lista;
-          const iniciais = baseIniciais.slice(0, 3).map((x: any) => formatCnpjMask(x.cnpj));
-          setCnpjs(iniciais);
-          await consultarConcorrentes(iniciais, true);
-        }
-      } catch {
-        // Silencioso no auto-carregamento
-      }
-    })();
-
-    return () => {
-      active = false;
-    };
-  }, [selectedCompany, escopoRegiao]);
+  }, [selectedCompany]);
 
 
 
@@ -221,7 +189,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
             .map((item) => sanitizeCnpj(String(item?.cnpj || item?.fornecedorCnpj || item?.cnpjFornecedor || item?.niFornecedor || '')))
             .filter((cnpj) => isValidCnpj(cnpj, { optional: false }) && (!ownCnpj || cnpj !== ownCnpj)),
         ),
-      ).slice(0, 3);
+      ).slice(0, 10);
 
       if (cnpjsEncontrados.length > 0) {
         const mascarados = cnpjsEncontrados.map((x) => formatCnpjMask(x));
@@ -238,6 +206,12 @@ export const HistoricoConcorrentesPage: React.FC = () => {
   };
 
   const handleSelecionarEditalConcorrentes = (edital: any) => {
+    setSugeridos([]);
+    setDossies([]);
+    setMercadoResultado(null);
+    setDisputaEdital(null);
+    setAvisoEscopoMercado('');
+    setCnpjs(['']);
     if (!edital) return;
     const orgAlvo = String(edital.cnpjOrgao || edital.orgao || '').trim();
     const stop = new Set([
@@ -303,7 +277,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
             setSugeridos(listaEd);
             const comVitoriasEd = listaEd.filter((x: any) => Number(x.totalVitorias || 0) > 0);
             const baseEd = comVitoriasEd.length > 0 ? comVitoriasEd : listaEd;
-            const iniciaisEd = baseEd.slice(0, 3).map((x: any) => formatCnpjMask(x.cnpj));
+            const iniciaisEd = baseEd.slice(0, 10).map((x: any) => formatCnpjMask(x.cnpj));
             if (iniciaisEd.length > 0) {
               setCnpjs(iniciaisEd);
               void consultarConcorrentes(iniciaisEd, true);

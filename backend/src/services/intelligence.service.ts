@@ -52,7 +52,7 @@ export async function consultarComprasGovContratos(cnpj: string, timeoutMs = 800
   const fmtPncp = (d: Date) => fmtIso(d).replace(/-/g, '');
   const tokenTransp = extractTransparenciaToken(process.env.TRANSPARENCIA_API_TOKEN || process.env.PORTAL_TRANSPARENCIA_TOKEN);
 
-  const [rComprasGov, rPncpContratos, rTransparencia, rLocal] = await Promise.allSettled([
+  const [rComprasGov, rPncpContratos, rTransparencia, rLocal, rQueridoDiario] = await Promise.allSettled([
     // 1) Compras.gov.br Itens Homologados PNCP 14.133
     (async (): Promise<VictoriaItem[]> => {
       const url = `https://dadosabertos.compras.gov.br/modulo-contratacoes/3_consultarResultadoItensContratacoes_PNCP_14133?pagina=1&tamanhoPagina=25&dataResultadoPncpInicial=${fmtIso(janela360)}&dataResultadoPncpFinal=${fmtIso(hoje)}&niFornecedor=${limpo}`;
@@ -155,29 +155,34 @@ export async function consultarComprasGovContratos(cnpj: string, timeoutMs = 800
       }));
     })(),
 
-    // 2) PNCP Contratos Oficiais — filtro estrito por niFornecedor/cnpjFornecedor para evitar vazamento global
+    // 2) PNCP Search API (Contratos e Atas por CNPJ do fornecedor — Prefeituras, Estados e Uniao)
     (async (): Promise<VictoriaItem[]> => {
-      const url = `https://pncp.gov.br/api/consulta/v1/contratos?dataInicial=${fmtPncp(janela360)}&dataFinal=${fmtPncp(hoje)}&cnpjFornecedor=${limpo}&pagina=1&tamanhoPagina=25`;
-      const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(Math.min(timeoutMs, 4500)) });
-      if (!r.ok) return [];
-      const json: any = await r.json();
-      const lista = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
-      const filtrados = lista.filter((c: any) => {
-        const ni = String(c?.niFornecedor || c?.cnpjFornecedor || c?.fornecedor?.niFornecedor || '').replace(/\D/g, '');
-        return ni.length === 14 && ni === limpo;
+      const buscarPncpSearch = async (tipo: 'contrato' | 'ata') => {
+        const url = `https://pncp.gov.br/api/search/?q=${limpo}&tipos_documento=${tipo}&pagina=1&tam_pagina=25`;
+        const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(Math.min(timeoutMs, 6500)) });
+        if (!r.ok) return [];
+        const json: any = await r.json();
+        return Array.isArray(json?.items) ? json.items : (Array.isArray(json?.data) ? json.data : []);
+      };
+      const [contratosRaw, atasRaw] = await Promise.all([buscarPncpSearch('contrato'), buscarPncpSearch('ata')]);
+      const todos = [...contratosRaw, ...atasRaw];
+      const filtrados = todos.filter((c: any) => {
+        const orgaoCnpj = String(c?.orgao_cnpj || '').replace(/\D/g, '');
+        if (orgaoCnpj === limpo) return false;
+        const ni = String(c?.ni_fornecedor || c?.cnpj_fornecedor || '').replace(/\D/g, '');
+        if (ni.length === 14 && ni !== limpo) return false;
+        return true;
       });
       return filtrados.map((c: any, idx: number) => {
-        const razao = c?.orgaoEntidade?.razaoSocial || c?.unidadeOrgao?.nomeUnidade || c?.nomeOrgao || 'Órgão Público';
-        const mun = c?.unidadeOrgao?.municipioNome && c?.unidadeOrgao?.ufSigla
-          ? ` — ${c.unidadeOrgao.municipioNome}/${c.unidadeOrgao.ufSigla}`
-          : '';
+        const razao = c?.orgao_nome || c?.unidade_nome || 'Órgão Público';
+        const mun = c?.municipio_nome && c?.uf ? ` (${c.municipio_nome}/${c.uf})` : '';
         return {
-          id: String(c.numeroControlePNCP || c.numeroControlePncpCompra || `pncp-ctr-${idx}`),
+          id: String(c.numero_controle_pncp || c.id || `pncp-search-${idx}`),
           orgao: `${String(razao).trim()}${mun}`,
-          objeto: String(c.objetoContrato || c.objeto || 'Contrato publicado no PNCP').trim(),
-          valor: Number(c.valorGlobal || c.valorInicial || 0),
-          dataAssinatura: c.dataAssinatura || c.dataPublicacaoPncp || null,
-          modalidade: String(c.tipoContrato?.nome || c.modalidadeNome || 'Contrato PNCP'),
+          objeto: String(c.description || c.title || 'Registro publicado no PNCP').trim(),
+          valor: Number(c.valor_global || c.valor_homologado || 0),
+          dataAssinatura: c.data_publicacao_pncp || c.data_atualizacao_pncp || null,
+          modalidade: String(c.modalidade_licitacao_nome || c.tipo_nome || 'PNCP 14.133'),
         };
       });
     })(),
@@ -212,7 +217,7 @@ export async function consultarComprasGovContratos(cnpj: string, timeoutMs = 800
         const rows = await prisma.biddingHistory.findMany({
           where: { bidderDocument: limpo, isWinner: true },
           orderBy: { eventAt: 'desc' },
-          take: 25,
+          take: 30,
         });
         return rows.map((r: any) => {
           const meta = (r.metadata && typeof r.metadata === 'object' ? r.metadata : {}) as Record<string, any>;
@@ -229,6 +234,29 @@ export async function consultarComprasGovContratos(cnpj: string, timeoutMs = 800
         return [];
       }
     })(),
+
+    // 5) Querido Diario (Diarios Oficiais Municipais)
+    (async (): Promise<VictoriaItem[]> => {
+      try {
+        const url = `https://api.queridodiario.ok.org.br/gazettes?querystring=${limpo}&excerpt_size=350&number_of_excerpts=1&size=8`;
+        const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(Math.min(timeoutMs, 5500)) });
+        if (!r.ok) return [];
+        const json: any = await r.json();
+        const gazettes = Array.isArray(json?.gazettes) ? json.gazettes : [];
+        return gazettes
+          .filter((g: any) => /homolog|adjudic|vencedor|contrat|ata|preg[aã]o|dispensa/i.test((g?.excerpts || []).join(' ')))
+          .map((g: any, idx: number) => ({
+            id: `qd-${g.territory_id || idx}-${g.date || idx}`,
+            orgao: `Prefeitura / Diário Oficial de ${g.territory_name || 'Município'}${g.state_code ? `/${g.state_code}` : ''}`,
+            objeto: String((g?.excerpts?.[0] || 'Publicação oficial municipal localizada no Diário Oficial')).replace(/\s+/g, ' ').trim().slice(0, 220),
+            valor: 0,
+            dataAssinatura: g.date || null,
+            modalidade: 'Diário Oficial Municipal',
+          }));
+      } catch {
+        return [];
+      }
+    })(),
   ]);
 
   const combinados: VictoriaItem[] = [
@@ -236,6 +264,7 @@ export async function consultarComprasGovContratos(cnpj: string, timeoutMs = 800
     ...(rComprasGov.status === 'fulfilled' ? rComprasGov.value : []),
     ...(rTransparencia.status === 'fulfilled' ? rTransparencia.value : []),
     ...(rLocal.status === 'fulfilled' ? rLocal.value : []),
+    ...(rQueridoDiario.status === 'fulfilled' ? rQueridoDiario.value : []),
   ];
 
   // Deduplica mantendo preferencialmente registros com orgao real (nao generico)
@@ -835,14 +864,14 @@ export async function descobrirConcorrentesPorCnae(
       return vb - va;
     });
 
-    const candidatos = todosBrutos.slice(0, 12);
+    const candidatos = todosBrutos.slice(0, 24);
 
     for (let i = 0; i < candidatos.length; i += 12) {
       const lote = candidatos.slice(i, i + 12);
       await Promise.allSettled(
         lote.map(async (cand) => {
           const [cgRes, rfbRes] = await Promise.allSettled([
-            consultarComprasGovContratos(cand.cnpj, 2500),
+            consultarComprasGovContratos(cand.cnpj, 6000),
             consultarPerfilRfbResumido(cand.cnpj),
           ]);
 

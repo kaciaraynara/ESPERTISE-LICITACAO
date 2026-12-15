@@ -40,22 +40,41 @@ export async function syncQueridoDiarioEditais(
     const httpsAgent = new https.Agent({ minVersion: 'TLSv1.2' });
 
     for (let page = 0; page < maxPages; page++) {
+      if (page > 0) await new Promise((r) => setTimeout(r, 700));
       const offset = page * size;
-      const response = await axios.get(`${QD_BASE_URL}/gazettes`, {
-        timeout: 20000,
-        httpsAgent,
-        headers: { 'User-Agent': 'EXPERTISE-SaaS/1.0', Accept: 'application/json' },
-        params: {
-          querystring: '"pregão eletrônico" OR "edital de licitação" OR "concorrência pública" OR "dispensa de licitação"',
-          published_since: since,
-          published_until: until,
-          excerpt_size: 400,
-          number_of_excerpts: 2,
-          size,
-          offset,
-          sort_by: 'descending_date',
-        },
-      });
+      let response: any = null;
+      let lastErr: any = null;
+      for (let tentativa = 0; tentativa < 2; tentativa++) {
+        try {
+          if (tentativa > 0) await new Promise((r) => setTimeout(r, 1500));
+          response = await axios.get(`${QD_BASE_URL}/gazettes`, {
+            timeout: 25000,
+            httpsAgent,
+            headers: { 'User-Agent': 'EXPERTISE-SaaS/1.0', Accept: 'application/json' },
+            params: {
+              querystring: '"pregão eletrônico" OR "edital de licitação" OR "concorrência pública" OR "dispensa de licitação"',
+              published_since: since,
+              published_until: until,
+              excerpt_size: 400,
+              number_of_excerpts: 2,
+              size,
+              offset,
+              sort_by: 'descending_date',
+            },
+          });
+          lastErr = null;
+          break;
+        } catch (e: any) {
+          lastErr = e;
+        }
+      }
+      if (!response) {
+        if (persisted > 0) {
+          failed += 1;
+          break;
+        }
+        throw lastErr || new Error('Falha na API do Querido Diário');
+      }
 
       pagesRead += 1;
       if (typeof response.data?.total_gazettes === 'number') {

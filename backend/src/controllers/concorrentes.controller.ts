@@ -1140,7 +1140,7 @@ export class ConcorrentesController {
       const rawCnpjs: string[] = Array.isArray(req.body?.cnpjs) ? req.body.cnpjs : [];
       const cnpjs = Array.from(
         new Set(rawCnpjs.map((c) => String(c || '').replace(/\D/g, '')).filter((c) => c.length === 14))
-      ).slice(0, 6);
+      ).slice(0, 20);
 
       if (cnpjs.length === 0) {
         return res.status(400).json({ error: 'Informe ao menos um CNPJ válido.' });
