@@ -42,6 +42,8 @@ export const ExpertiseIntelligencePage: React.FC = () => {
   const { selectedCompany } = useCompany();
   const ataInputRef = useRef<HTMLInputElement | null>(null);
   const [cnpjs, setCnpjs] = useState<string[]>(['', '']);
+  const [cnpjUnicoInput, setCnpjUnicoInput] = useState('');
+  const [mostrarCamposAvancados, setMostrarCamposAvancados] = useState(false);
   const [processoRef, setProcessoRef] = useState('');
   const [objetoEdital, setObjetoEdital] = useState('');
   const [codigoCatmat, setCodigoCatmat] = useState('');
@@ -59,11 +61,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
   const [contratoExpandido, setContratoExpandido] = useState<Record<string, boolean>>({});
   const [cnaesExpandidos, setCnaesExpandidos] = useState<Record<string, boolean>>({});
 
-  const atualizarCnpj = (idx: number, val: string) => {
-    const copia = [...cnpjs];
-    copia[idx] = formatCnpjMask(val);
-    setCnpjs(copia);
-  };
+
 
   const adicionarCnpj = () => {
     if (cnpjs.length >= 6) {
@@ -616,44 +614,84 @@ export const ExpertiseIntelligencePage: React.FC = () => {
           autoSelectFirst={false}
         />
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          <input
-            type="text"
-            value={processoRef}
-            onChange={(e) => setProcessoRef(e.target.value)}
-            placeholder="Certame / Edital (ex: PE 014/2026 - Órgão)"
-            className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#081C3A] md:col-span-2"
-          />
-          <input
-            type="text"
-            value={codigoCatmat}
-            onChange={(e) => setCodigoCatmat(e.target.value)}
-            placeholder="Código do item no Compras.gov (opcional)"
-            className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#081C3A]"
-          />
-        </div>
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+          {cnpjs.filter((c) => c.replace(/\D/g, '').length === 14).length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Empresas em investigação:</span>
+              {cnpjs.map((val, idx) => {
+                const digits = val.replace(/\D/g, '');
+                if (digits.length !== 14) return null;
+                return (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1 font-mono text-xs font-semibold text-slate-700"
+                  >
+                    {val}
+                    <button
+                      type="button"
+                      onClick={() => removerCnpj(idx)}
+                      className="text-slate-400 hover:text-rose-600"
+                      aria-label={`Remover ${val}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+          )}
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          {cnpjs.map((val, idx) => (
-            <div key={idx} className="flex items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              type="text"
+              value={cnpjUnicoInput}
+              onChange={(e) => setCnpjUnicoInput(formatCnpjMask(e.target.value))}
+              placeholder="Adicionar CNPJ manualmente para investigar (00.000.000/0000-00)"
+              maxLength={18}
+              className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#081C3A]"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                const digits = cnpjUnicoInput.replace(/\D/g, '');
+                if (digits.length !== 14) return;
+                const masked = formatCnpjMask(digits);
+                const next = Array.from(new Set([...cnpjs.filter((x) => x.replace(/\D/g, '').length === 14), masked])).slice(0, 6);
+                setCnpjs(next);
+                setCnpjUnicoInput('');
+                void executarInteligencia(next);
+              }}
+              className="rounded-xl border border-[#081C3A] bg-white px-4 py-2 text-xs font-bold text-[#081C3A] hover:bg-slate-100"
+            >
+              Adicionar e Investigar
+            </button>
+            <button
+              type="button"
+              onClick={() => setMostrarCamposAvancados((v) => !v)}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+            >
+              {mostrarCamposAvancados ? 'Ocultar ajustes' : 'Ajustar certame manualmente'}
+            </button>
+          </div>
+
+          {mostrarCamposAvancados && (
+            <div className="grid grid-cols-1 gap-3 pt-2 md:grid-cols-3">
               <input
                 type="text"
-                value={val}
-                onChange={(e) => atualizarCnpj(idx, e.target.value)}
-                placeholder={`CNPJ Empresa ${String.fromCharCode(65 + idx)}`}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#081C3A]"
+                value={processoRef}
+                onChange={(e) => setProcessoRef(e.target.value)}
+                placeholder="Certame / Edital (ex: PE 014/2026 - Órgão)"
+                className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#081C3A] md:col-span-2"
               />
-              {cnpjs.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => removerCnpj(idx)}
-                  className="rounded-xl border border-slate-200 p-2.5 text-slate-400 hover:text-rose-600"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              )}
+              <input
+                type="text"
+                value={codigoCatmat}
+                onChange={(e) => setCodigoCatmat(e.target.value)}
+                placeholder="Código do item no Compras.gov (opcional)"
+                className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#081C3A]"
+              />
             </div>
-          ))}
+          )}
         </div>
 
         <div className="flex justify-end">

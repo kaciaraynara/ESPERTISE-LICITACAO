@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Building2,
-  Plus,
   Trash2,
   Search,
   Loader2,
@@ -72,6 +71,8 @@ export const HistoricoConcorrentesPage: React.FC = () => {
   const { selectedCompany } = useCompany();
   const [sugeridos, setSugeridos] = useState<Array<{ cnpj: string; razaoSocial: string; uf?: string; porte?: string; totalVitorias?: number }>>([]);
   const [buscaSugestao, setBuscaSugestao] = useState('');
+  const [cnpjNovo, setCnpjNovo] = useState('');
+  const [mostrarBuscaOrgaoManual, setMostrarBuscaOrgaoManual] = useState(false);
   const [escopoRegiao, setEscopoRegiao] = useState<'UF' | 'BRASIL'>('UF');
   const [orgaoBusca, setOrgaoBusca] = useState('');
   const [objetoBusca, setObjetoBusca] = useState('');
@@ -123,24 +124,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
     };
   }, [selectedCompany, escopoRegiao]);
 
-  const atualizarCnpj = (idx: number, valor: string) => {
-    const copia = [...cnpjs];
-    copia[idx] = formatCnpjMask(valor);
-    setCnpjs(copia);
-  };
 
-  const adicionarCampoCnpj = () => {
-    if (cnpjs.length >= 6) {
-      toast.error('Limite de 6 concorrentes por comparativo.');
-      return;
-    }
-    setCnpjs([...cnpjs, '']);
-  };
-
-  const removerCampoCnpj = (idx: number) => {
-    if (cnpjs.length <= 1) return;
-    setCnpjs(cnpjs.filter((_, i) => i !== idx));
-  };
 
   const consultarConcorrentes = async (cnpjsOverride?: string[] | unknown, silencioso = false) => {
     const origem = Array.isArray(cnpjsOverride) ? cnpjsOverride : cnpjs;
@@ -438,14 +422,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
           <span className="text-xs font-bold uppercase tracking-wide text-slate-500">
             CNPJs para Comparativo de Histórico
           </span>
-          <button
-            type="button"
-            onClick={adicionarCampoCnpj}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#081C3A] px-3 py-1.5 text-xs font-bold text-[#081C3A] hover:bg-slate-50"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Adicionar CNPJ
-          </button>
+
         </div>
 
         {sugeridos.length > 0 && (
@@ -493,41 +470,66 @@ export const HistoricoConcorrentesPage: React.FC = () => {
             />
           </div>
         )}
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          {cnpjs.map((val, idx) => (
-            <div key={idx} className="flex items-center gap-2">
-              <input
-                type="text"
-                value={val}
-                onChange={(e) => atualizarCnpj(idx, e.target.value)}
-                placeholder={`CNPJ Concorrente ${idx + 1} — 00.000.000/0000-00`}
-                maxLength={18}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-[#081C3A]"
-              />
-              {cnpjs.length > 1 && (
-                <button
-                  type="button"
-                  aria-label={`Remover concorrente ${idx + 1}`}
-                  onClick={() => removerCampoCnpj(idx)}
-                  className="rounded-xl border border-slate-200 p-2.5 text-slate-400 hover:text-rose-600"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              )}
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+          {cnpjs.filter((c) => c.replace(/\D/g, '').length === 14).length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Selecionados:</span>
+              {cnpjs.map((val, idx) => {
+                const digits = val.replace(/\D/g, '');
+                if (digits.length !== 14) return null;
+                return (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1 font-mono text-xs font-semibold text-slate-700"
+                  >
+                    {val}
+                    <button
+                      type="button"
+                      aria-label={`Remover ${val}`}
+                      onClick={() => {
+                        const rest = cnpjs.filter((_, i) => i !== idx);
+                        setCnpjs(rest.length > 0 ? rest : ['']);
+                      }}
+                      className="text-slate-400 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </span>
+                );
+              })}
             </div>
-          ))}
-        </div>
+          )}
 
-        <div className="mt-4 flex justify-end">
-          <button
-            type="button"
-            disabled={carregando}
-            onClick={consultarConcorrentes}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#F97316] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-orange-600 disabled:opacity-50"
-          >
-            {carregando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-            Consultar Histórico Real
-          </button>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              type="text"
+              value={cnpjNovo}
+              onChange={(e) => setCnpjNovo(formatCnpjMask(e.target.value))}
+              placeholder="Digite um CNPJ específico para consultar (00.000.000/0000-00)"
+              maxLength={18}
+              className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#081C3A]"
+            />
+            <button
+              type="button"
+              disabled={carregando}
+              onClick={() => {
+                const digits = cnpjNovo.replace(/\D/g, '');
+                if (digits.length === 14) {
+                  const masked = formatCnpjMask(digits);
+                  const next = Array.from(new Set([...cnpjs.filter((x) => x.replace(/\D/g, '').length === 14), masked])).slice(0, 6);
+                  setCnpjs(next);
+                  setCnpjNovo('');
+                  void consultarConcorrentes(next, false);
+                } else {
+                  void consultarConcorrentes();
+                }
+              }}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#F97316] px-5 py-2 text-sm font-bold text-white shadow-sm hover:bg-orange-600 disabled:opacity-50"
+            >
+              {carregando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+              Consultar Histórico Real
+            </button>
+          </div>
         </div>
       </div>
 
@@ -536,19 +538,29 @@ export const HistoricoConcorrentesPage: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-extrabold text-[#081C3A]">
-              Investigar por Órgão / Edital
+              Mercado e Vencedores do Órgão Comprador
             </h2>
             <p className="text-xs text-slate-500">
-              Descubra quem costuma ganhar neste órgão comprador e qual desconto real sobre o valor estimado foi praticado.
+              Veja quem mais ganha neste órgão e qual desconto real costuma ser praticado.
             </p>
           </div>
-          {mercadoResultado?.descontoMedioMercado != null && (
-            <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-800">
-              Desconto médio real no órgão: {Number(mercadoResultado.descontoMedioMercado).toFixed(2)}%
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {mercadoResultado?.descontoMedioMercado != null && (
+              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-800">
+                Desconto médio real no órgão: {Number(mercadoResultado.descontoMedioMercado).toFixed(2)}%
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setMostrarBuscaOrgaoManual((v) => !v)}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+            >
+              {mostrarBuscaOrgaoManual ? 'Ocultar busca manual' : 'Buscar outro órgão'}
+            </button>
+          </div>
         </div>
 
+        {(mostrarBuscaOrgaoManual || !mercadoResultado) && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <input
             type="text"
@@ -574,6 +586,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
             Investigar Mercado Real
           </button>
         </div>
+        )}
 
         {mercadoResultado && (
           <div className="space-y-4 pt-2 border-t border-slate-100">

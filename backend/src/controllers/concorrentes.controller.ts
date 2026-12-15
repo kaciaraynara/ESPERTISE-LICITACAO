@@ -1408,12 +1408,16 @@ export class ConcorrentesController {
         };
       });
 
-      const concorrentesUnificados = enriquecidosScore.sort(
-        (a, b) =>
+      const concorrentesUnificados = enriquecidosScore.sort((a, b) => {
+        const temVitA = Number(a.totalVitorias || 0) > 0 ? 1 : 0;
+        const temVitB = Number(b.totalVitorias || 0) > 0 ? 1 : 0;
+        if (temVitB !== temVitA) return temVitB - temVitA;
+        return (
           (Number(b.scoreConcorrencia || 0) - Number(a.scoreConcorrencia || 0)) ||
           (Number(b.totalVitorias || 0) - Number(a.totalVitorias || 0)) ||
           (Number(b.valorTotal || 0) - Number(a.valorTotal || 0))
-      );
+        );
+      });
 
       const resumoRadar = {
         totalIdentificados: concorrentesUnificados.length,
