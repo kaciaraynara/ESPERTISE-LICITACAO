@@ -247,7 +247,7 @@ export async function consultarComprasGovContratos(cnpj: string, timeoutMs = 800
             url,
             {
               headers: { 'User-Agent': 'EXPERTISE-SaaS/1.0', Accept: 'application/json' },
-              agent: new https.Agent({ minVersion: 'TLSv1.2', maxVersion: 'TLSv1.2' }),
+              agent: new https.Agent({ minVersion: 'TLSv1.2' }),
               timeout: Math.min(timeoutMs, 5500),
             },
             (res) => {
