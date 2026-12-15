@@ -276,7 +276,11 @@ export const HistoricoConcorrentesPage: React.FC = () => {
           if (Array.isArray(listaEd) && listaEd.length > 0) {
             setSugeridos(listaEd);
             const comVitoriasEd = listaEd.filter((x: any) => Number(x.totalVitorias || 0) > 0);
-            const baseEd = comVitoriasEd.length > 0 ? comVitoriasEd : listaEd;
+            const cnpjsVitorias = new Set(comVitoriasEd.map((x: any) => x.cnpj));
+            const baseEd = [
+              ...comVitoriasEd,
+              ...listaEd.filter((x: any) => !cnpjsVitorias.has(x.cnpj)),
+            ];
             const iniciaisEd = baseEd.slice(0, 10).map((x: any) => formatCnpjMask(x.cnpj));
             if (iniciaisEd.length > 0) {
               setCnpjs(iniciaisEd);

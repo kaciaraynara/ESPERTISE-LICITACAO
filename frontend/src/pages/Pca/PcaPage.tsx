@@ -179,26 +179,15 @@ export const PcaPage: React.FC = () => {
     void buscarPcas('', '', 1);
   }, []);
 
-  const extrairPalavraRealCnae = (raw?: string | null) => {
-    if (!raw) return '';
-    const semCodigo = String(raw)
-      .replace(/^\s*\d[\d./\-\s]*/, '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-zA-Z\s]/g, ' ')
-      .trim();
-    const stop = new Set(['comercio', 'varejista', 'atacadista', 'servicos', 'artigos', 'outros', 'produtos', 'geral', 'ltda', 'para', 'atividades']);
-    const palavra = semCodigo.split(/\s+/).find((w) => w.length > 3 && !stop.has(w.toLowerCase()));
-    return palavra ? palavra.toLowerCase() : '';
-  };
-
   const filtrarPorCnae = () => {
     const emp = selectedCompany as any;
-    const rawCnae = String(emp?.cnaePrincipal || emp?.cnaeDescricao || emp?.nicho || '');
-    const palavra = extrairPalavraRealCnae(rawCnae);
+    const rawCnae = String(
+      emp?.cnaePrincipal || emp?.cnae_principal || emp?.cnaeDescricao || emp?.nicho || ''
+    ).trim();
+    if (!rawCnae) return;
     setCnaeFiltroAtivo(rawCnae);
-    setTermo(palavra);
-    void buscarPcas(palavra, rawCnae, 1);
+    setTermo('');
+    void buscarPcas('', rawCnae, 1);
   };
 
   const limparFiltros = () => {
@@ -326,7 +315,7 @@ export const PcaPage: React.FC = () => {
               </p>
             </div>
           </div>
-          {selectedCompany?.cnaePrincipal && (
+          {Boolean((selectedCompany as any)?.cnaePrincipal || (selectedCompany as any)?.cnae_principal || (selectedCompany as any)?.cnaeDescricao || (selectedCompany as any)?.nicho) && (
             <button
               type="button"
               onClick={filtrarPorCnae}

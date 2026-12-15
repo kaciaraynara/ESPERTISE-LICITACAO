@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { prisma } from '../database/prisma';
 import { expandirTermosCnae } from './cnae-dictionary.service';
+import { expandSearchTermsWithAccents } from './cnae-compatibility.service';
 
 const PNCP_BASE = (process.env.PNCP_CONSULTA_BASE_URL || 'https://pncp.gov.br/api/consulta/v1').replace(/\/+$/, '');
 const PNCP_SEARCH_URL = 'https://pncp.gov.br/api/search/';
@@ -557,19 +558,29 @@ export async function queryPcaFromDb(filtros: {
   }
 
   const termos: string[] = [];
-  if (filtros.palavraChave?.trim()) termos.push(filtros.palavraChave.trim());
-  if (filtros.cnae?.trim()) {
-    const exp = expandirTermosCnae(filtros.cnae.trim());
-    termos.push(...exp.slice(0, 8));
-  }
-  if (termos.length > 0) {
+  if (filtros.palavraChave?.trim()) {
+    const termosBusca = expandSearchTermsWithAccents([filtros.palavraChave.trim()]).slice(0, 8);
+    termos.push(...termosBusca);
     and.push({
-      OR: termos.flatMap((t) => [
+      OR: termosBusca.flatMap((t) => [
         { description: { contains: t, mode: 'insensitive' } },
         { buyerName: { contains: t, mode: 'insensitive' } },
         { category: { contains: t, mode: 'insensitive' } },
       ]),
     });
+  }
+  if (filtros.cnae?.trim()) {
+    const baseCnae = expandirTermosCnae(filtros.cnae.trim()).slice(0, 10);
+    const termosCnae = expandSearchTermsWithAccents(baseCnae).slice(0, 20);
+    termos.push(...termosCnae);
+    if (termosCnae.length > 0) {
+      and.push({
+        OR: termosCnae.flatMap((t) => [
+          { description: { contains: t, mode: 'insensitive' } },
+          { category: { contains: t, mode: 'insensitive' } },
+        ]),
+      });
+    }
   }
 
   const where = and.length > 0 ? { AND: and } : {};

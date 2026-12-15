@@ -151,7 +151,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
         }
       }
 
-      if (listaFinal.length < 2) {
+      if (listaFinal.length < 6) {
         const res = await concorrentesApi.descoberta({
           cnae: cnae || undefined,
           cnaesSecundarios: cnaesSec || undefined,
@@ -208,7 +208,11 @@ export const ExpertiseIntelligencePage: React.FC = () => {
           x.origemAmostra === 'VENCEDOR_OBJETO_PNCP' ||
           Number(x.totalVitorias || 0) > 0
       );
-      const baseIniciais = comHistorico.length > 0 ? comHistorico : listaFinal;
+      const cnpjsHist = new Set(comHistorico.map((x) => x.cnpj));
+      const baseIniciais = [
+        ...comHistorico,
+        ...listaFinal.filter((x) => !cnpjsHist.has(x.cnpj)),
+      ];
       const iniciais = baseIniciais
         .slice(0, 8)
         .map((x: any) => formatCnpjMask(x.cnpj))
@@ -362,7 +366,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <title>Expertise Intelligence - Dossiê Estratégico de Concorrentes</title>
+  <title>Expertise Intelligence - Relatório Técnico de Concorrentes</title>
   <style>
     @page { size: A4; margin: 16mm; }
     body { font-family: Arial, sans-serif; color: #0f172a; line-height: 1.5; }
@@ -383,11 +387,11 @@ export const ExpertiseIntelligencePage: React.FC = () => {
       ${new Date().toLocaleString('pt-BR')}
     </div>
   </div>
-  <h1>Dossiê de Auditoria e Comportamento de Concorrentes</h1>
+  <h1>Relatório Técnico de Análise de Concorrentes</h1>
   ${processoRef ? `<p style="font-size:12px;"><strong>Certame / Processo:</strong> ${escapeHtml(processoRef)}</p>` : ''}
   <p style="font-size:13px;"><strong>Grau de Atenção:</strong> ${escapeHtml(resultado.nivelRisco)} (${resultado.indiceRisco}%)</p>
   <div class="aviso">${escapeHtml(resultado.avisoLegal)}</div>
-  <h2>1. Dossiê Individual das Empresas</h2>
+  <h2>1. Análise Individual das Empresas</h2>
   <ul>${(resultado.empresas || []).map((e: any) => `<li><strong>${escapeHtml(e.razaoSocial)}</strong> (${escapeHtml(formatCnpjMask(e.cnpj))}) — Situação: ${escapeHtml(e.situacaoCadastral)} | Porte: ${escapeHtml(e.porte || 'N/I')} | Capital Social: ${escapeHtml(formatMoeda(e.capitalSocial))} | Vitórias 12m: ${e.atuacaoLicitacoes?.totalContratos || 0} (${escapeHtml(formatMoeda(e.atuacaoLicitacoes?.valorTotalContratado || 0))}) | TCU: ${escapeHtml(e.tcuStatus)} | CADE: ${escapeHtml(e.cadeStatus || 'Não consultado')}</li>`).join('')}</ul>
   <h2>2. Indícios Objetivos e Vínculos</h2>
   <ul>${(resultado.indicios || []).length ? resultado.indicios.map((i: any) => `<li>[${escapeHtml(i.severidade)}] <strong>${escapeHtml(i.titulo)}:</strong> ${escapeHtml(i.detalhe)}</li>`).join('') : '<li>Nenhum indício crítico identificado entre os CNPJs consultados.</li>'}</ul>
@@ -479,7 +483,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#081C3A] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
             >
               <Download className="h-4 w-4 text-[#F97316]" />
-              Dossiê Técnico PDF
+              Relatório Técnico PDF
             </button>
           )}
         </div>
@@ -905,29 +909,29 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                       {checks.map((ck) => {
                         const exp = checkExpandido === ck.titulo;
                         const detalhesMap: Record<string, { fonte: string; porque: string }> = {
-                          'Sócios em Comum': {
-                            fonte: 'Receita Federal (Quadro de Sócios e Administradores - QSA)',
-                            porque: 'Empresas com os mesmos sócios disputando a mesma licitação podem simular competição artificial.',
+                          'Sócios, Endereço e Contato': {
+                            fonte: 'Receita Federal (QSA e dados cadastrais)',
+                            porque: 'Empresas com mesmos sócios, endereço, telefone ou e-mail disputando o mesmo edital podem estar simulando competição.',
                           },
                           'Parentesco Provável entre Sócios': {
-                            fonte: 'Receita Federal (Sobrenomes e vínculos societários no QSA)',
-                            porque: 'Sobrenomes idênticos entre sócios de empresas concorrentes acendem alerta para vínculo familiar na disputa.',
+                            fonte: 'Receita Federal (Sobrenomes e vínculos no QSA)',
+                            porque: 'Sobrenomes idênticos entre sócios de empresas concorrentes indicam possível vínculo familiar na mesma disputa.',
                           },
-                          'Endereço, Telefone ou E-mail em Comum': {
-                            fonte: 'Receita Federal (Dados cadastrais oficiais)',
-                            porque: 'Mesmo endereço físico, telefone ou e-mail sugere operação conjunta ou estrutura compartilhada.',
-                          },
-                          'Atuação no Mesmo Órgão (PNCP)': {
-                            fonte: 'PNCP e Compras.gov (Contratos e atas homologadas)',
-                            porque: 'Permite identificar se os mesmos concorrentes costumam dividir lotes ou alternar vitórias no mesmo órgão.',
+                          'Atuação no Mesmo Órgão (Rodízio)': {
+                            fonte: 'PNCP e Compras.gov (Contratos e atas)',
+                            porque: 'Mostra se os mesmos concorrentes costumam alternar vitórias ou dividir lotes dentro deste órgão público.',
                           },
                           'Mesma Contratação no PNCP': {
-                            fonte: 'PNCP (Contratos e resultados por processo)',
-                            porque: 'Verifica se duas empresas investigadas venceram itens exatamente na mesma licitação pública.',
+                            fonte: 'PNCP (Resultados homologados por edital)',
+                            porque: 'Verifica se duas ou mais empresas investigadas venceram itens diferentes na mesma licitação.',
                           },
-                          'Empresa Recém-Aberta c/ Alto Capital': {
-                            fonte: 'Receita Federal (Data de abertura e capital social)',
-                            porque: 'Empresas criadas recentemente com capital elevado podem indicar constituição específica para participar do certame.',
+                          'Empresa Recém-Aberta c/ Contratos': {
+                            fonte: 'Receita Federal + PNCP (Abertura e contratos)',
+                            porque: 'Empresas abertas há menos de 6 meses já vencendo contratos públicos exigem atenção sobre capacidade técnica real.',
+                          },
+                          'Sanções, CEPIM e Leniência': {
+                            fonte: 'TCU e CGU (CEIS, CNEP, CEPIM e Leniência)',
+                            porque: 'Aponta se algum concorrente possui impedimento vigente de licitar ou contratar com o poder público.',
                           },
                         };
                         const infoDidatica = detalhesMap[ck.titulo] || {
@@ -958,10 +962,10 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                                 {ck.alerta ? 'Indício' : 'Limpo'}
                               </span>
                             </div>
+                            <p className="mt-1.5 text-[11px] leading-snug opacity-90">{infoDidatica.porque}</p>
                             {exp && (
                               <div className="mt-2 border-t border-black/10 pt-2 text-[11px] space-y-1">
                                 <div><strong>Base oficial:</strong> {infoDidatica.fonte}</div>
-                                <div><strong>Por que importa:</strong> {infoDidatica.porque}</div>
                               </div>
                             )}
                           </button>
