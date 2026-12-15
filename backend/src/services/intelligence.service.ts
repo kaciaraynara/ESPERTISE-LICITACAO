@@ -26,7 +26,7 @@ export interface EmpresaReceitaResumo {
   socios: Array<{ nome: string; qualificacao: string }>;
 }
 
-export async function consultarComprasGovContratos(cnpj: string, timeoutMs = 8000): Promise<Array<{
+export async function consultarComprasGovContratos(cnpj: string, timeoutMs = 8000, razaoSocial?: string): Promise<Array<{
   id: string;
   orgao: string;
   objeto: string;
@@ -235,10 +235,12 @@ export async function consultarComprasGovContratos(cnpj: string, timeoutMs = 800
       }
     })(),
 
-    // 5) Querido Diario (Diarios Oficiais Municipais)
+    // 5) Querido Diario (Diarios Oficiais Municipais — busca por CNPJ ou Razao Social)
     (async (): Promise<VictoriaItem[]> => {
       try {
-        const url = `https://api.queridodiario.ok.org.br/gazettes?querystring=${limpo}&excerpt_size=350&number_of_excerpts=1&size=8`;
+        const nomeLimpo = String(razaoSocial || '').replace(/[^a-zA-Z0-9À-ÿ\s]/g, ' ').replace(/\s+/g, ' ').trim();
+        const termoQd = nomeLimpo.length >= 6 ? `"${limpo}" OR "${nomeLimpo.slice(0, 60)}"` : limpo;
+        const url = `https://api.queridodiario.ok.org.br/gazettes?querystring=${encodeURIComponent(termoQd)}&excerpt_size=350&number_of_excerpts=1&size=8`;
         const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(Math.min(timeoutMs, 5500)) });
         if (!r.ok) return [];
         const json: any = await r.json();
@@ -833,30 +835,64 @@ export async function descobrirConcorrentesPorCnae(
       });
     }
 
-    const todosBrutos = Array.from(mapa.values());
-    // Prioriza quem ja possui historico real de vitorias no banco antes de fatiar a amostra
+    // Injeta vencedores reais ja indexados no banco (biddingHistory) mesmo fora do topo do SICAF
     const mapaVitoriasDb = new Map<string, { count: number; valor: number }>();
     try {
-      const cnpjsLista = todosBrutos.map((c) => c.cnpj);
-      if (cnpjsLista.length > 0) {
-        const grouped = await prisma.biddingHistory.groupBy({
-          by: ['bidderDocument'],
-          where: { bidderDocument: { in: cnpjsLista }, isWinner: true },
-          _count: { id: true },
-          _sum: { bidValue: true },
+      const topWinnersDb = await prisma.biddingHistory.groupBy({
+        by: ['bidderDocument'],
+        where: { isWinner: true, bidderDocument: { not: null } },
+        _count: { id: true },
+        _sum: { bidValue: true },
+        orderBy: { _count: { id: 'desc' } },
+        take: 40,
+      });
+      const docsDb = (topWinnersDb as any[])
+        .map((g) => String(g?.bidderDocument || '').replace(/\D/g, ''))
+        .filter((d) => d.length === 14);
+      const nomesRows = docsDb.length > 0
+        ? await prisma.biddingHistory.findMany({
+            where: { bidderDocument: { in: docsDb }, isWinner: true },
+            select: { bidderDocument: true, bidderName: true, metadata: true },
+            orderBy: { eventAt: 'desc' },
+            take: 80,
+          })
+        : [];
+      const metaPorDoc = new Map<string, { nome?: string; uf?: string }>();
+      for (const r of nomesRows as any[]) {
+        const doc = String(r?.bidderDocument || '').replace(/\D/g, '');
+        if (!doc || metaPorDoc.has(doc)) continue;
+        const m = (r?.metadata && typeof r.metadata === 'object' ? r.metadata : {}) as Record<string, any>;
+        const orgUf = String(m?.orgaoNome || '').match(/\b([A-Z]{2})\b/)?.[1];
+        metaPorDoc.set(doc, {
+          nome: r?.bidderName ? String(r.bidderName).trim() : undefined,
+          uf: m?.uf ? String(m.uf).toUpperCase() : orgUf,
         });
-        for (const g of grouped as any[]) {
-          if (g?.bidderDocument) {
-            mapaVitoriasDb.set(String(g.bidderDocument), {
-              count: Number(g?._count?.id || 0),
-              valor: Number(g?._sum?.bidValue || 0),
-            });
-          }
+      }
+      for (const g of topWinnersDb as any[]) {
+        const doc = String(g?.bidderDocument || '').replace(/\D/g, '');
+        if (doc.length !== 14) continue;
+        const count = Number(g?._count?.id || 0);
+        const valor = Number(g?._sum?.bidValue || 0);
+        mapaVitoriasDb.set(doc, { count, valor });
+        if (!mapa.has(doc)) {
+          const info = metaPorDoc.get(doc);
+          mapa.set(doc, {
+            cnpj: doc,
+            razaoSocial: info?.nome || `Empresa ${doc}`,
+            uf: info?.uf || null,
+            municipio: null,
+            porte: null,
+            cnae: codigoCnae,
+            totalVitorias: count,
+            valorTotal: valor,
+          });
         }
       }
     } catch {
       // Banco indisponivel em teste unitario isolado
     }
+
+    const todosBrutos = Array.from(mapa.values());
 
     todosBrutos.sort((a, b) => {
       const va = mapaVitoriasDb.get(a.cnpj)?.count || 0;
@@ -871,7 +907,7 @@ export async function descobrirConcorrentesPorCnae(
       await Promise.allSettled(
         lote.map(async (cand) => {
           const [cgRes, rfbRes] = await Promise.allSettled([
-            consultarComprasGovContratos(cand.cnpj, 6000),
+            consultarComprasGovContratos(cand.cnpj, 6000, cand.razaoSocial),
             consultarPerfilRfbResumido(cand.cnpj),
           ]);
 
@@ -1048,15 +1084,15 @@ export async function descobrirVencedoresPorObjetoPncp(objetoEdital: string, uf?
 
   try {
     const q = encodeURIComponent(termos.join(' '));
-    const urlSearch = `https://pncp.gov.br/api/search/?q=${q}&tipos_documento=contrato&ordenacao=-data&pagina=1&tam_pagina=8${uf ? '&ufs=' + encodeURIComponent(uf.toUpperCase()) : ''}`;
-    const r = await fetch(urlSearch, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(4000) });
+    const urlSearch = `https://pncp.gov.br/api/search/?q=${q}&tipos_documento=contrato&ordenacao=-data&pagina=1&tam_pagina=18${uf ? '&ufs=' + encodeURIComponent(uf.toUpperCase()) : ''}`;
+    const r = await fetch(urlSearch, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5500) });
     if (!r.ok) return [];
     const j: any = await r.json();
     const items = Array.isArray(j?.items) ? j.items : [];
     if (items.length === 0) return [];
 
     const detalhes = await Promise.allSettled(
-      items.slice(0, 6).map(async (it: any) => {
+      items.slice(0, 14).map(async (it: any) => {
         const cnpjOrg = String(it?.orgao_cnpj || '').replace(/\D/g, '');
         const ano = String(it?.ano || '');
         const seq = String(it?.numero_sequencial || '');

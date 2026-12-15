@@ -1342,7 +1342,7 @@ export class ConcorrentesController {
         candidatosPncpOrgao.map(async (item) => {
           const [rfbRes, cgRes] = await Promise.allSettled([
             consultarPerfilRfbResumido(item.cnpj),
-            consultarComprasGovContratos(item.cnpj, 2200),
+            consultarComprasGovContratos(item.cnpj, 5500, item.razaoSocial),
           ]);
           const rfb = rfbRes.status === 'fulfilled' ? rfbRes.value : null;
           if (rfb) {
@@ -1354,10 +1354,6 @@ export class ConcorrentesController {
             if (temPerfilCnae) {
               const match = cnaesSaoCompativeis(alvosCnaePerfil, rfb.cnaePrincipal, rfb.cnaesSecundarios);
               item.cnaeMatch = match;
-              if (!match.compativel) {
-                mapaUnificado.delete(item.cnpj);
-                return;
-              }
             }
           }
           const listaCg = cgRes.status === 'fulfilled' && Array.isArray(cgRes.value) ? cgRes.value : [];
