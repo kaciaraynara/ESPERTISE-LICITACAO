@@ -26,10 +26,14 @@ jest.mock('./plans/plan-guard.service', () => ({
   },
 }));
 
-jest.mock('./cnpj.service', () => ({
-  consultarCnpjOficial: mockConsultarCnpjOficial,
-  sincronizarEmpresaComDadosReceita: mockSincronizarEmpresaComDadosReceita,
-}));
+jest.mock('./cnpj.service', () => {
+  const actual = jest.requireActual('./cnpj.service');
+  return {
+    ...actual,
+    consultarCnpjOficial: mockConsultarCnpjOficial,
+    sincronizarEmpresaComDadosReceita: mockSincronizarEmpresaComDadosReceita,
+  };
+});
 
 import { EmpresasService } from './empresas.service';
 

@@ -78,8 +78,12 @@ export function calcularSimulacaoBdi(input: SimulateBdiInput): SimulateBdiResult
   // Receita líquida recebida na conta da empresa após o Split Payment
   const receitaLiquidaAposSplit = roundCurrency(bidSimulado - totalRetidoFonte);
 
-  // Lucro líquido real da operação
-  const lucroLiquido = roundCurrency(receitaLiquidaAposSplit - custoTotal);
+  // Carga tributária efetiva incidente sobre o faturamento da operação
+  const tributosOperacionaisTotais = roundCurrency(bidSimulado * taxaTributariaEfetiva);
+  const tributosAdicionaisAposSplit = roundCurrency(Math.max(0, tributosOperacionaisTotais - totalRetidoFonte));
+
+  // Lucro líquido real da operação (descontando custos, split payment e demais tributos efetivos)
+  const lucroLiquido = roundCurrency(receitaLiquidaAposSplit - tributosAdicionaisAposSplit - custoTotal);
 
   // Margem líquida percentual sobre o valor bruto do lance
   const margemLiquidaPercentual =

@@ -774,12 +774,45 @@ export class ExpertiseFiscalEngineService {
       orderBy: { issueDate: 'desc' },
     });
 
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+      select: {
+        regimeTributario: true,
+        razaoSocial: true,
+        porte: true,
+      },
+    }).catch(() => null);
+
+    const regimeEmpresaNorm = String(company?.regimeTributario || '').toUpperCase();
+    const isEmpresaSa = /(?:^|[\s,])S\.?\/?A\.?(?:$|[\s,.])|SOCIEDADE\s+AN[OÔ]NIMA/i.test(String(company?.razaoSocial || ''));
+    const empresaOptanteSimples = !isEmpresaSa && (
+      regimeEmpresaNorm === 'SIMPLES_NACIONAL' || regimeEmpresaNorm === 'MEI'
+    );
+
+    const calcularFatorSelic = (issueDate: Date, refDate = new Date()): number => {
+      const y1 = issueDate.getUTCFullYear();
+      const m1 = issueDate.getUTCMonth();
+      const y2 = refDate.getUTCFullYear();
+      const m2 = refDate.getUTCMonth();
+      const mesesDecorridos = (y2 - y1) * 12 + (m2 - m1);
+      // Art. 39, § 4º da Lei 9.250/1995: sem incidência de SELIC dentro do próprio mês de competência
+      if (mesesDecorridos <= 0) return 1.0;
+      const mesesSelic = Math.min(60, Math.max(0, mesesDecorridos - 1));
+      const taxaMensalConservadora = 0.0087; // ~10,5% a.a.
+      return Number((1 + mesesSelic * taxaMensalConservadora + 0.01).toFixed(6));
+    };
+
     const createdOpportunities: any[] = [];
 
     for (const doc of documents) {
       const taxes = (doc.taxesSummaryJson as Record<string, any>) || {};
       const items = ((doc.parsedItemsJson as unknown) as ParsedFiscalItem[]) || [];
-      const emitenteCrt = taxes.emitenteCrt ?? 1;
+      const isNotaEntrada = String(doc.direction || '').toUpperCase() === 'ENTRADA';
+      const isNotaSaida = !isNotaEntrada;
+      const emitenteCrt =
+        isEmpresaSa || Boolean(regimeEmpresaNorm)
+          ? (empresaOptanteSimples ? 1 : 3)
+          : (taxes.emitenteCrt ?? 3);
       const vIcmsSt = Number(taxes.vIcmsSt || 0);
       const vRetPis = Number(taxes.vRetPis || 0);
       const vRetCofins = Number(taxes.vRetCofins || 0);
@@ -790,6 +823,7 @@ export class ExpertiseFiscalEngineService {
 
       // Consulta regras vigentes na data de emissão da nota (com fallback seguro)
       const docIssueDate = doc.issueDate ? new Date(doc.issueDate) : new Date();
+      const fatorSelicReal = calcularFatorSelic(docIssueDate);
       let activeRulesOnDate: any[] = [];
       if (prisma.taxRuleVersion?.findMany) {
         activeRulesOnDate =
@@ -811,8 +845,8 @@ export class ExpertiseFiscalEngineService {
       // -----------------------------------------------------------------------
       const totalRetencaoFederal = vRetPis + vRetCofins + vRetCsll + vIrrf;
 
-      if (totalRetencaoFederal > 0) {
-        // Se a empresa for Simples Nacional (CRT=1), NUNCA deve sofrer retenção federal
+      if (totalRetencaoFederal > 0 && isNotaSaida) {
+        // Se a empresa for Simples Nacional (CRT=1), NUNCA deve sofrer retenção federal em notas de SAÍDA
         // Art. 4º, XI da IN RFB nº 1.234/2012
         if (emitenteCrt === 1) {
           const existing = await prisma.taxCreditOpportunity.findFirst({
@@ -833,7 +867,7 @@ export class ExpertiseFiscalEngineService {
                 originCategory: 'RETENCAO_IN1234',
                 status: 'POTENTIAL',
                 principalAmount: new Prisma.Decimal(totalRetencaoFederal),
-                selicUpdatedAmount: new Prisma.Decimal(totalRetencaoFederal * 1.085), // Correção estimada Selic
+                selicUpdatedAmount: new Prisma.Decimal(Number((totalRetencaoFederal * fatorSelicReal).toFixed(2))),
                 legalBasis: 'Art. 4º, inciso XI da Instrução Normativa RFB nº 1.234/2012 (Vedação expressa de retenção na fonte sobre optantes pelo Simples Nacional).',
                 calculationMemoryJson: {
                   descricao: 'Retenção na fonte indevida aplicada por órgão público a empresa optante pelo Simples Nacional.',
@@ -922,49 +956,50 @@ export class ExpertiseFiscalEngineService {
           },
         });
 
-        if (!existing) {
+        if (!existing && isNotaSaida) {
           // Na cessão de mão de obra e empreitada, se houve retenção integral de 11% sobre o valor bruto,
-          // o valor correspondente a insumos/equipamentos fornecidos não compõe base de cálculo de INSS
-          const deducaoEstimadaMateriais = totalAmount * 0.5; // Até 50% de dedução legal de insumos
+          // apenas quando houver saldo retido efetivamente acima da base dedutível legal
+          const deducaoEstimadaMateriais = totalAmount * 0.5;
           const inssDevidoReal = (totalAmount - deducaoEstimadaMateriais) * 0.11;
           const saldoRetidoAMaior = Math.max(0, vRetPrev - inssDevidoReal);
 
-          const valorCreditoInss = saldoRetidoAMaior > 0 ? saldoRetidoAMaior : vRetPrev * 0.3;
-
-          const opp = await prisma.taxCreditOpportunity.create({
-            data: {
-              tenantId,
-              companyId,
-              sourceDocumentId: doc.id,
-              taxType: 'INSS',
-              originCategory: 'RETENCAO_INSS_11',
-              status: 'POTENTIAL',
-              principalAmount: new Prisma.Decimal(valorCreditoInss),
-              selicUpdatedAmount: new Prisma.Decimal(valorCreditoInss * 1.07),
-              legalBasis: 'Art. 31 da Lei nº 8.212/1991, c/c Arts. 112 a 122 da Instrução Normativa RFB nº 2.110/2022 (Dedução legal de materiais e equipamentos na cessão de mão de obra e empreitada).',
-              calculationMemoryJson: {
-                descricao: 'Retenção de 11% de INSS sem dedução de insumos e equipamentos contratualmente previstos.',
-                chaveAcesso: doc.accessKeyOrPeriod,
-                dataEmissao: doc.issueDate,
-                valorBrutoNota: totalAmount,
-                inssRetidoTotal: vRetPrev,
-                baseCalculoReduzidaEstimada: totalAmount - deducaoEstimadaMateriais,
-                creditoAproveitavelEstimado: valorCreditoInss,
-                viaRecuperacao: 'Compensação direta em DCTFWeb ou Pedido de Restituição',
+          if (saldoRetidoAMaior > 0) {
+            const valorCreditoInss = Number(saldoRetidoAMaior.toFixed(2));
+            const opp = await prisma.taxCreditOpportunity.create({
+              data: {
+                tenantId,
+                companyId,
+                sourceDocumentId: doc.id,
+                taxType: 'INSS',
+                originCategory: 'RETENCAO_INSS_11',
+                status: 'POTENTIAL',
+                principalAmount: new Prisma.Decimal(valorCreditoInss),
+                selicUpdatedAmount: new Prisma.Decimal(Number((valorCreditoInss * fatorSelicReal).toFixed(2))),
+                legalBasis: 'Art. 31 da Lei nº 8.212/1991, c/c Arts. 112 a 122 da Instrução Normativa RFB nº 2.110/2022 (Dedução legal de materiais e equipamentos na cessão de mão de obra e empreitada).',
+                calculationMemoryJson: {
+                  descricao: 'Retenção de 11% de INSS sem dedução de insumos e equipamentos contratualmente previstos.',
+                  chaveAcesso: doc.accessKeyOrPeriod,
+                  dataEmissao: doc.issueDate,
+                  valorBrutoNota: totalAmount,
+                  inssRetidoTotal: vRetPrev,
+                  baseCalculoReduzidaEstimada: totalAmount - deducaoEstimadaMateriais,
+                  creditoAproveitavelEstimado: valorCreditoInss,
+                  viaRecuperacao: 'Compensação direta em DCTFWeb ou Pedido de Restituição',
+                },
+                isDocumented: true,
+                isLegallyUsable: true,
+                isAvailableForOffset: true,
               },
-              isDocumented: true,
-              isLegallyUsable: true,
-              isAvailableForOffset: true,
-            },
-          });
-          createdOpportunities.push(opp);
+            });
+            createdOpportunities.push(opp);
+          }
         }
       }
 
       // -----------------------------------------------------------------------
       // C) PRODUTOS MONOFÁSICOS PIS/COFINS NO SIMPLES NACIONAL (LC 123/2006 & LEI 10.147/00)
       // -----------------------------------------------------------------------
-      if (emitenteCrt === 1 && items.length > 0) {
+      if (isNotaSaida && emitenteCrt === 1 && items.length > 0) {
         const monofasicos = items.filter((it) => it.isMonofasico || this.isMonophasicNcm(it.ncm));
         if (monofasicos.length > 0) {
           const totalValorMonofasico = monofasicos.reduce((acc, it) => acc + (it.vProd || 0), 0);
@@ -990,7 +1025,7 @@ export class ExpertiseFiscalEngineService {
                   originCategory: 'PIS_COFINS_MONOFASICO',
                   status: 'POTENTIAL',
                   principalAmount: new Prisma.Decimal(pisCofinsPagoIndevidamente),
-                  selicUpdatedAmount: new Prisma.Decimal(pisCofinsPagoIndevidamente * 1.09),
+                  selicUpdatedAmount: new Prisma.Decimal(Number((pisCofinsPagoIndevidamente * fatorSelicReal).toFixed(2))),
                   legalBasis: 'Art. 18, § 4º-A, inciso I da Lei Complementar nº 123/2006, c/c Leis nº 10.147/2000 e 10.485/2002 (Tributação monofásica com alíquota zero no Simples Nacional).',
                   calculationMemoryJson: {
                     descricao: 'Venda de itens com NCM monofásico com recolhimento cumulativo indevido de PIS/COFINS no DAS.',
@@ -1056,7 +1091,7 @@ export class ExpertiseFiscalEngineService {
                   originCategory: 'ICMS_ST',
                   status: 'POTENTIAL',
                   principalAmount: new Prisma.Decimal(icmsPagoIndevidamenteDas),
-                  selicUpdatedAmount: new Prisma.Decimal(icmsPagoIndevidamenteDas * 1.08),
+                  selicUpdatedAmount: new Prisma.Decimal(Number((icmsPagoIndevidamenteDas * fatorSelicReal).toFixed(2))),
                   legalBasis: 'Art. 18, § 4º-A, inciso I da Lei Complementar nº 123/2006 (Segregação de receitas sujeitas à Substituição Tributária de ICMS no PGDAS-D).',
                   calculationMemoryJson: {
                     descricao: 'Itens sujeitos à Substituição Tributária de ICMS (ICMS-ST) com tributação cumulativa indevida na parcela do ICMS dentro do Simples Nacional.',
@@ -1677,16 +1712,18 @@ CNPJ: ${this.formatCnpj(params.empresaCnpj)}${repIdentificacao}`;
       select: { regimeTributario: true, porte: true },
     }).catch(() => null);
     const regimeRaw = String(companyRecord?.regimeTributario || '').toUpperCase();
-    const isRegimeNormal = /PRESUMIDO|REAL/.test(regimeRaw);
+    const isSaAudit = /(?:^|[\s,])S\.?\/?A\.?(?:$|[\s,.])|SOCIEDADE\s+AN[OÔ]NIMA/i.test(String(company?.razaoSocial || ''));
+    const isRegimeNormal = isSaAudit || /PRESUMIDO|REAL/.test(regimeRaw);
     const companyCrt = isRegimeNormal ? 3 : 1;
     const regimeTributarioNome = isRegimeNormal
-      ? (regimeRaw.includes('REAL') ? 'Lucro Real (Regime Normal)' : 'Lucro Presumido (Regime Normal)')
-      : 'Simples Nacional (LC 123/2006)';
+      ? (isSaAudit || regimeRaw.includes('REAL') ? 'Lucro Real' : 'Lucro Presumido')
+      : 'Simples Nacional';
 
     for (const doc of documents) {
       const taxes = (doc.taxesSummaryJson as Record<string, any>) || {};
       const items = ((doc.parsedItemsJson as unknown) as ParsedFiscalItem[]) || [];
-      const docCrt = taxes.emitenteCrt ?? companyCrt;
+      const isNotaSaida = String(doc.direction || '').toUpperCase() === 'SAIDA';
+      const docCrt = companyCrt;
       const docTotal = Number(doc.totalAmount || 0);
       valorTotalDocumentosAuditados += docTotal;
 
@@ -1698,21 +1735,22 @@ CNPJ: ${this.formatCnpj(params.empresaCnpj)}${repIdentificacao}`;
 
       const destRazao = String(taxes.destinatarioRazao || doc.accessKeyOrPeriod || '').toUpperCase();
       const isVendaPoderPublico =
-        doc.direction === 'SAIDA' ||
-        destRazao.includes('PREFEITURA') ||
-        destRazao.includes('MUNICIPIO') ||
-        destRazao.includes('ESTADO') ||
-        destRazao.includes('SECRETARIA') ||
-        destRazao.includes('MINISTERIO') ||
-        destRazao.includes('HOSPITAL') ||
-        destRazao.includes('AUTARQUIA') ||
-        destRazao.includes('FUNDACAO') ||
-        destRazao.includes('CONSELHO') ||
-        destRazao.includes('CAMARA') ||
-        Boolean(orgaoDestinatarioNome);
+        isNotaSaida && (
+          destRazao.includes('PREFEITURA') ||
+          destRazao.includes('MUNICIPIO') ||
+          destRazao.includes('ESTADO') ||
+          destRazao.includes('SECRETARIA') ||
+          destRazao.includes('MINISTERIO') ||
+          destRazao.includes('HOSPITAL') ||
+          destRazao.includes('AUTARQUIA') ||
+          destRazao.includes('FUNDACAO') ||
+          destRazao.includes('CONSELHO') ||
+          destRazao.includes('CAMARA') ||
+          Boolean(orgaoDestinatarioNome)
+        );
 
-      // 1. Auditoria de Retenção da IN RFB 1.234/2012 (Risco de Glosa no Empenho)
-      if (docCrt === 1 && totalRetencaoFederal > 0) {
+      // 1. Auditoria de Retenção da IN RFB 1.234/2012 (somente sobre notas de SAÍDA da empresa ativa)
+      if (isNotaSaida && docCrt === 1 && totalRetencaoFederal > 0) {
         impactoFinanceiroRiscoGlosa += totalRetencaoFederal;
         divergencias.push({
           id: `DIV_RET_${doc.id}_${divergencias.length + 1}`,
@@ -2309,25 +2347,28 @@ CNPJ: ${this.formatCnpj(params.empresaCnpj)}${repIdentificacao}`;
         }
       }
 
-      // Identifica se houve nova regra / alteração de alíquota em TaxRuleVersion após a data da proposta
+      // Identifica somente regras já vigentes após a data da proposta (jamais projetar alíquota futura ou fabricar +4,75 p.p.)
+      const agora = new Date();
       const rulesAfterProposal = allTaxRules.filter(
-        (r) => new Date(r.effectiveFrom) > dataBasePropostaDate || (r.versionNumber && r.versionNumber > 1),
+        (r) => new Date(r.effectiveFrom) > dataBasePropostaDate && new Date(r.effectiveFrom) <= agora,
       );
-      const selectedRule = rulesAfterProposal[0] || allTaxRules[0] || {
+      const selectedRule = rulesAfterProposal[0] || allTaxRules.find((r) => new Date(r.effectiveFrom) <= agora) || {
         id: '00000000-0000-0000-0000-000000000001',
-        ruleCode: 'REFORMA_IVA_DUAL_PADRAO',
-        taxName: 'IVA_DUAL',
-        versionNumber: 2,
-        ratePercent: 14.25,
-        legalBasis: 'Art. 124, II, "d" e Art. 134 da Lei nº 14.133/2021 c/c LC 214/2025',
-        effectiveFrom: new Date(),
+        ruleCode: 'CARGA_VIGENTE_ATUAL',
+        taxName: 'CARGA_VIGENTE',
+        versionNumber: 1,
+        ratePercent: baselineTaxLoadPercent,
+        legalBasis: 'Art. 124, II, "d" e Art. 134 da Lei nº 14.133/2021',
+        effectiveFrom: dataBasePropostaDate,
       };
 
       let effectiveTaxLoadPercent = effectiveTaxLoadPercentOverride;
       if (effectiveTaxLoadPercent === undefined) {
-        const candidateRate = Number(selectedRule.ratePercent || 14.25);
+        const candidateRate = Number(selectedRule.ratePercent ?? baselineTaxLoadPercent);
         effectiveTaxLoadPercent =
-          candidateRate > baselineTaxLoadPercent ? candidateRate : baselineTaxLoadPercent + 4.75;
+          rulesAfterProposal.length > 0 && candidateRate > baselineTaxLoadPercent
+            ? candidateRate
+            : baselineTaxLoadPercent;
       }
 
       const valorInicial = Number(contract.valorInicial || 0);

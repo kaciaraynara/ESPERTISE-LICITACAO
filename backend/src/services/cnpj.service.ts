@@ -8,6 +8,15 @@ export interface CnpjPublicoData {
   nome_fantasia: string;
   municipio: string | null;
   uf: string | null;
+  cep?: string | null;
+  logradouro?: string | null;
+  bairro?: string | null;
+  porte?: string | null;
+  natureza_juridica?: string | null;
+  opcao_pelo_simples?: boolean | null;
+  opcao_pelo_mei?: boolean | null;
+  telefone?: string | null;
+  email?: string | null;
   cnae_principal: string | null;
   cnaes_secundarios?: string[];
   qsa?: Array<{
@@ -18,6 +27,61 @@ export interface CnpjPublicoData {
     qual_rep_legal?: string;
   }>;
   status: string | null;
+}
+
+export function isSociedadeAnonima(razaoSocial?: string | null, naturezaJuridica?: string | null): boolean {
+  const razao = String(razaoSocial || '').toUpperCase();
+  const nat = String(naturezaJuridica || '').toUpperCase();
+  return (
+    /(?:^|[\s,])S\.?\/?A\.?(?:$|[\s,.])/.test(razao) ||
+    /SOCIEDADE\s+AN[OÔ]NIMA/.test(razao) ||
+    /204-?6|205-?4|SOCIEDADE\s+AN[OÔ]NIMA/.test(nat)
+  );
+}
+
+export function inferirPorteERegimeReceita(params: {
+  razaoSocial?: string | null;
+  naturezaJuridica?: string | null;
+  porte?: string | null;
+  opcaoSimples?: boolean | null;
+  opcaoMei?: boolean | null;
+  regimeAtual?: string | null;
+}): { porte: string | null; regimeTributario: string } {
+  const sa = isSociedadeAnonima(params.razaoSocial, params.naturezaJuridica);
+  const porteRaw = String(params.porte || '').trim().toUpperCase();
+  const regimeAtual = String(params.regimeAtual || '').trim().toUpperCase();
+
+  if (sa) {
+    return {
+      porte: porteRaw || 'DEMAIS',
+      regimeTributario: regimeAtual === 'LUCRO_PRESUMIDO' || regimeAtual === 'LUCRO_REAL'
+        ? regimeAtual
+        : 'LUCRO_REAL',
+    };
+  }
+
+  if (params.opcaoMei === true || porteRaw === 'MEI') {
+    return { porte: 'MEI', regimeTributario: regimeAtual || 'MEI' };
+  }
+
+  if (params.opcaoSimples === true) {
+    return { porte: porteRaw || 'ME', regimeTributario: regimeAtual || 'SIMPLES_NACIONAL' };
+  }
+
+  if (params.opcaoSimples === false || /DEMAIS|GRANDE|MEDIO|MÉDIO/.test(porteRaw)) {
+    return {
+      porte: porteRaw || 'DEMAIS',
+      regimeTributario:
+        regimeAtual && regimeAtual !== 'SIMPLES_NACIONAL'
+          ? regimeAtual
+          : 'LUCRO_PRESUMIDO',
+    };
+  }
+
+  return {
+    porte: porteRaw || null,
+    regimeTributario: regimeAtual || 'SIMPLES_NACIONAL',
+  };
 }
 
 const memoryCnpjCache = new Map<string, { data: CnpjPublicoData; expiresAt: number }>();
@@ -142,6 +206,15 @@ async function consultarCnpjSemCoalescencia(cnpjLimpo: string): Promise<CnpjPubl
         nome_fantasia: data.nome_fantasia || data.razao_social,
         municipio: data.municipio || null,
         uf: data.uf || null,
+        cep: data.cep ? String(data.cep).replace(/\D/g, '') : null,
+        logradouro: [data.descricao_tipo_de_logradouro, data.logradouro, data.numero].filter(Boolean).join(' ').trim() || null,
+        bairro: data.bairro || null,
+        porte: data.porte || data.descricao_porte || null,
+        natureza_juridica: data.natureza_juridica || null,
+        opcao_pelo_simples: typeof data.opcao_pelo_simples === 'boolean' ? data.opcao_pelo_simples : null,
+        opcao_pelo_mei: typeof data.opcao_pelo_mei === 'boolean' ? data.opcao_pelo_mei : null,
+        telefone: data.ddd_telefone_1 || null,
+        email: data.email || null,
         cnae_principal:
           data.cnae_fiscal && data.cnae_fiscal_descricao
             ? `${data.cnae_fiscal} - ${data.cnae_fiscal_descricao}`
@@ -182,6 +255,15 @@ async function consultarCnpjSemCoalescencia(cnpjLimpo: string): Promise<CnpjPubl
           nome_fantasia: data.nome_fantasia || data.razao_social,
           municipio: data.municipio || null,
           uf: data.uf || null,
+          cep: data.cep ? String(data.cep).replace(/\D/g, '') : null,
+          logradouro: [data.descricao_tipo_de_logradouro, data.logradouro, data.numero].filter(Boolean).join(' ').trim() || null,
+          bairro: data.bairro || null,
+          porte: data.porte || data.descricao_porte || null,
+          natureza_juridica: data.natureza_juridica || null,
+          opcao_pelo_simples: typeof data.opcao_pelo_simples === 'boolean' ? data.opcao_pelo_simples : null,
+          opcao_pelo_mei: typeof data.opcao_pelo_mei === 'boolean' ? data.opcao_pelo_mei : null,
+          telefone: data.ddd_telefone_1 || null,
+          email: data.email || null,
           cnae_principal: data.cnae_fiscal
             ? `${data.cnae_fiscal} - ${data.cnae_fiscal_descricao || ''}`
             : null,
@@ -216,13 +298,24 @@ async function consultarCnpjSemCoalescencia(cnpjLimpo: string): Promise<CnpjPubl
             }))
           : [];
 
+        const cnaeCod = data.atividade_principal?.[0]?.code ? String(data.atividade_principal[0].code).replace(/\D/g, '') : '';
+        const cnaeTxt = data.atividade_principal?.[0]?.text || '';
         result = {
           cnpj: cnpjLimpo,
           razao_social: data.nome,
           nome_fantasia: data.fantasia || data.nome,
           municipio: data.municipio || null,
           uf: data.uf || null,
-          cnae_principal: data.atividade_principal?.[0]?.text || null,
+          cep: data.cep ? String(data.cep).replace(/\D/g, '') : null,
+          logradouro: [data.logradouro, data.numero].filter(Boolean).join(', ').trim() || null,
+          bairro: data.bairro || null,
+          porte: data.porte || null,
+          natureza_juridica: data.natureza_juridica || null,
+          opcao_pelo_simples: typeof data.simples?.optante === 'boolean' ? data.simples.optante : null,
+          opcao_pelo_mei: typeof data.simei?.optante === 'boolean' ? data.simei.optante : null,
+          telefone: data.telefone || null,
+          email: data.email || null,
+          cnae_principal: cnaeCod && cnaeTxt ? `${cnaeCod} - ${cnaeTxt}` : (cnaeTxt || null),
           cnaes_secundarios: cnaesSecundarios,
           qsa,
           status: data.situacao || null,
@@ -321,6 +414,15 @@ export async function sincronizarEmpresaComDadosReceita(companyId: string, tenan
       Array.from(new Set([...palavrasAtuais, ...novasPalavras])),
     );
 
+    const inferido = inferirPorteERegimeReceita({
+      razaoSocial: official.razao_social || company.razaoSocial,
+      naturezaJuridica: official.natureza_juridica,
+      porte: company.porte || official.porte,
+      opcaoSimples: official.opcao_pelo_simples,
+      opcaoMei: official.opcao_pelo_mei,
+      regimeAtual: company.regimeTributario,
+    });
+
     const updated = await prisma.company.update({
       where: { id: company.id },
       data: {
@@ -329,6 +431,11 @@ export async function sincronizarEmpresaComDadosReceita(companyId: string, tenan
         cnaePrincipal: official.cnae_principal || company.cnaePrincipal,
         municipio: official.municipio || company.municipio,
         uf: ufOficial || company.uf,
+        cep: company.cep || official.cep || null,
+        logradouro: company.logradouro || official.logradouro || null,
+        bairro: company.bairro || official.bairro || null,
+        porte: company.porte || inferido.porte,
+        regimeTributario: inferido.regimeTributario,
         status: official.status || company.status,
         nicho: nichoCombinado,
         regioes: regioesCombinadas,

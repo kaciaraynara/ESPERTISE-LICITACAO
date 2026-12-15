@@ -3,7 +3,7 @@ import axios from 'axios';
 import { prisma } from '../database/prisma';
 import { planGuardService } from './plans/plan-guard.service';
 import { ApiError } from '../shared/errors/ApiError';
-import { consultarCnpjOficial, sincronizarEmpresaComDadosReceita } from './cnpj.service';
+import { consultarCnpjOficial, inferirPorteERegimeReceita, sincronizarEmpresaComDadosReceita } from './cnpj.service';
 
 export class EmpresasService {
   private async getTenantId(userId: string) {
@@ -72,9 +72,17 @@ export class EmpresasService {
       regioes: company.regioes,
       orgaos_preferidos: company.orgaosPreferidos,
       orgaos_bloqueados: company.orgaosBloqueados,
-      // Perfil Tributário
-      regimeTributario: company.regimeTributario || 'SIMPLES_NACIONAL',
-      regime_tributario: company.regimeTributario || 'SIMPLES_NACIONAL',
+      // Perfil Tributário (nunca forçar Simples Nacional para S.A. ou porte DEMAIS)
+      regimeTributario: inferirPorteERegimeReceita({
+        razaoSocial: company.razaoSocial,
+        porte: company.porte,
+        regimeAtual: company.regimeTributario,
+      }).regimeTributario,
+      regime_tributario: inferirPorteERegimeReceita({
+        razaoSocial: company.razaoSocial,
+        porte: company.porte,
+        regimeAtual: company.regimeTributario,
+      }).regimeTributario,
       anexoSimples: company.anexoSimples || 'ANEXO_I_COMERCIO',
       anexo_simples: company.anexoSimples || 'ANEXO_I_COMERCIO',
       faixaFaturamentoRbt12: company.faixaFaturamentoRbt12 ? Number(company.faixaFaturamentoRbt12) : null,
@@ -106,7 +114,21 @@ export class EmpresasService {
       where: { tenantId, userId },
       orderBy: { updatedAt: 'desc' },
     });
-    return rows.map((r) => this.mapCompany(r));
+    const cnpjs = rows.map((r) => String(r.cnpj || '').replace(/\D/g, '')).filter((c) => c.length === 14);
+    const publicByCnpj = new Map<string, any>();
+    if (cnpjs.length > 0 && (prisma as any).publicCompany?.findMany) {
+      const publics = await (prisma as any).publicCompany.findMany({
+        where: { cnpj: { in: cnpjs } },
+        select: { cnpj: true, qsa: true },
+      }).catch(() => []);
+      for (const pub of publics || []) {
+        if (pub?.cnpj) publicByCnpj.set(String(pub.cnpj).replace(/\D/g, ''), pub.qsa);
+      }
+    }
+    return rows.map((r) => {
+      const cleanCnpj = String(r.cnpj || '').replace(/\D/g, '');
+      return this.mapCompany(r, publicByCnpj.get(cleanCnpj));
+    });
   }
 
   public async buscarPorId(userId: string, id: string) {
@@ -220,12 +242,18 @@ export class EmpresasService {
           cnaePrincipal: manualCnae || official.cnae_principal,
           municipio: manualMunicipio || official.municipio,
           uf: ufFinal,
-          cep: this.optionalString(body.cep),
-          logradouro: this.optionalString(body.logradouro),
-          bairro: this.optionalString(body.bairro),
-          telefone: this.optionalString(body.telefone),
-          email: this.optionalString(body.email),
-          porte: manualPorte || null,
+          cep: this.optionalString(body.cep) || official.cep || null,
+          logradouro: this.optionalString(body.logradouro) || official.logradouro || null,
+          bairro: this.optionalString(body.bairro) || official.bairro || null,
+          telefone: this.optionalString(body.telefone) || official.telefone || null,
+          email: this.optionalString(body.email) || official.email || null,
+          porte: inferirPorteERegimeReceita({
+            razaoSocial: razaoFinal,
+            naturezaJuridica: official.natureza_juridica,
+            porte: manualPorte || official.porte || null,
+            opcaoSimples: official.opcao_pelo_simples ?? null,
+            opcaoMei: official.opcao_pelo_mei ?? null,
+          }).porte,
           status: manualStatus || official.status || 'ATIVO',
           nicho: nichosFinais,
           palavrasChave: sanitizeProfileKeywordsForCnae(
@@ -243,7 +271,14 @@ export class EmpresasService {
           regioes: regioesFinais,
           orgaosPreferidos: this.stringArray(body.orgaos_preferidos),
           orgaosBloqueados: this.stringArray(body.orgaos_bloqueados),
-          regimeTributario: this.optionalString(body.regime_tributario ?? body.regimeTributario) || 'SIMPLES_NACIONAL',
+          regimeTributario: inferirPorteERegimeReceita({
+            razaoSocial: razaoFinal,
+            naturezaJuridica: official.natureza_juridica,
+            porte: manualPorte || official.porte || null,
+            opcaoSimples: official.opcao_pelo_simples ?? null,
+            opcaoMei: official.opcao_pelo_mei ?? null,
+            regimeAtual: this.optionalString(body.regime_tributario ?? body.regimeTributario),
+          }).regimeTributario,
           anexoSimples: this.optionalString(body.anexo_simples ?? body.anexoSimples) || 'ANEXO_I_COMERCIO',
           faixaFaturamentoRbt12: this.numberOrNull(body.faixa_faturamento_rbt12 ?? body.faixaFaturamentoRbt12),
           aliquotaEfetivaSimples: this.numberOrNull(body.aliquota_efetiva_simples ?? body.aliquotaEfetivaSimples) ?? 6.0,

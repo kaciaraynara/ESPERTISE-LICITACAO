@@ -710,13 +710,19 @@ export default function ExpertiseFiscalPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      const sampleXml = `<?xml version="1.0" encoding="UTF-8"?><nfeProc><NFe><infNFe Id="NFe35261204252011000110550010000012341000012345"><ide><nNF>1234</nNF><dhEmi>2026-12-01T10:00:00-03:00</dhEmi><tpNF>1</tpNF></ide><emit><CNPJ>04252011000110</CNPJ><xNome>EMPRESA EXEMPLO LICITANTE LTDA</xNome><CRT>1</CRT></emit><dest><CNPJ>00000000000191</CNPJ><xNome>PREFEITURA MUNICIPAL EXEMPLO</xNome></dest><det nItem="1"><prod><cProd>001</cProd><xProd>FORNECIMENTO DE MATERIAL ELETRICO</xProd><NCM>85369090</NCM><CFOP>5102</CFOP><uCom>UN</uCom><qCom>10</qCom><vUnCom>150.00</vUnCom><vProd>1500.00</vProd></prod><imposto><ICMS><ICMSSN102><CSOSN>102</CSOSN></ICMSSN102></ICMS></imposto></det><total><ICMSTot><vProd>1500.00</vProd><vNF>1500.00</vNF></ICMSTot><retTrib><vRetPIS>9.75</vRetPIS><vRetCOFINS>45.00</vRetCOFINS><vRetCSLL>15.00</vRetCSLL><vIRRF>18.00</vIRRF></retTrib></total></infNFe></NFe></nfeProc>`;
+                      const cnpjAtivo = String(selectedCompany?.cnpj || '04252011000110').replace(/\D/g, '').padEnd(14, '0').slice(0, 14);
+                      const razaoAtiva = String(selectedCompany?.razaoSocial || 'EMPRESA EXEMPLO LICITANTE LTDA').replace(/[<>&]/g, '');
+                      const regAtivo = String((selectedCompany as any)?.regimeTributario || '').toUpperCase();
+                      const isSaAtiva = /(?:^|[\s,])S\.?\/?A\.?(?:$|[\s,.])|SOCIEDADE\s+AN[OÔ]NIMA/i.test(razaoAtiva);
+                      const crtAtivo = !isSaAtiva && (regAtivo === 'SIMPLES_NACIONAL' || regAtivo === 'MEI') ? '1' : '3';
+                      const hojeIso = new Date().toISOString().slice(0, 10);
+                      const sampleXml = `<?xml version="1.0" encoding="UTF-8"?><nfeProc><NFe><infNFe Id="NFe352612${cnpjAtivo}550010000012341000012345"><ide><nNF>1234</nNF><dhEmi>${hojeIso}T10:00:00-03:00</dhEmi><tpNF>1</tpNF></ide><emit><CNPJ>${cnpjAtivo}</CNPJ><xNome>${razaoAtiva}</xNome><CRT>${crtAtivo}</CRT></emit><dest><CNPJ>00000000000191</CNPJ><xNome>PREFEITURA MUNICIPAL EXEMPLO</xNome></dest><det nItem="1"><prod><cProd>001</cProd><xProd>FORNECIMENTO DE MATERIAL DE INFORMATICA</xProd><NCM>85369090</NCM><CFOP>5102</CFOP><uCom>UN</uCom><qCom>10</qCom><vUnCom>150.00</vUnCom><vProd>1500.00</vProd></prod><imposto><ICMS><ICMSSN102><CSOSN>102</CSOSN></ICMSSN102></ICMS></imposto></det><total><ICMSTot><vProd>1500.00</vProd><vNF>1500.00</vNF></ICMSTot><retTrib><vRetPIS>9.75</vRetPIS><vRetCOFINS>45.00</vRetCOFINS><vRetCSLL>15.00</vRetCSLL><vIRRF>18.00</vIRRF></retTrib></total></infNFe></NFe></nfeProc>`;
                       setRawText(sampleXml);
-                      toast.success('NF-e de exemplo carregada! Clique em "Processar Diagnóstico Fiscal".');
+                      toast.success('NF-e de exemplo gerada para a sua empresa ativa! Clique em "Processar Diagnóstico Fiscal".');
                     }}
                     className="font-bold text-[#0070C0] hover:underline cursor-pointer"
                   >
-                    Carregar NF-e de Exemplo (1 clique)
+                    Carregar NF-e de Exemplo
                   </button>
                 </div>
 

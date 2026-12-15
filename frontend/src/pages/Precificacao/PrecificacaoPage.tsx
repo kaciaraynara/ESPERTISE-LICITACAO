@@ -111,7 +111,14 @@ export const PrecificacaoPage: React.FC = () => {
   const perfilEmpresa = useMemo(() => resolverPerfilTributarioEmpresa(selectedCompany), [selectedCompany]);
   const ufOrigem = String(selectedCompany?.uf || '').toUpperCase();
   const isMeEpp = useMemo(() => {
+    const razao = String(selectedCompany?.razaoSocial || '').toUpperCase();
+    if (/(?:^|[\s,])S\.?\/?A\.?(?:$|[\s,.])|SOCIEDADE\s+AN[OÔ]NIMA/.test(razao)) {
+      return false;
+    }
     const porte = String((selectedCompany as any)?.porte || '').toUpperCase();
+    if (/DEMAIS|GRANDE|MEDIO|MÉDIO/.test(porte)) {
+      return false;
+    }
     const reg = String((selectedCompany as any)?.regimeTributario || '').toUpperCase();
     return porte.includes('ME') || porte.includes('EPP') || reg === 'SIMPLES_NACIONAL' || reg === 'MEI';
   }, [selectedCompany]);

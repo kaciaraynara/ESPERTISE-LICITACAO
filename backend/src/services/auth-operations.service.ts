@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomUUID } from 'crypto';
 import axios from 'axios';
 import { getJwtSecret } from '../shared/runtime-config';
 import { getCommercialPlanConfig } from '../config/plan-features';
-import { consultarCnpjOficial } from './cnpj.service';
+import { consultarCnpjOficial, inferirPorteERegimeReceita } from './cnpj.service';
 import { isValidPasswordHash, logAuthEvent, normalizeAuthEmail } from './auth.service';
 import { prisma } from '../database/prisma';
 import { ApiError } from '../shared/errors/ApiError';
@@ -397,12 +397,25 @@ export class AuthOperationsService {
             nicho: empresaOficial.nicho,
             municipio: empresaOficial.municipio,
             uf: empresaOficial.uf,
-            cep: validatedData.cep?.trim() || null,
-            logradouro: validatedData.logradouro?.trim() || null,
-            bairro: validatedData.bairro?.trim() || null,
-            telefone: telefone?.trim() || null,
+            cep: validatedData.cep?.trim() || (empresaOficial as any).cep || null,
+            logradouro: validatedData.logradouro?.trim() || (empresaOficial as any).logradouro || null,
+            bairro: validatedData.bairro?.trim() || (empresaOficial as any).bairro || null,
+            telefone: telefone?.trim() || (empresaOficial as any).telefone || null,
             email: emailNormalized,
-            porte: validatedData.porte?.trim() || null,
+            porte: inferirPorteERegimeReceita({
+              razaoSocial: empresaOficial.razao_social.trim(),
+              porte: validatedData.porte?.trim() || (empresaOficial as any).porte || null,
+              naturezaJuridica: (empresaOficial as any).natureza_juridica || null,
+              opcaoSimples: (empresaOficial as any).opcao_pelo_simples ?? null,
+              opcaoMei: (empresaOficial as any).opcao_pelo_mei ?? null,
+            }).porte,
+            regimeTributario: inferirPorteERegimeReceita({
+              razaoSocial: empresaOficial.razao_social.trim(),
+              porte: validatedData.porte?.trim() || (empresaOficial as any).porte || null,
+              naturezaJuridica: (empresaOficial as any).natureza_juridica || null,
+              opcaoSimples: (empresaOficial as any).opcao_pelo_simples ?? null,
+              opcaoMei: (empresaOficial as any).opcao_pelo_mei ?? null,
+            }).regimeTributario,
             status: empresaOficial.status,
             trialEndsAt,
           },
