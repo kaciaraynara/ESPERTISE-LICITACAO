@@ -1286,7 +1286,7 @@ export class ConcorrentesController {
           origemAmostra: 'VENCEDOR_OBJETO_PNCP',
           vitoriasBrutas: [
             ...(prev?.vitoriasBrutas || []),
-            { data: v.data || null, orgao: v.orgao || 'Órgão PNCP', objeto: v.objeto || '', valor: Number(v.valorHomologado || 0) },
+            { data: v.data || null, orgao: v.orgao || v.orgaoNome || 'Órgão PNCP', objeto: v.objeto || '', valor: Number(v.valorHomologado || 0) },
           ],
         });
       }

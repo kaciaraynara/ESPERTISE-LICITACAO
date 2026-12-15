@@ -72,6 +72,8 @@ function formatMoney(v?: number | null): string {
 
 function formatDateBr(dt?: string | null): string {
   if (!dt) return 'Data não informada';
+  const m = String(dt).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
   const d = new Date(dt);
   if (Number.isNaN(d.getTime())) return String(dt);
   return d.toLocaleDateString('pt-BR');

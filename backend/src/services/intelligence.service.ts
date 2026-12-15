@@ -1008,14 +1008,17 @@ export async function descobrirVencedoresPorObjetoPncp(objetoEdital: string, uf?
         const c: any = await rc.json();
         const doc = String(c?.niFornecedor || '').replace(/\D/g, '');
         if (doc.length !== 14) return null;
+        const orgaoReal = String(c?.orgaoEntidade?.razaoSocial || it?.orgao_nome || '').trim();
         return {
           cnpj: doc,
           razaoSocial: String(c?.nomeRazaoSocialFornecedor || 'Vencedor PNCP').trim(),
-          uf: null as string | null,
+          uf: (c?.unidadeOrgao?.ufSigla || it?.uf || null) as string | null,
           porte: null,
+          data: c?.dataAssinatura || c?.dataPublicacaoPncp || it?.data_publicacao_pncp || null,
           valorHomologado: Number(c?.valorGlobal || c?.valorInicial || 0),
           objeto: String(c?.objetoContrato || it?.description || '').trim(),
-          orgaoNome: String(c?.orgaoEntidade?.razaoSocial || it?.orgao_nome || '').trim(),
+          orgao: orgaoReal,
+          orgaoNome: orgaoReal,
           origemAmostra: 'VENCEDOR_OBJETO_PNCP',
         };
       })
