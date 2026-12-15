@@ -576,7 +576,7 @@ export class ConcorrentesController {
             consultarCadePublico(razaoTemp, cnpj),
             Promise.race([
               Promise.resolve(concorrentes.gerarDossie(cnpj, String(req.user?.id || 'audit'))).catch(() => null),
-              new Promise<null>((resolve) => setTimeout(() => resolve(null), 9000)),
+              new Promise<null>((resolve) => setTimeout(() => resolve(null), 14000)),
             ]),
           ]);
 
@@ -1450,7 +1450,6 @@ export class ConcorrentesController {
       const vencedoresOrgaoFiltrados = porOrgao.filter((v: any) => {
         const doc = String(v?.cnpj || '').replace(/\D/g, '');
         if (ownCnpjs.has(doc)) return false;
-        if (temPerfilCnae && !compatObjeto(v.objeto)) return false;
         return true;
       });
 

@@ -246,10 +246,11 @@ export class ConcorrentesService {
     }
 
     const periodo = buildPeriod();
-    const [pncpResult, transparenciaResult, pncpItensResult, localHistoryResult] = await Promise.all([
+    const [pncpResult, transparenciaResult, pncpItensResult, comprasGovMultiResult, localHistoryResult] = await Promise.all([
       this.consultarPncp(cnpjLimpo, periodo),
       this.consultarPortalTransparencia(cnpjLimpo, userId),
       this.consultarResultadosHomologadosPncp14133(cnpjLimpo),
+      this.consultarComprasGov(cnpjLimpo),
       this.consultarHistoricoLocal(cnpjLimpo),
     ]);
 
@@ -258,6 +259,7 @@ export class ConcorrentesService {
         ...pncpResult.contratos,
         ...transparenciaResult.contratos,
         ...pncpItensResult.contratos,
+        ...comprasGovMultiResult.contratos,
         ...localHistoryResult.contratos,
       ])
     );
@@ -277,7 +279,7 @@ export class ConcorrentesService {
       estatisticas,
       historico,
       contratos: historico,
-      fontes: [pncpResult, transparenciaResult, pncpItensResult, localHistoryResult].map((result) => ({
+      fontes: [pncpResult, transparenciaResult, pncpItensResult, comprasGovMultiResult, localHistoryResult].map((result) => ({
         fonte: result.fonte,
         status: result.status,
         totalRegistros: result.contratos.length,
@@ -490,35 +492,51 @@ export class ConcorrentesService {
     }
   }
 
-  private async consultarPncp(cnpj: string, periodo: DossieConcorrente['periodo']): Promise<SourceResult> {
-    const pageSize = getNumberEnv('PNCP_DOSSIE_PAGE_SIZE', DEFAULT_PAGE_SIZE);
-    // O endpoint /contratos do PNCP ignora niFornecedor no servidor; limitar a 1 página evita 5 chamadas sequenciais lentas
-    const maxPages = Math.min(1, getNumberEnv('PNCP_DOSSIE_MAX_PAGES', 1));
+  private async consultarPncp(cnpj: string, _periodo: DossieConcorrente['periodo']): Promise<SourceResult> {
     const contratos: ContratoConcorrente[] = [];
-
     try {
-      for (let pagina = 1; pagina <= maxPages; pagina += 1) {
-        const actualPageSize = Math.max(10, pageSize);
-        const { data } = await pncpConsultaApi.get('/contratos', {
-          params: {
-            dataInicial: periodo.dataInicial,
-            dataFinal: periodo.dataFinal,
-            pagina,
-            tamanhoPagina: actualPageSize,
-            niFornecedor: cnpj,
-          },
+      const buscarTipo = async (tipo: 'contrato' | 'ata') => {
+        const { data } = await axios.get('https://pncp.gov.br/api/search/', {
+          params: { q: cnpj, tipos_documento: tipo, pagina: 1, tam_pagina: 25 },
+          headers: { Accept: 'application/json' },
+          timeout: 8000,
         });
+        return Array.isArray(data?.items) ? data.items : (Array.isArray(data?.data) ? data.data : []);
+      };
 
-        const items = extractArray(data);
-        contratos.push(
-          ...items
-            .filter((item) => onlyDigits(readString(item, 'niFornecedor', 'cnpjFornecedor')) === cnpj)
-            .map((item) => mapPncpContrato(item, cnpj)),
-        );
+      const [contratosRaw, atasRaw] = await Promise.all([buscarTipo('contrato'), buscarTipo('ata')]);
+      const todos = [...contratosRaw, ...atasRaw].filter((c: any) => {
+        const orgaoCnpj = onlyDigits(String(c?.orgao_cnpj || ''));
+        if (orgaoCnpj === cnpj) return false;
+        const ni = onlyDigits(String(c?.ni_fornecedor || c?.cnpj_fornecedor || ''));
+        if (ni.length === 14 && ni !== cnpj) return false;
+        return true;
+      });
 
-        if (items.length < actualPageSize) {
-          break;
-        }
+      for (let i = 0; i < todos.length; i += 1) {
+        const c: any = todos[i];
+        const razao = String(c?.orgao_nome || c?.unidade_nome || 'Órgão Público').trim();
+        const mun = c?.municipio_nome && c?.uf ? ` (${c.municipio_nome}/${c.uf})` : '';
+        const ctrl = String(c?.numero_controle_pncp || '').trim() || null;
+        const dtPub = normalizeDateString(c?.data_publicacao_pncp || c?.data_atualizacao_pncp);
+        contratos.push({
+          id: `pncp:${ctrl || c?.id || i}`,
+          fonte: 'pncp',
+          numeroContrato: ctrl || String(c?.numero_sequencial || c?.id || `PNCP-${i + 1}`),
+          numeroControlePncp: ctrl,
+          objeto: String(c?.description || c?.title || 'Contratação publicada no PNCP').trim(),
+          orgao: `${razao}${mun}`,
+          cnpjOrgao: onlyDigits(String(c?.orgao_cnpj || '')) || null,
+          modalidade: String(c?.modalidade_licitacao_nome || c?.tipo_nome || 'PNCP 14.133').trim(),
+          categoria: null,
+          valor: roundMoney(Number(c?.valor_global || c?.valor_homologado || 0)),
+          dataAssinatura: dtPub,
+          dataPublicacao: dtPub,
+          vigenciaInicio: null,
+          vigenciaFim: null,
+          situacao: 'Publicado no PNCP',
+          url: buildPncpPublicUrl(ctrl),
+        });
       }
 
       return {
@@ -528,16 +546,6 @@ export class ConcorrentesService {
       };
     } catch (error) {
       const failure = classifyExternalError(error);
-
-      console.warn(JSON.stringify({
-        event: 'CONCORRENTE_DOSSIE_PNCP_FAILED',
-        cnpj,
-        failureReason: failure.reason,
-        statusCode: failure.statusCode,
-        error: failure.message,
-        timestamp: new Date().toISOString(),
-      }));
-
       return {
         fonte: 'pncp',
         status: contratos.length > 0 ? 'partial' : 'failed',
