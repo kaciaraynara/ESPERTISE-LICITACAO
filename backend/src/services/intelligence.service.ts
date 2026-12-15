@@ -232,6 +232,7 @@ export async function consultarCguCeisCnep(cnpj: string): Promise<{
   status: string;
   alerta: boolean;
   registros: number;
+  detalhes?: { ceis: number; cnep: number; cepim: number; leniencia: number };
 }> {
   const token = extractTransparenciaToken(process.env.TRANSPARENCIA_API_TOKEN || process.env.PORTAL_TRANSPARENCIA_TOKEN);
   if (!token) {
@@ -239,7 +240,7 @@ export async function consultarCguCeisCnep(cnpj: string): Promise<{
   }
   const limpo = cnpj.replace(/\D/g, '');
   try {
-    const [rCeis, rCnep] = await Promise.all([
+    const [rCeis, rCnep, rCepim, rLeniencia] = await Promise.all([
       fetch(`https://api.portaldatransparencia.gov.br/api-de-dados/ceis?codigoSancionado=${limpo}&pagina=1`, {
         headers: { 'chave-api-dados': token },
         signal: AbortSignal.timeout(5000),
@@ -248,14 +249,34 @@ export async function consultarCguCeisCnep(cnpj: string): Promise<{
         headers: { 'chave-api-dados': token },
         signal: AbortSignal.timeout(5000),
       }),
+      fetch(`https://api.portaldatransparencia.gov.br/api-de-dados/cepim?cnpjSancionado=${limpo}&pagina=1`, {
+        headers: { 'chave-api-dados': token },
+        signal: AbortSignal.timeout(5000),
+      }),
+      fetch(`https://api.portaldatransparencia.gov.br/api-de-dados/acordos-leniencia?cnpjSancionado=${limpo}&pagina=1`, {
+        headers: { 'chave-api-dados': token },
+        signal: AbortSignal.timeout(5000),
+      }),
     ]);
     const ceis = rCeis.ok ? await rCeis.json() : [];
     const cnep = rCnep.ok ? await rCnep.json() : [];
-    const total = (Array.isArray(ceis) ? ceis.length : 0) + (Array.isArray(cnep) ? cnep.length : 0);
+    const cepim = rCepim.ok ? await rCepim.json() : [];
+    const leniencia = rLeniencia.ok ? await rLeniencia.json() : [];
+    const nCeis = Array.isArray(ceis) ? ceis.length : 0;
+    const nCnep = Array.isArray(cnep) ? cnep.length : 0;
+    const nCepim = Array.isArray(cepim) ? cepim.length : 0;
+    const nLeniencia = Array.isArray(leniencia) ? leniencia.length : 0;
+    const total = nCeis + nCnep + nCepim + nLeniencia;
+    const partes: string[] = [];
+    if (nCeis > 0) partes.push(`${nCeis} no CEIS`);
+    if (nCnep > 0) partes.push(`${nCnep} no CNEP`);
+    if (nCepim > 0) partes.push(`${nCepim} no CEPIM`);
+    if (nLeniencia > 0) partes.push(`${nLeniencia} em Acordo de Leniência`);
     return {
-      status: total > 0 ? `${total} registro(s) no CEIS/CNEP` : 'Nada consta no CEIS/CNEP',
+      status: total > 0 ? `Apontamento(s) CGU: ${partes.join(', ')}` : 'Nada consta no CEIS, CNEP, CEPIM ou Leniência',
       alerta: total > 0,
       registros: total,
+      detalhes: { ceis: nCeis, cnep: nCnep, cepim: nCepim, leniencia: nLeniencia },
     };
   } catch {
     return { status: 'Falha temporaria na consulta CGU', alerta: false, registros: 0 };

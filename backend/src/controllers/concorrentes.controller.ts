@@ -841,7 +841,7 @@ export class ConcorrentesController {
       }
 
       const indiciosOperacionais: Array<{
-        tipo: 'MESMO_ENDERECO' | 'MESMO_CEP' | 'MESMO_TELEFONE' | 'PARENTESCO_PROVAVEL';
+        tipo: string;
         severidade: 'ALTA' | 'MEDIA';
         titulo: string;
         descricao: string;
@@ -994,6 +994,66 @@ export class ConcorrentesController {
         'Demonstração de regularidade fiscal, trabalhista e cadastral junto à Receita Federal, TCU e CGU.',
         'Análise técnica de eventual homonímia ou compartilhamento predial comercial sem gestão comum.',
       ];
+
+      // Cruzamento investigativo profundo (Plano Master): sobreposicao de orgaos, licitacoes em comum e perfil cadastral
+      for (let i = 0; i < empresas.length; i++) {
+        const empA = empresas[i];
+        if (empA.rfbConsultada && typeof empA.tempoMercadoMeses === 'number' && empA.tempoMercadoMeses < 6 && Number(empA.atuacaoLicitacoes?.totalContratos || 0) > 0) {
+          indiciosOperacionais.push({
+            tipo: 'EMPRESA_RECEM_ABERTA',
+            severidade: 'MEDIA',
+            titulo: 'Empresa recém-constituída com contratos públicos',
+            descricao: `${empA.razaoSocial} possui cerca de ${empA.tempoMercadoMeses} mês(es) de abertura e já registra ${empA.atuacaoLicitacoes.totalContratos} contrato(s) público(s). Recomenda-se conferir atestados de capacidade técnica.`,
+            baseLegal: 'Verificação objetiva de qualificação técnica e histórico operacional',
+            empresasEnvolvidas: [empA.cnpj],
+          });
+        }
+        if (empA.cguAlerta) {
+          indiciosOperacionais.push({
+            tipo: 'SANCAO_OR_LENIENCIA_CGU',
+            severidade: 'ALTA',
+            titulo: 'Apontamento vigente na Controladoria-Geral da União (CGU)',
+            descricao: `${empA.razaoSocial}: ${empA.cguStatus}.`,
+            baseLegal: 'Bases oficiais CEIS / CNEP / CEPIM / Acordos de Leniência (Portal da Transparência)',
+            empresasEnvolvidas: [empA.cnpj],
+          });
+        }
+
+        for (let j = i + 1; j < empresas.length; j++) {
+          const empB = empresas[j];
+          const orgaosA = new Set((empA.atuacaoLicitacoes?.principaisOrgaos || []).map((o: any) => String(o.nome || '').toUpperCase()).filter(Boolean));
+          const orgaosComuns = (empB.atuacaoLicitacoes?.principaisOrgaos || [])
+            .map((o: any) => String(o.nome || ''))
+            .filter((n: string) => n && orgaosA.has(n.toUpperCase()));
+
+          if (orgaosComuns.length > 0) {
+            indiciosOperacionais.push({
+              tipo: 'ATUACAO_SOBREPOSTA_ORGAO',
+              severidade: 'MEDIA',
+              titulo: 'Atuação simultânea no mesmo órgão público',
+              descricao: `${empA.razaoSocial} e ${empB.razaoSocial} possuem vitórias registradas no(s) mesmo(s) órgão(s): ${orgaosComuns.slice(0, 2).join(', ')}. Vale observar eventuais divisões de lotes ou alternância de vencedores.`,
+              baseLegal: 'Análise objetiva de histórico de contratações públicas no PNCP',
+              empresasEnvolvidas: [empA.cnpj, empB.cnpj],
+            });
+          }
+
+          const linksA = new Set((empA.atuacaoLicitacoes?.ultimosContratos || []).map((c: any) => String(c.linkPncp || '')).filter((u: string) => u.includes('/app/')));
+          const editaisComuns = (empB.atuacaoLicitacoes?.ultimosContratos || [])
+            .map((c: any) => String(c.linkPncp || ''))
+            .filter((u: string) => u && linksA.has(u));
+
+          if (editaisComuns.length > 0) {
+            indiciosOperacionais.push({
+              tipo: 'CONTRATACAO_SIMULTANEA_PNCP',
+              severidade: 'ALTA',
+              titulo: 'Vitórias/homologações na mesma contratação do PNCP',
+              descricao: `${empA.razaoSocial} e ${empB.razaoSocial} aparecem com registros na mesma contratação oficial do PNCP (${editaisComuns.length} ocorrência(s)).`,
+              baseLegal: 'Cruzamento direto de registros oficiais do PNCP',
+              empresasEnvolvidas: [empA.cnpj, empB.cnpj],
+            });
+          }
+        }
+      }
 
       const recomendacoesEstrategicas: string[] = [];
       for (const emp of empresas) {
