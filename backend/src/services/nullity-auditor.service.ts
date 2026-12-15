@@ -21,7 +21,7 @@ const REGEX_IGNORE_BLOCK =
   /(?:anexo\s+[ivx0-9]+\s*[-–—:]\s*modelo\s+de|modelo\s+de\s+(?:declara[çc][ãa]o|proposta|atestado|credenciamento|procura[çc][ãa]o|contrato)|cota\s+de\s+aprendizagem|aprendiz(?:es)?|sum[áa]rio\b|\.{5,}\s*\d+\s*$)/i;
 
 function splitIntoPageSegments(textoCompleto: string): PageSegment[] {
-  const markerRegex = /\[P[áa]gina\s+(\d+)\s+de\s+([^\]]+)\]/gi;
+  const markerRegex = /\[P[áa]gina\s+(\d+)\s+de\s+([^\n\]]{1,120})\]/gi;
   const matches = [...textoCompleto.matchAll(markerRegex)];
 
   if (matches.length === 0) {
@@ -587,7 +587,7 @@ export function auditEditalNullities(textoCompleto: string): VicioEspecialista[]
           explicacaoSimples:
             'O edital adota julgamento por lote único, grupo único ou preço global reunindo itens ou serviços distintos sem demonstrar justificativa técnica no trecho analisado. A regra legal impõe o parcelamento por item sempre que o objeto for divisível, para ampliar a competitividade entre empresas especializadas. Sem comprovação formal de perda de economia de escala ou indivisibilidade técnica no Estudo Técnico Preliminar (ETP), a aglutinação é irregular. Recomenda-se consultar o ETP e, se ausente a justificativa, protocolar esclarecimento ou impugnação.',
           acaoRecomendada:
-            'Solicitar via Esclarecimento a justificativa tecnica do ETP ou protocolar Impugnacao requerendo a adjudicacao por item (Súmula 247 do TCU).',
+            'Solicitar via Esclarecimento a justificativa técnica do ETP ou protocolar Impugnação requerendo a adjudicação por item (Súmula 247 do TCU).',
         });
       }
 

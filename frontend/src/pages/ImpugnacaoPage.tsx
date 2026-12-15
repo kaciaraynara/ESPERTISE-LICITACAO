@@ -15,6 +15,7 @@ import {
   exportarPecaJuridicaPdf,
   PROMPT_PADRAO_IMPUGNACAO_COMPLETA,
 } from '@/utils/legalPdfGenerator';
+import { subtrairDiasUteisBrasil } from '@/utils/prazosFeriados';
 
 function resolverDataSessaoEdital(edital: any): string {
   if (!edital) return 'Conforme edital oficial';
@@ -44,22 +45,17 @@ function calcularDataLimiteImpugnacao(dataSessao?: string): { dataLimiteStr: str
   const dia = Number(m[1]);
   const mes = Number(m[2]) - 1;
   const ano = Number(m[3]);
-  const dt = new Date(ano, mes, dia, 23, 59, 59);
-  if (Number.isNaN(dt.getTime())) return { dataLimiteStr: null, vencido: false };
+  const dtUtc = new Date(Date.UTC(ano, mes, dia));
+  if (Number.isNaN(dtUtc.getTime())) return { dataLimiteStr: null, vencido: false };
 
-  let uteis = 0;
-  const cursor = new Date(dt.getTime());
-  while (uteis < 3) {
-    cursor.setDate(cursor.getDate() - 1);
-    const dow = cursor.getDay();
-    if (dow !== 0 && dow !== 6) uteis += 1;
-  }
-  const dd = String(cursor.getDate()).padStart(2, '0');
-  const mm = String(cursor.getMonth() + 1).padStart(2, '0');
-  const yyyy = cursor.getFullYear();
+  const limiteUtc = subtrairDiasUteisBrasil(dtUtc, 3);
+  const dd = String(limiteUtc.getUTCDate()).padStart(2, '0');
+  const mm = String(limiteUtc.getUTCMonth() + 1).padStart(2, '0');
+  const yyyy = limiteUtc.getUTCFullYear();
+  const fimDiaLimite = new Date(limiteUtc.getUTCFullYear(), limiteUtc.getUTCMonth(), limiteUtc.getUTCDate(), 23, 59, 59);
   return {
     dataLimiteStr: `${dd}/${mm}/${yyyy}`,
-    vencido: Date.now() > cursor.getTime(),
+    vencido: Date.now() > fimDiaLimite.getTime(),
   };
 }
 
@@ -193,7 +189,11 @@ ${ap.explicacaoSimples || 'A disposição editalícia impõe restrição desprop
 
 **Base Legal:** ${ap.fundamentoLegal || 'Arts. 5º e 9º da Lei Federal nº 14.133/2021'}
 
-**Requerimento Específico:** ${ap.acaoRecomendada || 'Retificação ou esclarecimento formal da cláusula editalícia.'}
+**Requerimento Específico:** ${
+  params.tipoPeca === 'ESCLARECIMENTO'
+    ? 'Requer-se esclarecimento formal e vinculante sobre a interpretação e aplicação prática da cláusula destacada, com disponibilização da justificativa técnica constante dos autos.'
+    : 'Requer-se a retificação ou exclusão da cláusula restritiva destacada, adequando-a aos princípios da competitividade e proporcionalidade previstos na Lei nº 14.133/2021.'
+}
 `).join('\n');
 
   const artigoPeca =
@@ -226,9 +226,15 @@ ${(() => {
 ${topicos || 'Solicita-se a revisão das cláusulas restritivas identificadas no instrumento convocatório em conformidade com os Arts. 5º e 9º da Lei nº 14.133/2021.'}
 
 ### III. DOS PEDIDOS
-Diante do exposto, requer respeitosamente a Vossa Senhoria:
+${params.tipoPeca === 'ESCLARECIMENTO' ? `Diante do exposto, requer respeitosamente a Vossa Senhoria:
 
-**1. DO PEDIDO CAUTELAR (TUTELA DE URGÊNCIA):**
+**1. DO ESCLARECIMENTO FORMAL E VINCULANTE:**
+Que seja respondido de forma objetiva, clara e vinculante cada questionamento apresentado nesta peça, esclarecendo os critérios técnicos e operacionais aplicáveis e disponibilizando a justificativa constante do Estudo Técnico Preliminar e do Termo de Referência.
+
+**2. DA PUBLICIDADE E VINCULAÇÃO (Art. 164, parágrafo único):**
+Que a resposta oficial seja divulgada em sítio eletrônico oficial no prazo legal de até 3 dias úteis, limitado ao último dia útil anterior à data de abertura do certame, garantindo isonomia a todos os licitantes.` : `Diante do exposto, requer respeitosamente a Vossa Senhoria:
+
+**1. DO PEDIDO CAUTELAR:**
 A imediata **suspensão cautelar da sessão pública** (${params.dataSessao}) e do andamento do certame até o julgamento definitivo de mérito da presente peça, a fim de evitar a consolidação de ato administrativo eivado de nulidade e prejuízo irreparável à competitividade.
 
 **2. DO PEDIDO PRINCIPAL:**
@@ -237,8 +243,8 @@ O conhecimento e o **integral acolhimento** da presente impugnação, por ser pl
 **3. DO PEDIDO SUBSIDIÁRIO:**
 Caso Vossa Senhoria, por eventualidade, não acolha integralmente o pedido principal, requer-se **subsidiariamente**: (a) a emissão de esclarecimento formal e vinculante que mitigue o rigor restritivo das cláusulas impugnadas; (b) a **submissão imediata da presente impugnação à Autoridade Superior** competente para revisão antes da abertura da sessão; e (c) a juntada integral desta peça aos autos do processo administrativo, ficando desde já ressalvado o direito de **Representação ao Tribunal de Contas competente**, nos termos do **Art. 170, § 4º, da Lei Federal nº 14.133/2021**.
 
-**4. DO PEDIDO DE REPUBLICAÇÃO E REABERTURA INTEGRAL DO PRAZO (Art. 55, § 1º):**
-Acolhida a presente impugnação e promovida a retificação do Edital, requer-se a sua **imediata republicação** pelos mesmos meios oficiais de divulgação, com a **reabertura integral do prazo legal** para formulação e envio das propostas, em estrito cumprimento ao **Art. 55, § 1º, da Lei Federal nº 14.133/2021**.
+**4. DO PEDIDO DE REPUBLICAÇÃO E REABERTURA INTEGRAL DO PRAZO:**
+Acolhida a presente impugnação e promovida a retificação do Edital, requer-se a sua **imediata republicação** pelos mesmos meios oficiais de divulgação, com a **reabertura integral do prazo legal** para formulação e envio das propostas, em estrito cumprimento ao **Art. 55, § 1º, da Lei Federal nº 14.133/2021**.`}
 
 Nestes termos, pede deferimento.
 
@@ -285,8 +291,9 @@ export default function ImpugnacaoPage() {
     () => recomendarMelhorPecaJuridica(apontamentosAuditados, editalSelecionado ? resolverDataSessaoEdital(editalSelecionado) : undefined),
     [apontamentosAuditados, editalSelecionado],
   );
+  const usuarioAlterouTipoRef = useRef(Boolean(searchParams.get('tipo')));
   useEffect(() => {
-    if (!searchParams.get('tipo') && recomendacaoJuridica?.tipo) {
+    if (!usuarioAlterouTipoRef.current && recomendacaoJuridica?.tipo) {
       setTipoPeca(recomendacaoJuridica.tipo);
     }
   }, [recomendacaoJuridica.tipo]);
@@ -645,7 +652,28 @@ NÃO use marcadores soltos como "- -" ou "---" antes dos títulos. Preserve a ac
             <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto lg:justify-end">
               <select
                 value={tipoPeca}
-                onChange={(e) => setTipoPeca(e.target.value as TipoPecaJuridica)}
+                onChange={(e) => {
+                  const novoTipo = e.target.value as TipoPecaJuridica;
+                  usuarioAlterouTipoRef.current = true;
+                  setTipoPeca(novoTipo);
+                  if (streamingAuditText && editalSelecionado) {
+                    const empNome = selectedCompany?.razaoSocial || 'EMPRESA LICITANTE';
+                    const empCnpj = selectedCompany?.cnpj || 'CNPJ não informado';
+                    const empLocal = [selectedCompany?.municipio, selectedCompany?.uf].filter(Boolean).join('/') || 'Brasil';
+                    setStreamingAuditText(
+                      montarPecaDeterministica({
+                        tipoPeca: novoTipo,
+                        orgao: editalSelecionado.orgao || 'Órgão Licitante',
+                        numeroEdital: editalSelecionado.numeroEdital || editalSelecionado.id,
+                        dataSessao: resolverDataSessaoEdital(editalSelecionado),
+                        empNome,
+                        empCnpj,
+                        empLocal,
+                        apontamentos: apontamentosAuditados,
+                      }),
+                    );
+                  }
+                }}
                 className="w-full sm:w-auto max-w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-[#0B192C]"
               >
                 <option value="IMPUGNACAO">Impugnação Consolidada — Art. 164</option>

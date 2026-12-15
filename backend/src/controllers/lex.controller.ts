@@ -235,7 +235,7 @@ async function fetchEditalFullContext(identificadorOuTexto: string): Promise<str
     const specs = metaObj.extractedSpecsJson || metaObj.fichaSpecs || null;
     // Fonte unica de prazo de impugnacao (Art. 164 - 3 dias uteis antes da abertura com horario real da sessao em Brasilia)
     let impugnacaoOficialLinha = '';
-    const sessaoBaseRaw = notice.openingAt || notice.closingAt;
+    const sessaoBaseRaw = notice.closingAt || notice.openingAt;
     if (sessaoBaseRaw) {
       const sessaoDt = new Date(sessaoBaseRaw);
       if (!isNaN(sessaoDt.getTime())) {
@@ -274,8 +274,8 @@ async function fetchEditalFullContext(identificadorOuTexto: string): Promise<str
           (matchHoraTexto
             ? `${matchHoraTexto[1].padStart(2, '0')}:${matchHoraTexto[2]}`
             : null) ||
-          extrairHoraBrasiliaValida(notice.openingAt) ||
-          extrairHoraBrasiliaValida(notice.closingAt);
+          extrairHoraBrasiliaValida(notice.closingAt) ||
+          extrairHoraBrasiliaValida(notice.openingAt);
 
         const [anoI, mesI, diaI] = String(impugCalc.prazoDecadencial || '').split('-');
         const dataImpugBR = anoI && mesI && diaI ? `${diaI}/${mesI}/${anoI}` : impugCalc.prazoDecadencial;
@@ -286,27 +286,58 @@ async function fetchEditalFullContext(identificadorOuTexto: string): Promise<str
       }
     }
 
-    const citacoesExtras = Array.isArray(specs?.citacoes || specs?.evidencias || specs?.fontes)
-      ? (specs?.citacoes || specs?.evidencias || specs?.fontes)
-          .slice(0, 8)
-          .map((ct: any) =>
-            typeof ct === 'string'
-              ? ct
-              : `${ct?.campo || ct?.topico || 'Trecho'} (Pág. ${ct?.pagina || 'N/I'}): ${String(ct?.trecho || ct?.texto || '').slice(0, 240)}`,
-          )
-          .join('\n')
-      : '';
+    const trechosSpecs: string[] = [];
+    if (Array.isArray(specs?.citacoes || specs?.evidencias || specs?.fontes)) {
+      for (const ct of (specs?.citacoes || specs?.evidencias || specs?.fontes).slice(0, 8)) {
+        trechosSpecs.push(
+          typeof ct === 'string'
+            ? ct
+            : `${ct?.campo || ct?.topico || 'Trecho'} (Pág. ${ct?.pagina || 'N/I'}): ${String(ct?.trecho || ct?.texto || '').slice(0, 240)}`,
+        );
+      }
+    }
+    if (specs?.trechosLiterais && typeof specs.trechosLiterais === 'object') {
+      for (const [cap, val] of Object.entries(specs.trechosLiterais as Record<string, any>)) {
+        if (val && typeof val === 'object' && val.trecho) {
+          trechosSpecs.push(`${cap} (${val.referencia || 'Edital'}): ${String(val.trecho).slice(0, 260)}`);
+        }
+      }
+    }
+    if (Array.isArray(specs?.auditoria?.apontamentos)) {
+      for (const ap of specs.auditoria.apontamentos.slice(0, 5)) {
+        trechosSpecs.push(`${ap.titulo || 'Cláusula'} (${ap.arquivoOrigem || 'Edital'}, Pág. ${ap.pagina || 'N/I'}): ${String(ap.trechoLiteral || '').slice(0, 220)}`);
+      }
+    }
+    const citacoesExtras = trechosSpecs.slice(0, 10).join('\n');
+
+    const garantiaPropostaReal =
+      specs?.secoes?.financeiroEContrato?.garantiaProposta ||
+      specs?.financeiroEContrato?.garantiaProposta ||
+      '';
+    const garantiaContratualReal =
+      specs?.secoes?.financeiroEContrato?.garantiaContratual ||
+      specs?.financeiroEContrato?.garantiaContratual ||
+      '';
+    const prazoEntregaReal =
+      specs?.secoes?.condicoesEntregaExecucao?.prazoEntrega ||
+      specs?.prazosECondicoes?.prazoEntregaOuExecucao ||
+      specs?.prazosECondicoes?.prazoEntrega ||
+      '';
+    const localEntregaReal =
+      specs?.secoes?.condicoesEntregaExecucao?.localEntrega ||
+      specs?.prazosECondicoes?.localEntrega ||
+      '';
 
     const specsResumo =
       `\n[FONTE ÚNICA CONSOLIDADA E LEITURA PROFUNDA DO EDITAL]\n` +
       [
         impugnacaoOficialLinha,
         specs?.prazosECondicoes?.aberturaSessao ? `Abertura/Sessão (Edital): ${specs.prazosECondicoes.aberturaSessao}` : '',
-        specs?.prazosECondicoes?.prazoEntrega ? `Prazo de Entrega: ${specs.prazosECondicoes.prazoEntrega}` : '',
-        specs?.prazosECondicoes?.localEntrega ? `Local de Entrega: ${specs.prazosECondicoes.localEntrega}` : '',
+        prazoEntregaReal ? `Prazo de Entrega: ${prazoEntregaReal}` : '',
+        localEntregaReal ? `Local de Entrega: ${localEntregaReal}` : '',
         specs?.prazosECondicoes?.validadeProposta ? `Validade da Proposta: ${specs.prazosECondicoes.validadeProposta}` : '',
-        specs?.financeiroEContrato?.garantiaProposta ? `Garantia de Proposta (Art. 58): ${specs.financeiroEContrato.garantiaProposta}` : '',
-        specs?.financeiroEContrato?.garantiaContratual ? `Garantia Contratual (Art. 96): ${specs.financeiroEContrato.garantiaContratual}` : '',
+        garantiaPropostaReal ? `Garantia de Proposta (Art. 58): ${garantiaPropostaReal}` : '',
+        garantiaContratualReal ? `Garantia Contratual (Art. 96): ${garantiaContratualReal}` : '',
         specs?.disputaEExecucao?.modoDisputaTexto ? `Modo de Disputa: ${specs.disputaEExecucao.modoDisputaTexto}` : '',
         citacoesExtras ? `Citações com Página e Trecho:\n${citacoesExtras}` : '',
         specs?.resumoExplicado ? `Resumo: ${String(specs.resumoExplicado).slice(0, 1200)}` : '',
@@ -579,7 +610,6 @@ ${contextoEdital ? `\n[TELA E CONTEXTO ATUAL DO USUÁRIO]\n${contextoEdital}` : 
 - Ajude o usuário a resolver na prática dentro da plataforma, indicando o próximo passo nas ferramentas da Expertise (Radar de Licitações, Análise de Viabilidade, Precificação/Lances, Histórico de Concorrentes, Defesas/Recursos e Certidões).
 - Se for apenas saudação ("oi", "olá", "tudo bem"), responda em 1 ou 2 frases calorosas${userName ? `, chamando por ${userName}` : ''}.
 - Nunca use introduções ou despedidas robóticas nem jargões técnicos internos ("RAG", "chunks", "endpoint").
-${editalRealData ? `\n${editalRealData}\n` : ''}
 Contexto da tela atual: ${documentText || 'Painel principal'}${radarSearchData}
 ${companyRadar ? `\nDados reais da empresa ativa neste momento:\n${companyRadar}` : ''}`;
 

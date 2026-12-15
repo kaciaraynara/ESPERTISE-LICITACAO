@@ -102,6 +102,8 @@ function parseDataBrOuIso(valor?: string | null): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+import { isDiaUtilBrasilUtc } from '@/utils/prazosFeriados';
+
 function calcularPrazoImpugnacaoArt164(dataAberturaIso?: string | null): string | null {
   if (!dataAberturaIso) return null;
   const parsed = parseDataBrOuIso(dataAberturaIso);
@@ -111,8 +113,8 @@ function calcularPrazoImpugnacaoArt164(dataAberturaIso?: string | null): string 
   let remainingBusinessDays = 3;
   while (remainingBusinessDays > 0) {
     cursor.setDate(cursor.getDate() - 1);
-    const day = cursor.getDay();
-    if (day !== 0 && day !== 6) {
+    const utcDay = new Date(Date.UTC(cursor.getFullYear(), cursor.getMonth(), cursor.getDate()));
+    if (isDiaUtilBrasilUtc(utcDay)) {
       remainingBusinessDays -= 1;
     }
   }

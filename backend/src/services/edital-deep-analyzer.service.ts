@@ -1101,7 +1101,8 @@ export class EditalDeepAnalyzerService {
     const valorEditalPorte = Number(notice?.estimatedValue || 0);
     const temNegacaoPorte = /(?:ampla\s+concorr[êe]ncia|n[ãa]o\s+(?:ser[áa]\s+)?exclusiv[oa])/i.test(texto);
     const exclusivo80k = !temNegacaoPorte && (valorEditalPorte <= 0 || valorEditalPorte <= 80000) && /(?:exclusiv[oa]\s+para\s+(?:me|epp|microempresa)|at[eé]\s+r\$\s*80\.?000|art\.?\s*48,?\s*(?:inciso\s*)?i\b)/i.test(texto);
-    const cota25 = /(?:cota\s+reservada|25%\s*\(vinte\s+e\s+cinco\s+por\s+cento\)|art\.?\s*48,?\s*(?:inciso\s*)?iii\b)/i.test(texto);
+    const temNegacaoCota25 = /(?:cota\s+reservada[^.\n]{0,80}(?:n[aã]o\s+(?:se\s+aplica|aplicad[oa]|haver[aá]|previst[oa])|incompatibilidade\s+t[eé]cnica|afastad[oa])|(?:n[aã]o\s+(?:se\s+aplica|haver[aá])|sem)\s+cota\s+reservada)/i.test(texto);
+    const cota25 = !temNegacaoCota25 && /(?:cota\s+reservada\s+(?:de\s+at[eé]\s+25%|para\s+me|para\s+micro)|art\.?\s*48,?\s*(?:inciso\s*)?iii\b)/i.test(texto);
     const regimePorte = exclusivo80k
       ? 'Licitação Exclusiva para MEI, ME e EPP (LC nº 123/2006, Art. 48, I)'
       : cota25
@@ -1224,10 +1225,11 @@ export class EditalDeepAnalyzerService {
       });
     }
 
-    const mGatilho = texto.match(/(?:inexequ[ií]vel|inexequibilidade|25%\s*\(vinte\s+e\s+cinco|50%\s*\(cinquenta|75%\s*\(setenta\s+e\s+cinco)[^.\n]{0,180}/i);
-    const gatilhoInexequibilidade = mGatilho
-      ? limparFormatacaoTexto(mGatilho[0])
-      : 'Regra da Lei nº 14.133/2021: descontos expressivos (como acima de 25% ou abaixo de 50%/75% conforme o objeto) podem abrir diligência para demonstrar que o preço cobre os custos.';
+    const mGatilho = texto.match(/[^.\n]{0,120}(?:inexequ[ií]vel|inexequibilidade|50%\s*\(cinquenta|75%\s*\(setenta\s+e\s+cinco)[^.\n]{0,180}/i);
+    const gatilhoLimpo = mGatilho ? limparFormatacaoTexto(mGatilho[0]) : '';
+    const gatilhoInexequibilidade = gatilhoLimpo.length >= 28
+      ? gatilhoLimpo
+      : 'Regra da Lei nº 14.133/2021: descontos expressivos (como abaixo de 50% para bens/serviços ou 75% para obras) podem abrir diligência para demonstrar exequibilidade.';
 
     const mPrazoChat = texto.match(/(?:dilig[êe]ncia|chat|proposta\s+(?:readequada|ajustada)|planilha)[^.\n]{0,100}(\d+\s*(?:\([^)]+\)\s*)?(?:hora[s]?|dia[s]?\s*[uú]teis))/i);
     const prazoRespostaChat = mPrazoChat
