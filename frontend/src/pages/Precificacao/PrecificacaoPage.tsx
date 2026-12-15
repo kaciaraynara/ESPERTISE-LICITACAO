@@ -415,6 +415,24 @@ export const PrecificacaoPage: React.FC = () => {
           margemLucroPercentual: custos.margemDesejadaPercentual,
         }));
 
+      try {
+        localStorage.setItem(
+          '@Expertise:piso_precificacao_itens',
+          JSON.stringify({
+            noticeId,
+            updatedAt: new Date().toISOString(),
+            itens: itensParaEnviar.map((it) => ({
+              numero: String(it.numero),
+              pisoUnitario: it.precoMinimo,
+              precoProposto: it.precoUnitarioProposto,
+              custoUnitario: it.custoUnitario,
+            })),
+          }),
+        );
+      } catch {
+        // ignore storage quota errors
+      }
+
       const res = await propostasApi.preencherPropostaViaLex({
         noticeId,
         companyId: targetCompanyId,

@@ -211,9 +211,9 @@ export function GestaoContratualPage() {
       Number.isFinite(salarioAtualNumerico) &&
       Number.isFinite(novoSalarioNumerico) &&
       Number.isInteger(quantidadePostosNumerica)
-        ? (novoSalarioNumerico - salarioAtualNumerico) * quantidadePostosNumerica
+        ? Math.round((novoSalarioNumerico - salarioAtualNumerico) * quantidadePostosNumerica * 100) / 100
         : 0;
-  const impactoAnualCct = impactoMensalCct * 12;
+  const impactoAnualCct = Math.round(impactoMensalCct * 12 * 100) / 100;
 
   const handleTabReajusteClick = () => {
     if (!hasMasterReajuste) {
@@ -1165,7 +1165,7 @@ export function GestaoContratualPage() {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
                       <p className="text-[10px] font-black uppercase text-slate-400">
-                        Acréscimo Global ({resultadoReajuste.percentualAplicado}%)
+                        Acréscimo Global — {Number(resultadoReajuste.percentualAplicado || 0).toFixed(2).replace('.', ',')}%
                       </p>
                       <p className="mt-1 text-lg font-black text-emerald-700">
                         + {formatCurrency(resultadoReajuste.acrescimoGlobal)}

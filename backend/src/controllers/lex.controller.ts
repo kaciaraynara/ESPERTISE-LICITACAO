@@ -1317,8 +1317,18 @@ ${chunksText}
       });
       const somaPesos = pesos.reduce((acc: number, peso: number) => acc + peso, 0) || 1;
 
-      for (let i = 0; i < itens.length; i++) {
-        const it = itens[i];
+      const itensOrdenados = [...itens].sort((a: any, b: any) =>
+        String(a?.numero ?? '').localeCompare(String(b?.numero ?? ''), 'pt-BR', { numeric: true }),
+      );
+      const itensPrecificados = Array.isArray((formacaoPreco as any)?.itensPrecificados)
+        ? (formacaoPreco as any).itensPrecificados
+        : [];
+      const possuiItensPrecificados = itensPrecificados.length > 0;
+      const aliquotaInformada = Number((formacaoPreco as any)?.impostosPercentual);
+      const aliquotaRealPct = Number.isFinite(aliquotaInformada) && aliquotaInformada > 0 ? aliquotaInformada : 6.0;
+
+      for (let i = 0; i < itensOrdenados.length; i++) {
+        const it = itensOrdenados[i];
         const itDesc = String(it.descricao || '').toLowerCase();
 
         // Cruzamento inteligente com Catálogo de Produtos da empresa
@@ -1336,7 +1346,7 @@ ${chunksText}
         const valEst = Number.isFinite(Number(it.valorEstimadoUnitario)) && Number(it.valorEstimadoUnitario) > 0
           ? Number(it.valorEstimadoUnitario)
           : null;
-        const custoDireto = matchedCatalog?.custoBase != null && Number(matchedCatalog.custoBase) > 0
+        const custoCatalogo = matchedCatalog?.custoBase != null && Number(matchedCatalog.custoBase) > 0
           ? Number(matchedCatalog.custoBase)
           : null;
         const precoCatalogo = matchedCatalog?.precoMinimoLicitacao != null && Number(matchedCatalog.precoMinimoLicitacao) > 0
@@ -1356,66 +1366,75 @@ ${chunksText}
         }
 
         const qtd = Number(it.quantidade) > 0 ? Number(it.quantidade) : 1;
+        const numeroNormalizado = String(it.numero ?? i + 1).trim();
+
+        // Match estrito por número do item (nunca por posição ou índice de array)
+        const itemPrecificado = itensPrecificados.find(
+          (ip: any) => String(ip?.numero ?? '').trim() === numeroNormalizado,
+        );
+
+        const custoDiretoEfetivo =
+          itemPrecificado && Number(itemPrecificado.custoUnitario) > 0
+            ? Number(Number(itemPrecificado.custoUnitario).toFixed(2))
+            : custoCatalogo;
 
         let precoUnitarioCalculado: number | null = null;
-        const aliquotaRealPct = 6.0; // Alíquota base Simples Nacional (substitui IVA-teste 1% subfaturado)
-
-        const itensPrecificados = Array.isArray((formacaoPreco as any)?.itensPrecificados) ? (formacaoPreco as any).itensPrecificados : [];
-        const itemPrecificado = itensPrecificados.find(
-          (ip: any) => String(ip.numero || '') === String(it.numero || i + 1) || Number(ip.posicao) === i + 1
-        ) || itensPrecificados[i];
-
         if (itemPrecificado && Number(itemPrecificado.precoUnitarioProposto) > 0) {
           precoUnitarioCalculado = Number(Number(itemPrecificado.precoUnitarioProposto).toFixed(2));
-        } else if (aplicarFormacaoPreco) {
+        } else if (!possuiItensPrecificados && aplicarFormacaoPreco) {
           const precoUnitarioFormado = Number(
             ((precoAlvoTotal * (pesos[i] / somaPesos)) / qtd).toFixed(2),
           );
-          // Nunca aplica um preço formado abaixo do custo direto conhecido.
-          precoUnitarioCalculado = Math.max(precoUnitarioFormado, custoDireto ?? 0);
-        } else if (custoDireto && custoDireto > 0) {
-          const margemAlvoPct = 15;
+          precoUnitarioCalculado = Math.max(precoUnitarioFormado, custoDiretoEfetivo ?? 0);
+        } else if (custoDiretoEfetivo && custoDiretoEfetivo > 0) {
+          const margemAlvoPct = Number(itemPrecificado?.margemLucroPercentual) > 0
+            ? Number(itemPrecificado.margemLucroPercentual)
+            : 15;
           const divisorPorDentro = Math.max(0.25, 1 - (aliquotaRealPct + margemAlvoPct) / 100);
-          precoUnitarioCalculado = Number((custoDireto / divisorPorDentro).toFixed(2));
-        } else if (precoCatalogo && precoCatalogo > 0) {
+          precoUnitarioCalculado = Number((custoDiretoEfetivo / divisorPorDentro).toFixed(2));
+        } else if (!possuiItensPrecificados && precoCatalogo && precoCatalogo > 0) {
           precoUnitarioCalculado = precoCatalogo;
-        } else if (valEst && valEst > 0) {
-          precoUnitarioCalculado = valEst;
         }
 
         const precoTotalCalculado = precoUnitarioCalculado != null
           ? Math.round(precoUnitarioCalculado * qtd * 100) / 100
           : null;
 
+        const margemCalculada =
+          itemPrecificado && Number(itemPrecificado.margemLucroPercentual) > 0
+            ? Number(Number(itemPrecificado.margemLucroPercentual).toFixed(2))
+            : custoDiretoEfetivo && precoUnitarioCalculado && precoUnitarioCalculado > custoDiretoEfetivo
+              ? Math.round(((precoUnitarioCalculado - custoDiretoEfetivo) / precoUnitarioCalculado) * 100 * 10) / 10
+              : null;
+
         const createdItem = await prisma.proposalItem.create({
           data: {
             proposalId: proposal.id,
             posicao: i + 1,
-            numero: String(it.numero || i + 1),
+            numero: numeroNormalizado,
             descricao: descricaoFinal,
             unidade: String(it.unidade).trim(),
             quantidade: qtd,
             marca,
             modelo,
-            custoDireto: itemPrecificado && Number(itemPrecificado.custoUnitario) > 0 ? Number(itemPrecificado.custoUnitario) : custoDireto,
-            custoUnitario: itemPrecificado && Number(itemPrecificado.custoUnitario) > 0 ? Number(itemPrecificado.custoUnitario) : custoDireto,
+            custoDireto: custoDiretoEfetivo,
+            custoUnitario: custoDiretoEfetivo,
             precoUnitarioProposto: precoUnitarioCalculado,
             precoTotalProposto: precoTotalCalculado,
             catalogoPrecoReferencia: precoCatalogo ?? valEst,
             bdiPercentual: aliquotaRealPct,
-            margemLucroPercentual:
-              custoDireto && precoUnitarioCalculado && precoUnitarioCalculado > custoDireto
-                ? Math.round(((precoUnitarioCalculado - custoDireto) / precoUnitarioCalculado) * 100 * 10) / 10
-                : 15,
+            margemLucroPercentual: margemCalculada,
             inexequivel:
-              custoDireto !== null &&
-              custoDireto > 0 &&
+              custoDiretoEfetivo !== null &&
+              custoDiretoEfetivo > 0 &&
               precoUnitarioCalculado !== null &&
-              precoUnitarioCalculado <= custoDireto,
-            observacoes: aplicarFormacaoPreco
-              ? `Preço formado pela planilha de custos (total R$ ${precoAlvoTotal.toFixed(2)}), distribuído proporcionalmente aos itens.`
-              : precoCatalogo
-                ? 'Preço inicial do catálogo da empresa (BDI e margem calculados).'
+              precoUnitarioCalculado <= custoDiretoEfetivo,
+            observacoes: itemPrecificado
+              ? 'Preço importado diretamente da Precificação Estratégica.'
+              : possuiItensPrecificados
+                ? 'Aguardando preenchimento do custo real deste item.'
+                : precoCatalogo
+                  ? 'Preço inicial do catálogo da empresa.'
                 : valEst
                   ? 'Preço estimado do PNCP usado como referência inicial.'
                   : null,

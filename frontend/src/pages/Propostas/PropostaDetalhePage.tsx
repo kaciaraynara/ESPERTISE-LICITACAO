@@ -190,7 +190,7 @@ export const PropostaDetalhePage: React.FC = () => {
   // ---------------------------------------------------------------------------
   const handleItemFieldChange = (
     itemId: string,
-    field: 'custoDireto' | 'encargosPercentual' | 'margemLucroPercentual' | 'quantidade' | 'descricao' | 'precoUnitarioProposto',
+    field: 'custoDireto' | 'encargosPercentual' | 'margemLucroPercentual' | 'quantidade' | 'descricao' | 'marca' | 'modelo' | 'precoUnitarioProposto',
     rawValue: string
   ) => {
     const item = itens.find((current) => current.id === itemId);
@@ -199,6 +199,10 @@ export const PropostaDetalhePage: React.FC = () => {
     const updated = { ...item };
     if (field === 'descricao') {
       updated.descricao = rawValue;
+    } else if (field === 'marca') {
+      updated.marca = rawValue;
+    } else if (field === 'modelo') {
+      updated.modelo = rawValue;
     } else if (field === 'quantidade') {
       updated.quantidade = Number(rawValue) || 1;
     } else if (field === 'precoUnitarioProposto') {
@@ -210,7 +214,7 @@ export const PropostaDetalhePage: React.FC = () => {
       if (field === 'margemLucroPercentual') updated.margemLucroPercentual = value;
     }
 
-    if (field !== 'descricao') {
+    if (field !== 'descricao' && field !== 'marca' && field !== 'modelo') {
       const quantidade = Number(updated.quantidade) || 1;
       if (field === 'precoUnitarioProposto') {
         const custo = Number(updated.custoDireto) || 0;
@@ -618,8 +622,13 @@ export const PropostaDetalhePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleExportarDocxOficial}
-                  disabled={gerandoDocumento}
-                  className="px-4 py-3 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-[#0B192C] font-bold text-xs flex items-center gap-2 transition-all shadow-sm cursor-pointer disabled:opacity-50"
+                  disabled={botaoPdfDesabilitado}
+                  title={
+                    botaoPdfDesabilitado
+                      ? 'Preencha custos válidos e confirme as declarações obrigatórias antes de baixar.'
+                      : 'Baixar Proposta Oficial em Word'
+                  }
+                  className="px-4 py-3 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-[#0B192C] font-bold text-xs flex items-center gap-2 transition-all shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <FileText size={15} />
                   <span>Baixar Proposta em Word</span>
@@ -629,13 +638,15 @@ export const PropostaDetalhePage: React.FC = () => {
                   type="button"
                   id="btn-gerar-pdf-proposta"
                   onClick={handleExportarPdfOficial}
-                  disabled={gerandoDocumento}
+                  disabled={botaoPdfDesabilitado}
                   title={
                     existeItemAbaixoOuIgualAoCusto
-                      ? 'Atenção: verifique itens com margem negativa antes de enviar ao órgão.'
-                      : 'Baixar Proposta Oficial em PDF'
+                      ? 'Corrija os itens com valor abaixo ou igual ao custo antes de baixar.'
+                      : !compliance?.isCompliant
+                        ? 'Confirme as declarações obrigatórias da Lei 14.133/2021 antes de baixar.'
+                        : 'Baixar Proposta Oficial em PDF'
                   }
-                  className="px-5 py-3 rounded-xl bg-[#EA580C] hover:bg-orange-600 text-white font-black text-xs flex items-center gap-2 transition-all shadow-md cursor-pointer disabled:opacity-50"
+                  className="px-5 py-3 rounded-xl bg-[#EA580C] hover:bg-orange-600 text-white font-black text-xs flex items-center gap-2 transition-all shadow-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Printer size={16} />
                   <span>{gerandoDocumento ? 'Processando PDF...' : 'Baixar Proposta em PDF'}</span>
@@ -929,13 +940,13 @@ export const PropostaDetalhePage: React.FC = () => {
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500 uppercase font-black tracking-wider text-[10px] bg-slate-50/90">
                     <th className="p-3 text-center w-12">#</th>
-                    <th className="p-3 min-w-[220px]">Descrição do Item / Objeto</th>
+                    <th className="p-3 min-w-[220px]">Descrição do Item e Marca / Modelo</th>
                     <th className="p-3 text-center w-28">Qtd / Un</th>
-                    <th className="p-3 text-right w-36">Custo Direto (R$)</th>
-                    <th className="p-3 text-right w-32">Tributos/Encargos (%)</th>
+                    <th className="p-3 text-right w-36">Custo Direto</th>
+                    <th className="p-3 text-right w-32">Tributos e Encargos</th>
                     <th className="p-3 text-right w-36">
                       <span className="inline-flex items-center justify-end gap-1">
-                        Margem de Lucro Sugerida (%)
+                        Margem de Lucro
                         <InfoTooltip text="Percentual líquido que sobra para a empresa após deduzir custos diretos e tributos." />
                       </span>
                     </th>
@@ -943,7 +954,7 @@ export const PropostaDetalhePage: React.FC = () => {
                     <th className="p-3 text-right w-36">Valor Final Ofertado Total</th>
                     <th className="p-3 text-center w-36">
                       <span className="inline-flex items-center justify-center gap-1">
-                        Exequibilidade (Art. 59, III)
+                        Exequibilidade
                         <InfoTooltip text="Garante que o seu valor cobre os custos diretos para evitar desclassificação por preço irrisório." />
                       </span>
                     </th>
@@ -967,8 +978,8 @@ export const PropostaDetalhePage: React.FC = () => {
                           {it.numero || idx + 1}
                         </td>
 
-                        {/* Descrição */}
-                        <td className="p-3">
+                        {/* Descrição + Marca / Modelo */}
+                        <td className="p-3 space-y-1">
                           <input
                             type="text"
                             value={it.descricao}
@@ -977,6 +988,24 @@ export const PropostaDetalhePage: React.FC = () => {
                             className="w-full bg-transparent border-b border-transparent hover:border-slate-300 focus:border-[#0A2540] font-bold text-slate-900 focus:bg-white px-1 py-1 rounded outline-none transition"
                             placeholder="Descrição do item licitado..."
                           />
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="text"
+                              value={it.marca || ''}
+                              onChange={(e) => handleItemFieldChange(it.id, 'marca', e.target.value)}
+                              onBlur={() => void handleSalvarItem(it.id)}
+                              className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-700 focus:border-[#0A2540] outline-none"
+                              placeholder="Marca"
+                            />
+                            <input
+                              type="text"
+                              value={it.modelo || ''}
+                              onChange={(e) => handleItemFieldChange(it.id, 'modelo', e.target.value)}
+                              onBlur={() => void handleSalvarItem(it.id)}
+                              className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-700 focus:border-[#0A2540] outline-none"
+                              placeholder="Modelo"
+                            />
+                          </div>
                         </td>
 
                         {/* Quantidade & Unidade */}
@@ -1151,7 +1180,9 @@ export const PropostaDetalhePage: React.FC = () => {
                 <tfoot>
                   <tr className="border-t-2 border-slate-300 bg-slate-50/90 font-black text-slate-900">
                     <td colSpan={7} className="p-3 text-right text-xs uppercase tracking-wider">
-                      Valor Global Homologado da Proposta:
+                      {proposta?.status === 'HOMOLOGADA' || proposta?.status === 'GANHA'
+                        ? 'Valor Global Homologado da Proposta:'
+                        : 'Valor Total da Proposta:'}
                     </td>
                     <td className="p-3 text-right text-base text-[#EA580C]">
                       {formatarMoeda(totalCalculado)}

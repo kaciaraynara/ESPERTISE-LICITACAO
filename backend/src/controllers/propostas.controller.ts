@@ -332,9 +332,18 @@ export class PropostasController {
         req.body ?? {},
       );
       const buffer = await propostaDocumentoService.gerarDocxBuffer(dados);
-      const fileSlug = String(dados.propostaId || 'Oficial')
-        .replace(/[^a-zA-Z0-9_-]/g, '_')
-        .slice(0, 24);
+      const rawSlug = [
+        dados.orgaoComprador?.numeroEditalProcesso,
+        (dados as any).empresa?.razaoSocial || dados.orgaoComprador?.nome,
+      ]
+        .filter(Boolean)
+        .join('_') || 'Oficial';
+      const fileSlug = String(rawSlug)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-zA-Z0-9_-]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 48) || 'Oficial';
 
       res.setHeader(
         'Content-Type',
@@ -368,9 +377,18 @@ export class PropostasController {
         req.body ?? {},
       );
       const buffer = await propostaDocumentoService.gerarPdfBuffer(dados);
-      const fileSlug = String(dados.propostaId || 'Oficial')
-        .replace(/[^a-zA-Z0-9_-]/g, '_')
-        .slice(0, 24);
+      const rawSlug = [
+        dados.orgaoComprador?.numeroEditalProcesso,
+        (dados as any).empresa?.razaoSocial || dados.orgaoComprador?.nome,
+      ]
+        .filter(Boolean)
+        .join('_') || 'Oficial';
+      const fileSlug = String(rawSlug)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-zA-Z0-9_-]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 48) || 'Oficial';
 
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader(

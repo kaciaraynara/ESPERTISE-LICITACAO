@@ -472,34 +472,50 @@ export const TradingTerminal: React.FC = () => {
       return;
     }
 
-    const totalReferencia = itens.reduce(
-      (acc, it) => acc + Number(it.valorReferencia || 0) * Math.max(1, Number(it.quantidade || 1)),
-      0,
-    );
-    const itemAlvo = itens.find((it) => it.id === (itemSelecionadoId || itens[0]?.id)) || itens[0];
-    const ehPisoGlobal =
-      itens.length > 1 ||
-      (itemAlvo && Number(itemAlvo.quantidade || 1) > 1 && Number(itemAlvo.valorReferencia || 0) > 0 && pisoSalvo > Number(itemAlvo.valorReferencia) * 1.35);
+    // 1. Tenta importar o mapa exato por edital e número do item salvo na Precificação Estratégica
+    try {
+      const rawMapa = localStorage.getItem('@Expertise:piso_precificacao_itens');
+      if (rawMapa) {
+        const parsedMapa = JSON.parse(rawMapa);
+        const mapaItens = Array.isArray(parsedMapa?.itens) ? parsedMapa.itens : [];
+        if (
+          mapaItens.length > 0 &&
+          (!edital?.id || !parsedMapa?.noticeId || String(parsedMapa.noticeId) === String(edital.id))
+        ) {
+          let aplicados = 0;
+          setItens((prev) =>
+            prev.map((it) => {
+              const found = mapaItens.find(
+                (m: any) => String(m?.numero ?? '').trim() === String(it.itemNumero).trim(),
+              );
+              if (!found || !(Number(found.pisoUnitario) > 0)) return it;
+              aplicados += 1;
+              const novoPiso = roundDec(Number(found.pisoUnitario));
+              const novoAlvo = Number(found.precoProposto) > novoPiso
+                ? roundDec(Number(found.precoProposto))
+                : roundDec(novoPiso * 1.12);
+              return {
+                ...it,
+                pisoMinimo: novoPiso,
+                lanceAlvo: novoAlvo,
+                margemEstimadaPct: calcMargem(novoAlvo, novoPiso).pct,
+                status: it.melhorLanceConcorrente > 0 && it.melhorLanceConcorrente <= novoPiso ? 'PISO_ATINGIDO' : it.status,
+              };
+            }),
+          );
+          if (aplicados > 0) {
+            toast.success(`Pisos e metas reais importados da Precificação para ${aplicados} item(ns) deste edital.`);
+            return;
+          }
+        }
+      }
+    } catch {
+      // segue verificação segura
+    }
 
-    if (ehPisoGlobal && totalReferencia > 0) {
-      const fatorPiso = Math.min(0.99, Math.max(0.2, pisoSalvo / totalReferencia));
-      const fatorAlvo = Math.min(1, fatorPiso * 1.12);
-      setItens((prev) =>
-        prev.map((it) => {
-          const ref = Number(it.valorReferencia || 0);
-          const novoPiso = ref > 0 ? roundDec(ref * fatorPiso) : it.pisoMinimo;
-          const novoAlvo = ref > 0 ? roundDec(Math.min(ref, Math.max(novoPiso * 1.05, ref * fatorAlvo))) : it.lanceAlvo;
-          return {
-            ...it,
-            pisoMinimo: novoPiso,
-            lanceAlvo: novoAlvo,
-            margemEstimadaPct: calcMargem(novoAlvo, novoPiso).pct,
-            status: it.melhorLanceConcorrente > 0 && it.melhorLanceConcorrente <= novoPiso ? 'PISO_ATINGIDO' : it.status,
-          };
-        }),
-      );
-      toast.success(
-        `Piso global de ${formatBRL(pisoSalvo)} rateado proporcionalmente nos ${itens.length} itens da disputa (${Math.round(fatorPiso * 100)}% da referência).`,
+    if (itens.length > 1) {
+      toast.error(
+        'Salve os custos reais por item na Precificação Estratégica para este edital antes de importar pisos para a disputa.',
       );
       return;
     }
@@ -697,9 +713,10 @@ export const TradingTerminal: React.FC = () => {
         setItemSelecionadoId(mapped[0].id);
         toast.success(`${mapped.length} item(ns) reais carregados para a disputa.`);
       } else {
-        const refGlobal = roundDec(Number(e.valorEstimado || (pisoSalvo ? pisoSalvo * 1.25 : 0)));
-        const piso = roundDec(pisoSalvo || refGlobal * 0.78);
-        const alvo = roundDec(refGlobal > 0 ? refGlobal * 0.92 : piso * 1.15);
+        const refGlobal = roundDec(Number(e.valorEstimado || 0));
+        // Sem custo real informado, jamais fabricar piso (78%) ou meta (92%) por percentual do teto
+        const piso = 0;
+        const alvo = 0;
         const itemUnico: ItemPlanilhaTerminal = {
           id: `item-${e.id}-1`,
           itemNumero: 1,

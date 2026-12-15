@@ -711,11 +711,9 @@ export const CriarPropostaPage: React.FC = () => {
     const divisor = Math.max(0.2, 1 - (imp + frt + 15) / 100);
     return ordenarItensPorNumero(lista).map((it) => {
       const est = Number(it.valorUnitarioEstimado || 0);
-      let custo = Number(it.custoDiretoUnitario || 0);
+      const custo = Number(it.custoDiretoUnitario || 0);
       let prop = Number(it.valorUnitarioProposto || 0);
-      if (est > 0 && custo <= 0) {
-        custo = Number((est * 0.65).toFixed(2));
-      }
+      // Nunca fabricar custo automático sem valor informado pelo usuário
       if (prop <= 0 && custo > 0) {
         const calc = Number((custo / divisor).toFixed(2));
         prop = est > 0 ? Math.min(Number((est * 0.95).toFixed(2)), calc) : calc;
@@ -723,7 +721,7 @@ export const CriarPropostaPage: React.FC = () => {
       return {
         ...it,
         custoDiretoUnitario: custo,
-        valorUnitarioProposto: prop,
+        valorUnitarioProposto: custo > 0 ? prop : 0,
       };
     });
   };
@@ -735,11 +733,11 @@ export const CriarPropostaPage: React.FC = () => {
         ordenarItensPorNumero(
           prev.map((item) => {
             const ref = Number(item.valorUnitarioEstimado || 0);
-            const custoBase = Number(item.custoDiretoUnitario || 0) > 0 ? Number(item.custoDiretoUnitario) : (ref > 0 ? Number((ref * 0.65).toFixed(2)) : 0);
+            const custoBase = Number(item.custoDiretoUnitario || 0);
             return {
               ...item,
               custoDiretoUnitario: custoBase,
-              valorUnitarioProposto: ref > 0 ? Number((ref * 0.95).toFixed(2)) : Number(item.valorUnitarioProposto || 0),
+              valorUnitarioProposto: custoBase > 0 && ref > 0 ? Number((ref * 0.95).toFixed(2)) : Number(item.valorUnitarioProposto || 0),
             };
           })
         )
