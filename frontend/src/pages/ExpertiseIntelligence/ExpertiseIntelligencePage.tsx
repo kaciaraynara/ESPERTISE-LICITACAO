@@ -44,6 +44,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
   const [cnpjs, setCnpjs] = useState<string[]>(['', '']);
   const [cnpjUnicoInput, setCnpjUnicoInput] = useState('');
   const [mostrarCamposAvancados, setMostrarCamposAvancados] = useState(false);
+  const [checkExpandido, setCheckExpandido] = useState<string | null>(null);
   const [processoRef, setProcessoRef] = useState('');
   const [objetoEdital, setObjetoEdital] = useState('');
   const [codigoCatmat, setCodigoCatmat] = useState('');
@@ -116,6 +117,10 @@ export const ExpertiseIntelligencePage: React.FC = () => {
     if (!cnae && !orgaoCnpj && !numeroControlePNCP) return;
 
     setBuscandoSugestoes(true);
+    setResultado(null);
+    setSugeridosAuto([]);
+    setCnpjs([]);
+    setOrigemDescobertaMsg('');
     if (numeroControlePNCP) setDisputaPncp(null);
     try {
       let listaFinal: Array<{ cnpj: string; razaoSocial: string; uf?: string; totalVitorias?: number; origemAmostra?: string }> = [];
@@ -194,7 +199,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
         );
       }
 
-      setSugeridosAuto(listaFinal.slice(0, 10));
+      setSugeridosAuto(listaFinal);
       const comHistorico = listaFinal.filter(
         (x) =>
           x.origemAmostra === 'ATA_PNCP' ||
@@ -205,7 +210,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
       );
       const baseIniciais = comHistorico.length > 0 ? comHistorico : listaFinal;
       const iniciais = baseIniciais
-        .slice(0, 3)
+        .slice(0, 8)
         .map((x: any) => formatCnpjMask(x.cnpj))
         .filter((x: string) => isValidCnpj(sanitizeCnpj(x), { optional: false }));
 
@@ -539,7 +544,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                     type="button"
                     onClick={() => {
                       const masked = formatCnpjMask(v.cnpj);
-                      const next = Array.from(new Set([...cnpjs.filter(Boolean), masked])).slice(0, 6);
+                      const next = Array.from(new Set([...cnpjs.filter(Boolean), masked])).slice(0, 15);
                       setCnpjs(next);
                       void executarInteligencia(next);
                     }}
@@ -600,7 +605,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
             concorrentes={sugeridosAuto as any}
             onAuditarCnpj={(cnpjRaw: string) => {
               const masked = formatCnpjMask(cnpjRaw);
-              const next = Array.from(new Set([...cnpjs.filter(Boolean), masked])).slice(0, 6);
+              const next = Array.from(new Set([...cnpjs.filter(Boolean), masked])).slice(0, 15);
               setCnpjs(next);
               void executarInteligencia(next);
             }}
@@ -660,7 +665,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                 const digits = cnpjUnicoInput.replace(/\D/g, '');
                 if (digits.length !== 14) return;
                 const masked = formatCnpjMask(digits);
-                const next = Array.from(new Set([...cnpjs.filter((x) => x.replace(/\D/g, '').length === 14), masked])).slice(0, 6);
+                const next = Array.from(new Set([...cnpjs.filter((x) => x.replace(/\D/g, '').length === 14), masked])).slice(0, 15);
                 setCnpjs(next);
                 setCnpjUnicoInput('');
                 void executarInteligencia(next);
@@ -784,30 +789,69 @@ export const ExpertiseIntelligencePage: React.FC = () => {
           </div>
 
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900">
-            {resultado.avisoLegal}
+            {String(resultado.avisoLegal || '').replace(/\s*e\s*contradit[oó]rio/gi, '') || 'Indicadores objetivos extraídos de bases públicas oficiais para apoio à decisão, sem constituir acusação.'}
           </div>
 
-          {/* Como agir na disputa */}
-          {Array.isArray(resultado.recomendacoesEstrategicas) && resultado.recomendacoesEstrategicas.length > 0 && (
-            <div className="rounded-2xl border border-blue-200 bg-gradient-to-r from-[#081C3A] to-[#0f2d59] p-5 text-white shadow-sm">
-              {origemDescobertaMsg && (
-                <div className="mb-3 rounded-xl bg-white/10 px-3 py-2 text-[11px] font-medium text-blue-100">
-                  {origemDescobertaMsg}
-                </div>
-              )}
-              <h2 className="mb-3 flex items-center gap-2 text-sm font-extrabold text-white">
-                <Compass className="h-4 w-4 text-[#F97316]" /> Estratégia Recomendada para Esta Disputa
-              </h2>
-              <ul className="space-y-2 text-xs text-slate-100">
-                {resultado.recomendacoesEstrategicas.map((rec: string, idx: number) => (
-                  <li key={idx} className="flex items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#F97316]" />
-                    <span>{rec}</span>
-                  </li>
-                ))}
-              </ul>
+          {/* Painel Executivo Limpo e Interativo */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="flex items-center gap-2 text-sm font-extrabold text-[#081C3A]">
+                  <Compass className="h-4 w-4 text-[#F97316]" /> Resumo Executivo da Investigação
+                </h2>
+                {origemDescobertaMsg && (
+                  <p className="mt-1 text-xs text-slate-600">{origemDescobertaMsg}</p>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAba('vinculos')}
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-[#081C3A] hover:bg-slate-100 cursor-pointer"
+                >
+                  Ver Detalhes de Vínculos e Riscos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAba('motores')}
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-[#081C3A] hover:bg-slate-100 cursor-pointer"
+                >
+                  Fontes Oficiais Consultadas
+                </button>
+              </div>
             </div>
-          )}
+
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs space-y-1">
+                <div className="font-bold text-[#081C3A]">1. Atuação Real no Mercado</div>
+                <p className="text-slate-600">
+                  {(() => {
+                    const comCtr = (resultado.empresas || []).filter((e: any) => Number(e.atuacaoLicitacoes?.totalContratos || 0) > 0).length;
+                    const totCtr = (resultado.empresas || []).reduce((acc: number, e: any) => acc + Number(e.atuacaoLicitacoes?.totalContratos || 0), 0);
+                    return `${comCtr} de ${resultado.empresas?.length || 0} empresa(s) investigada(s) possuem ${totCtr} contrato(s) recentes localizados no PNCP/Compras.gov.`;
+                  })()}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs space-y-1">
+                <div className="font-bold text-[#081C3A]">2. Cruzamento de Riscos e Conluio</div>
+                <p className="text-slate-600">
+                  {(resultado.conexoes?.length || 0) + (resultado.indiciosOperacionais?.length || 0) > 0
+                    ? `Foram identificados ${(resultado.conexoes?.length || 0) + (resultado.indiciosOperacionais?.length || 0)} ponto(s) de atenção entre os concorrentes. Clique nos cards abaixo para ver os detalhes.`
+                    : 'Nenhuma coincidência de sócios, endereço ou atuação atípica encontrada entre as empresas analisadas.'}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs space-y-1">
+                <div className="font-bold text-[#081C3A]">3. Situação e Idoneidade</div>
+                <p className="text-slate-600">
+                  {(resultado.indicios || []).filter((i: any) => i.severidade === 'ELEVADO').length > 0
+                    ? 'Há alertas elevados de habilitação ou sanções em pelo menos uma empresa. Confira no Raio-X abaixo.'
+                    : 'Empresas sem impedimentos graves encontrados nas consultas de TCU e CGU (CEIS, CNEP, CEPIM e Leniência).'}
+                </p>
+              </div>
+            </div>
+          </div>
 
           {/* Painel das 6 Verificacoes sempre visivel na visao principal */}
               {(() => {
@@ -858,28 +902,71 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                       </span>
                     </div>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                      {checks.map((ck) => (
-                        <div
-                          key={ck.titulo}
-                          className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
-                            ck.alerta
-                              ? 'border-rose-200 bg-rose-50/80 text-rose-900'
-                              : 'border-emerald-200 bg-emerald-50/60 text-emerald-900'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className="font-bold leading-snug">{ck.titulo}</div>
-                            <div className="text-[10px] opacity-80">{ck.sub}</div>
-                          </div>
-                          <span
-                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                              ck.alerta ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'
+                      {checks.map((ck) => {
+                        const exp = checkExpandido === ck.titulo;
+                        const detalhesMap: Record<string, { fonte: string; porque: string }> = {
+                          'Sócios em Comum': {
+                            fonte: 'Receita Federal (Quadro de Sócios e Administradores - QSA)',
+                            porque: 'Empresas com os mesmos sócios disputando a mesma licitação podem simular competição artificial.',
+                          },
+                          'Parentesco Provável entre Sócios': {
+                            fonte: 'Receita Federal (Sobrenomes e vínculos societários no QSA)',
+                            porque: 'Sobrenomes idênticos entre sócios de empresas concorrentes acendem alerta para vínculo familiar na disputa.',
+                          },
+                          'Endereço, Telefone ou E-mail em Comum': {
+                            fonte: 'Receita Federal (Dados cadastrais oficiais)',
+                            porque: 'Mesmo endereço físico, telefone ou e-mail sugere operação conjunta ou estrutura compartilhada.',
+                          },
+                          'Atuação no Mesmo Órgão (PNCP)': {
+                            fonte: 'PNCP e Compras.gov (Contratos e atas homologadas)',
+                            porque: 'Permite identificar se os mesmos concorrentes costumam dividir lotes ou alternar vitórias no mesmo órgão.',
+                          },
+                          'Mesma Contratação no PNCP': {
+                            fonte: 'PNCP (Contratos e resultados por processo)',
+                            porque: 'Verifica se duas empresas investigadas venceram itens exatamente na mesma licitação pública.',
+                          },
+                          'Empresa Recém-Aberta c/ Alto Capital': {
+                            fonte: 'Receita Federal (Data de abertura e capital social)',
+                            porque: 'Empresas criadas recentemente com capital elevado podem indicar constituição específica para participar do certame.',
+                          },
+                        };
+                        const infoDidatica = detalhesMap[ck.titulo] || {
+                          fonte: 'Receita Federal, PNCP, TCU e CGU',
+                          porque: 'Cruzamento objetivo para apoiar sua análise de risco na disputa.',
+                        };
+                        return (
+                          <button
+                            key={ck.titulo}
+                            type="button"
+                            onClick={() => setCheckExpandido(exp ? null : ck.titulo)}
+                            className={`w-full text-left rounded-xl border px-3 py-2.5 text-xs transition cursor-pointer ${
+                              ck.alerta
+                                ? 'border-rose-200 bg-rose-50/80 text-rose-900 hover:bg-rose-100/70'
+                                : 'border-emerald-200 bg-emerald-50/60 text-emerald-900 hover:bg-emerald-100/70'
                             }`}
                           >
-                            {ck.alerta ? 'Indício' : 'Limpo'}
-                          </span>
-                        </div>
-                      ))}
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="font-bold leading-snug">{ck.titulo}</div>
+                                <div className="text-[11px] opacity-85">{ck.sub}</div>
+                              </div>
+                              <span
+                                className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  ck.alerta ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'
+                                }`}
+                              >
+                                {ck.alerta ? 'Indício' : 'Limpo'}
+                              </span>
+                            </div>
+                            {exp && (
+                              <div className="mt-2 border-t border-black/10 pt-2 text-[11px] space-y-1">
+                                <div><strong>Base oficial:</strong> {infoDidatica.fonte}</div>
+                                <div><strong>Por que importa:</strong> {infoDidatica.porque}</div>
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 );

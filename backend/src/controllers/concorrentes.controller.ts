@@ -490,7 +490,7 @@ export class ConcorrentesController {
             .map((c) => String(c || '').replace(/\D/g, ''))
             .filter((c) => c.length === 14)
         )
-      ).slice(0, 6);
+      ).slice(0, 15);
 
       if (cnpjs.length === 0) {
         return res.status(400).json({ error: 'Informe ao menos um CNPJ valido com 14 digitos.' });
@@ -1298,7 +1298,6 @@ export class ConcorrentesController {
       const mapaUnificado = new Map<string, any>();
       for (const v of porObjetoPncp as any[]) {
         if (!v?.cnpj) continue;
-        if (temPerfilCnae && !compatObjeto(v.objeto)) continue;
         if (!casaPalavrasObjeto(v.objeto)) continue;
         const prev = mapaUnificado.get(v.cnpj);
         mapaUnificado.set(v.cnpj, {
@@ -1319,8 +1318,6 @@ export class ConcorrentesController {
 
       for (const v of porOrgao) {
         if (!v?.cnpj) continue;
-        if (temPerfilCnae && !compatObjeto(v.objeto)) continue;
-        if (!casaPalavrasObjeto(v.objeto)) continue;
         const prev = mapaUnificado.get(v.cnpj);
         mapaUnificado.set(v.cnpj, {
           cnpj: v.cnpj,
