@@ -235,15 +235,37 @@ export async function consultarComprasGovContratos(cnpj: string, timeoutMs = 800
       }
     })(),
 
-    // 5) Querido Diario (Diarios Oficiais Municipais — busca por CNPJ ou Razao Social)
+    // 5) Querido Diario (Diarios Oficiais Municipais — TLS 1.2 forcado)
     (async (): Promise<VictoriaItem[]> => {
       try {
+        const https = await import('node:https');
         const nomeLimpo = String(razaoSocial || '').replace(/[^a-zA-Z0-9À-ÿ\s]/g, ' ').replace(/\s+/g, ' ').trim();
         const termoQd = nomeLimpo.length >= 6 ? `"${limpo}" OR "${nomeLimpo.slice(0, 60)}"` : limpo;
         const url = `https://api.queridodiario.ok.org.br/gazettes?querystring=${encodeURIComponent(termoQd)}&excerpt_size=350&number_of_excerpts=1&size=8`;
-        const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(Math.min(timeoutMs, 5500)) });
-        if (!r.ok) return [];
-        const json: any = await r.json();
+        const json: any = await new Promise((resolve) => {
+          const req = https.get(
+            url,
+            {
+              headers: { 'User-Agent': 'EXPERTISE-SaaS/1.0', Accept: 'application/json' },
+              agent: new https.Agent({ minVersion: 'TLSv1.2', maxVersion: 'TLSv1.2' }),
+              timeout: Math.min(timeoutMs, 5500),
+            },
+            (res) => {
+              if (!res.statusCode || res.statusCode < 200 || res.statusCode >= 300) {
+                res.resume();
+                resolve(null);
+                return;
+              }
+              let body = '';
+              res.on('data', (chunk) => { body += chunk; });
+              res.on('end', () => {
+                try { resolve(JSON.parse(body)); } catch { resolve(null); }
+              });
+            }
+          );
+          req.on('timeout', () => { req.destroy(); resolve(null); });
+          req.on('error', () => resolve(null));
+        });
         const gazettes = Array.isArray(json?.gazettes) ? json.gazettes : [];
         return gazettes
           .filter((g: any) => /homolog|adjudic|vencedor|contrat|ata|preg[aã]o|dispensa/i.test((g?.excerpts || []).join(' ')))

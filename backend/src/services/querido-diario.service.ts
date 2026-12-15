@@ -37,7 +37,7 @@ export async function syncQueridoDiarioEditais(
   let pagesRead = 0;
 
   try {
-    const httpsAgent = new https.Agent({ minVersion: 'TLSv1.2' });
+    const httpsAgent = new https.Agent({ minVersion: 'TLSv1.2', maxVersion: 'TLSv1.2' });
 
     for (let page = 0; page < maxPages; page++) {
       if (page > 0) await new Promise((r) => setTimeout(r, 700));
