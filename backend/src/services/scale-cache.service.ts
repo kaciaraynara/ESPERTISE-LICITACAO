@@ -109,13 +109,13 @@ export async function scaleSingleflight<T>(
 
   const promise = (async () => {
     try {
+      const redisHit = await scaleCacheGet<T>(key);
+      if (redisHit !== null) {
+        return redisHit;
+      }
       const result = await fn();
       if (ttlSeconds > 0) {
-        if (localCache.size >= MAX_LOCAL_KEYS) {
-          const oldest = localCache.keys().next().value;
-          if (oldest) localCache.delete(oldest);
-        }
-        localCache.set(key, { exp: Date.now() + ttlSeconds * 1000, value: result });
+        void scaleCacheSet(key, result, ttlSeconds);
       }
       return result;
     } finally {

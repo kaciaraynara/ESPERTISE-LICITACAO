@@ -391,30 +391,48 @@ export class ConcorrentesService {
         },
       );
       const lista = Array.isArray(data?.resultado) ? data.resultado : [];
-      const contratos: ContratoConcorrente[] = lista.map((c: any, idx: number) => {
+      const agrupados = new Map<string, ContratoConcorrente & { _itensCount: number }>();
+      for (let idx = 0; idx < lista.length; idx++) {
+        const c: any = lista[idx];
         const pncpCtrl = String(c.numeroControlePNCPCompra || '').trim() || null;
+        const groupKey = pncpCtrl || String(c.idCompra || `ITEM-${idx + 1}`);
         const desc = String(c.descricaoItem || c.nomeMaterialOuServico || c.objetoCompra || 'Item homologado').trim();
         const valor = roundMoney(Number(c.valorTotalHomologado || c.valorUnitarioHomologado || 0));
         const dataRes = normalizeDateString(c.dataResultado || c.dataResultadoPncp);
-        return {
-          id: `pncp14133:${c.idCompra || pncpCtrl || idx}`,
-          fonte: 'comprasgov',
-          numeroContrato: pncpCtrl || String(c.idCompra || `ITEM-${idx + 1}`),
-          numeroControlePncp: pncpCtrl,
-          objeto: desc,
-          orgao: String(c.orgaoEntidadeRazaoSocial || c.unidadeOrgaoNomeUnidade || c.nomeOrgao || 'Órgão Licitante').trim(),
-          cnpjOrgao: c.orgaoEntidadeCnpj ? onlyDigits(String(c.orgaoEntidadeCnpj)) : (pncpCtrl && /^\d{14}/.test(pncpCtrl) ? pncpCtrl.slice(0, 14) : null),
-          modalidade: c.modalidadeNome ? String(c.modalidadeNome).trim() : null,
-          categoria: null,
-          valor,
-          dataAssinatura: dataRes,
-          dataPublicacao: dataRes,
-          vigenciaInicio: null,
-          vigenciaFim: null,
-          situacao: 'Item Homologado (PNCP 14.133)',
-          url: buildPncpPublicUrl(pncpCtrl),
-        };
-      });
+        const existing = agrupados.get(groupKey);
+        if (existing) {
+          existing.valor = roundMoney(existing.valor + valor);
+          existing._itensCount += 1;
+          if (!existing.dataAssinatura && dataRes) {
+            existing.dataAssinatura = dataRes;
+            existing.dataPublicacao = dataRes;
+          }
+        } else {
+          agrupados.set(groupKey, {
+            id: `pncp14133:${groupKey}`,
+            fonte: 'comprasgov',
+            numeroContrato: pncpCtrl || String(c.idCompra || `ITEM-${idx + 1}`),
+            numeroControlePncp: pncpCtrl,
+            objeto: desc,
+            orgao: String(c.orgaoEntidadeRazaoSocial || c.unidadeOrgaoNomeUnidade || c.nomeOrgao || 'Órgão Licitante').trim(),
+            cnpjOrgao: c.orgaoEntidadeCnpj ? onlyDigits(String(c.orgaoEntidadeCnpj)) : (pncpCtrl && /^\d{14}/.test(pncpCtrl) ? pncpCtrl.slice(0, 14) : null),
+            modalidade: c.modalidadeNome ? String(c.modalidadeNome).trim() : null,
+            categoria: null,
+            valor,
+            dataAssinatura: dataRes,
+            dataPublicacao: dataRes,
+            vigenciaInicio: null,
+            vigenciaFim: null,
+            situacao: 'Homologado no PNCP',
+            url: buildPncpPublicUrl(pncpCtrl),
+            _itensCount: 1,
+          });
+        }
+      }
+      const contratos: ContratoConcorrente[] = Array.from(agrupados.values()).map(({ _itensCount, ...item }) => ({
+        ...item,
+        objeto: _itensCount > 1 ? `${item.objeto} — ${_itensCount} itens homologados` : item.objeto,
+      }));
       return {
         fonte: 'comprasgov',
         status: 'success',
@@ -474,7 +492,8 @@ export class ConcorrentesService {
 
   private async consultarPncp(cnpj: string, periodo: DossieConcorrente['periodo']): Promise<SourceResult> {
     const pageSize = getNumberEnv('PNCP_DOSSIE_PAGE_SIZE', DEFAULT_PAGE_SIZE);
-    const maxPages = getNumberEnv('PNCP_DOSSIE_MAX_PAGES', DEFAULT_MAX_PAGES);
+    // O endpoint /contratos do PNCP ignora niFornecedor no servidor; limitar a 1 página evita 5 chamadas sequenciais lentas
+    const maxPages = Math.min(1, getNumberEnv('PNCP_DOSSIE_MAX_PAGES', 1));
     const contratos: ContratoConcorrente[] = [];
 
     try {

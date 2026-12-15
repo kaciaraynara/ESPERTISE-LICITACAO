@@ -110,36 +110,62 @@ export async function consultarComprasGovContratos(cnpj: string, timeoutMs = 800
         })
       );
 
-      return lista.map((c: any, idx: number) => {
+      const grouped = new Map<string, VictoriaItem & { _itensCount: number }>();
+      for (let idx = 0; idx < lista.length; idx++) {
+        const c: any = lista[idx];
         const ctrl = String(c.numeroControlePNCPCompra || '').trim();
         const extra = ctrl ? pncpCache.get(ctrl) : undefined;
-        return {
-          id: String(c.idCompra || ctrl || `comprasgov-${idx}`),
-          orgao: String(
-            c.orgaoEntidadeRazaoSocial ||
-            c.unidadeOrgaoNomeUnidade ||
-            extra?.orgao ||
-            (c.orgaoEntidadeCnpj ? `Órgão CNPJ ${c.orgaoEntidadeCnpj}` : 'Órgão Público')
-          ),
-          objeto: String(c.descricaoItem || c.nomeMaterialOuServico || extra?.objeto || ctrl || 'Item homologado PNCP/Compras.gov'),
-          valor: Number(c.valorTotalHomologado || c.valorUnitarioHomologado || 0),
-          dataAssinatura: c.dataResultado || c.dataResultadoPncp || null,
-          modalidade: String(c.modalidadeNome || c.modalidadeCompra || extra?.modalidade || 'Pregão Eletrônico / PNCP 14.133'),
-        };
-      });
+        const groupKey = ctrl || String(c.idCompra || `comprasgov-${idx}`);
+        const valorItem = Number(c.valorTotalHomologado || c.valorUnitarioHomologado || 0);
+        const dataItem = c.dataResultado || c.dataResultadoPncp || null;
+        const orgaoItem = String(
+          c.orgaoEntidadeRazaoSocial ||
+          c.unidadeOrgaoNomeUnidade ||
+          extra?.orgao ||
+          (c.orgaoEntidadeCnpj ? `Órgão CNPJ ${c.orgaoEntidadeCnpj}` : 'Órgão Público')
+        );
+        const objetoItem = String(c.descricaoItem || c.nomeMaterialOuServico || extra?.objeto || ctrl || 'Item homologado no PNCP');
+        const modalidadeItem = String(c.modalidadeNome || c.modalidadeCompra || extra?.modalidade || 'Pregão Eletrônico');
+
+        const existing = grouped.get(groupKey);
+        if (existing) {
+          existing.valor = Math.round((existing.valor + valorItem) * 100) / 100;
+          existing._itensCount += 1;
+          if (!existing.dataAssinatura && dataItem) existing.dataAssinatura = dataItem;
+        } else {
+          grouped.set(groupKey, {
+            id: groupKey,
+            orgao: orgaoItem,
+            objeto: extra?.objeto || objetoItem,
+            valor: Math.round(valorItem * 100) / 100,
+            dataAssinatura: dataItem,
+            modalidade: modalidadeItem,
+            _itensCount: 1,
+          });
+        }
+      }
+
+      return Array.from(grouped.values()).map(({ _itensCount, ...item }) => ({
+        ...item,
+        objeto: _itensCount > 1 ? `${item.objeto} — ${_itensCount} itens vencidos` : item.objeto,
+      }));
     })(),
 
-    // 2) PNCP Contratos Oficiais (Prefeituras, Camaras, Estados e Orgaos Federais)
+    // 2) PNCP Contratos Oficiais — filtro estrito por niFornecedor/cnpjFornecedor para evitar vazamento global
     (async (): Promise<VictoriaItem[]> => {
       const url = `https://pncp.gov.br/api/consulta/v1/contratos?dataInicial=${fmtPncp(janela360)}&dataFinal=${fmtPncp(hoje)}&cnpjFornecedor=${limpo}&pagina=1&tamanhoPagina=25`;
-      const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(Math.min(timeoutMs, 6500)) });
+      const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(Math.min(timeoutMs, 4500)) });
       if (!r.ok) return [];
       const json: any = await r.json();
       const lista = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
-      return lista.map((c: any, idx: number) => {
+      const filtrados = lista.filter((c: any) => {
+        const ni = String(c?.niFornecedor || c?.cnpjFornecedor || c?.fornecedor?.niFornecedor || '').replace(/\D/g, '');
+        return ni.length === 14 && ni === limpo;
+      });
+      return filtrados.map((c: any, idx: number) => {
         const razao = c?.orgaoEntidade?.razaoSocial || c?.unidadeOrgao?.nomeUnidade || c?.nomeOrgao || 'Órgão Público';
         const mun = c?.unidadeOrgao?.municipioNome && c?.unidadeOrgao?.ufSigla
-          ? ` (${c.unidadeOrgao.municipioNome}/${c.unidadeOrgao.ufSigla})`
+          ? ` — ${c.unidadeOrgao.municipioNome}/${c.unidadeOrgao.ufSigla}`
           : '';
         return {
           id: String(c.numeroControlePNCP || c.numeroControlePncpCompra || `pncp-ctr-${idx}`),

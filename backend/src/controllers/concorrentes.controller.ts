@@ -148,38 +148,55 @@ async function consultarDadosCnpjComFallback(cnpj: string): Promise<{ data: any 
   const headers = { Accept: 'application/json', 'User-Agent': 'Expertise-Licitatoria/2.0' };
   let ultimoErro = 'Receita Federal indisponível no momento.';
 
-  for (const url of [
-    `https://brasilapi.com.br/api/cnpj/v1/${cnpj}`,
-    `https://minhareceita.org/${cnpj}`,
-  ]) {
-    try {
-      const r = await fetch(url, { headers, signal: AbortSignal.timeout(7000) });
-      if (r.ok) {
+  // Corrida paralela entre BrasilAPI e MinhaReceita (padrão baixa latência, compatível com ES2020)
+  try {
+    const raceFirstFulfilled = <T>(promises: Promise<T>[]): Promise<T> =>
+      new Promise<T>((resolve, reject) => {
+        let pending = promises.length;
+        if (pending === 0) return reject(new Error('EMPTY'));
+        for (const p of promises) {
+          p.then(resolve).catch((err) => {
+            pending -= 1;
+            if (pending === 0) reject(err);
+          });
+        }
+      });
+
+    const fastWinner = await raceFirstFulfilled(
+      [
+        `https://brasilapi.com.br/api/cnpj/v1/${cnpj}`,
+        `https://minhareceita.org/${cnpj}`,
+      ].map(async (url) => {
+        const r = await fetch(url, { headers, signal: AbortSignal.timeout(4500) });
+        if (!r.ok) {
+          if (r.status === 404) ultimoErro = 'CNPJ não localizado na base pública da Receita Federal.';
+          throw new Error(`HTTP_${r.status}`);
+        }
         const json: any = await r.json();
         if (json?.razao_social || json?.cnpj) {
-          const out = { data: json, erro: null };
-          if (CACHE_ENABLED) cacheRfb.set(cnpj, { exp: Date.now() + CACHE_TTL_MS, val: out });
-          return out;
+          return json;
         }
-      } else if (r.status === 404) {
-        ultimoErro = 'CNPJ não localizado na base pública da Receita Federal.';
-      }
-    } catch {
-      // tenta proximo provedor
-    }
+        throw new Error('EMPTY_PAYLOAD');
+      }),
+    );
+    const out = { data: fastWinner, erro: null };
+    if (CACHE_ENABLED) cacheRfb.set(cnpj, { exp: Date.now() + CACHE_TTL_MS, val: out });
+    return out;
+  } catch {
+    // segue para fallbacks secundários
   }
 
   try {
-    const r = await fetch(`https://publica.cnpj.ws/cnpj/${cnpj}`, { headers, signal: AbortSignal.timeout(8000) });
+    const r = await fetch(`https://publica.cnpj.ws/cnpj/${cnpj}`, { headers, signal: AbortSignal.timeout(5500) });
     if (r.ok) {
       const j: any = await r.json();
       if (j?.razao_social) {
         const est = j.estabelecimento || {};
-        return {
+        const out = {
           data: {
             razao_social: j.razao_social,
             nome_fantasia: est.nome_fantasia || '',
-            descricao_situacao_cadastral: est.situacao_cadastral || 'Nao informada',
+            descricao_situacao_cadastral: est.situacao_cadastral || 'Não informada',
             data_inicio_atividade: est.data_inicio_atividade || null,
             porte: j.porte?.descricao || '',
             capital_social: j.capital_social != null ? Number(j.capital_social) : null,
@@ -205,30 +222,32 @@ async function consultarDadosCnpjComFallback(cnpj: string): Promise<{ data: any 
             ddd_telefone_2: est.ddd2 && est.telefone2 ? `${est.ddd2}${est.telefone2}` : '',
             qsa: Array.isArray(j.socios)
               ? j.socios.map((s: any) => ({
-                  nome_socio: s.nome || 'Socio',
-                  qualificacao_socio: s.qualificacao_socio?.descricao || 'Socio',
+                  nome_socio: s.nome || 'Sócio',
+                  qualificacao_socio: s.qualificacao_socio?.descricao || 'Sócio',
                 }))
               : [],
           },
           erro: null,
         };
+        if (CACHE_ENABLED) cacheRfb.set(cnpj, { exp: Date.now() + CACHE_TTL_MS, val: out });
+        return out;
       }
     }
   } catch {
-    // tenta proximo provedor
+    // tenta próximo provedor
   }
 
   try {
-    const r = await fetch(`https://www.receitaws.com.br/v1/cnpj/${cnpj}`, { headers, signal: AbortSignal.timeout(8000) });
+    const r = await fetch(`https://www.receitaws.com.br/v1/cnpj/${cnpj}`, { headers, signal: AbortSignal.timeout(5500) });
     if (r.ok) {
       const j: any = await r.json();
       if (j?.status !== 'ERROR' && j?.nome) {
         const tel = String(j.telefone || '').split('/')[0] || '';
-        return {
+        const out = {
           data: {
             razao_social: j.nome,
             nome_fantasia: j.fantasia || '',
-            descricao_situacao_cadastral: j.situacao || 'Nao informada',
+            descricao_situacao_cadastral: j.situacao || 'Não informada',
             data_inicio_atividade: j.abertura ? j.abertura.split('/').reverse().join('-') : null,
             porte: j.porte || '',
             capital_social: j.capital_social != null ? Number(String(j.capital_social).replace(/[^\d.]/g, '')) || null : null,
@@ -253,13 +272,15 @@ async function consultarDadosCnpjComFallback(cnpj: string): Promise<{ data: any 
             ddd_telefone_2: '',
             qsa: Array.isArray(j.qsa)
               ? j.qsa.map((s: any) => ({
-                  nome_socio: s.nome || 'Socio',
-                  qualificacao_socio: s.qual || 'Socio',
+                  nome_socio: s.nome || 'Sócio',
+                  qualificacao_socio: s.qual || 'Sócio',
                 }))
               : [],
           },
           erro: null,
         };
+        if (CACHE_ENABLED) cacheRfb.set(cnpj, { exp: Date.now() + CACHE_TTL_MS, val: out });
+        return out;
       }
     }
   } catch {
@@ -1153,7 +1174,12 @@ export class ConcorrentesController {
             ],
             geradoEm: dossieCompleto.geradoEm,
           };
-          __dossieCache.set(cnpj, { ts: Date.now(), data: dossie });
+          const houveFalhaExterna = Array.isArray(dossieCompleto.fontes)
+            && dossieCompleto.fontes.some((f: any) => f?.status === 'failed');
+          // Nunca envenenar cache com resultado vazio quando uma fonte externa falhou ou deu timeout
+          if (dossieCompleto.contratos.length > 0 || !houveFalhaExterna) {
+            __dossieCache.set(cnpj, { ts: Date.now(), data: dossie });
+          }
           return dossie;
         })
       );

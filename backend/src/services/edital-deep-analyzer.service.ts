@@ -1362,7 +1362,7 @@ export class EditalDeepAnalyzerService {
     try {
       const { GoogleGenerativeAI } = require('@google/generative-ai');
       const genAI = new GoogleGenerativeAI(apiKey);
-      const modelos = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
+      const modelos = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-flash-latest'];
 
       // Map-Reduce: envia o texto integral de todos os anexos em blocos de 240k chars (sem limite fixo de páginas)
       const blocos: string[] = [];

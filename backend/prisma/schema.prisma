@@ -732,6 +732,7 @@ model BiddingHistory {
   @@index([procurementNoticeId])
   @@index([bidderDocument])
   @@index([isWinner])
+  @@index([bidderDocument, isWinner, eventAt(sort: Desc)])
   @@map("bidding_history")
 }
 

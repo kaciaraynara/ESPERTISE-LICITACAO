@@ -819,7 +819,12 @@ export const NulidadesPage: React.FC = () => {
                             Empresa {String.fromCharCode(65 + i)}: {emp.razaoSocial} ({formatCnpjMask(emp.cnpj)})
                           </div>
                           <div className="mt-1 text-slate-500">
-                            QSA: {emp.sócios?.length ? emp.sócios.map((s: any) => s.nome).join(', ') : 'Não informado'}
+                            Quadro Societário:{' '}
+                            {Array.isArray(emp.socios) && emp.socios.length > 0
+                              ? emp.socios.map((s: any) => s.nome).filter(Boolean).join(', ')
+                              : emp.titularIndividual
+                                ? emp.titularIndividual
+                                : 'Não informado'}
                           </div>
                           <div className="text-slate-500">TCU: {emp.tcuStatus} | CGU: {emp.cguStatus}</div>
                         </div>

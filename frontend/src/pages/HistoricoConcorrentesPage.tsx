@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { formatDateBrSafe } from '@/utils/formatDateBr';
 import {
   Building2,
   Trash2,
@@ -207,6 +208,8 @@ export const HistoricoConcorrentesPage: React.FC = () => {
 
       // Extrai automaticamente CNPJs vencedores retornados pelo PNCP para o comparativo
       const candidatosBrutos: any[] = [
+        ...(Array.isArray(dadosMercado?.rankingDominante) ? dadosMercado.rankingDominante : []),
+        ...(Array.isArray(dadosMercado?.contratosMercado) ? dadosMercado.contratosMercado : []),
         ...(Array.isArray(dadosMercado?.vencedores) ? dadosMercado.vencedores : []),
         ...(Array.isArray(dadosMercado?.fornecedores) ? dadosMercado.fornecedores : []),
         ...(Array.isArray(dadosMercado?.topFornecedores) ? dadosMercado.topFornecedores : []),
@@ -215,7 +218,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
       const cnpjsEncontrados = Array.from(
         new Set(
           candidatosBrutos
-            .map((item) => sanitizeCnpj(String(item?.cnpj || item?.cnpjFornecedor || item?.niFornecedor || '')))
+            .map((item) => sanitizeCnpj(String(item?.cnpj || item?.fornecedorCnpj || item?.cnpjFornecedor || item?.niFornecedor || '')))
             .filter((cnpj) => isValidCnpj(cnpj, { optional: false }) && (!ownCnpj || cnpj !== ownCnpj)),
         ),
       ).slice(0, 3);
@@ -672,7 +675,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                           </td>
                           <td className="py-2.5 px-3 text-slate-700 max-w-[240px] truncate" title={c.objeto}>{c.objeto}</td>
                           <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap">
-                            {c.dataAssinatura ? new Date(c.dataAssinatura).toLocaleDateString('pt-BR') : '—'}
+                            {formatDateBrSafe(c.dataAssinatura)}
                           </td>
                           <td className="py-2.5 px-3 text-right font-bold text-[#081C3A] whitespace-nowrap">
                             {formatarMoeda(c.valorHomologado)}
@@ -1047,7 +1050,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                         <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[10px] text-slate-500">
                           {c._vencedor && <span>Vencedora: <strong className="text-slate-700">{c._vencedor}</strong></span>}
                           {(c.dataAssinatura || c.dataPublicacao) && (
-                            <span>· {new Date(String(c.dataAssinatura || c.dataPublicacao)).toLocaleDateString('pt-BR')}</span>
+                            <span>· {formatDateBrSafe(c.dataAssinatura || c.dataPublicacao)}</span>
                           )}
                           {c.url && (
                             <a href={c.url} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline font-semibold">

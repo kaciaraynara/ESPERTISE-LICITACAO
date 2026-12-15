@@ -18,6 +18,7 @@ import {
   Compass,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { formatDateBrSafe } from '@/utils/formatDateBr';
 import api, { concorrentesApi } from '@/services/api';
 import { useCompany } from '@/contexts/CompanyContext';
 import { ConcorrentesRankingPanel } from '../../components/ConcorrentesRankingPanel';
@@ -974,7 +975,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                                     <div><strong>Objeto completo:</strong> {c.objeto}</div>
                                     <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-slate-500">
                                       {c.modalidade && <span><strong>Modalidade:</strong> {c.modalidade}</span>}
-                                      {c.dataAssinatura && <span><strong>Data:</strong> {c.dataAssinatura}</span>}
+                                      {c.dataAssinatura && <span><strong>Data:</strong> {formatDateBrSafe(c.dataAssinatura)}</span>}
                                       {c.numeroContrato && <span><strong>Nº Contrato/Item:</strong> {c.numeroContrato}</span>}
                                     </div>
                                   </div>
@@ -1214,7 +1215,11 @@ export const ExpertiseIntelligencePage: React.FC = () => {
             const valorTotal = emps.reduce((acc: number, e: any) => acc + Number(e.atuacaoLicitacoes?.valorTotalContratado ?? e.valorTotalContratos ?? 0), 0);
             const comHistorico = emps.filter((e: any) => Number(e.atuacaoLicitacoes?.totalContratos ?? e.totalContratos ?? 0) > 0).length;
             const comAlerta = emps.filter((e: any) => e.tcuAlerta || e.cguAlerta).length;
-            const totalVinculos = Array.isArray(resultado.vinculos) ? resultado.vinculos.length : 0;
+            const totalVinculos = Array.isArray(resultado.conexoes)
+              ? resultado.conexoes.length
+              : Array.isArray(resultado.vinculos)
+                ? resultado.vinculos.length
+                : 0;
 
             return (
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
