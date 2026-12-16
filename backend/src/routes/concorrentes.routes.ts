@@ -51,6 +51,20 @@ router.get(
 );
 
 router.get(
+  '/regional',
+  fornecedor,
+  planCompetitorHistoryFeature,
+  handle(controller.regional.bind(controller) as unknown as RequestHandler),
+);
+
+router.post(
+  '/regional/indexar',
+  fornecedor,
+  planCompetitorHistoryFeature,
+  handle(controller.indexarRegional.bind(controller) as unknown as RequestHandler),
+);
+
+router.get(
   '/:cnpj/dossie',
   fornecedor,
   planCompetitorHistoryFeature,

@@ -3,7 +3,7 @@ import { consultarPerfilRfbResumido, cnaesSaoCompativeis } from '../services/int
 import { buildHistoricoVitoriasResumo, calcularScoreConcorrencia } from '../services/intelligence.service';
 import { descobrirConcorrentesPorCnae, descobrirVencedoresPorOrgao, descobrirVencedoresPorObjetoPncp } from '../services/intelligence.service';
 import { consultarContratosSantaQuiteria } from '../services/municipal-contratos.service';
-import { saveCompetitorParticipations } from '../services/competitor-region-db.service';
+import { saveCompetitorParticipations, consultarInteligenciaRegional, indexarRegiaoPorCnae } from '../services/competitor-region-db.service';
 
 function extractTransparenciaToken(raw?: string): string {
   const t = String(raw || '').trim();
@@ -1818,6 +1818,134 @@ export class ConcorrentesController {
       return res.status(500).json({
         success: false,
         message: err?.message || 'Erro ao extrair CNPJs da Ata da Sessão.',
+      });
+    }
+  }
+
+
+  async regional(req: AuthRequest, res: Response) {
+    try {
+      const regiao = req.query.regiao ? String(req.query.regiao).trim() : undefined;
+      const uf = req.query.uf ? String(req.query.uf).trim().toUpperCase().slice(0, 2) : undefined;
+      const municipio = req.query.municipio ? String(req.query.municipio).trim() : undefined;
+      const apenasComVitorias = req.query.apenasComVitorias === 'true';
+      const autoIndex = req.query.autoIndex === 'true';
+      const ordenarPorRaw = String(req.query.ordenarPor || 'vitorias');
+      const ordenarPor = (['vitorias', 'participacoes', 'recorrencia', 'volume'].includes(ordenarPorRaw)
+        ? ordenarPorRaw
+        : 'vitorias') as 'vitorias' | 'participacoes' | 'recorrencia' | 'volume';
+      const limit = req.query.limit ? Number(req.query.limit) : 50;
+
+      const company = req.user?.tenantId
+        ? await prisma.company.findFirst({
+            where: { tenantId: req.user.tenantId },
+            select: { cnpj: true, cnaePrincipal: true },
+          })
+        : null;
+
+      const cnaeQuery = req.query.cnae ? String(req.query.cnae).replace(/\D/g, '').slice(0, 7) : '';
+      const usarTodosCnaes = req.query.cnae === 'ALL';
+      const cnaeAlvo = usarTodosCnaes ? undefined : cnaeQuery || String(company?.cnaePrincipal || '').replace(/\D/g, '').slice(0, 7) || undefined;
+      const cnaesSecQuery = req.query.cnaesSecundarios
+        ? String(req.query.cnaesSecundarios)
+            .split(',')
+            .map((s) => s.replace(/\D/g, '').slice(0, 7))
+            .filter((s) => s.length >= 4)
+        : [];
+
+      let resultado = await consultarInteligenciaRegional({
+        regiao,
+        uf,
+        municipio,
+        cnae: cnaeAlvo,
+        cnaesSecundarios: usarTodosCnaes ? [] : cnaesSecQuery,
+        apenasComVitorias,
+        ordenarPor,
+        limit,
+      });
+
+      let autoIndexado = false;
+      if (autoIndex && resultado.totalEncontrados === 0 && cnaeAlvo && cnaeAlvo.length === 7) {
+        const idxRes = await indexarRegiaoPorCnae({
+          regiao,
+          uf,
+          municipio,
+          cnae: cnaeAlvo,
+          cnaesSecundarios: cnaesSecQuery,
+          ownCnpj: company?.cnpj || undefined,
+          ordenarPor,
+          limit,
+        });
+        resultado = {
+          totalEncontrados: idxRes.totalEncontrados,
+          resumoRegional: idxRes.resumoRegional,
+          concorrentes: idxRes.concorrentes,
+        };
+        autoIndexado = true;
+      }
+
+      return res.json({
+        success: true,
+        data: {
+          filtrosAplicados: {
+            regiao: regiao || 'BRASIL',
+            uf: uf || null,
+            municipio: municipio || null,
+            cnae: cnaeAlvo || null,
+            ordenarPor,
+            apenasComVitorias,
+          },
+          autoIndexado,
+          ...resultado,
+        },
+      });
+    } catch (err: any) {
+      return res.status(500).json({
+        success: false,
+        message: err?.message || 'Erro ao consultar inteligência regional de concorrentes.',
+      });
+    }
+  }
+
+  async indexarRegional(req: AuthRequest, res: Response) {
+    try {
+      const { regiao, uf, municipio, cnae, cnaesSecundarios, ordenarPor, limit } = req.body || {};
+
+      const company = req.user?.tenantId
+        ? await prisma.company.findFirst({
+            where: { tenantId: req.user.tenantId },
+            select: { cnpj: true, cnaePrincipal: true },
+          })
+        : null;
+
+      const cnaeAlvo = String(cnae || company?.cnaePrincipal || '').replace(/\D/g, '').slice(0, 7);
+      if (cnaeAlvo.length !== 7) {
+        return res.status(400).json({
+          success: false,
+          message: 'Informe um código CNAE com 7 dígitos (ou cadastre o CNAE principal da empresa).',
+        });
+      }
+
+      const cnaesSec = Array.isArray(cnaesSecundarios)
+        ? cnaesSecundarios
+        : [];
+
+      const data = await indexarRegiaoPorCnae({
+        regiao: regiao ? String(regiao).trim() : undefined,
+        uf: uf ? String(uf).trim().toUpperCase().slice(0, 2) : undefined,
+        municipio: municipio ? String(municipio).trim() : undefined,
+        cnae: cnaeAlvo,
+        cnaesSecundarios: cnaesSec,
+        ownCnpj: company?.cnpj || undefined,
+        ordenarPor: ordenarPor || 'vitorias',
+        limit: limit ? Number(limit) : 50,
+      });
+
+      return res.json({ success: true, data });
+    } catch (err: any) {
+      return res.status(500).json({
+        success: false,
+        message: err?.message || 'Erro ao indexar concorrentes da região.',
       });
     }
   }
