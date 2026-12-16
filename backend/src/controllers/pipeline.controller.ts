@@ -493,4 +493,197 @@ export class PipelineController {
       res.status(500).json({ success: false, code: 'INTERNAL_ERROR', message: 'Erro ao remover oportunidade' });
     }
   };
+
+  /**
+   * Motor de avanço automático em tempo real das etapas do funil (CRM).
+   * Só avança etapas (nunca regride) com base em datas e status reais do edital.
+   */
+  public syncAutomaticStages = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const user = (req as any).user;
+      const userId = user?.id;
+      const tenantId = user?.tenantId;
+
+      if (!userId) {
+        res.status(401).json({ success: false, code: 'UNAUTHORIZED', message: 'Não autenticado' });
+        return;
+      }
+
+      const STAGE_ORDER: Record<string, number> = {
+        OPORTUNIDADE: 1,
+        MAPEADAS: 1,
+        ANALISE: 1,
+        PROPOSTA: 2,
+        DISPUTA: 3,
+        HABILITACAO: 4,
+        RECURSO: 5,
+        ADJUDICADO: 6,
+      };
+      const LOCKED_STAGES = new Set(['GANHO', 'PERDIDO', 'DESCLASSIFICADO', 'ARQUIVADO']);
+
+      const pipelines = await prisma.biddingPipeline.findMany({
+        where: {
+          userId,
+          ...(tenantId ? { user: { tenantId } } : {}),
+        },
+        include: { notice: true },
+      });
+
+      let company = await prisma.company.findFirst({ where: { userId } });
+      if (!company && tenantId) {
+        company = await prisma.company.findFirst({ where: { tenantId } });
+      }
+
+      const now = Date.now();
+      const avancadas: Array<{
+        id: string;
+        noticeId: string;
+        noticeNumber: string | null;
+        de: string;
+        para: string;
+        motivo: string;
+      }> = [];
+
+      for (const item of pipelines) {
+        const currentStage = String(item.stage || 'ANALISE').trim().toUpperCase();
+        if (LOCKED_STAGES.has(currentStage)) continue;
+        const notice = item.notice;
+        if (!notice) continue;
+
+        const raw = (notice.rawPayload as any) || {};
+        const statusText = [
+          notice.status,
+          raw.situacaoCompraNome,
+          raw.situacao,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+
+        const sessionRaw =
+          notice.closingAt ||
+          raw.dataEncerramentoProposta ||
+          (notice as any).data_sessao ||
+          raw.data_sessao ||
+          notice.openingAt ||
+          raw.dataAberturaProposta ||
+          null;
+        const sessionDate = sessionRaw ? new Date(sessionRaw) : null;
+        const sessionMs = sessionDate && !isNaN(sessionDate.getTime()) ? sessionDate.getTime() : null;
+
+        let targetStage: string | null = null;
+        let motivo = '';
+
+        if (/homologad|adjudicad/.test(statusText)) {
+          targetStage = 'ADJUDICADO';
+          motivo = 'Situação oficial atualizada como adjudicada ou homologada.';
+        } else if (/recursal|recurso/.test(statusText)) {
+          targetStage = 'RECURSO';
+          motivo = 'Situação oficial indica fase recursal em andamento.';
+        } else if (/habilita|julgamento|encerrad/.test(statusText)) {
+          targetStage = 'HABILITACAO';
+          motivo = 'Sessão encerrada — acompanhando habilitação e documentação.';
+        } else if (sessionMs !== null) {
+          const diffHours = (now - sessionMs) / (1000 * 60 * 60);
+          if (diffHours >= 3) {
+            targetStage = 'HABILITACAO';
+            motivo = 'Horário da sessão já passou — movido para acompanhamento de habilitação.';
+          } else if (diffHours >= -2) {
+            targetStage = 'DISPUTA';
+            motivo = 'Sessão pública iniciada ou próxima de começar.';
+          }
+        }
+
+        if (!targetStage) continue;
+
+        const currentRank = STAGE_ORDER[currentStage] ?? 1;
+        const targetRank = STAGE_ORDER[targetStage] ?? 1;
+        if (targetRank <= currentRank) continue;
+
+        await prisma.biddingPipeline.update({
+          where: { id: item.id },
+          data: { stage: targetStage },
+        });
+
+        // Cria lembrete automático em Prazos & Alertas Críticos quando entra em Habilitação ou Fase Recursal
+        if (company && (targetStage === 'HABILITACAO' || targetStage === 'RECURSO')) {
+          try {
+            const alertTitle =
+              targetStage === 'HABILITACAO'
+                ? `Acompanhar habilitação — ${notice.noticeNumber || notice.externalId || 'Edital'}`.slice(0, 150)
+                : `Acompanhar fase recursal — ${notice.noticeNumber || notice.externalId || 'Edital'}`.slice(0, 150);
+            const existsDeadline = await prisma.deadline.findFirst({
+              where: {
+                companyId: company.id,
+                procurementNoticeId: notice.id,
+                title: alertTitle,
+              },
+            });
+            if (!existsDeadline) {
+              const dueAt = new Date(now + (targetStage === 'HABILITACAO' ? 24 : 72) * 60 * 60 * 1000);
+              await prisma.deadline.create({
+                data: {
+                  companyId: company.id,
+                  procurementNoticeId: notice.id,
+                  responsibleUserId: userId,
+                  userId,
+                  title: alertTitle,
+                  description:
+                    targetStage === 'HABILITACAO'
+                      ? 'Confira convocações do pregoeiro, exequibilidade e documentos no portal oficial.'
+                      : 'Verifique prazos de intenção de recurso, razões e contrarrazões no portal oficial.',
+                  type: targetStage === 'RECURSO' ? DeadlineType.RECURSO : DeadlineType.SESSAO_PUBLICA,
+                  status: DeadlineStatus.PENDENTE,
+                  dueAt,
+                  date: dueAt,
+                  source: 'crm_auto_sync',
+                },
+              });
+            }
+          } catch (dlErr) {
+            console.warn('[PipelineController] Aviso ao criar alerta automático pós-avanço:', dlErr);
+          }
+        }
+
+        await logCrmAuditEvent(req, {
+          action: 'CRM_AUTO_STAGE_ADVANCED',
+          outcome: 'success',
+          entityId: item.id,
+          metadata: {
+            previousStage: currentStage,
+            newStage: targetStage,
+            motivo,
+            noticeId: notice.id,
+            noticeNumber: notice.noticeNumber,
+          },
+        });
+
+        avancadas.push({
+          id: item.id,
+          noticeId: notice.id,
+          noticeNumber: notice.noticeNumber ?? null,
+          de: currentStage,
+          para: targetStage,
+          motivo,
+        });
+      }
+
+      res.status(200).json({
+        success: true,
+        data: {
+          verificadas: pipelines.length,
+          avancadasCount: avancadas.length,
+          avancadas,
+          verificadoEm: new Date().toISOString(),
+        },
+      });
+    } catch (error: any) {
+      console.error('[PipelineController] Erro na sincronização automática do pipeline:', error);
+      res.status(500).json({
+        success: false,
+        code: 'INTERNAL_ERROR',
+        message: 'Não foi possível sincronizar automaticamente as etapas agora.',
+      });
+    }
+  };
 }

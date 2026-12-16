@@ -767,6 +767,7 @@ export const crmApi = {
     api.patch(`/crm/oportunidades/${encodeURIComponent(id)}/etapa`, body),
   removeOportunidade: (id: string) => api.delete(`/crm/oportunidades/${encodeURIComponent(id)}`),
   getMetrics: () => api.get('/crm/metricas'),
+  sincronizarAutomatico: () => api.post('/crm/sincronizar-automatico'),
 };
 
 export const roboApi = {

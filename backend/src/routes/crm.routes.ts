@@ -26,6 +26,9 @@ router.use(requireRole('fornecedor') as RequestHandler);
 // Lista todas as oportunidades do usuário no funil (BiddingPipeline)
 router.get('/oportunidades', handle(pipeline.listStages as RequestHandler));
 
+// Avança automaticamente etapas com base em datas e status reais do edital
+router.post('/sincronizar-automatico', handle(pipeline.syncAutomaticStages as RequestHandler));
+
 // Cria nova oportunidade no funil com validação Zod
 router.post(
   '/oportunidades',
