@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ShieldAlert,
+  BookOpen,
   Trash2,
   Search,
   Loader2,
@@ -57,6 +58,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
   const [escopoRegiao, setEscopoRegiao] = useState<'UF' | 'BRASIL'>('UF');
   const [sugeridosAuto, setSugeridosAuto] = useState<Array<{ cnpj: string; razaoSocial: string; uf?: string; totalVitorias?: number; origemAmostra?: string }>>([]);
   const [disputaPncp, setDisputaPncp] = useState<any | null>(null);
+  const [mostrarGuiaAudit, setMostrarGuiaAudit] = useState<boolean>(true);
   const [mostrarItensDisputa, setMostrarItensDisputa] = useState(false);
   const [origemDescobertaMsg, setOrigemDescobertaMsg] = useState<string>('');
   const [contratoExpandido, setContratoExpandido] = useState<Record<string, boolean>>({});
@@ -136,7 +138,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
           const daAta = Array.isArray(d?.participantesAta)
             ? d.participantesAta.map((p: any) => ({
                 cnpj: p.cnpj,
-                razaoSocial: p.razaoSocial || 'Participante da Ata PNCP',
+                razaoSocial: p.razaoSocial || 'Participante identificado na ata',
                 totalVitorias: 0,
                 origemAmostra: 'ATA_PNCP',
               }))
@@ -144,7 +146,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
           const dosResultados = Array.isArray(d?.vencedoresCompra) ? d.vencedoresCompra : [];
           listaFinal = [...daAta, ...dosResultados];
           if (listaFinal.length > 0) {
-            setOrigemDescobertaMsg('Participantes reais extraídos diretamente da Ata / Resultados publicados deste edital no PNCP.');
+            setOrigemDescobertaMsg('Participantes reais identificados diretamente na ata e nos resultados desta licitação.');
           }
         } catch {
           // Segue para descoberta por orgao/CNAE
@@ -194,8 +196,8 @@ export const ExpertiseIntelligencePage: React.FC = () => {
         const temVencedorOrgao = listaFinal.some((x) => x.origemAmostra === 'VENCEDOR_ORGAO_REAL' || x.origemAmostra === 'VENCEDOR_OBJETO_PNCP' || Number(x.totalVitorias) > 0);
         setOrigemDescobertaMsg(
           temVencedorOrgao
-            ? 'Este edital ainda não possui ata publicada no PNCP. Exibindo empresas que realmente venceram contratos do mesmo objeto/órgão no PNCP e fornecedores ativos do ramo.'
-            : 'Nenhuma empresa da amostra cadastrada no SICAF possui vitórias recentes registradas no PNCP. Exibindo empresas ativas do mesmo CNAE apenas como referência — para auditar os participantes reais deste pregão, importe a Ata da Sessão (PDF).'
+            ? 'Este edital ainda não possui ata publicada. Exibindo empresas com contratos comprovados no mesmo objeto ou órgão e fornecedores ativos do ramo.'
+            : 'Exibindo empresas ativas neste mesmo ramo como referência. Para auditar exatamente quem deu lances neste pregão, importe a Ata da Sessão em PDF acima.'
         );
       }
 
@@ -476,6 +478,14 @@ export const ExpertiseIntelligencePage: React.FC = () => {
               Gerar Recurso com Estas Provas (Art. 165)
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setMostrarGuiaAudit((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-[#0070C0] hover:bg-blue-100 cursor-pointer"
+          >
+            <BookOpen className="h-4 w-4" />
+            {mostrarGuiaAudit ? 'Ocultar guia' : 'Como ler esta auditoria?'}
+          </button>
           {resultado && (
             <button
               type="button"
@@ -483,18 +493,46 @@ export const ExpertiseIntelligencePage: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#081C3A] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
             >
               <Download className="h-4 w-4 text-[#F97316]" />
-              Relatório Técnico PDF
+              Relatório PDF
             </button>
           )}
         </div>
       </div>
+
+      {mostrarGuiaAudit && (
+        <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-5 text-xs text-slate-700 space-y-2.5">
+          <div className="font-extrabold text-[#081C3A] text-sm">
+            Guia Didático: como interpretar esta Auditoria na prática
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="rounded-xl bg-white/90 border border-blue-100 p-3">
+              <strong className="block text-[#081C3A] mb-1">1. O que é investigado</strong>
+              <p className="leading-relaxed text-slate-600">
+                Conferimos se cada concorrente está ativo, quem são seus sócios, qual o porte e capital social, seu histórico real de vendas públicas e se há alguma punição que o impeça de licitar.
+              </p>
+            </div>
+            <div className="rounded-xl bg-white/90 border border-blue-100 p-3">
+              <strong className="block text-[#081C3A] mb-1">2. Atenção aos vínculos entre concorrentes</strong>
+              <p className="leading-relaxed text-slate-600">
+                Quando duas empresas na mesma disputa compartilham endereço, telefone, sócios ou parentes próximos, há indício objetivo de risco competitivo que merece atenção redobrada.
+              </p>
+            </div>
+            <div className="rounded-xl bg-white/90 border border-blue-100 p-3">
+              <strong className="block text-[#081C3A] mb-1">3. Como agir se houver irregularidade</strong>
+              <p className="leading-relaxed text-slate-600">
+                Se forem encontrados indícios graves ou empresas impedidas de contratar, você pode exportar o relatório ou clicar em <strong>Gerar Recurso com Estas Provas</strong> com um clique.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {disputaPncp && (disputaPncp.vencedoresCompra?.length > 0 || disputaPncp.participantesAta?.length > 0) && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-extrabold text-[#081C3A]">
-                Resultado da Disputa Encerrada (PNCP)
+                Resultado da Disputa Encerrada
               </h2>
               <p className="text-xs text-slate-600">
                 Vencedores homologados, valores fechados e participantes identificados {disputaPncp.ataEncontrada ? `na ${disputaPncp.ataEncontrada}` : 'neste edital'}.
@@ -775,7 +813,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
               <div className="mt-3 text-3xl font-extrabold text-[#081C3A]">{resultado.empresas?.length || 0}</div>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="text-xs font-semibold text-slate-500">Contratos Locais/PNCP (12m)</div>
+              <div className="text-xs font-semibold text-slate-500">Contratos Públicos Localizados</div>
               <div className="mt-3 text-3xl font-extrabold text-[#0070C0]">
                 {(resultado.empresas || []).reduce((acc: number, e: any) => acc + Number(e.atuacaoLicitacoes?.totalContratos || 0), 0)}
               </div>
@@ -832,7 +870,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                   {(() => {
                     const comCtr = (resultado.empresas || []).filter((e: any) => Number(e.atuacaoLicitacoes?.totalContratos || 0) > 0).length;
                     const totCtr = (resultado.empresas || []).reduce((acc: number, e: any) => acc + Number(e.atuacaoLicitacoes?.totalContratos || 0), 0);
-                    return `${comCtr} de ${resultado.empresas?.length || 0} empresa(s) investigada(s) possuem ${totCtr} contrato(s) recentes localizados no PNCP/Compras.gov.`;
+                    return `${comCtr} de ${resultado.empresas?.length || 0} empresa(s) investigada(s) possuem ${totCtr} contrato(s) público(s) localizado(s) nas bases oficiais.`;
                   })()}
                 </p>
               </div>
@@ -851,7 +889,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                 <p className="text-slate-600">
                   {(resultado.indicios || []).filter((i: any) => i.severidade === 'ELEVADO').length > 0
                     ? 'Há alertas elevados de habilitação ou sanções em pelo menos uma empresa. Confira no Raio-X abaixo.'
-                    : 'Empresas sem impedimentos graves encontrados nas consultas de TCU e CGU (CEIS, CNEP, CEPIM e Leniência).'}
+                    : 'Empresas sem impedimentos graves nos cadastros nacionais de sanções e inidoneidade.'}
                 </p>
               </div>
             </div>
@@ -876,11 +914,11 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                   },
                   {
                     titulo: 'Atuação no Mesmo Órgão (Rodízio)',
-                    sub: 'Histórico PNCP',
+                    sub: 'Histórico de Licitações',
                     alerta: ops.some((o) => o.tipo === 'ATUACAO_SOBREPOSTA_ORGAO'),
                   },
                   {
-                    titulo: 'Mesma Contratação no PNCP',
+                    titulo: 'Mesma Contratação Pública',
                     sub: 'Licitações simultâneas',
                     alerta: ops.some((o) => o.tipo === 'CONTRATACAO_SIMULTANEA_PNCP'),
                   },
@@ -891,7 +929,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                   },
                   {
                     titulo: 'Sanções, CEPIM e Leniência',
-                    sub: 'TCU e CGU / Transparência',
+                    sub: 'Cadastros de Sanções',
                     alerta: emps.some((e) => e.tcuAlerta || e.cguAlerta) || ops.some((o) => o.tipo === 'SANCAO_OR_LENIENCIA_CGU') || inds.some((i) => /TCU|CGU|CEIS|CNEP|CEPIM|Leni/i.test(String(i.titulo || ''))),
                   },
                 ];
@@ -910,32 +948,32 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                         const exp = checkExpandido === ck.titulo;
                         const detalhesMap: Record<string, { fonte: string; porque: string }> = {
                           'Sócios, Endereço e Contato': {
-                            fonte: 'Receita Federal (QSA e dados cadastrais)',
+                            fonte: 'Cadastro oficial de empresas e sócios',
                             porque: 'Empresas com mesmos sócios, endereço, telefone ou e-mail disputando o mesmo edital podem estar simulando competição.',
                           },
                           'Parentesco Provável entre Sócios': {
-                            fonte: 'Receita Federal (Sobrenomes e vínculos no QSA)',
+                            fonte: 'Cruzamento de quadro societário e vínculos',
                             porque: 'Sobrenomes idênticos entre sócios de empresas concorrentes indicam possível vínculo familiar na mesma disputa.',
                           },
                           'Atuação no Mesmo Órgão (Rodízio)': {
-                            fonte: 'PNCP e Compras.gov (Contratos e atas)',
+                            fonte: 'Registros públicos de contratos e atas',
                             porque: 'Mostra se os mesmos concorrentes costumam alternar vitórias ou dividir lotes dentro deste órgão público.',
                           },
-                          'Mesma Contratação no PNCP': {
-                            fonte: 'PNCP (Resultados homologados por edital)',
+                          'Mesma Contratação Pública': {
+                            fonte: 'Resultados públicos homologados por edital',
                             porque: 'Verifica se duas ou mais empresas investigadas venceram itens diferentes na mesma licitação.',
                           },
                           'Empresa Recém-Aberta c/ Contratos': {
-                            fonte: 'Receita Federal + PNCP (Abertura e contratos)',
+                            fonte: 'Histórico cadastral e contratações públicas',
                             porque: 'Empresas abertas há menos de 6 meses já vencendo contratos públicos exigem atenção sobre capacidade técnica real.',
                           },
                           'Sanções, CEPIM e Leniência': {
-                            fonte: 'TCU e CGU (CEIS, CNEP, CEPIM e Leniência)',
+                            fonte: 'Cadastros nacionais de sanções e impedimentos',
                             porque: 'Aponta se algum concorrente possui impedimento vigente de licitar ou contratar com o poder público.',
                           },
                         };
                         const infoDidatica = detalhesMap[ck.titulo] || {
-                          fonte: 'Receita Federal, PNCP, TCU e CGU',
+                          fonte: 'Bases oficiais cadastrais, de contratos e sanções',
                           porque: 'Cruzamento objetivo para apoiar sua análise de risco na disputa.',
                         };
                         return (
@@ -1006,7 +1044,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                           {emp.situacaoCadastral || 'Não informada'}
                         </span>
                         <span className="text-[10px] font-medium text-slate-400">
-                          {emp.rfbConsultada ? 'Validada na Receita Federal' : 'RFB não respondeu'}
+                          {emp.rfbConsultada ? 'Cadastro oficial validado' : 'Cadastro em atualização'}
                         </span>
                       </div>
                     </div>
@@ -1048,7 +1086,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                               ? emp.socios.map((s: any) => `${s.nome}${s.qualificacao ? ` (${s.qualificacao})` : ''}`).join(', ')
                               : emp.titularIndividual
                                 ? `Titular (MEI/EI): ${emp.titularIndividual}`
-                                : 'Não informado na RFB'}
+                                : 'Não informado no cadastro oficial'}
                           </div>
                           {emp.endereco && <div className="text-slate-500"><strong>Endereço:</strong> {emp.endereco}</div>}
                           {(emp.telefones?.length > 0 || emp.email) && (
@@ -1163,7 +1201,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                         </div>
                       ) : (
                         <p className="text-[11px] text-slate-500">
-                          Empresa real e validada na Receita Federal, mas sem contratos homologados no PNCP/Compras.gov nos últimos 12 meses (atuação provável no mercado privado ou em portais estaduais/municipais sem integração ao PNCP).
+                          Empresa ativa e regular, sem contratos públicos localizados no período analisado (pode atuar apenas no setor privado ou em contratações ainda não publicadas).
                         </p>
                       )}
                     </div>
@@ -1182,7 +1220,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                           let emissor = String(cert.emissor || '').trim();
                           if (/portal da transpar/i.test(emissor)) {
                             transpIdx += 1;
-                            emissor = transpIdx === 1 ? 'CGU / CEIS (Inidôneas)' : 'CGU / CNEP (Punidas)';
+                            emissor = transpIdx === 1 ? 'Cadastro de Empresas Inidôneas' : 'Cadastro de Empresas Punidas';
                           }
                           const key = `${emissor}|${cert.situacao}`;
                           if (vistos.has(key)) continue;
@@ -1192,7 +1230,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                         if (unicos.length === 0) {
                           return (
                             <div>
-                              <strong>TCU / CGU:</strong>{' '}
+                              <strong>Sanções / Impedimentos:</strong>{' '}
                               <span className={emp.tcuAlerta || emp.cguAlerta ? 'font-bold text-rose-700' : 'text-emerald-700'}>
                                 {emp.tcuStatus || 'Nada consta nas bases públicas consultadas'}
                               </span>
@@ -1337,11 +1375,11 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                       <div className="mt-0.5 text-slate-700">{emps.length} empresa(s) verificada(s) em tempo real</div>
                     </div>
                     <div className="rounded-xl bg-slate-50 p-3">
-                      <div className="font-bold text-[#081C3A]">PNCP, Compras.gov.br e Portal da Transparência</div>
+                      <div className="font-bold text-[#081C3A]">Contratações Públicas (União, Estados e Municípios)</div>
                       <div className="mt-0.5 text-slate-700">{totalContratos} contrato(s) público(s) localizado(s) para comparação</div>
                     </div>
                     <div className="rounded-xl bg-slate-50 p-3">
-                      <div className="font-bold text-[#081C3A]">TCU e CGU (CEIS / CNEP)</div>
+                      <div className="font-bold text-[#081C3A]">Cadastros Nacionais de Sanções e Impedimentos</div>
                       <div className="mt-0.5 text-slate-700">
                         {comAlerta > 0
                           ? `${comAlerta} empresa(s) com apontamento ou restrição cadastral`
