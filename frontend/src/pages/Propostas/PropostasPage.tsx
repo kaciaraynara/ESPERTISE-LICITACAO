@@ -449,7 +449,7 @@ export function PropostasPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-extrabold text-[#081C3A]">
-                  Minhas Propostas Salvas ({propostasSalvas.length})
+                  Minhas Propostas Salvas
                 </h2>
                 <p className="text-xs text-slate-500">
                   Acompanhe suas propostas já registradas ou continue a montagem no gerador abaixo.
@@ -471,7 +471,18 @@ export function PropostasPage() {
               </p>
             ) : (
               <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
-                {propostasSalvas.map((p: any) => (
+                {(() => {
+                  const seenZeroDraft = new Set<string>();
+                  return propostasSalvas.filter((p: any) => {
+                    const val = Number(p.valorTotalProposto ?? p.valorTotal ?? 0);
+                    const isDraftZero = String(p.status || 'RASCUNHO').toUpperCase() === 'RASCUNHO' && val <= 0;
+                    if (!isDraftZero) return true;
+                    const key = String(p.procurementNoticeId || p.notice?.id || p.numeroProcesso || p.titulo || p.id).trim().toLowerCase();
+                    if (seenZeroDraft.has(key)) return false;
+                    seenZeroDraft.add(key);
+                    return true;
+                  });
+                })().map((p: any) => (
                   <Link
                     key={p.id}
                     to={`/fornecedor/propostas/${p.id}`}

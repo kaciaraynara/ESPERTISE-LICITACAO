@@ -1525,7 +1525,7 @@ export const CriarPropostaPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 text-xs bg-white border border-slate-200 rounded-xl p-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-x-5 gap-y-3 text-xs bg-white border border-slate-200 rounded-xl p-3.5">
                   <div className="min-w-0">
                     <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
                       <span>Piso Zero Prejuízo</span>
@@ -1540,7 +1540,7 @@ export const CriarPropostaPage: React.FC = () => {
                       <span>Lucro Mínimo 10%</span>
                       <InfoTooltip text="Preço que garante 10% de lucro líquido real após pagar fornecedor, frete e impostos." />
                     </span>
-                    <span className="font-bold text-slate-700">
+                    <span className="block font-bold text-slate-700 break-words">
                       {(precificacaoGlobal.valorCustoFornecedor <= 0 || itensTabela.some((it: any) => Number(it?.custoDiretoUnitario || 0) <= 0)) ? '— (informe o custo)' : formatMoeda(precificacaoGlobal.precoMinimo)}
                     </span>
                   </div>
@@ -1549,16 +1549,16 @@ export const CriarPropostaPage: React.FC = () => {
                       <span>Competitivo 20%</span>
                       <InfoTooltip text="Preço recomendado para disputar com segurança e sobrar 20% limpo no caixa." />
                     </span>
-                    <span className="font-bold text-[#F97316]">
+                    <span className="block font-bold text-[#F97316] break-words">
                       {(precificacaoGlobal.valorCustoFornecedor <= 0 || itensTabela.some((it: any) => Number(it?.custoDiretoUnitario || 0) <= 0)) ? '— (informe o custo)' : formatMoeda(precificacaoGlobal.precoCompetitivo)}
                     </span>
                   </div>
-                  <div>
-                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500 whitespace-nowrap">
+                  <div className="min-w-0">
+                    <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
                       <span>Teto do Edital</span>
                       <InfoTooltip text="Valor máximo que o órgão aceita pagar pela soma de todos os itens." />
                     </span>
-                    <span className="font-bold text-slate-700">
+                    <span className="block font-bold text-slate-700 break-words">
                       {formatMoeda(precificacaoGlobal.precoTeto)}
                     </span>
                   </div>
@@ -1594,12 +1594,12 @@ export const CriarPropostaPage: React.FC = () => {
             </div>
 
             <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full min-w-[1060px] text-left border-collapse text-xs">
+              <table className="w-full min-w-[1100px] text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
                     <th className="py-3 px-2.5 w-14">Item</th>
                     <th className="py-3 px-3 min-w-[240px]">Descrição / Especificação</th>
-                    <th className="py-3 px-2 w-20 text-center">Unid.</th>
+                    <th className="py-3 px-2.5 min-w-[92px] w-24 text-center whitespace-nowrap">Unid.</th>
                     <th className="py-3 px-2.5 min-w-[88px] text-right">
                       <span className="inline-flex items-center justify-end gap-1">
                         Qtd. <InfoTooltip text="Quantidade total exigida pelo edital para este item." />

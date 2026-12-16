@@ -162,7 +162,7 @@ export const CertidoesPage: React.FC = () => {
             <div>
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Em Dia</p>
               <p className="text-xl font-black text-slate-900">
-                {certidoes.filter((c) => c.status === 'VALIDA' && c.regularidade !== 'IRREGULAR').length} de {certidoes.length}
+                {carregando ? 'Carregando...' : `${certidoes.filter((c) => c.status === 'VALIDA' && c.regularidade !== 'IRREGULAR').length} de ${certidoes.length}`}
               </p>
               <p className="text-[11px] text-slate-400">Certidões válidas</p>
             </div>
@@ -187,7 +187,7 @@ export const CertidoesPage: React.FC = () => {
             </div>
             <div>
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Empresa Ativa</p>
-              <p className="text-sm font-black text-slate-900 truncate max-w-[165px]">
+              <p className="text-[13px] font-black font-mono text-slate-900 whitespace-nowrap">
                 {(() => {
                   const d = String(empresa?.cnpj || '').replace(/\D/g, '');
                   if (d.length === 14) return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
