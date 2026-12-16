@@ -12,6 +12,8 @@ import {
   Layers,
   DollarSign,
   ShieldCheck,
+  RefreshCw,
+  Globe,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -55,6 +57,29 @@ interface DossieItem {
   }>;
 }
 
+const REGIOES_BRASIL = [
+  { id: 'BRASIL', label: 'Todo o Brasil' },
+  { id: 'Nordeste', label: 'Nordeste' },
+  { id: 'Sudeste', label: 'Sudeste' },
+  { id: 'Sul', label: 'Sul' },
+  { id: 'Norte', label: 'Norte' },
+  { id: 'Centro-Oeste', label: 'Centro-Oeste' },
+];
+
+const UFS_BRASIL = [
+  'AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG',
+  'PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO',
+];
+
+const UF_TO_REGIAO: Record<string, string> = {
+  AC: 'Norte', AM: 'Norte', AP: 'Norte', PA: 'Norte', RO: 'Norte', RR: 'Norte', TO: 'Norte',
+  AL: 'Nordeste', BA: 'Nordeste', CE: 'Nordeste', MA: 'Nordeste', PB: 'Nordeste',
+  PE: 'Nordeste', PI: 'Nordeste', RN: 'Nordeste', SE: 'Nordeste',
+  DF: 'Centro-Oeste', GO: 'Centro-Oeste', MS: 'Centro-Oeste', MT: 'Centro-Oeste',
+  ES: 'Sudeste', MG: 'Sudeste', RJ: 'Sudeste', SP: 'Sudeste',
+  PR: 'Sul', RS: 'Sul', SC: 'Sul',
+};
+
 function formatarMoeda(valor: number): string {
   return new Intl.NumberFormat('pt-BR', {
     style: 'currency',
@@ -83,6 +108,81 @@ export const HistoricoConcorrentesPage: React.FC = () => {
   const [avisoEscopoMercado, setAvisoEscopoMercado] = useState<string>('');
   const [contratoMercadoAberto, setContratoMercadoAberto] = useState<number | null>(null);
   const [disputaEdital, setDisputaEdital] = useState<any | null>(null);
+  const [regiaoFilter, setRegiaoFilter] = useState<string>('BRASIL');
+  const [ufFilter, setUfFilter] = useState<string>('');
+  const [cidadeFilter, setCidadeFilter] = useState<string>('');
+  const [cnaeFilter, setCnaeFilter] = useState<string>('');
+  const [ordenarRegional, setOrdenarRegional] = useState<'vitorias' | 'participacoes' | 'recorrencia' | 'volume'>('vitorias');
+  const [apenasComVitorias, setApenasComVitorias] = useState<boolean>(false);
+  const [carregandoRegional, setCarregandoRegional] = useState<boolean>(false);
+  const [indexandoRegional, setIndexandoRegional] = useState<boolean>(false);
+  const [resumoRegional, setResumoRegional] = useState<any | null>(null);
+  const [concorrentesRegionais, setConcorrentesRegionais] = useState<any[]>([]);
+
+  const consultarBaseRegional = async (overrides?: {
+    regiao?: string;
+    uf?: string;
+    municipio?: string;
+    cnae?: string;
+    ordenarPor?: 'vitorias' | 'participacoes' | 'recorrencia' | 'volume';
+    apenasComVitorias?: boolean;
+    autoIndex?: boolean;
+  }) => {
+    setCarregandoRegional(true);
+    try {
+      const reg = overrides?.regiao ?? regiaoFilter;
+      const ufVal = overrides?.uf !== undefined ? overrides.uf : ufFilter;
+      const munVal = overrides?.municipio !== undefined ? overrides.municipio : cidadeFilter;
+      const cnaeVal = overrides?.cnae !== undefined ? overrides.cnae : cnaeFilter;
+      const ordVal = overrides?.ordenarPor ?? ordenarRegional;
+      const vitVal = overrides?.apenasComVitorias !== undefined ? overrides.apenasComVitorias : apenasComVitorias;
+
+      const resp = await concorrentesApi.regional({
+        regiao: reg && reg !== 'BRASIL' ? reg : undefined,
+        uf: ufVal ? ufVal.trim().toUpperCase() : undefined,
+        municipio: munVal?.trim() ? munVal.trim() : undefined,
+        cnae: cnaeVal?.replace(/\D/g, '').slice(0, 7) || 'ALL',
+        apenasComVitorias: vitVal,
+        ordenarPor: ordVal,
+        autoIndex: overrides?.autoIndex ?? true,
+        limit: 50,
+      });
+      const d = resp?.data?.data;
+      setResumoRegional(d?.resumoRegional || null);
+      setConcorrentesRegionais(Array.isArray(d?.concorrentes) ? d.concorrentes : []);
+    } catch {
+      // nao bloqueia a tela se banco estiver vazio ou oscilando
+    } finally {
+      setCarregandoRegional(false);
+    }
+  };
+
+  const handleIndexarBaseRegional = async () => {
+    const cnaeLimpo = cnaeFilter.replace(/\D/g, '').slice(0, 7);
+    if (cnaeLimpo.length !== 7) {
+      toast.error('Informe um código CNAE com 7 dígitos para indexar a região.');
+      return;
+    }
+    setIndexandoRegional(true);
+    try {
+      const resp = await concorrentesApi.indexarRegional({
+        regiao: regiaoFilter !== 'BRASIL' ? regiaoFilter : undefined,
+        uf: ufFilter || undefined,
+        municipio: cidadeFilter.trim() || undefined,
+        cnae: cnaeLimpo,
+        ordenarPor: ordenarRegional,
+        limit: 50,
+      });
+      const d = resp?.data?.data;
+      setResumoRegional(d?.resumoRegional || null);
+      setConcorrentesRegionais(Array.isArray(d?.concorrentes) ? d.concorrentes : []);
+      toast.success(`Base regional atualizada: ${d?.indexadosNestaExecucao ?? 0} empresa(s) processada(s).`);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Não foi possível atualizar a base regional agora.');
+    } finally {
+      setIndexandoRegional(false);
+    }
+  };
 
   useEffect(() => {
     setSugeridos([]);
@@ -91,6 +191,25 @@ export const HistoricoConcorrentesPage: React.FC = () => {
     setDisputaEdital(null);
     setAvisoEscopoMercado('');
     setCnpjs(['']);
+
+    const compAny = selectedCompany as any;
+    const ufComp = String(compAny?.estado || compAny?.uf || compAny?.ufSede || '').trim().toUpperCase().slice(0, 2);
+    const cnaeComp = String(compAny?.cnaePrincipal || compAny?.cnae_principal || '').replace(/\D/g, '').slice(0, 7);
+    const regComp = ufComp && UF_TO_REGIAO[ufComp] ? UF_TO_REGIAO[ufComp] : 'BRASIL';
+
+    setUfFilter(ufComp);
+    setRegiaoFilter(regComp);
+    setCnaeFilter(cnaeComp);
+
+    if (cnaeComp.length === 7 || ufComp) {
+      void consultarBaseRegional({
+        regiao: regComp,
+        uf: ufComp,
+        municipio: '',
+        cnae: cnaeComp,
+        autoIndex: true,
+      });
+    }
   }, [selectedCompany]);
 
 
@@ -234,6 +353,10 @@ export const HistoricoConcorrentesPage: React.FC = () => {
     if (orgAlvo || objAlvo) {
       const matchUfOrgao = String(edital.orgao || '').match(/\b[-/]\s*([A-Z]{2})\b/);
       const ufEditalResolvida = String(edital.uf || (matchUfOrgao ? matchUfOrgao[1] : '') || '').trim().toUpperCase();
+      if (ufEditalResolvida && /^[A-Z]{2}$/.test(ufEditalResolvida)) {
+        setUfFilter(ufEditalResolvida);
+        if (UF_TO_REGIAO[ufEditalResolvida]) setRegiaoFilter(UF_TO_REGIAO[ufEditalResolvida]);
+      }
       void investigarMercadoOrgao(orgAlvo, '', ufEditalResolvida);
       const compAny = selectedCompany as any;
       const cnaeEd = String(compAny?.cnaePrincipal || compAny?.cnae_principal || '').trim();
@@ -337,6 +460,178 @@ export const HistoricoConcorrentesPage: React.FC = () => {
             </p>
           </div>
         </div>
+      </div>
+
+      {/* Inteligencia Regional Independente de Edital Salvo */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="flex items-center gap-2 text-sm font-extrabold text-[#081C3A]">
+              <Globe className="h-4 w-4 text-[#F97316]" />
+              Inteligência Regional de Concorrentes (Por Região, Estado, Cidade e CNAE)
+            </h2>
+            <p className="text-xs text-slate-500">
+              Mapeie quem domina seu segmento na região mesmo sem ter um edital salvo — com participações, taxa de vitória e recorrência.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={indexandoRegional || carregandoRegional}
+            onClick={() => void handleIndexarBaseRegional()}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#081C3A] bg-[#081C3A] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#0f2b56] disabled:opacity-50 cursor-pointer"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${indexandoRegional ? 'animate-spin' : ''}`} />
+            {indexandoRegional ? 'Indexando PNCP/SICAF...' : 'Atualizar Base Regional'}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-slate-600">Região</label>
+            <select
+              value={regiaoFilter}
+              onChange={(e) => {
+                const novaReg = e.target.value;
+                setRegiaoFilter(novaReg);
+                if (novaReg !== 'BRASIL' && ufFilter && UF_TO_REGIAO[ufFilter] !== novaReg) {
+                  setUfFilter('');
+                }
+              }}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-[#081C3A]"
+            >
+              {REGIOES_BRASIL.map((r) => (
+                <option key={r.id} value={r.id}>{r.label}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-slate-600">Estado (UF)</label>
+            <select
+              value={ufFilter}
+              onChange={(e) => {
+                const novaUf = e.target.value;
+                setUfFilter(novaUf);
+                if (novaUf && UF_TO_REGIAO[novaUf]) {
+                  setRegiaoFilter(UF_TO_REGIAO[novaUf]);
+                }
+              }}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-[#081C3A]"
+            >
+              <option value="">Todos os estados</option>
+              {UFS_BRASIL.filter((u) => regiaoFilter === 'BRASIL' || UF_TO_REGIAO[u] === regiaoFilter).map((u) => (
+                <option key={u} value={u}>{u}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-slate-600">Cidade (opcional)</label>
+            <input
+              type="text"
+              value={cidadeFilter}
+              onChange={(e) => setCidadeFilter(e.target.value)}
+              placeholder="Ex: Fortaleza, Santa Quitéria..."
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#081C3A]"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-slate-600">CNAE (7 dígitos)</label>
+            <input
+              type="text"
+              value={cnaeFilter}
+              onChange={(e) => setCnaeFilter(e.target.value.replace(/\D/g, '').slice(0, 7))}
+              placeholder="Ex: 4781400"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-800 outline-none focus:border-[#081C3A]"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-slate-600">Ordenar por</label>
+            <select
+              value={ordenarRegional}
+              onChange={(e) => setOrdenarRegional(e.target.value as any)}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-[#081C3A]"
+            >
+              <option value="vitorias">Mais Vitórias</option>
+              <option value="participacoes">Mais Participações</option>
+              <option value="recorrencia">Maior Recorrência (12m)</option>
+              <option value="volume">Maior Volume (R$)</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={apenasComVitorias}
+              onChange={(e) => setApenasComVitorias(e.target.checked)}
+              className="rounded border-slate-300 text-[#F97316] focus:ring-[#F97316]"
+            />
+            Mostrar apenas concorrentes com vitórias confirmadas
+          </label>
+
+          <button
+            type="button"
+            disabled={carregandoRegional}
+            onClick={() => void consultarBaseRegional({ autoIndex: true })}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#F97316] px-4 py-2 text-xs font-bold text-white hover:bg-orange-600 disabled:opacity-50 cursor-pointer"
+          >
+            {carregandoRegional ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
+            Buscar Concorrentes na Região
+          </button>
+        </div>
+
+        {resumoRegional && (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
+            <div>
+              <span className="block text-[10px] font-bold uppercase text-slate-400">Concorrentes Mapeados</span>
+              <strong className="text-base font-extrabold text-[#081C3A]">{resumoRegional.totalConcorrentes || 0}</strong>
+            </div>
+            <div>
+              <span className="block text-[10px] font-bold uppercase text-slate-400">Participações</span>
+              <strong className="text-base font-extrabold text-[#081C3A]">{resumoRegional.totalParticipacoes || 0}</strong>
+            </div>
+            <div>
+              <span className="block text-[10px] font-bold uppercase text-slate-400">Vitórias Confirmadas</span>
+              <strong className="text-base font-extrabold text-emerald-700">{resumoRegional.totalVitorias || 0}</strong>
+            </div>
+            <div>
+              <span className="block text-[10px] font-bold uppercase text-slate-400">Volume do Segmento</span>
+              <strong className="text-base font-extrabold text-[#F97316]">{formatarMoeda(resumoRegional.valorTotalSegmento || 0)}</strong>
+            </div>
+          </div>
+        )}
+
+        {concorrentesRegionais.length > 0 && (
+          <div className="space-y-2 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-700">
+                Base Regional Indexada ({concorrentesRegionais.length} empresa(s))
+              </span>
+              <input
+                type="text"
+                value={buscaSugestao}
+                onChange={(e) => setBuscaSugestao(e.target.value)}
+                placeholder="Filtrar na lista por nome ou CNPJ..."
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-800 outline-none focus:border-[#081C3A]"
+              />
+            </div>
+            <ConcorrentesRankingPanel
+              concorrentes={concorrentesRegionais}
+              buscaFiltro={buscaSugestao}
+              onAuditarCnpj={(cnpjRaw: string) => {
+                const masked = formatCnpjMask(cnpjRaw);
+                const next = cnpjs.includes(masked) ? cnpjs : [...cnpjs.filter(Boolean), masked].slice(0, 6);
+                setCnpjs(next);
+                void consultarConcorrentes(next, false);
+              }}
+              actionLabel="Investigar Concorrente"
+            />
+          </div>
+        )}
       </div>
 
       {/* Busca automatica de concorrentes a partir de um edital salvo */}

@@ -520,6 +520,26 @@ export const concorrentesApi = {
     api.post('/concorrentes/malha-fina', body),
   extrairAta: (body: { fileBase64?: string; fileName?: string; noticeId?: string; ownCnpj?: string }) =>
     api.post('/concorrentes/extrair-ata', body, { timeout: 60000 }),
+  regional: (params: {
+    regiao?: string;
+    uf?: string;
+    municipio?: string;
+    cnae?: string;
+    cnaesSecundarios?: string;
+    apenasComVitorias?: boolean;
+    ordenarPor?: 'vitorias' | 'participacoes' | 'recorrencia' | 'volume';
+    autoIndex?: boolean;
+    limit?: number;
+  }) => api.get('/concorrentes/regional', { params, timeout: 45000 }),
+  indexarRegional: (body: {
+    regiao?: string;
+    uf?: string;
+    municipio?: string;
+    cnae?: string;
+    cnaesSecundarios?: string[];
+    ordenarPor?: 'vitorias' | 'participacoes' | 'recorrencia' | 'volume';
+    limit?: number;
+  }) => api.post('/concorrentes/regional/indexar', body, { timeout: 60000 }),
 };
 
 // ─── Gestão Contratual Pós-Vitória (Contratos, Vigências e Reajuste) ─────────

@@ -14,7 +14,13 @@ export interface ConcorrenteDescobertoItem {
   cnpj: string;
   razaoSocial: string;
   uf?: string | null;
+  regiao?: string | null;
   municipio?: string | null;
+  totalParticipacoes?: number;
+  taxaVitoriaPercentual?: number;
+  recorrenciaMeses12m?: number;
+  orgaosDistintos?: number;
+  dominanciaSegmentoPercentual?: number;
   porte?: string | null;
   cnaePrincipal?: string | null;
   cnaeDescricao?: string | null;
@@ -32,18 +38,24 @@ export interface ConcorrenteDescobertoItem {
     atuacaoGeografica: number;
     historicoVitorias: number;
   };
-  ultimaVitoria?: {
-    data: string | null;
-    orgao: string;
-    objeto: string;
-    valor: number;
-  } | null;
-  orgaosGanhos?: Array<{
-    orgao: string;
-    totalVitorias: number;
-    valorTotal: number;
-    ultimaData?: string | null;
-  }>;
+  ultimaVitoria?:
+    | string
+    | {
+        data: string | null;
+        orgao: string;
+        objeto: string;
+        valor: number;
+      }
+    | null;
+  orgaosGanhos?: Array<
+    | string
+    | {
+        orgao: string;
+        totalVitorias?: number;
+        valorTotal?: number;
+        ultimaData?: string | null;
+      }
+  >;
   historicoVitorias?: Array<{
     data: string | null;
     orgao: string;
@@ -125,7 +137,7 @@ export function ConcorrentesRankingPanel({
       if (q) {
         const matchNome = String(c.razaoSocial || '').toLowerCase().includes(q);
         const matchCnpj = qDigits ? String(c.cnpj || '').includes(qDigits) : false;
-        const matchOrgao = (c.orgaosGanhos || []).some((o) => o.orgao.toLowerCase().includes(q));
+        const matchOrgao = (c.orgaosGanhos || []).some((o) => (typeof o === 'string' ? o : o.orgao).toLowerCase().includes(q));
         if (!matchNome && !matchCnpj && !matchOrgao) return false;
       }
       if (filtroPerfil === 'HISTORICO_GERAL') return Number(c.totalVitorias || 0) > 0;
@@ -278,13 +290,51 @@ export function ConcorrentesRankingPanel({
                     )}
                   </div>
 
+                  {(c.totalParticipacoes != null ||
+                    c.taxaVitoriaPercentual != null ||
+                    c.recorrenciaMeses12m != null ||
+                    c.dominanciaSegmentoPercentual != null) && (
+                    <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5 border-t border-slate-200/70 pt-2 text-[10px]">
+                      {c.totalParticipacoes != null && (
+                        <div className="rounded bg-white px-2 py-1 border border-slate-100">
+                          <span className="block text-slate-400">Participações</span>
+                          <strong className="text-slate-800">{c.totalParticipacoes}</strong>
+                        </div>
+                      )}
+                      {c.taxaVitoriaPercentual != null && (
+                        <div className="rounded bg-white px-2 py-1 border border-slate-100">
+                          <span className="block text-slate-400">Taxa de Vitória</span>
+                          <strong className="text-emerald-700">{c.taxaVitoriaPercentual}%</strong>
+                        </div>
+                      )}
+                      {c.recorrenciaMeses12m != null && (
+                        <div className="rounded bg-white px-2 py-1 border border-slate-100">
+                          <span className="block text-slate-400">Recorrência (12m)</span>
+                          <strong className="text-[#081C3A]">{c.recorrenciaMeses12m} mês(es)</strong>
+                        </div>
+                      )}
+                      {c.dominanciaSegmentoPercentual != null && (
+                        <div className="rounded bg-white px-2 py-1 border border-slate-100">
+                          <span className="block text-slate-400">Dominância</span>
+                          <strong className="text-[#F97316]">{c.dominanciaSegmentoPercentual}%</strong>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {c.ultimaVitoria ? (
                     <div className="mt-2 border-t border-slate-200/70 pt-2 text-[11px] text-slate-600">
-                      <p className="font-bold text-slate-800">
-                        Última vitória: {formatDateBr(c.ultimaVitoria.data)} · {formatMoney(c.ultimaVitoria.valor)}
-                      </p>
-                      <p className="mt-0.5 font-medium text-slate-700">{c.ultimaVitoria.orgao}</p>
-                      <p className="mt-0.5 line-clamp-2 text-slate-500">{c.ultimaVitoria.objeto}</p>
+                      {typeof c.ultimaVitoria === 'string' ? (
+                        <p className="font-bold text-slate-800">Última vitória: {formatDateBr(c.ultimaVitoria)}</p>
+                      ) : (
+                        <>
+                          <p className="font-bold text-slate-800">
+                            Última vitória: {formatDateBr(c.ultimaVitoria.data)} · {formatMoney(c.ultimaVitoria.valor)}
+                          </p>
+                          <p className="mt-0.5 font-medium text-slate-700">{c.ultimaVitoria.orgao}</p>
+                          <p className="mt-0.5 line-clamp-2 text-slate-500">{c.ultimaVitoria.objeto}</p>
+                        </>
+                      )}
                     </div>
                   ) : (
                     <p className="mt-1.5 text-[11px] text-slate-500">
@@ -301,15 +351,20 @@ export function ConcorrentesRankingPanel({
                       Órgãos em que ganhou:
                     </p>
                     <div className="flex flex-wrap gap-1.5">
-                      {(c.orgaosGanhos || []).slice(0, 4).map((o, i) => (
-                        <span
-                          key={`org-${i}`}
-                          className="rounded-lg border border-blue-100 bg-blue-50/70 px-2 py-0.5 text-[10px] font-semibold text-[#081C3A]"
-                          title={`${o.orgao} — ${o.totalVitorias} vitória(s) · ${formatMoney(o.valorTotal)}`}
-                        >
-                          {o.orgao.slice(0, 34)} ({o.totalVitorias}x)
-                        </span>
-                      ))}
+                      {(c.orgaosGanhos || []).slice(0, 4).map((o, i) => {
+                        const nomeOrg = typeof o === 'string' ? o : o.orgao;
+                        const qtdOrg = typeof o === 'string' ? null : o.totalVitorias;
+                        const valOrg = typeof o === 'string' ? 0 : Number(o.valorTotal || 0);
+                        return (
+                          <span
+                            key={`org-${i}`}
+                            className="rounded-lg border border-blue-100 bg-blue-50/70 px-2 py-0.5 text-[10px] font-semibold text-[#081C3A]"
+                            title={qtdOrg != null ? `${nomeOrg} — ${qtdOrg} vitória(s) · ${formatMoney(valOrg)}` : nomeOrg}
+                          >
+                            {nomeOrg.slice(0, 34)} {qtdOrg != null ? `(${qtdOrg}x)` : ''}
+                          </span>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
