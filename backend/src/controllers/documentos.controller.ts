@@ -6,7 +6,7 @@ import { AuthRequest } from '../shared/middlewares/auth.middleware';
 import { prisma } from '../database/prisma';
 import { documentosService } from '../services/documentos.service';
 
-const allowedMimeTypes = new Set(['application/pdf', 'image/png', 'image/jpeg']);
+const allowedMimeTypes = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/heic', 'image/heif', 'application/octet-stream']);
 
 function stripKnownExtension(fileName: string) {
   return fileName.replace(/\.(pdf|png|jpg|jpeg)$/i, '');
@@ -49,8 +49,23 @@ function hasValidDocumentMagicBytes(buffer: Buffer, mimeType: string): boolean {
     );
   }
   // JPEG: FF D8 FF
-  if (mimeType === 'image/jpeg') {
+  if (mimeType === 'image/jpeg' || mimeType === 'image/jpg') {
     return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+
+  if (mimeType === 'image/webp') {
+    return buffer.length >= 12 && buffer.subarray(0, 4).toString('latin1') === 'RIFF' && buffer.subarray(8, 12).toString('latin1') === 'WEBP';
+  }
+
+  if (mimeType === 'image/heic' || mimeType === 'image/heif') {
+    return buffer.length >= 12 && buffer.subarray(4, 8).toString('latin1') === 'ftyp';
+  }
+
+  if (mimeType === 'application/octet-stream') {
+    const isPdf = buffer.length >= 5 && buffer.subarray(0, 5).toString('latin1') === '%PDF-';
+    const isPng = buffer.length >= 8 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+    const isJpg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    return isPdf || isPng || isJpg;
   }
   return false;
 }
@@ -74,7 +89,7 @@ export const documentosUpload: RequestHandler = (req, res, next) => {
       return;
     }
     if (err instanceof Error && err.message === 'DOCUMENTO_TIPO_INVALIDO') {
-      res.status(400).json({ success: false, message: 'Tipo de arquivo inválido. Envie PDF, PNG ou JPG.' });
+      res.status(400).json({ success: false, message: 'Formato não aceito. Envie PDF ou foto (JPG, PNG, WEBP ou HEIC).' });
       return;
     }
     next(err);

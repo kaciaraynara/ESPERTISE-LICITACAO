@@ -287,9 +287,7 @@ export const documentosApi = {
   status: () => api.get<{ success: boolean; data: { available: boolean } }>('/documentos/storage-status'),
   listar: (params?: { empresa_id?: string }) => api.get('/documentos', { params }),
   upload: (formData: FormData) =>
-    api.post('/documentos/upload', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    }),
+    api.post('/documentos/upload', formData, { timeout: 60000 }),
   remover: (id: string) => api.delete(`/documentos/${id}`),
 };
 
@@ -912,9 +910,7 @@ export const habilitacaoApi = {
     formData.append('codigoItem', String(codigoItem));
     if (dataVencimento) formData.append('dataVencimento', dataVencimento);
     if (empresaId) formData.append('empresa_id', empresaId);
-    return api.post('/habilitacao/anexar', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    return api.post('/habilitacao/anexar', formData, { timeout: 60000 });
   },
   baixarPastaCompletaUrl: (empresaId?: string) =>
     `${api.defaults.baseURL || '/api/v1'}/habilitacao/baixar-pasta-completa${empresaId ? `?empresa_id=${encodeURIComponent(empresaId)}` : ''}`,
@@ -1124,9 +1120,7 @@ export const propostasApi = {
 // =============================================================================
 export const expertiseFiscalApi = {
   importarXml: (formData: FormData) =>
-    api.post<{ success: boolean; data: any; message: string }>('/tax/fiscal/import-xml', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    }),
+    api.post<{ success: boolean; data: any; message: string }>('/tax/fiscal/import-xml', formData, { timeout: 60000 }),
   importarXmlContent: (body: { filename?: string; fileContent: string }) =>
     api.post<{ success: boolean; data: any; message: string }>('/tax/fiscal/import-xml', body),
   listarCreditos: (params?: { status?: string; originCategory?: string }) =>

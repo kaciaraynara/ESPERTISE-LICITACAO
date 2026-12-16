@@ -9,6 +9,37 @@ export type DocumentoWithUrl = {
   tamanho?: number | null;
 };
 
+
+async function extrairValidadeAutomaticaPdf(buffer?: Buffer | null, tipo?: string | null): Promise<Date | null> {
+  if (!buffer || buffer.length < 10) return null;
+  const tipoNorm = String(tipo || '').toLowerCase();
+  // Atestados de capacidade tecnica e documentos permanentes nao exigem validade
+  if (/atestado|capacidade|contrato social|identidade|rg|cnh|cnpj|comprovante/.test(tipoNorm)) {
+    return null;
+  }
+  try {
+    const pdfParse = require('pdf-parse');
+    const parsed = await pdfParse(buffer);
+    const texto = String(parsed?.text || '');
+    const rangeMatch = texto.match(/(?:validade|v[aá]lida\s+de)\s*:?\s*\d{2}\/\d{2}\/\d{4}\s*(?:a|at[eé]|-)\s*(\d{2}\/\d{2}\/\d{4})/i);
+    const candidatos = [
+      rangeMatch?.[1],
+      texto.match(/(?:v[aá]lid[oa]\s+at[eé]|data\s+de\s+validade|prazo\s+de\s+validade|vencimento|expira\s+em)\s*:?\s*(\d{2}\/\d{2}\/\d{4})/i)?.[1],
+      texto.match(/validade\s*:?\s*(\d{2}\/\d{2}\/\d{4})/i)?.[1],
+    ].filter(Boolean) as string[];
+    for (const raw of candidatos) {
+      const [dd, mm, yyyy] = raw.split('/').map(Number);
+      if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12 && yyyy >= 2020 && yyyy <= 2040) {
+        const dt = new Date(yyyy, mm - 1, dd, 23, 59, 59);
+        if (!Number.isNaN(dt.getTime())) return dt;
+      }
+    }
+  } catch {
+    // PDF escaneado ou imagem sem camada de texto
+  }
+  return null;
+}
+
 export class DocumentosService {
   private async getTenantId(userId: string) {
     const user = await prisma.user.findUnique({
@@ -117,7 +148,7 @@ export class DocumentosService {
         companyId: data.empresa_id || null,
         tipo: data.tipo,
         nome,
-        validade: data.validade ? new Date(data.validade) : null,
+        validade: data.validade ? new Date(data.validade) : await extrairValidadeAutomaticaPdf((data as any).fileBuffer || (data as any).buffer, data.tipo),
         status: 'valido',
         arquivoNome: uploadResult.fileName,
         storageKey: uploadResult.storageKey,
