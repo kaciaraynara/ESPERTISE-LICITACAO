@@ -15,6 +15,7 @@ import {
   Gavel,
   Loader2,
   ShieldCheck,
+  RefreshCw,
 } from 'lucide-react';
 import { crmApi, licitacoesApi, propostasApi } from '../services/api';
 import { FORNECEDOR_ROUTES } from '../routes';
@@ -125,6 +126,8 @@ export default function CrmKanbanPage() {
   const [oportunidades, setOportunidades] = useState<Oportunidade[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [movendoId, setMovendoId] = useState<string | null>(null);
+  const [sincronizando, setSincronizando] = useState(false);
+  const [ultimaVerificacao, setUltimaVerificacao] = useState<string | null>(null);
   const boardRef = useRef<HTMLDivElement | null>(null);
 
   const carregar = useCallback(async () => {
@@ -246,9 +249,53 @@ export default function CrmKanbanPage() {
     }
   }, []);
 
-  useEffect(() => {
-    carregar();
+  const sincronizarAgora = useCallback(async (silencioso = false) => {
+    if (!silencioso) setSincronizando(true);
+    try {
+      const resp = await crmApi.sincronizarAutomatico();
+      const data = resp?.data?.data;
+      const avancadasCount = Number(data?.avancadasCount || 0);
+      setUltimaVerificacao(
+        new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+      );
+      if (avancadasCount > 0) {
+        toast.success(
+          avancadasCount === 1
+            ? '1 edital avançou automaticamente de etapa.'
+            : `${avancadasCount} editais avançaram automaticamente de etapa.`,
+        );
+        await carregar();
+      } else if (!silencioso) {
+        await carregar();
+        toast.success('Tudo em dia — nenhuma mudança de etapa no momento.');
+      }
+    } catch {
+      if (!silencioso) {
+        toast.error('Não foi possível atualizar as etapas agora.');
+      }
+    } finally {
+      if (!silencioso) setSincronizando(false);
+    }
   }, [carregar]);
+
+  useEffect(() => {
+    let ativo = true;
+    (async () => {
+      await carregar();
+      if (ativo) {
+        await sincronizarAgora(true);
+      }
+    })();
+
+    const intervalId = window.setInterval(() => {
+      void sincronizarAgora(true);
+    }, 60_000);
+
+    return () => {
+      ativo = false;
+      window.clearInterval(intervalId);
+    };
+  }, [carregar, sincronizarAgora]);
 
   const handleAvancarEtapa = async (op: Oportunidade) => {
     const atual = normalizarEstagio(op.stage);
@@ -338,7 +385,20 @@ export default function CrmKanbanPage() {
           <p className="text-xs font-medium text-slate-500">
             Total no funil: <strong className="text-[#081C3A]">{oportunidades.length}</strong> oportunidade(s) • Arraste os cartões ou use as setas para navegar pelas 6 etapas.
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-bold text-emerald-700">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+              Atualização automática ativa{ultimaVerificacao ? ` • ${ultimaVerificacao}` : ''}
+            </span>
+            <button
+              type="button"
+              onClick={() => void sincronizarAgora(false)}
+              disabled={sincronizando}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-[#081C3A] shadow-xs hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${sincronizando ? 'animate-spin' : ''}`} />
+              Atualizar agora
+            </button>
             <button
               type="button"
               onClick={() => boardRef.current?.scrollBy({ left: -310, behavior: 'smooth' })}
