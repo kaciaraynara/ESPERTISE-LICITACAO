@@ -16,6 +16,9 @@ import {
   Loader2,
   ShieldCheck,
   RefreshCw,
+  MessageSquareText,
+  X,
+  CheckCircle2,
 } from 'lucide-react';
 import { crmApi, licitacoesApi, propostasApi } from '../services/api';
 import { FORNECEDOR_ROUTES } from '../routes';
@@ -128,6 +131,19 @@ export default function CrmKanbanPage() {
   const [movendoId, setMovendoId] = useState<string | null>(null);
   const [sincronizando, setSincronizando] = useState(false);
   const [ultimaVerificacao, setUltimaVerificacao] = useState<string | null>(null);
+  const [chatOp, setChatOp] = useState<Oportunidade | null>(null);
+  const [chatTexto, setChatTexto] = useState('');
+  const [criarAlertaChat, setCriarAlertaChat] = useState(true);
+  const [analisandoChat, setAnalisandoChat] = useState(false);
+  const [resultadoChat, setResultadoChat] = useState<{
+    tipo: string;
+    tituloTipo: string;
+    prazoDetectado: string;
+    acaoRecomendada: string;
+    rotaSugerida: string;
+    alertaCriado: boolean;
+    etapaAvancadaPara: string | null;
+  } | null>(null);
   const boardRef = useRef<HTMLDivElement | null>(null);
 
   const carregar = useCallback(async () => {
@@ -296,6 +312,59 @@ export default function CrmKanbanPage() {
       window.clearInterval(intervalId);
     };
   }, [carregar, sincronizarAgora]);
+
+  const abrirChatPregoeiro = (op: Oportunidade) => {
+    setChatOp(op);
+    setChatTexto('');
+    setCriarAlertaChat(true);
+    setResultadoChat(null);
+  };
+
+  const handleAnalisarChat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!chatOp) return;
+    const texto = chatTexto.trim();
+    if (texto.length < 10) {
+      toast.error('Cole a mensagem completa do pregoeiro (mínimo de 10 caracteres).');
+      return;
+    }
+
+    setAnalisandoChat(true);
+    try {
+      let targetId = chatOp.id;
+      if (chatOp.isOnlySaved || (chatOp.isProposalOnly && chatOp.noticeId)) {
+        const created = await crmApi.createOportunidade({
+          noticeId: chatOp.noticeId || chatOp.id,
+          stage: 'HABILITACAO',
+          notes: chatOp.notes || '',
+        });
+        targetId = created?.data?.data?.id || targetId;
+      }
+
+      const resp = await crmApi.analisarMensagem(targetId, {
+        texto,
+        criarAlerta: criarAlertaChat,
+      });
+      const resData = resp?.data?.data;
+      if (resData) {
+        setResultadoChat(resData);
+        if (resData.etapaAvancadaPara || resData.alertaCriado) {
+          await carregar();
+        }
+        toast.success(
+          resData.alertaCriado
+            ? 'Mensagem analisada e alerta criado em Prazos & Alertas!'
+            : 'Mensagem analisada com sucesso.',
+        );
+      }
+    } catch (error: any) {
+      toast.error(
+        error?.response?.data?.message || 'Não foi possível analisar a mensagem agora.',
+      );
+    } finally {
+      setAnalisandoChat(false);
+    }
+  };
 
   const handleAvancarEtapa = async (op: Oportunidade) => {
     const atual = normalizarEstagio(op.stage);
@@ -571,6 +640,15 @@ export default function CrmKanbanPage() {
                                   <Gavel className="h-3 w-3" />
                                   Sala
                                 </button>
+                                <button
+                                  type="button"
+                                  onClick={() => abrirChatPregoeiro(op)}
+                                  className="inline-flex items-center gap-1 rounded-full bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-700 transition cursor-pointer"
+                                  title="Colar mensagem do pregoeiro para ler prazos e criar alertas"
+                                >
+                                  <MessageSquareText className="h-3 w-3" />
+                                  Chat
+                                </button>
                               </div>
 
                               <div className="flex items-center gap-1.5">
@@ -638,6 +716,119 @@ export default function CrmKanbanPage() {
             Centralize suas disputas, acompanhe prazos, organize documentos e avance com segurança em cada pregão.
           </p>
         </div>
+
+      {chatOp && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between border-b border-slate-100 pb-3">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-700">
+                  Leitor Inteligente do Pregoeiro
+                </span>
+                <h3 className="mt-0.5 text-base font-black text-[#081C3A] line-clamp-2">
+                  {chatOp.notice?.buyerName || 'Oportunidade'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setChatOp(null)}
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                aria-label="Fechar"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {!resultadoChat ? (
+              <form onSubmit={handleAnalisarChat} className="space-y-4">
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-bold text-[#081C3A] block">
+                    Cole aqui a mensagem ou convocação copiada do portal (BLL, Compras.gov.br, BNC...):
+                  </span>
+                  <textarea
+                    rows={5}
+                    value={chatTexto}
+                    onChange={(e) => setChatTexto(e.target.value)}
+                    placeholder="Ex.: Fica a empresa convocada a apresentar comprovação de exequibilidade no prazo de 2 horas..."
+                    className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-3.5 py-3 text-sm text-slate-800 outline-none focus:border-[#0070C0] focus:bg-white focus:ring-2 focus:ring-blue-100"
+                    required
+                  />
+                </label>
+
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={criarAlertaChat}
+                    onChange={(e) => setCriarAlertaChat(e.target.checked)}
+                    className="h-4 w-4 accent-emerald-600"
+                  />
+                  Criar alerta automático em Prazos &amp; Alertas Críticos
+                </label>
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setChatOp(null)}
+                    className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={analisandoChat}
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-xs disabled:opacity-50 cursor-pointer"
+                  >
+                    {analisandoChat && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {analisandoChat ? 'Analisando...' : 'Analisar mensagem'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-2">
+                  <div className="flex items-center gap-2 text-emerald-800">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <span className="text-sm font-black">{resultadoChat.tituloTipo}</span>
+                  </div>
+                  <p className="text-xs text-slate-700">
+                    <strong>Prazo identificado:</strong> {resultadoChat.prazoDetectado}
+                  </p>
+                  <p className="text-xs text-slate-700">
+                    <strong>O que fazer agora:</strong> {resultadoChat.acaoRecomendada}
+                  </p>
+                  {resultadoChat.etapaAvancadaPara && (
+                    <p className="text-xs font-bold text-emerald-700">
+                      Etapa atualizada automaticamente para: {resultadoChat.etapaAvancadaPara}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setResultadoChat(null)}
+                    className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  >
+                    Colar outra mensagem
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const destino = resultadoChat.rotaSugerida;
+                      setChatOp(null);
+                      navigate(destino);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#081C3A] hover:bg-slate-800 px-4 py-2 text-xs font-bold text-white cursor-pointer"
+                  >
+                    Ir para ação recomendada
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       </div>
     </div>
   );
