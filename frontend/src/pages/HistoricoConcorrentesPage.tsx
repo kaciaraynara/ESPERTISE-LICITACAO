@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   RefreshCw,
   Globe,
+  BookOpen,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -99,7 +100,6 @@ export const HistoricoConcorrentesPage: React.FC = () => {
   const [buscaSugestao, setBuscaSugestao] = useState('');
   const [cnpjNovo, setCnpjNovo] = useState('');
   const [mostrarBuscaOrgaoManual, setMostrarBuscaOrgaoManual] = useState(false);
-  const [escopoRegiao, setEscopoRegiao] = useState<'UF' | 'BRASIL'>('UF');
   const [orgaoBusca, setOrgaoBusca] = useState('');
   const [objetoBusca, setObjetoBusca] = useState('');
   const [carregandoMercado, setCarregandoMercado] = useState(false);
@@ -110,6 +110,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
   const [disputaEdital, setDisputaEdital] = useState<any | null>(null);
   const [regiaoFilter, setRegiaoFilter] = useState<string>('BRASIL');
   const [ufFilter, setUfFilter] = useState<string>('');
+  const escopoRegiao: 'UF' | 'BRASIL' = !ufFilter && regiaoFilter === 'BRASIL' ? 'BRASIL' : 'UF';
   const [cidadeFilter, setCidadeFilter] = useState<string>('');
   const [cnaeFilter, setCnaeFilter] = useState<string>('');
   const [ordenarRegional, setOrdenarRegional] = useState<'vitorias' | 'participacoes' | 'recorrencia' | 'volume'>('vitorias');
@@ -118,6 +119,8 @@ export const HistoricoConcorrentesPage: React.FC = () => {
   const [indexandoRegional, setIndexandoRegional] = useState<boolean>(false);
   const [resumoRegional, setResumoRegional] = useState<any | null>(null);
   const [concorrentesRegionais, setConcorrentesRegionais] = useState<any[]>([]);
+  const [mostrarGuiaDidatico, setMostrarGuiaDidatico] = useState<boolean>(true);
+  const [mostrarCnpjsManuais, setMostrarCnpjsManuais] = useState<boolean>(false);
 
   const consultarBaseRegional = async (overrides?: {
     regiao?: string;
@@ -316,7 +319,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
         void consultarConcorrentes(mascarados, true);
       }
 
-      toast.success('Levantamento real de mercado do órgão concluído (PNCP).');
+      toast.success('Levantamento real de mercado do órgão concluído.');
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Não foi possível consultar o mercado deste órgão agora.');
     } finally {
@@ -417,6 +420,24 @@ export const HistoricoConcorrentesPage: React.FC = () => {
     }
   };
 
+  const concorrentesUnificados = React.useMemo(() => {
+    const map = new Map<string, any>();
+    for (const item of [...sugeridos, ...concorrentesRegionais]) {
+      const doc = String(item?.cnpj || '').replace(/\D/g, '');
+      if (doc.length !== 14) continue;
+      const prev = map.get(doc);
+      if (!prev || Number(item.totalVitorias || 0) > Number(prev.totalVitorias || 0)) {
+        map.set(doc, item);
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => {
+      const rankA = Number(a.totalVitorias || 0) > 0 ? 2 : Number(a.totalParticipacoes || 0) > 0 ? 1 : 0;
+      const rankB = Number(b.totalVitorias || 0) > 0 ? 2 : Number(b.totalParticipacoes || 0) > 0 ? 1 : 0;
+      if (rankB !== rankA) return rankB - rankA;
+      return Number(b.totalVitorias || 0) - Number(a.totalVitorias || 0) || Number(b.valorTotal || 0) - Number(a.valorTotal || 0);
+    });
+  }, [sugeridos, concorrentesRegionais]);
+
   const totalContratos = dossies.reduce((s, d) => s + (d.estatisticas?.totalContratos || 0), 0);
   const valorGlobal = dossies.reduce((s, d) => s + (d.estatisticas?.valorTotalContratado || 0), 0);
   const totalÓrgãos = dossies.reduce(
@@ -438,7 +459,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
   dossies.forEach((d) => {
     Object.entries(d.estatisticas?.porModalidade || {}).forEach(([mod, qtd]) => {
       const limpo = /^(demais|me|epp|me\/epp|microempresa|n[aã]o informad[ao])$/i.test(String(mod).trim())
-        ? 'Pregão / PNCP 14.133'
+        ? 'Pregão Eletrônico'
         : String(mod).trim();
       modalidadesMapa[limpo] = (modalidadesMapa[limpo] || 0) + qtd;
     });
@@ -456,11 +477,47 @@ export const HistoricoConcorrentesPage: React.FC = () => {
           <div>
             <h1 className="text-xl font-extrabold text-[#081C3A]">Histórico de Concorrentes</h1>
             <p className="text-xs text-slate-500">
-              Descubra quem vence licitações no seu segmento, para quais órgãos vende e quais valores pratica antes da disputa.
+              Entenda quem realmente participa e vence no seu ramo, quais órgãos compram e quanto costumam pagar antes de você entrar na disputa.
             </p>
           </div>
         </div>
+        <button
+          type="button"
+          onClick={() => setMostrarGuiaDidatico((v) => !v)}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-bold text-[#0070C0] hover:bg-blue-100 cursor-pointer shrink-0"
+        >
+          <BookOpen className="h-4 w-4" />
+          {mostrarGuiaDidatico ? 'Ocultar guia didático' : 'Como ler esta tela?'}
+        </button>
       </div>
+
+      {mostrarGuiaDidatico && (
+        <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-5 text-xs text-slate-700 space-y-2.5">
+          <div className="font-extrabold text-[#081C3A] text-sm">
+            Guia Rápido: como usar o Histórico de Concorrentes na prática
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="rounded-xl bg-white/90 border border-blue-100 p-3">
+              <strong className="block text-[#081C3A] mb-1">1. Vitória vs. Participação</strong>
+              <p className="leading-relaxed text-slate-600">
+                <strong>Vitória</strong> significa que a empresa ganhou e teve contrato/ata registrado. <strong>Participação</strong> mostra que ela entrou na disputa dando lance, mesmo sem levar o item.
+              </p>
+            </div>
+            <div className="rounded-xl bg-white/90 border border-blue-100 p-3">
+              <strong className="block text-[#081C3A] mb-1">2. Empresas sem histórico localizado</strong>
+              <p className="leading-relaxed text-slate-600">
+                Algumas empresas estão com a atividade ativa no ramo, mas não têm contratos públicos localizados na amostra recente. Por padrão, deixamos em destaque quem já compete de verdade.
+              </p>
+            </div>
+            <div className="rounded-xl bg-white/90 border border-blue-100 p-3">
+              <strong className="block text-[#081C3A] mb-1">3. Como definir seu preço</strong>
+              <p className="leading-relaxed text-slate-600">
+                Clique em <strong>Investigar Concorrente</strong> em qualquer empresa para abrir abaixo os gráficos de órgãos compradores, ticket médio e descontos reais praticados.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Inteligencia Regional Independente de Edital Salvo */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
@@ -481,7 +538,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
             className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#081C3A] bg-[#081C3A] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#0f2b56] disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${indexandoRegional ? 'animate-spin' : ''}`} />
-            {indexandoRegional ? 'Indexando PNCP/SICAF...' : 'Atualizar Base Regional'}
+            {indexandoRegional ? 'Buscando nas bases públicas...' : 'Atualizar Levantamento'}
           </button>
         </div>
 
@@ -605,11 +662,11 @@ export const HistoricoConcorrentesPage: React.FC = () => {
           </div>
         )}
 
-        {concorrentesRegionais.length > 0 && (
+        {concorrentesUnificados.length > 0 && (
           <div className="space-y-2 pt-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-slate-700">
-                Base Regional Indexada ({concorrentesRegionais.length} empresa(s))
+                Concorrentes Mapeados ({concorrentesUnificados.length} empresa(s))
               </span>
               <input
                 type="text"
@@ -620,7 +677,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
               />
             </div>
             <ConcorrentesRankingPanel
-              concorrentes={concorrentesRegionais}
+              concorrentes={concorrentesUnificados}
               buscaFiltro={buscaSugestao}
               onAuditarCnpj={(cnpjRaw: string) => {
                 const masked = formatCnpjMask(cnpjRaw);
@@ -639,7 +696,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-extrabold text-[#081C3A]">
-              Puxar Vencedores Automaticamente por Edital (PNCP)
+              Puxar Concorrentes por Edital Salvo
             </h2>
             <p className="text-xs text-slate-500">
               Selecione um edital salvo para buscar automaticamente o histórico de vencedores e atas no órgão e objeto correspondentes, sem precisar digitar CNPJ.
@@ -647,7 +704,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
           </div>
           {ultimaConsultaMercado && (
             <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
-              Consultado no PNCP em {ultimaConsultaMercado}
+              Atualizado em {ultimaConsultaMercado}
             </span>
           )}
         </div>
@@ -659,7 +716,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-extrabold text-[#081C3A]">
-                Disputa Encerrada (PNCP): {disputaEdital.resumoDisputa?.itensHomologados ?? 0}/{disputaEdital.resumoDisputa?.totalItens ?? 0} itens homologados · Total: R$ {Number(disputaEdital.resumoDisputa?.valorTotalHomologado || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                Resumo da Disputa Encerrada: {disputaEdital.resumoDisputa?.itensHomologados ?? 0}/{disputaEdital.resumoDisputa?.totalItens ?? 0} itens homologados · Total: R$ {Number(disputaEdital.resumoDisputa?.valorTotalHomologado || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
               </span>
               {disputaEdital.resumoDisputa?.economiaPercentual != null && (
                 <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800">
@@ -709,57 +766,25 @@ export const HistoricoConcorrentesPage: React.FC = () => {
       {/* Painel de entrada dinamica com + Adicionar CNPJ */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-bold uppercase tracking-wide text-slate-500">
-            CNPJs para Comparativo de Histórico
-          </span>
-
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wide text-[#081C3A]">
+              Comparativo Detalhado ({cnpjs.filter((c) => c.replace(/\D/g, '').length === 14).length} empresa(s) selecionada(s))
+            </span>
+            <p className="text-[11px] text-slate-500">
+              Os gráficos e o ranking abaixo são montados automaticamente com os concorrentes selecionados acima, ou você pode consultar um CNPJ específico.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMostrarCnpjsManuais((v) => !v)}
+            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+          >
+            {mostrarCnpjsManuais ? 'Ocultar lista de CNPJs' : 'Gerenciar CNPJs manualmente'}
+          </button>
         </div>
 
-        {sugeridos.length > 0 && (
-          <div className="mb-4 w-full rounded-xl border border-blue-200 bg-blue-50/70 p-3 space-y-2">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-xs font-semibold text-blue-900">
-                  Concorrentes reais do seu CNAE ({escopoRegiao === 'UF' ? ((selectedCompany as any)?.uf || 'Sua UF') : 'Brasil'}):
-                </p>
-                <div className="inline-flex rounded-lg border border-blue-200 bg-white p-0.5 text-[11px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setEscopoRegiao('UF')}
-                    className={`px-2 py-0.5 rounded-md cursor-pointer ${escopoRegiao === 'UF' ? 'bg-[#081C3A] text-white' : 'text-slate-600'}`}
-                  >
-                    Minha Região
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEscopoRegiao('BRASIL')}
-                    className={`px-2 py-0.5 rounded-md cursor-pointer ${escopoRegiao === 'BRASIL' ? 'bg-[#081C3A] text-white' : 'text-slate-600'}`}
-                  >
-                    Todo o Brasil
-                  </button>
-                </div>
-              </div>
-              <input
-                type="text"
-                value={buscaSugestao}
-                onChange={(e) => setBuscaSugestao(e.target.value)}
-                placeholder="Filtrar por nome ou CNPJ..."
-                className="rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-xs text-slate-800 outline-none focus:border-[#081C3A]"
-              />
-            </div>
-            <ConcorrentesRankingPanel
-              concorrentes={sugeridos as any}
-              buscaFiltro={buscaSugestao}
-              onAuditarCnpj={(cnpjRaw: string) => {
-                const masked = formatCnpjMask(cnpjRaw);
-                const next = cnpjs.includes(masked) ? cnpjs : [...cnpjs.filter(Boolean), masked].slice(0, 6);
-                setCnpjs(next);
-                void consultarConcorrentes(next, false);
-              }}
-              actionLabel="Investigar Concorrente"
-            />
-          </div>
-        )}
+        
+        {mostrarCnpjsManuais && (
         <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
           {cnpjs.filter((c) => c.replace(/\D/g, '').length === 14).length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
@@ -821,6 +846,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
             </button>
           </div>
         </div>
+        )}
       </div>
 
       {/* Investigar por Órgão / Edital */}
@@ -1015,7 +1041,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                 </div>
               ) : (
                 <p className="text-xs text-slate-500">
-                  Nenhum contrato/homologação encontrado no PNCP ou Compras.gov.br para os filtros informados.
+                  Nenhum contrato ou homologação localizado nas bases públicas para os filtros informados.
                 </p>
               )}
             </div>
@@ -1295,7 +1321,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                   const maior = Number(d.estatisticas?.maiorContrato || 0);
                   const orgaos = d.estatisticas?.orgaosContratantes ?? d.estatisticas?.['órgãosContratantes'] ?? 0;
                   const cnpjDigits = String(d.cnpj || '').replace(/\D/g, '');
-                  const nivel = qtd >= 5 ? 'Potencial Alto' : qtd > 0 ? 'Potencial Médio' : 'Sem Amostra PNCP';
+                  const nivel = qtd >= 5 ? 'Potencial Alto' : qtd > 0 ? 'Potencial Médio' : 'Sem Histórico Localizado';
                   return (
                     <div key={d.cnpj} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
                       <div className="flex items-start justify-between gap-2">
@@ -1354,14 +1380,14 @@ export const HistoricoConcorrentesPage: React.FC = () => {
                           )}
                           {c.url && (
                             <a href={c.url} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline font-semibold">
-                              · Ver no PNCP
+                              · Ver documento oficial
                             </a>
                           )}
                         </div>
                       </div>
                       <div className="shrink-0 text-right">
                         <div className="font-bold text-emerald-700">{formatarMoeda(c.valor)}</div>
-                        <div className="text-[10px] text-slate-500">{c.modalidade || 'PNCP'}</div>
+                        <div className="text-[10px] text-slate-500">{c.modalidade || 'Licitação Pública'}</div>
                       </div>
                     </div>
                   ))}

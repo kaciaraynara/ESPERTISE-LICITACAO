@@ -17,6 +17,7 @@ export interface ConcorrenteDescobertoItem {
   regiao?: string | null;
   municipio?: string | null;
   totalParticipacoes?: number;
+  participouSemVencer?: boolean;
   taxaVitoriaPercentual?: number;
   recorrenciaMeses12m?: number;
   orgaosDistintos?: number;
@@ -105,29 +106,35 @@ export function ConcorrentesRankingPanel({
   onAuditarCnpj,
   actionLabel = 'Investigar Concorrente',
 }: ConcorrentesRankingPanelProps) {
-  const isOrigemPncp = (o?: string) =>
-    o === 'ATA_PNCP' || o === 'RESULTADO_COMPRA_PNCP' || o === 'VENCEDOR_ORGAO_REAL' || o === 'VENCEDOR_OBJETO_PNCP' || o === 'PNCP_COMPRASGOV_REAL';
-
-  const temComVitorias = concorrentes.some((c) => Number(c.totalVitorias || 0) > 0);
-  const [filtroPerfil, setFiltroPerfil] = useState<'HISTORICO_GERAL' | 'PNCP' | 'ALERTAS' | 'TODOS'>(
-    temComVitorias ? 'HISTORICO_GERAL' : 'TODOS'
+  const temComHistorico = concorrentes.some(
+    (c) => Number(c.totalVitorias || 0) > 0 || Number(c.totalParticipacoes || 0) > 0
+  );
+  const [filtroPerfil, setFiltroPerfil] = useState<'COM_HISTORICO' | 'VITORIAS' | 'PARTICIPANTES' | 'TODOS'>(
+    temComHistorico ? 'COM_HISTORICO' : 'TODOS'
   );
 
   useEffect(() => {
-    const hasWins = concorrentes.some((c) => Number(c.totalVitorias || 0) > 0);
-    setFiltroPerfil(hasWins ? 'HISTORICO_GERAL' : 'TODOS');
+    const hasHist = concorrentes.some(
+      (c) => Number(c.totalVitorias || 0) > 0 || Number(c.totalParticipacoes || 0) > 0
+    );
+    setFiltroPerfil(hasHist ? 'COM_HISTORICO' : 'TODOS');
   }, [concorrentes]);
+
   const [mostrarTodos, setMostrarTodos] = useState(false);
   const [expandidoCnpj, setExpandidoCnpj] = useState<Record<string, boolean>>({});
 
   const resumo = useMemo(() => {
     const total = concorrentes.length;
-    const altaSimilaridade = concorrentes.filter((c) => Number(c.scoreConcorrencia || 0) >= 60).length;
+    const comVitorias = concorrentes.filter((c) => Number(c.totalVitorias || 0) > 0).length;
+    const soParticipantes = concorrentes.filter(
+      (c) => Number(c.totalVitorias || 0) === 0 && Number(c.totalParticipacoes || 0) > 0
+    ).length;
+    const comHistorico = comVitorias + soParticipantes;
     const naRegiao = ufFiltro
       ? concorrentes.filter((c) => String(c.uf || '').toUpperCase() === ufFiltro.toUpperCase()).length
       : total;
-    const entrantes = concorrentes.filter((c) => Number(c.totalVitorias || 0) === 0).length;
-    return { total, altaSimilaridade, naRegiao, entrantes };
+    const apenasCadastro = total - comHistorico;
+    return { total, comVitorias, soParticipantes, comHistorico, naRegiao, apenasCadastro };
   }, [concorrentes, ufFiltro]);
 
   const filtrados = useMemo(() => {
@@ -137,52 +144,60 @@ export function ConcorrentesRankingPanel({
       if (q) {
         const matchNome = String(c.razaoSocial || '').toLowerCase().includes(q);
         const matchCnpj = qDigits ? String(c.cnpj || '').includes(qDigits) : false;
-        const matchOrgao = (c.orgaosGanhos || []).some((o) => (typeof o === 'string' ? o : o.orgao).toLowerCase().includes(q));
+        const matchOrgao = (c.orgaosGanhos || []).some((o) =>
+          (typeof o === 'string' ? o : o.orgao).toLowerCase().includes(q)
+        );
         if (!matchNome && !matchCnpj && !matchOrgao) return false;
       }
-      if (filtroPerfil === 'HISTORICO_GERAL') return Number(c.totalVitorias || 0) > 0;
-      if (filtroPerfil === 'PNCP') return Number(c.totalVitorias || 0) > 0 && isOrigemPncp(c.origemAmostra);
-      if (filtroPerfil === 'ALERTAS') return Number(c.scoreConcorrencia || 0) >= 60;
+      const vit = Number(c.totalVitorias || 0);
+      const part = Number(c.totalParticipacoes || 0);
+      if (filtroPerfil === 'COM_HISTORICO') return vit > 0 || part > 0;
+      if (filtroPerfil === 'VITORIAS') return vit > 0;
+      if (filtroPerfil === 'PARTICIPANTES') return vit === 0 && part > 0;
       return true;
     });
   }, [concorrentes, buscaFiltro, filtroPerfil]);
 
   const visiveis = mostrarTodos ? filtrados : filtrados.slice(0, 12);
 
-  if (concorrentes.length === 0) return null;
+    if (concorrentes.length === 0) return null;
 
   return (
     <div className="space-y-4">
-      {/* KPIs do Radar de Concorrentes */}
+      {/* Indicadores Didaticos */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="rounded-xl border border-blue-200/80 bg-white p-3">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Concorrentes identificados</p>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Empresas encontradas</p>
           <p className="mt-1 text-xl font-black text-[#081C3A]">{resumo.total}</p>
-        </div>
-        <div className="rounded-xl border border-orange-200/80 bg-white p-3">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Alta similaridade (60+)</p>
-          <p className="mt-1 text-xl font-black text-orange-600">{resumo.altaSimilaridade}</p>
+          <p className="mt-0.5 text-[10px] text-slate-400">Total mapeado neste ramo</p>
         </div>
         <div className="rounded-xl border border-emerald-200/80 bg-white p-3">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Com histórico real</p>
+          <p className="mt-1 text-xl font-black text-emerald-700">{resumo.comHistorico}</p>
+          <p className="mt-0.5 text-[10px] text-slate-400">Venceram ou participaram de disputas</p>
+        </div>
+        <div className="rounded-xl border border-orange-200/80 bg-white p-3">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
             {ufFiltro ? `Atuação em ${ufFiltro}` : 'Atuação regional'}
           </p>
-          <p className="mt-1 text-xl font-black text-emerald-700">{resumo.naRegiao}</p>
+          <p className="mt-1 text-xl font-black text-orange-600">{resumo.naRegiao}</p>
+          <p className="mt-0.5 text-[10px] text-slate-400">Sediadas na região filtrada</p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-3">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Para consulta aprofundada</p>
-          <p className="mt-1 text-xl font-black text-slate-700">{resumo.entrantes}</p>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Sem histórico localizado</p>
+          <p className="mt-1 text-xl font-black text-slate-700">{resumo.apenasCadastro}</p>
+          <p className="mt-0.5 text-[10px] text-slate-400">Ativas no ramo, sem contratos achados</p>
         </div>
       </div>
 
-      {/* Filtros de Perfil */}
+      {/* Filtros de Perfil Didaticos */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
-            { id: 'HISTORICO_GERAL', label: `Todas com histórico (PNCP + Local) (${concorrentes.length - resumo.entrantes})` },
-            { id: 'PNCP', label: `Com vitórias no PNCP (${concorrentes.filter((c) => Number(c.totalVitorias || 0) > 0 && isOrigemPncp(c.origemAmostra)).length})` },
-            { id: 'ALERTAS', label: `Alta similaridade / Alertas (${resumo.altaSimilaridade})` },
-            { id: 'TODOS', label: `Todos do CNAE (inclui sem vitórias) (${concorrentes.length})` },
+            { id: 'COM_HISTORICO', label: `Com histórico comprovado (${resumo.comHistorico})` },
+            { id: 'VITORIAS', label: `Com vitórias (${resumo.comVitorias})` },
+            { id: 'PARTICIPANTES', label: `Participaram sem vencer (${resumo.soParticipantes})` },
+            { id: 'TODOS', label: `Todas do ramo (${resumo.total})` },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -205,12 +220,12 @@ export function ConcorrentesRankingPanel({
             onClick={() => setMostrarTodos((v) => !v)}
             className="text-xs font-bold text-[#0070C0] hover:underline cursor-pointer"
           >
-            {mostrarTodos ? 'Mostrar top 12' : `Ver todos os ${filtrados.length} concorrentes`}
+            {mostrarTodos ? 'Mostrar top 12' : `Ver todas as ${filtrados.length} empresas`}
           </button>
         )}
       </div>
 
-      {/* Cards Ricos de Concorrentes */}
+            {/* Cards Ricos de Concorrentes */}
       <div className="grid gap-3 md:grid-cols-2">
         {visiveis.map((c) => {
           const score = Number(c.scoreConcorrencia || 0);
@@ -245,24 +260,22 @@ export function ConcorrentesRankingPanel({
                         </span>
                       )}
                       {Number(c.totalVitorias || 0) > 0 ? (
-                        <span
-                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                            isOrigemPncp(c.origemAmostra)
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-blue-50 text-blue-700 border border-blue-200'
-                          }`}
-                        >
-                          {isOrigemPncp(c.origemAmostra) ? 'PNCP confirmado' : 'Portal Municipal / TCE'}
+                        <span className="rounded px-1.5 py-0.5 text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          Com vitórias comprovadas
+                        </span>
+                      ) : Number(c.totalParticipacoes || 0) > 0 ? (
+                        <span className="rounded px-1.5 py-0.5 text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                          Participou de disputas
                         </span>
                       ) : (
                         <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
-                          Cadastro ativo (sem vitórias localizadas)
+                          Habilitada no mesmo ramo
                         </span>
                       )}
                     </div>
                     {(c.cnaePrincipal || c.cnaeDescricao) && (
                       <div className="mt-1 text-[10px] text-slate-600 truncate" title={`${c.cnaePrincipal || ''} ${c.cnaeDescricao || ''}`}>
-                        CNAE: <strong>{c.cnaePrincipal || ''}</strong> {c.cnaeDescricao ? `— ${c.cnaeDescricao}` : ''}
+                        Atividade: <strong>{c.cnaePrincipal || ''}</strong> {c.cnaeDescricao ? `— ${c.cnaeDescricao}` : ''}
                       </div>
                     )}
                   </div>
@@ -338,7 +351,9 @@ export function ConcorrentesRankingPanel({
                     </div>
                   ) : (
                     <p className="mt-1.5 text-[11px] text-slate-500">
-                      Empresa ativa no mesmo CNAE. Clique em <strong>Investigar Concorrente</strong> para puxar o histórico completo nos portais oficiais (PNCP, Compras.gov, Transparência e Diários Oficiais).
+                      {Number(c.totalParticipacoes || 0) > 0
+                        ? `Esta empresa já competiu em ${c.totalParticipacoes} disputa(s) deste ramo, mas ainda não teve vitória registrada na amostra. Vale acompanhar de perto.`
+                        : 'Empresa ativa neste mesmo ramo de atividade, porém sem contratos ou participações públicas localizadas até o momento.'}
                     </p>
                   )}
                 </div>
@@ -404,7 +419,7 @@ export function ConcorrentesRankingPanel({
                 ) : (
                   <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
                     <ShieldCheck className="h-3.5 w-3.5" />
-                    Cadastro RFB/SICAF ativo
+                    Habilitação ativa no ramo
                   </span>
                 )}
 
