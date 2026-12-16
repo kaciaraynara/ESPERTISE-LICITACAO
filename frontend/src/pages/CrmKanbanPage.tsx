@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
@@ -8,6 +8,7 @@ import {
   Scale,
   Trophy,
   ArrowRight,
+  ChevronLeft,
   ChevronRight,
   Trash2,
   TrendingUp,
@@ -15,7 +16,7 @@ import {
   Loader2,
   ShieldCheck,
 } from 'lucide-react';
-import { crmApi, licitacoesApi } from '../services/api';
+import { crmApi, licitacoesApi, propostasApi } from '../services/api';
 import { FORNECEDOR_ROUTES } from '../routes';
 
 interface Oportunidade {
@@ -25,6 +26,8 @@ interface Oportunidade {
   notes?: string;
   createdAt?: string;
   isOnlySaved?: boolean;
+  isProposalOnly?: boolean;
+  proposalId?: string;
   notice?: {
     id?: string;
     objetoCompra?: string;
@@ -122,13 +125,15 @@ export default function CrmKanbanPage() {
   const [oportunidades, setOportunidades] = useState<Oportunidade[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [movendoId, setMovendoId] = useState<string | null>(null);
+  const boardRef = useRef<HTMLDivElement | null>(null);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
     try {
-      const [resCrm, resSalvos] = await Promise.allSettled([
+      const [resCrm, resSalvos, resPropostas] = await Promise.allSettled([
         crmApi.getOportunidades(),
         licitacoesApi.listarSalvos(),
+        propostasApi.listar(),
       ]);
       const extractArr = (payload: any, keys: string[]): any[] => {
         if (Array.isArray(payload)) return payload;
@@ -153,6 +158,11 @@ export default function CrmKanbanPage() {
       const listaSalvos: any[] =
         resSalvos.status === 'fulfilled'
           ? extractArr(resSalvos.value?.data, ['items', 'salvos', 'editais', 'data'])
+          : [];
+
+      const listaPropostas: any[] =
+        resPropostas.status === 'fulfilled'
+          ? extractArr(resPropostas.value?.data, ['items', 'propostas', 'data'])
           : [];
 
       const vistos = new Set<string>();
@@ -189,7 +199,42 @@ export default function CrmKanbanPage() {
         } as Oportunidade);
       }
 
-      setOportunidades([...listaCrm, ...extrasSalvos]);
+      const extrasPropostas: Oportunidade[] = [];
+      for (const prop of listaPropostas) {
+        const statusProp = String(prop.status || '').toUpperCase();
+        if (statusProp === 'CANCELADA') continue;
+        const nid = String(prop.procurementNoticeId || prop.noticeId || '');
+        const pid = String(prop.id || '');
+        if ((nid && vistos.has(nid)) || (pid && vistos.has(pid))) continue;
+        if (nid) vistos.add(nid);
+        if (pid) vistos.add(pid);
+
+        const stageProp = ['VENCIDA', 'GANHA', 'ADJUDICADA', 'HOMOLOGADA', 'PERDIDA'].includes(statusProp)
+          ? 'ADJUDICACAO'
+          : statusProp === 'EM_DISPUTA'
+            ? 'SESSAO_PUBLICA'
+            : 'PROPOSTA';
+
+        extrasPropostas.push({
+          id: `prop-${pid}`,
+          noticeId: nid || undefined,
+          proposalId: pid,
+          stage: stageProp,
+          isProposalOnly: true,
+          notes: prop.titulo || 'Proposta comercial ativa',
+          notice: {
+            id: nid || pid,
+            noticeNumber: prop.notice?.noticeNumber || '',
+            buyerName: prop.notice?.buyerName || 'Proposta em elaboração',
+            object: prop.titulo || prop.notice?.object || 'Proposta comercial',
+            estimatedValue: Number(prop.valorTotalEstimado ?? prop.valorTotal ?? prop.notice?.estimatedValue ?? 0) || undefined,
+            closingAt: prop.notice?.closingAt || prop.notice?.openingAt || undefined,
+            uf: prop.notice?.uf || undefined,
+          } as any,
+        } as Oportunidade);
+      }
+
+      setOportunidades([...listaCrm, ...extrasSalvos, ...extrasPropostas]);
     } catch (error: any) {
       setOportunidades([]);
       toast.error(
@@ -213,7 +258,7 @@ export default function CrmKanbanPage() {
 
     setMovendoId(op.id);
     try {
-      if (op.isOnlySaved) {
+      if (op.isOnlySaved || (op.isProposalOnly && op.noticeId)) {
         const created = await crmApi.createOportunidade({
           noticeId: op.noticeId || op.id,
           stage: proximo,
@@ -223,6 +268,8 @@ export default function CrmKanbanPage() {
         setOportunidades((prev) =>
           prev.map((item) => (item.id === op.id ? { ...item, id: newId, stage: proximo, isOnlySaved: false } : item))
         );
+      } else if (op.isProposalOnly) {
+        setOportunidades((prev) => prev.map((item) => (item.id === op.id ? { ...item, stage: proximo } : item)));
       } else {
         await crmApi.moveOportunidade(op.id, { stage: proximo });
         setOportunidades((prev) =>
@@ -243,7 +290,7 @@ export default function CrmKanbanPage() {
     setMovendoId(id);
     try {
       const target = oportunidades.find((item) => item.id === id);
-      if (target?.isOnlySaved) {
+      if (target?.isOnlySaved || target?.isProposalOnly) {
         // Card apenas salvo fora do CRM: remove da visualizacao local sem chamar DELETE /crm/oportunidades/:id
       } else {
         await crmApi.removeOportunidade(id);
@@ -286,8 +333,35 @@ export default function CrmKanbanPage() {
           </button>
         </div>
 
+        {/* Barra de navegacao horizontal do quadro */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs font-medium text-slate-500">
+            Total no funil: <strong className="text-[#081C3A]">{oportunidades.length}</strong> oportunidade(s) • Arraste os cartões ou use as setas para navegar pelas 6 etapas.
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => boardRef.current?.scrollBy({ left: -310, behavior: 'smooth' })}
+              aria-label="Rolar etapas para a esquerda"
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-[#081C3A] shadow-xs hover:bg-slate-50 cursor-pointer"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Anterior
+            </button>
+            <button
+              type="button"
+              onClick={() => boardRef.current?.scrollBy({ left: 310, behavior: 'smooth' })}
+              aria-label="Rolar etapas para a direita"
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-[#081C3A] shadow-xs hover:bg-slate-50 cursor-pointer"
+            >
+              Próxima
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
         {/* Grade horizontal fluida das 6 etapas (com Drag-and-Drop e sem cortes) */}
-        <div className="flex gap-4 overflow-x-auto pb-4 snap-x">
+        <div ref={boardRef} className="flex gap-4 overflow-x-auto pb-4 snap-x scroll-smooth">
           {COLUNAS.map((col) => {
             const Icon = col.icon;
             const itens = oportunidades.filter((op) => normalizarEstagio(op.stage) === col.id);
@@ -306,10 +380,26 @@ export default function CrmKanbanPage() {
                   if (!targetOp || normalizarEstagio(targetOp.stage) === col.id) return;
                   setMovendoId(opId);
                   try {
-                    await crmApi.moveOportunidade(opId, { stage: col.id });
-                    setOportunidades((prev) =>
-                      prev.map((item) => (item.id === opId ? { ...item, stage: col.id } : item)),
-                    );
+                    if ((targetOp.isOnlySaved || targetOp.isProposalOnly) && targetOp.noticeId) {
+                      const created = await crmApi.createOportunidade({
+                        noticeId: targetOp.noticeId,
+                        stage: col.id,
+                        notes: targetOp.notes || '',
+                      });
+                      const newId = created?.data?.data?.id || created?.data?.id || opId;
+                      setOportunidades((prev) =>
+                        prev.map((item) => (item.id === opId ? { ...item, id: newId, stage: col.id, isOnlySaved: false, isProposalOnly: false } : item)),
+                      );
+                    } else if (targetOp.isProposalOnly) {
+                      setOportunidades((prev) =>
+                        prev.map((item) => (item.id === opId ? { ...item, stage: col.id } : item)),
+                      );
+                    } else {
+                      await crmApi.moveOportunidade(opId, { stage: col.id });
+                      setOportunidades((prev) =>
+                        prev.map((item) => (item.id === opId ? { ...item, stage: col.id } : item)),
+                      );
+                    }
                     toast.success(`Movido para ${col.titulo}!`);
                   } catch {
                     toast.error('Não foi possível mover a oportunidade agora.');
@@ -378,22 +468,34 @@ export default function CrmKanbanPage() {
                             {(valor != null || op.notice?.uf) && (
                               <p className="mt-1 text-[11px] font-semibold text-slate-700">
                                 {valor != null
-                                  ? valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+                                  ? valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
                                   : 'Valor não informado'}
                                 {op.notice?.uf ? ` • ${op.notice.uf}` : ''}
                               </p>
                             )}
-                            {dataSessaoRaw && !Number.isNaN(new Date(dataSessaoRaw).getTime()) && (
-                              <p className="mt-1 text-[11px] font-bold text-[#C2410C]">
-                                Sessão: {new Date(dataSessaoRaw).toLocaleDateString('pt-BR')}
-                              </p>
-                            )}
+                            {dataSessaoRaw && !Number.isNaN(new Date(dataSessaoRaw).getTime()) && (() => {
+                              const dtSessao = new Date(dataSessaoRaw);
+                              const encerrada = dtSessao.getTime() < Date.now();
+                              return (
+                                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                                      encerrada
+                                        ? 'border-red-200 bg-red-50 text-red-700'
+                                        : 'border-amber-200 bg-amber-50 text-[#C2410C]'
+                                    }`}
+                                  >
+                                    {encerrada ? 'Encerrado' : 'Sessão'}: {dtSessao.toLocaleDateString('pt-BR')}
+                                  </span>
+                                </div>
+                              );
+                            })()}
 
                             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
                               <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
-                                  onClick={() => navigate(`${FORNECEDOR_ROUTES.propostas}?edital=${op.noticeId || op.id}`)}
+                                  onClick={() => navigate(op.proposalId ? `${FORNECEDOR_ROUTES.propostas}/${op.proposalId}` : `${FORNECEDOR_ROUTES.propostas}?edital=${op.noticeId || op.id}`)}
                                   className="inline-flex items-center gap-1 rounded-full bg-slate-100 hover:bg-slate-200 px-2.5 py-1 text-[11px] font-bold text-[#081C3A] transition"
                                   title="Criar Proposta Comercial"
                                 >
