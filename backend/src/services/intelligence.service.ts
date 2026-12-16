@@ -812,8 +812,7 @@ export async function descobrirConcorrentesPorCnae(
         .filter((c) => c.length === 7)
     )
   ).slice(0, 3);
-  if (alvosCnae.length === 0) return [];
-  const codigoCnae = alvosCnae[0];
+  const codigoCnae = alvosCnae[0] || '';
   const ufAlvo = uf ? String(uf).trim().toUpperCase() : undefined;
 
   const buscarFornecedores = async (cod: string, pagina: number, filtroUf?: string) => {
@@ -829,16 +828,18 @@ export async function descobrirConcorrentesPorCnae(
   };
 
   try {
-    const consultas = [
-      buscarFornecedores(codigoCnae, 1, ufAlvo),
-      buscarFornecedores(codigoCnae, 2, ufAlvo),
-      buscarFornecedores(codigoCnae, 3, ufAlvo),
-      ...(alvosCnae[1] ? [buscarFornecedores(alvosCnae[1], 1, ufAlvo)] : []),
-      ...(alvosCnae[2] ? [buscarFornecedores(alvosCnae[2], 1, ufAlvo)] : []),
-    ];
+    const consultas = codigoCnae
+      ? [
+          buscarFornecedores(codigoCnae, 1, ufAlvo),
+          buscarFornecedores(codigoCnae, 2, ufAlvo),
+          buscarFornecedores(codigoCnae, 3, ufAlvo),
+          ...(alvosCnae[1] ? [buscarFornecedores(alvosCnae[1], 1, ufAlvo)] : []),
+          ...(alvosCnae[2] ? [buscarFornecedores(alvosCnae[2], 1, ufAlvo)] : []),
+        ]
+      : [];
     const resultadosBrutos = await Promise.all(consultas);
     let bruto = resultadosBrutos.flat();
-    if (!apenasUf && bruto.length < 10 && ufAlvo) {
+    if (!apenasUf && bruto.length < 10 && ufAlvo && codigoCnae) {
       const pag1Nac = await buscarFornecedores(codigoCnae, 1);
       bruto = [...bruto, ...pag1Nac];
     }
@@ -917,6 +918,43 @@ export async function descobrirConcorrentesPorCnae(
       // Banco indisponivel em teste unitario isolado
     }
 
+    // Fallback PNCP Search por termos do CNAE quando SICAF trouxer menos de 8 empresas
+    if (mapa.size < 8) {
+      try {
+        const { expandirTermosCnae } = await import('./cnae-dictionary.service');
+        const termosCnae = expandirTermosCnae([cnae, ...cnaesSecundarios].filter(Boolean).join(' ')).slice(0, 3);
+        const qPncp = termosCnae.join(' ').trim();
+        if (qPncp) {
+          const ufParam = apenasUf && ufAlvo ? `&ufs=${encodeURIComponent(ufAlvo)}` : '';
+          const urlPncp = `https://pncp.gov.br/api/search/?q=${encodeURIComponent(qPncp)}&tipos_documento=contrato&ordenacao=-data&pagina=1&tam_pagina=25${ufParam}`;
+          const respPncp = await fetch(urlPncp, { signal: AbortSignal.timeout(6500), headers: { Accept: 'application/json' } });
+          if (respPncp.ok) {
+            const jsonPncp: any = await respPncp.json();
+            const itemsPncp: any[] = Array.isArray(jsonPncp?.items) ? jsonPncp.items : [];
+            for (const it of itemsPncp) {
+              const doc = String(it?.ni_fornecedor || it?.cnpj_fornecedor || '').replace(/\D/g, '');
+              const orgDoc = String(it?.orgao_cnpj || '').replace(/\D/g, '');
+              if (doc.length !== 14 || doc === orgDoc || mapa.has(doc)) continue;
+              const ufIt = String(it?.uf || '').trim().toUpperCase();
+              mapa.set(doc, {
+                cnpj: doc,
+                razaoSocial: String(it?.nome_fornecedor || it?.razao_social_fornecedor || `CNPJ ${doc.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')}`).trim(),
+                uf: /^[A-Z]{2}$/.test(ufIt) ? ufIt : (ufAlvo || null),
+                municipio: it?.municipio_nome || null,
+                porte: null,
+                cnae: codigoCnae || cnae,
+                totalVitorias: 1,
+                valorTotal: Number(it?.valor_global || it?.valor_inicial || 0),
+                origemAmostra: 'VENCEDOR_OBJETO_PNCP',
+              });
+            }
+          }
+        }
+      } catch {
+        // segue com a amostra disponivel
+      }
+    }
+
     const todosBrutos = Array.from(mapa.values());
 
     todosBrutos.sort((a, b) => {
@@ -952,6 +990,9 @@ export async function descobrirConcorrentesPorCnae(
 
           const rfb = rfbRes.status === 'fulfilled' ? rfbRes.value : null;
           if (rfb) {
+            if (rfb.razaoSocial && (!cand.razaoSocial || /^(CNPJ\s|Empresa\s+\d|Fornecedor\s)/i.test(cand.razaoSocial))) {
+              cand.razaoSocial = rfb.razaoSocial;
+            }
             if (rfb.situacaoCadastral) cand.situacaoCadastral = rfb.situacaoCadastral;
             if (rfb.capitalSocial != null) cand.capitalSocial = rfb.capitalSocial;
             if (rfb.uf) cand.uf = rfb.uf;

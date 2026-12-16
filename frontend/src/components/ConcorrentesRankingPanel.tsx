@@ -94,7 +94,7 @@ export function ConcorrentesRankingPanel({
   actionLabel = 'Investigar Concorrente',
 }: ConcorrentesRankingPanelProps) {
   const isOrigemPncp = (o?: string) =>
-    o === 'ATA_PNCP' || o === 'RESULTADO_COMPRA_PNCP' || o === 'VENCEDOR_ORGAO_REAL' || o === 'VENCEDOR_OBJETO_PNCP';
+    o === 'ATA_PNCP' || o === 'RESULTADO_COMPRA_PNCP' || o === 'VENCEDOR_ORGAO_REAL' || o === 'VENCEDOR_OBJETO_PNCP' || o === 'PNCP_COMPRASGOV_REAL';
 
   const temComVitorias = concorrentes.some((c) => Number(c.totalVitorias || 0) > 0);
   const [filtroPerfil, setFiltroPerfil] = useState<'HISTORICO_GERAL' | 'PNCP' | 'ALERTAS' | 'TODOS'>(
