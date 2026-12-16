@@ -573,7 +573,7 @@ export async function indexarRegiaoPorCnae(params: {
   let ufsAlvo: Array<string | undefined> = [];
 
   if (ufNorm && /^[A-Z]{2}$/.test(ufNorm)) {
-    ufsAlvo = [ufNorm];
+    ufsAlvo = [ufNorm, undefined];
   } else if (params.regiao && params.regiao !== 'BRASIL') {
     ufsAlvo = regiaoParaUfs(params.regiao).slice(0, 3);
   } else {

@@ -427,8 +427,22 @@ export const HistoricoConcorrentesPage: React.FC = () => {
       const doc = String(item?.cnpj || '').replace(/\D/g, '');
       if (doc.length !== 14) continue;
       const prev = map.get(doc);
-      if (!prev || Number(item.totalVitorias || 0) > Number(prev.totalVitorias || 0)) {
+      if (!prev) {
         map.set(doc, item);
+      } else {
+        const prevVit = Number(prev.totalVitorias ?? prev.contratos ?? 0);
+        const itemVit = Number(item.totalVitorias ?? item.contratos ?? 0);
+        const prevVal = Number(prev.valorTotal ?? prev.valorTotalVencido ?? 0);
+        const itemVal = Number(item.valorTotal ?? item.valorTotalVencido ?? 0);
+        const prevPart = Number(prev.totalParticipacoes ?? 0);
+        const itemPart = Number(item.totalParticipacoes ?? 0);
+        const base = itemVal > prevVal || itemVit > prevVit ? { ...prev, ...item } : { ...item, ...prev };
+        map.set(doc, {
+          ...base,
+          totalVitorias: Math.max(prevVit, itemVit),
+          totalParticipacoes: Math.max(prevPart, itemPart, prevVit, itemVit),
+          valorTotal: Math.max(prevVal, itemVal),
+        });
       }
     }
     return Array.from(map.values()).sort((a, b) => {
@@ -684,7 +698,15 @@ export const HistoricoConcorrentesPage: React.FC = () => {
           }
           const dadosMapa = Array.from(agg.values());
           return dadosMapa.length > 0 ? (
-            <BrasilConcorrentesMap dadosPorUf={dadosMapa} ufSelecionada={ufFilter} ufEdital={(selectedCompany as any)?.estado || (selectedCompany as any)?.uf || ''} onSelectUf={(novaUf) => { setUfFilter(novaUf); void consultarBaseRegional({ uf: novaUf, autoIndex: false }); }} />
+            <BrasilConcorrentesMap dadosPorUf={dadosMapa} ufSelecionada={ufFilter} ufEdital={(selectedCompany as any)?.estado || (selectedCompany as any)?.uf || ''} onSelectUf={(novaUf) => {
+                setUfFilter(novaUf);
+                if (!novaUf) {
+                  setRegiaoFilter('BRASIL');
+                  void consultarBaseRegional({ regiao: 'BRASIL', uf: '', autoIndex: false });
+                } else {
+                  void consultarBaseRegional({ uf: novaUf, autoIndex: false });
+                }
+              }} />
           ) : null;
         })()}
 

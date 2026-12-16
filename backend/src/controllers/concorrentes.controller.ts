@@ -1952,7 +1952,7 @@ export class ConcorrentesController {
       });
 
       let autoIndexado = false;
-      if (autoIndex && resultado.totalEncontrados === 0 && cnaeAlvo && cnaeAlvo.length === 7) {
+      if (autoIndex && resultado.totalEncontrados < 8 && cnaeAlvo && cnaeAlvo.length === 7) {
         const idxRes = await indexarRegiaoPorCnae({
           regiao,
           uf,
