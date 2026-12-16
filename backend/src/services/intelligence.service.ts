@@ -900,19 +900,6 @@ export async function descobrirConcorrentesPorCnae(
         const count = Number(g?._count?.id || 0);
         const valor = Number(g?._sum?.bidValue || 0);
         mapaVitoriasDb.set(doc, { count, valor });
-        if (!mapa.has(doc)) {
-          const info = metaPorDoc.get(doc);
-          mapa.set(doc, {
-            cnpj: doc,
-            razaoSocial: info?.nome || `CNPJ ${doc.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')}`,
-            uf: info?.uf || null,
-            municipio: null,
-            porte: null,
-            cnae: codigoCnae,
-            totalVitorias: count,
-            valorTotal: valor,
-          });
-        }
       }
     } catch {
       // Banco indisponivel em teste unitario isolado
@@ -998,6 +985,7 @@ export async function descobrirConcorrentesPorCnae(
             if (rfb.uf) cand.uf = rfb.uf;
             if (rfb.municipio) cand.municipio = rfb.municipio;
             if (rfb.cnaePrincipal) cand.cnaePrincipalReal = rfb.cnaePrincipal;
+            if (Array.isArray(rfb.cnaesSecundarios)) cand.cnaesSecundariosReal = rfb.cnaesSecundarios;
             cand.cnaeMatch = cnaesSaoCompativeis(alvosCnae, rfb.cnaePrincipal, rfb.cnaesSecundarios);
           } else {
             cand.cnaeMatch = { compativel: true, tipo: 'NAO_VERIFICADO' };

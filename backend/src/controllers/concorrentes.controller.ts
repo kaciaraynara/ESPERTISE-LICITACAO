@@ -1242,6 +1242,7 @@ export class ConcorrentesController {
       // Nunca contamina a descoberta por CNAE com orgao aleatorio do funil; so consulta orgao quando informado explicitamente
       const orgaoAlvo = orgaoCnpj.length === 14 ? orgaoCnpj : '';
       const objetoEditalRaw = String(req.query.objetoEdital || '').trim();
+      const municipioEditalParam = String(req.query.municipio || '').trim() || undefined;
       const cacheKeyDesc = JSON.stringify({
         cnae,
         cnaesSecundarios,
@@ -1356,6 +1357,7 @@ export class ConcorrentesController {
             if (rfb.uf) item.uf = rfb.uf;
             if (rfb.municipio) item.municipio = rfb.municipio;
             if (rfb.cnaePrincipal) item.cnaePrincipalReal = rfb.cnaePrincipal;
+            if (Array.isArray(rfb.cnaesSecundarios)) item.cnaesSecundariosReal = rfb.cnaesSecundarios;
             if (rfb.situacaoCadastral) item.situacaoCadastral = rfb.situacaoCadastral;
             if (rfb.capitalSocial != null) item.capitalSocial = rfb.capitalSocial;
             if (temPerfilCnae) {
@@ -1438,6 +1440,14 @@ export class ConcorrentesController {
       const listaFiltrada = Array.from(mapaUnificado.values())
         .filter((item) => !ownCnpjs.has(String(item?.cnpj || '').replace(/\D/g, '')))
         .filter((item) => {
+          if (temPerfilCnae && item.cnaePrincipalReal && !item.cnaeMatch) {
+            item.cnaeMatch = cnaesSaoCompativeis(alvosCnaePerfil, item.cnaePrincipalReal, item.cnaesSecundariosReal || []);
+          }
+          const participanteDiretoEdital =
+            item.origemAmostra === 'ATA_PNCP' || item.origemAmostra === 'RESULTADO_COMPRA_PNCP';
+          if (temPerfilCnae && !participanteDiretoEdital && item.cnaeMatch && !item.cnaeMatch.compativel) {
+            return false;
+          }
           if (!apenasUf || !uf) return true;
           const ufItem = String(item?.uf || '').trim().toUpperCase();
           return ufItem === uf;
@@ -1454,6 +1464,7 @@ export class ConcorrentesController {
           objetoEdital: objetoEditalRaw,
           cnaeTipo: item.cnaeMatch?.tipo,
           ufEdital: uf,
+          municipioEdital: municipioEditalParam,
           ufEmpresa: item.uf,
           municipioEmpresa: item.municipio,
           totalVitorias: Number(item.totalVitorias || 0),
