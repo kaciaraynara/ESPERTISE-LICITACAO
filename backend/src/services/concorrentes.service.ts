@@ -447,7 +447,7 @@ export class ConcorrentesService {
             dataPublicacao: dataRes,
             vigenciaInicio: null,
             vigenciaFim: null,
-            situacao: 'Homologado no PNCP',
+            situacao: 'Homologado em portal público',
             url: buildPncpPublicUrl(pncpCtrl),
             _itensCount: 1,
           });
@@ -468,7 +468,7 @@ export class ConcorrentesService {
         fonte: 'comprasgov',
         status: 'failed',
         contratos: [],
-        message: 'Falha ao consultar itens homologados PNCP 14.133 no Compras.gov.br.',
+        message: 'Falha ao consultar itens homologados nos portais públicos.',
         failureReason: failure.reason,
         statusCode: failure.statusCode,
       };

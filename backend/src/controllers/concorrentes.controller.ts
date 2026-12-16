@@ -454,7 +454,7 @@ export class ConcorrentesController {
       if (todasFontesFalharam) {
         return res.status(502).json({
           success: false,
-          message: 'Não foi possível consultar PNCP, Compras.gov ou Portal da Transparência no momento.',
+          message: 'Não foi possível consultar os portais públicos de compras no momento.',
           data,
         });
       }
@@ -477,7 +477,7 @@ export class ConcorrentesController {
 
       return res.status(500).json({
         success: false,
-        message: 'Erro ao gerar dossiê de concorrente.',
+        message: 'Erro ao gerar análise de concorrente.',
       });
     }
   }
@@ -521,7 +521,7 @@ export class ConcorrentesController {
                   signal: AbortSignal.timeout(8000),
                 });
                 if (!rTcu.ok) {
-                  return { status: 'Indisponível no momento (consultar portal TCU)', alerta: false };
+                  return { status: 'Consulta de idoneidade temporariamente indisponível', alerta: false };
                 }
                 const tcuJson: any = await rTcu.json();
                 const certidoes = Array.isArray(tcuJson?.certidoes) ? tcuJson.certidoes : [];
@@ -539,16 +539,16 @@ export class ConcorrentesController {
                     situacao: String(x?.situacao || '').replace(/_/g, ' ').trim(),
                   })),
                   status: alerta
-                    ? `Consta ocorrencia em ${irregulares.length} base(s) APF/TCU${detalhes ? ` (${detalhes})` : ''}`
-                    : 'Nada consta na consulta consolidada TCU/APF',
+                    ? `Consta ocorrência em ${irregulares.length} base(s) oficial(is) de controle${detalhes ? ` (${detalhes})` : ''}`
+                    : 'Nada consta nos cadastros oficiais de idoneidade',
                 };
               } catch {
-                return { status: 'Indisponível no momento (consultar portal TCU)', alerta: false };
+                return { status: 'Consulta de idoneidade temporariamente indisponível', alerta: false };
               }
             })(),
             (async () => {
               if (!cguToken) {
-                return { status: 'Coberto via Consulta Consolidada TCU/APF (CEIS/CNEP)', alerta: false };
+                return { status: 'Verificado na consulta unificada de sanções e impedimentos', alerta: false };
               }
               try {
                 const rCgu = await fetch(
@@ -560,12 +560,12 @@ export class ConcorrentesController {
                   const qtd = Array.isArray(cguList) ? cguList.length : 0;
                   return {
                     alerta: qtd > 0,
-                    status: qtd > 0 ? `${qtd} registro(s) no CEIS/CGU` : 'Sem sanções vigentes no CEIS/CGU',
+                    status: qtd > 0 ? `${qtd} registro(s) de sanção vigente` : 'Sem sanções vigentes nos cadastros oficiais',
                   };
                 }
-                return { status: 'Falha temporária na consulta CEIS/CGU', alerta: false };
+                return { status: 'Falha temporária na consulta de sanções', alerta: false };
               } catch {
-                return { status: 'Falha temporária na consulta CEIS/CGU', alerta: false };
+                return { status: 'Falha temporária na consulta de sanções', alerta: false };
               }
             })(),
           ]);

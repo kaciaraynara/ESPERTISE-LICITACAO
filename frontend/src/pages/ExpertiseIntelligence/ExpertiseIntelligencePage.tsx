@@ -314,7 +314,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
         'EMPRESAS AUDITADAS:',
         ...resultado.empresas.map(
           (e: any) =>
-            `- ${e.razaoSocial} (CNPJ ${formatCnpjMask(e.cnpj)}) | Situação RFB: ${e.situacaoCadastral} | Capital Social: ${formatMoeda(e.capitalSocial)} | Endereço RFB: ${e.endereco || 'Não informado'} | Sócios: ${(e.socios || []).map((s: any) => (typeof s === 'string' ? s : s?.nome)).filter(Boolean).join(', ') || e.titularIndividual || 'Não informados'} | TCU: ${e.tcuStatus} | CGU: ${e.cguStatus}`
+            `- ${e.razaoSocial} (CNPJ ${formatCnpjMask(e.cnpj)}) | Situação Cadastral: ${e.situacaoCadastral} | Capital Social: ${formatMoeda(e.capitalSocial)} | Endereço: ${e.endereco || 'Não informado'} | Sócios: ${(e.socios || []).map((s: any) => (typeof s === 'string' ? s : s?.nome)).filter(Boolean).join(', ') || e.titularIndividual || 'Não informados'} | Contas Públicas: ${e.tcuStatus} | Sanções: ${e.cguStatus}`
         )
       );
     }
@@ -322,7 +322,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
     if (Array.isArray(resultado.indiciosOperacionais) && resultado.indiciosOperacionais.length > 0) {
       linhasFatos.push(
         '',
-        'INDÍCIOS OPERACIONAIS DETECTADOS (RECEITA FEDERAL / QSA):',
+        'INDÍCIOS OPERACIONAIS DETECTADOS (RECEITA FEDERAL / QUADRO SOCIETÁRIO):',
         ...resultado.indiciosOperacionais.map(
           (op: any) => `- [${op.severidade}] ${op.titulo}: ${op.descricao} (${op.baseLegal})`
         )
@@ -394,7 +394,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
   <p style="font-size:13px;"><strong>Grau de Atenção:</strong> ${escapeHtml(resultado.nivelRisco)} (${resultado.indiceRisco}%)</p>
   <div class="aviso">${escapeHtml(resultado.avisoLegal)}</div>
   <h2>1. Análise Individual das Empresas</h2>
-  <ul>${(resultado.empresas || []).map((e: any) => `<li><strong>${escapeHtml(e.razaoSocial)}</strong> (${escapeHtml(formatCnpjMask(e.cnpj))}) — Situação: ${escapeHtml(e.situacaoCadastral)} | Porte: ${escapeHtml(e.porte || 'N/I')} | Capital Social: ${escapeHtml(formatMoeda(e.capitalSocial))} | Vitórias 12m: ${e.atuacaoLicitacoes?.totalContratos || 0} (${escapeHtml(formatMoeda(e.atuacaoLicitacoes?.valorTotalContratado || 0))}) | TCU: ${escapeHtml(e.tcuStatus)} | CADE: ${escapeHtml(e.cadeStatus || 'Não consultado')}</li>`).join('')}</ul>
+  <ul>${(resultado.empresas || []).map((e: any) => `<li><strong>${escapeHtml(e.razaoSocial)}</strong> (${escapeHtml(formatCnpjMask(e.cnpj))}) — Situação: ${escapeHtml(e.situacaoCadastral)} | Porte: ${escapeHtml(e.porte || 'N/I')} | Capital Social: ${escapeHtml(formatMoeda(e.capitalSocial))} | Vitórias 12m: ${e.atuacaoLicitacoes?.totalContratos || 0} (${escapeHtml(formatMoeda(e.atuacaoLicitacoes?.valorTotalContratado || 0))}) | Idoneidade: ${escapeHtml(e.tcuStatus)} | Defesa Econômica: ${escapeHtml(e.cadeStatus || 'Não consultado')}</li>`).join('')}</ul>
   <h2>2. Indícios Objetivos e Vínculos</h2>
   <ul>${(resultado.indicios || []).length ? resultado.indicios.map((i: any) => `<li>[${escapeHtml(i.severidade)}] <strong>${escapeHtml(i.titulo)}:</strong> ${escapeHtml(i.detalhe)}</li>`).join('') : '<li>Nenhum indício crítico identificado entre os CNPJs consultados.</li>'}</ul>
   <h2>3. Como Agir na Disputa (Estratégia)</h2>

@@ -279,17 +279,17 @@ export const HistoricoConcorrentesPage: React.FC = () => {
         if (qtdObj > 0) {
           dadosMercado = dObj;
           setAvisoEscopoMercado(
-            `O órgão selecionado não registrou compras recentes de "${obj}" no PNCP. Exibindo contratos reais deste mesmo objeto em outros órgãos para sua referência de preço e concorrentes do ramo.`
+            `O órgão selecionado não registrou compras recentes de "${obj}" nos portais públicos. Exibindo contratos reais deste mesmo objeto em outros órgãos para sua referência de preço e concorrentes do ramo.`
           );
         } else {
           setAvisoEscopoMercado(
-            `Nenhum contrato recente de "${obj}" foi localizado para este filtro no PNCP.`
+            `Nenhum contrato recente de "${obj}" foi localizado para este filtro nas bases públicas.`
           );
         }
       } else if (org && obj) {
         setAvisoEscopoMercado(`Exibindo exclusivamente compras relacionadas a "${obj}" no órgão selecionado.`);
       } else {
-        setAvisoEscopoMercado(org ? 'Exibindo compras gerais publicadas no PNCP pelo órgão informado.' : `Exibindo compras recentes de "${obj}" no PNCP.`);
+        setAvisoEscopoMercado(org ? 'Exibindo compras gerais publicadas pelo órgão informado.' : `Exibindo compras recentes de "${obj}" nos portais públicos.`);
       }
       setMercadoResultado(dadosMercado);
       setUltimaConsultaMercado(
@@ -879,7 +879,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
         {(carregando || carregandoMercado) && (
           <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-900">
             <Loader2 className="h-4 w-4 animate-spin text-[#081C3A]" />
-            <span>Consultando histórico real de vitórias e contratos no PNCP e Compras.gov...</span>
+            <span>Consultando histórico real de vitórias e contratos nos portais públicos de compras...</span>
           </div>
         )}
 
