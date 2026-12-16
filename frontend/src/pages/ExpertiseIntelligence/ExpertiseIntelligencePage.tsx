@@ -20,7 +20,6 @@ import {
 import toast from 'react-hot-toast';
 import { formatDateBrSafe } from '@/utils/formatDateBr';
 import api, { concorrentesApi } from '@/services/api';
-import { BrasilConcorrentesMap, type MapaUfItem } from '@/components/BrasilConcorrentesMap';
 import { useCompany } from '@/contexts/CompanyContext';
 import { ConcorrentesRankingPanel } from '../../components/ConcorrentesRankingPanel';
 import { EditalSelector, EditalOption } from '@/components/EditalSelector';
@@ -64,8 +63,6 @@ export const ExpertiseIntelligencePage: React.FC = () => {
   const [origemDescobertaMsg, setOrigemDescobertaMsg] = useState<string>('');
   const [contratoExpandido, setContratoExpandido] = useState<Record<string, boolean>>({});
   const [cnaesExpandidos, setCnaesExpandidos] = useState<Record<string, boolean>>({});
-  const [mapaPorUf, setMapaPorUf] = useState<MapaUfItem[]>([]);
-  const [ufMapaFiltro, setUfMapaFiltro] = useState<string>('');
   const [cnaesSelecionados, setCnaesSelecionados] = useState<string[]>([]);
 
 
@@ -146,7 +143,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
     const cnaesSec = cnaesAtivos.length > 1
       ? cnaesAtivos.slice(1).join(',')
       : (Array.isArray(compAny?.cnaesSecundarios) ? compAny.cnaesSecundarios.join(',') : '');
-    const uf = String(ufOverrideMapa !== undefined ? ufOverrideMapa : (ufMapaFiltro || ufEditalParam || compAny?.estado || compAny?.uf || compAny?.ufSede || '')).trim().toUpperCase();
+    const uf = String(ufOverrideMapa !== undefined ? ufOverrideMapa : (ufEditalParam || compAny?.estado || compAny?.uf || compAny?.ufSede || '')).trim().toUpperCase();
     const ownCnpj = String(compAny?.cnpj || '').replace(/\D/g, '');
     if (!cnae && !orgaoCnpj && !numeroControlePNCP) return;
 
@@ -197,7 +194,6 @@ export const ExpertiseIntelligencePage: React.FC = () => {
           objetoEdital: objetoTexto || undefined,
         });
         const listaDesc = res?.data?.data?.concorrentesCnae || [];
-        if (Array.isArray(res?.data?.data?.mapaPorUf)) setMapaPorUf(res.data.data.mapaPorUf);
         const vistos = new Set(listaFinal.map((x) => x.cnpj));
         for (const item of listaDesc) {
           if (item?.cnpj && !vistos.has(item.cnpj)) {
@@ -216,7 +212,6 @@ export const ExpertiseIntelligencePage: React.FC = () => {
             ownCnpj: ownCnpj || undefined,
             objetoEdital: objetoTexto || undefined,
           });
-          if (Array.isArray(resBr?.data?.data?.mapaPorUf)) setMapaPorUf(resBr.data.data.mapaPorUf);
           for (const item of resBr?.data?.data?.concorrentesCnae || []) {
             if (item?.cnpj && !vistos.has(item.cnpj)) {
               vistos.add(item.cnpj);
@@ -791,7 +786,7 @@ export const ExpertiseIntelligencePage: React.FC = () => {
               <button
                 type="button"
                 disabled={buscandoSugestoes}
-                onClick={() => void carregarConcorrentesAutomatico(undefined, processoRef, objetoEdital, undefined, ufMapaFiltro || undefined, cnaesSelecionados)}
+                onClick={() => void carregarConcorrentesAutomatico(undefined, processoRef, objetoEdital, undefined, undefined, cnaesSelecionados)}
                 className="rounded-xl bg-[#081C3A] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#0f2d5e] disabled:opacity-50 cursor-pointer"
               >Aplicar filtro de CNAE</button>
             </div>
@@ -811,17 +806,6 @@ export const ExpertiseIntelligencePage: React.FC = () => {
               })}
             </div>
           </div>
-        )}
-        {mapaPorUf.length > 0 && (
-          <BrasilConcorrentesMap
-            dadosPorUf={mapaPorUf}
-            ufSelecionada={ufMapaFiltro}
-            ufEdital={(selectedCompany as any)?.estado || (selectedCompany as any)?.uf || ''}
-            onSelectUf={(novaUf) => {
-              setUfMapaFiltro(novaUf);
-              void carregarConcorrentesAutomatico(undefined, processoRef, objetoEdital, undefined, novaUf || undefined, cnaesSelecionados, novaUf);
-            }}
-          />
         )}
         {(buscandoSugestoes || carregando) && (
           <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs font-semibold text-blue-900">

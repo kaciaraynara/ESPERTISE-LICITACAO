@@ -2320,6 +2320,7 @@ model AnnualProcurementPlanItem {
 model CompetitorProfile {
   id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   cnpj                String    @unique
+  cnpjBasico          String?   @map("cnpj_basico")
   razaoSocial         String    @map("razao_social")
   nomeFantasia        String?   @map("nome_fantasia")
   uf                  String?
@@ -2332,7 +2333,16 @@ model CompetitorProfile {
   capitalSocial       Decimal?  @map("capital_social") @db.Decimal(18, 2)
   dataAbertura        String?   @map("data_abertura")
   situacaoCadastral   String?   @map("situacao_cadastral")
+  cep                 String?
+  numero              String?
+  logradouro          String?
+  telefone            String?
+  email               String?
+  simplesOptante      Boolean?  @map("simples_optante")
+  meiOptante          Boolean?  @map("mei_optante")
   sociosJson          Json?     @map("socios_json") @db.JsonB
+  sancoesJson         Json?     @map("sancoes_json") @db.JsonB
+  fontesConsultadas   String[]  @default([]) @map("fontes_consultadas")
   totalParticipacoes  Int       @default(0) @map("total_participacoes")
   totalVitorias       Int       @default(0) @map("total_vitorias")
   valorTotalVencido   Decimal   @default(0) @map("valor_total_vencido") @db.Decimal(18, 2)
@@ -2347,6 +2357,8 @@ model CompetitorProfile {
   @@index([regiao, cnaePrincipal])
   @@index([uf, municipio])
   @@index([totalVitorias])
+  @@index([cnpjBasico])
+  @@index([cep, numero])
   @@map("competitor_profiles")
 }
 
