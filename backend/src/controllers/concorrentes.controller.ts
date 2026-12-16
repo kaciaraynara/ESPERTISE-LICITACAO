@@ -492,7 +492,7 @@ export class ConcorrentesController {
             .map((c) => String(c || '').replace(/\D/g, ''))
             .filter((c) => c.length === 14)
         )
-      ).slice(0, 15);
+      ).slice(0, 8);
 
       if (cnpjs.length === 0) {
         return res.status(400).json({ error: 'Informe ao menos um CNPJ valido com 14 digitos.' });
@@ -510,15 +510,15 @@ export class ConcorrentesController {
           return res.json({ success: true, data: hitInt.val, cached: true });
         }
       }
-      const empresas = await Promise.all(
+      const empresasSettled = await Promise.allSettled(
         cnpjs.map(async (cnpj) => {
           const [rfbRes, tcuRes, cguRes] = await Promise.all([
-            consultarDadosCnpjComFallback(cnpj),
+            Promise.race([consultarDadosCnpjComFallback(cnpj), new Promise<{ data: null; erro: string }>((resolve) => setTimeout(() => resolve({ data: null, erro: 'Consulta cadastral excedeu o tempo limite.' }), 6500))]),
             (async () => {
               try {
                 const rTcu = await fetch(`https://certidoes-apf.apps.tcu.gov.br/api/rest/publico/certidoes/${cnpj}?seEmitirPDF=false`, {
                   headers: { Accept: 'application/json', 'User-Agent': 'Expertise-Licitatoria/2.0' },
-                  signal: AbortSignal.timeout(8000),
+                  signal: AbortSignal.timeout(5000),
                 });
                 if (!rTcu.ok) {
                   return { status: 'Consulta de idoneidade temporariamente indisponível', alerta: false };
@@ -553,7 +553,7 @@ export class ConcorrentesController {
               try {
                 const rCgu = await fetch(
                   `https://api.portaldatransparencia.gov.br/api-de-dados/ceis?codigoSancionado=${cnpj}&pagina=1`,
-                  { headers: { 'chave-api-dados': cguToken }, signal: AbortSignal.timeout(6000) }
+                  { headers: { 'chave-api-dados': cguToken }, signal: AbortSignal.timeout(4500) }
                 );
                 if (rCgu.ok) {
                   const cguList: any = await rCgu.json();
@@ -578,7 +578,7 @@ export class ConcorrentesController {
             consultarCadePublico(razaoTemp, cnpj),
             Promise.race([
               Promise.resolve(concorrentes.gerarDossie(cnpj, String(req.user?.id || 'audit'))).catch(() => null),
-              new Promise<null>((resolve) => setTimeout(() => resolve(null), 14000)),
+              new Promise<null>((resolve) => setTimeout(() => resolve(null), 7000)),
             ]),
           ]);
 
@@ -689,7 +689,7 @@ export class ConcorrentesController {
             rfbErro,
             razaoSocial: brasilData?.razao_social || `CNPJ ${cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')}`,
             nomeFantasia: brasilData?.nome_fantasia || '',
-            situacaoCadastral: brasilData?.descricao_situacao_cadastral || (rfbErro ? 'Falha na consulta RFB' : 'Nao informada'),
+            situacaoCadastral: brasilData?.descricao_situacao_cadastral || (rfbErro ? 'Consulta cadastral indisponível' : 'Não informada'),
             dataAbertura: brasilData?.data_inicio_atividade || null,
             porte,
             naturezaJuridica: String(brasilData?.natureza_juridica || '').trim() || null,
@@ -730,6 +730,18 @@ export class ConcorrentesController {
           };
         })
       );
+
+      const empresas = empresasSettled
+        .filter((r): r is PromiseFulfilledResult<any> => r.status === 'fulfilled' && Boolean(r.value))
+        .map((r) => r.value);
+
+      if (empresas.length === 0) {
+        return res.status(502).json({
+          success: false,
+          error: 'Não foi possível concluir a consulta pública dos CNPJs informados no momento. Tente novamente em instantes.',
+          message: 'Não foi possível concluir a consulta pública dos CNPJs informados no momento. Tente novamente em instantes.',
+        });
+      }
 
       const objetoEditalNorm = normalizeText(String(req.body?.objetoEdital || ''));
       const exclusiveMeEpp = Boolean(req.body?.exclusiveMeEpp);
@@ -783,7 +795,7 @@ export class ConcorrentesController {
           indicios.push({
             titulo: 'Porte incompatível com certame exclusivo ME/EPP',
             severidade: 'ELEVADO',
-            detalhe: `${empA.razaoSocial} consta como "${empA.porte}" na RFB (Art. 48 da LC 123/2006).`,
+            detalhe: `${empA.razaoSocial} consta com porte "${empA.porte}" no cadastro oficial (Art. 48 da LC 123/2006).`,
           });
         }
 
@@ -799,8 +811,8 @@ export class ConcorrentesController {
               objetoEditalNorm
             );
             (empA as any).aderenciaObjeto = comp.cnaeCompativel && !comp.bloqueadoPorTermoNegativo
-              ? 'Compatível (CNAE RFB)'
-              : 'Divergência potencial de CNAE';
+              ? 'Compatível com o ramo de atividade'
+              : 'Divergência potencial de atividade (CNAE)';
             if (!comp.cnaeCompativel || comp.bloqueadoPorTermoNegativo) {
               indicios.push({
                 titulo: 'Possível incompatibilidade de CNAE com o objeto do edital',
@@ -830,7 +842,7 @@ export class ConcorrentesController {
             indicios.push({
               titulo: 'Vinculo societario identificado entre concorrentes',
               severidade: 'ELEVADO',
-              detalhe: `${empA.razaoSocial} e ${empB.razaoSocial} compartilham no QSA: ${emComum.join(', ')}.`,
+              detalhe: `${empA.razaoSocial} e ${empB.razaoSocial} compartilham no quadro societário: ${emComum.join(', ')}.`,
             });
           }
 

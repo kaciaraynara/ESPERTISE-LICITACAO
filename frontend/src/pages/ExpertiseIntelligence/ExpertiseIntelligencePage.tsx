@@ -91,20 +91,27 @@ export const ExpertiseIntelligencePage: React.FC = () => {
     const refFinal = (processoOverride !== undefined ? processoOverride : processoRef).trim();
     setCarregando(true);
     try {
+      const lote = validos.slice(0, 8);
       const resp = await api.post(
         '/concorrentes/integridade',
         {
-          cnpjs: validos,
+          cnpjs: lote,
           processoRef: refFinal || undefined,
           objetoEdital: (objetoOverride !== undefined ? objetoOverride : objetoEdital).trim() || undefined,
           codigoCatmat: codigoCatmat.trim() || undefined,
         },
-        { timeout: 60000 }
+        { timeout: 65000 }
       );
       setResultado(resp.data?.data || null);
-      if (!silencioso) toast.success('Auditoria estratégica concluída.');
+      if (!silencioso) toast.success('Investigação concluída com sucesso.');
     } catch (err: any) {
-      if (!silencioso) toast.error(err?.response?.data?.error || 'Falha ao executar a auditoria investigativa.');
+      const msgErro =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        (err?.code === 'ECONNABORTED'
+          ? 'A consulta demorou mais que o esperado nos portais públicos. Tente com menos CNPJs selecionados.'
+          : 'Não foi possível concluir a investigação no momento. Tente novamente em instantes.');
+      if (!silencioso) toast.error(msgErro);
     } finally {
       setCarregando(false);
     }
