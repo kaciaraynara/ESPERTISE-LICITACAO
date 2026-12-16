@@ -93,14 +93,17 @@ export function ConcorrentesRankingPanel({
   onAuditarCnpj,
   actionLabel = 'Investigar Concorrente',
 }: ConcorrentesRankingPanelProps) {
+  const isOrigemPncp = (o?: string) =>
+    o === 'ATA_PNCP' || o === 'RESULTADO_COMPRA_PNCP' || o === 'VENCEDOR_ORGAO_REAL' || o === 'VENCEDOR_OBJETO_PNCP';
+
   const temComVitorias = concorrentes.some((c) => Number(c.totalVitorias || 0) > 0);
-  const [filtroPerfil, setFiltroPerfil] = useState<'TODOS' | 'ALTA' | 'VITORIAS' | 'ENTRANTES'>(
-    temComVitorias ? 'VITORIAS' : 'TODOS'
+  const [filtroPerfil, setFiltroPerfil] = useState<'HISTORICO_GERAL' | 'PNCP' | 'ALERTAS' | 'TODOS'>(
+    temComVitorias ? 'HISTORICO_GERAL' : 'TODOS'
   );
 
   useEffect(() => {
     const hasWins = concorrentes.some((c) => Number(c.totalVitorias || 0) > 0);
-    setFiltroPerfil(hasWins ? 'VITORIAS' : 'TODOS');
+    setFiltroPerfil(hasWins ? 'HISTORICO_GERAL' : 'TODOS');
   }, [concorrentes]);
   const [mostrarTodos, setMostrarTodos] = useState(false);
   const [expandidoCnpj, setExpandidoCnpj] = useState<Record<string, boolean>>({});
@@ -125,9 +128,9 @@ export function ConcorrentesRankingPanel({
         const matchOrgao = (c.orgaosGanhos || []).some((o) => o.orgao.toLowerCase().includes(q));
         if (!matchNome && !matchCnpj && !matchOrgao) return false;
       }
-      if (filtroPerfil === 'ALTA') return Number(c.scoreConcorrencia || 0) >= 60;
-      if (filtroPerfil === 'VITORIAS') return Number(c.totalVitorias || 0) > 0;
-      if (filtroPerfil === 'ENTRANTES') return Number(c.totalVitorias || 0) === 0;
+      if (filtroPerfil === 'HISTORICO_GERAL') return Number(c.totalVitorias || 0) > 0;
+      if (filtroPerfil === 'PNCP') return Number(c.totalVitorias || 0) > 0 && isOrigemPncp(c.origemAmostra);
+      if (filtroPerfil === 'ALERTAS') return Number(c.scoreConcorrencia || 0) >= 60;
       return true;
     });
   }, [concorrentes, buscaFiltro, filtroPerfil]);
@@ -164,10 +167,10 @@ export function ConcorrentesRankingPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
-            { id: 'VITORIAS', label: `Com contratos no resumo (${concorrentes.length - resumo.entrantes})` },
-            { id: 'ALTA', label: `Alta similaridade (${resumo.altaSimilaridade})` },
-            { id: 'ENTRANTES', label: `Consulta detalhada (${resumo.entrantes})` },
-            { id: 'TODOS', label: `Todos (${concorrentes.length})` },
+            { id: 'HISTORICO_GERAL', label: `Todas com histórico (PNCP + Local) (${concorrentes.length - resumo.entrantes})` },
+            { id: 'PNCP', label: `Com vitórias no PNCP (${concorrentes.filter((c) => Number(c.totalVitorias || 0) > 0 && isOrigemPncp(c.origemAmostra)).length})` },
+            { id: 'ALERTAS', label: `Alta similaridade / Alertas (${resumo.altaSimilaridade})` },
+            { id: 'TODOS', label: `Todos do CNAE (inclui sem vitórias) (${concorrentes.length})` },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -227,6 +230,21 @@ export function ConcorrentesRankingPanel({
                       {c.porte && (
                         <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
                           {c.porte}
+                        </span>
+                      )}
+                      {Number(c.totalVitorias || 0) > 0 ? (
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            isOrigemPncp(c.origemAmostra)
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-blue-50 text-blue-700 border border-blue-200'
+                          }`}
+                        >
+                          {isOrigemPncp(c.origemAmostra) ? 'PNCP confirmado' : 'Portal Municipal / TCE'}
+                        </span>
+                      ) : (
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                          Cadastro ativo (sem vitórias localizadas)
                         </span>
                       )}
                     </div>

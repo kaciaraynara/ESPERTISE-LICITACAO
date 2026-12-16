@@ -508,6 +508,7 @@ export async function consultarComprasGovPrecoCatmat(codigoItem?: string): Promi
 const rfbPerfilCache = new Map<string, { exp: number; val: any }>();
 
 export async function consultarPerfilRfbResumido(cnpj: string): Promise<{
+  razaoSocial: string | null;
   uf: string | null;
   municipio: string | null;
   situacaoCadastral: string | null;
@@ -534,7 +535,9 @@ export async function consultarPerfilRfbResumido(cnpj: string): Promise<{
     const cnaesSec = secArrRaw
       .map((s: any) => String(s?.codigo || s?.id || s || '').replace(/\D/g, '').slice(0, 7))
       .filter((c: string) => c.length >= 4);
+    const razaoRaw = String(j.razao_social || j.nome_fantasia || '').trim();
     return {
+      razaoSocial: razaoRaw || null,
       uf: /^[A-Z]{2}$/.test(ufRaw) ? ufRaw : null,
       municipio: munRaw || null,
       situacaoCadastral: sitRaw ? String(sitRaw).toUpperCase() : 'ATIVA',
@@ -900,7 +903,7 @@ export async function descobrirConcorrentesPorCnae(
           const info = metaPorDoc.get(doc);
           mapa.set(doc, {
             cnpj: doc,
-            razaoSocial: info?.nome || `Empresa ${doc}`,
+            razaoSocial: info?.nome || `CNPJ ${doc.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')}`,
             uf: info?.uf || null,
             municipio: null,
             porte: null,

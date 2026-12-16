@@ -2,6 +2,7 @@ import { obterInteligenciaEdital } from '../services/tce-intelligence.service';
 import { consultarPerfilRfbResumido, cnaesSaoCompativeis } from '../services/intelligence.service';
 import { buildHistoricoVitoriasResumo, calcularScoreConcorrencia } from '../services/intelligence.service';
 import { descobrirConcorrentesPorCnae, descobrirVencedoresPorOrgao, descobrirVencedoresPorObjetoPncp } from '../services/intelligence.service';
+import { consultarContratosSantaQuiteria } from '../services/municipal-contratos.service';
 
 function extractTransparenciaToken(raw?: string): string {
   const t = String(raw || '').trim();
@@ -570,7 +571,7 @@ export class ConcorrentesController {
 
           const brasilData = rfbRes.data;
           const rfbErro = rfbRes.erro;
-          const razaoTemp = brasilData?.razao_social || `Empresa ${cnpj}`;
+          const razaoTemp = brasilData?.razao_social || `CNPJ ${cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')}`;
 
           const [cadeRes, dossieRes] = await Promise.all([
             consultarCadePublico(razaoTemp, cnpj),
@@ -685,7 +686,7 @@ export class ConcorrentesController {
             cnpj,
             rfbConsultada: Boolean(brasilData),
             rfbErro,
-            razaoSocial: brasilData?.razao_social || `Empresa ${cnpj}`,
+            razaoSocial: brasilData?.razao_social || `CNPJ ${cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')}`,
             nomeFantasia: brasilData?.nome_fantasia || '',
             situacaoCadastral: brasilData?.descricao_situacao_cadastral || (rfbErro ? 'Falha na consulta RFB' : 'Nao informada'),
             dataAbertura: brasilData?.data_inicio_atividade || null,
@@ -1161,7 +1162,7 @@ export class ConcorrentesController {
           const emp: any = empResp;
           const dossie = {
             cnpj,
-            razaoSocial: emp?.razao_social || `Empresa ${cnpj}`,
+            razaoSocial: emp?.razao_social || `CNPJ ${cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')}`,
             situacao: emp?.descricao_situacao_cadastral || 'Consultado',
             cnaePrincipal: emp?.cnae_fiscal_descricao || 'Não informado',
             uf: emp?.uf || '',
@@ -1268,7 +1269,7 @@ export class ConcorrentesController {
         return aval.cnaeCompativel && !aval.bloqueadoPorTermoNegativo;
       };
 
-      const [porObjetoPncp, porCnae, porOrgao, locaisDb] = await Promise.all([
+      const [porObjetoPncp, porCnae, porOrgao, locaisDb, municipaisCe] = await Promise.all([
         objetoEditalRaw ? descobrirVencedoresPorObjetoPncp(objetoEditalRaw, uf) : Promise.resolve([]),
         cnae ? descobrirConcorrentesPorCnae(cnae, uf, apenasUf, cnaesSecundarios) : Promise.resolve([]),
         orgaoAlvo ? descobrirVencedoresPorOrgao(orgaoAlvo) : Promise.resolve([]),
@@ -1280,6 +1281,9 @@ export class ConcorrentesController {
           orderBy: { _count: { id: 'desc' } },
           take: 10,
         }).catch(() => []),
+        !uf || uf === 'CE'
+          ? consultarContratosSantaQuiteria(undefined, { apenasUltimos12Meses: true, apenasContratosOriginais: true })
+          : Promise.resolve([]),
       ]);
 
       const objetoEditalParam = normalizeText(objetoEditalRaw);
@@ -1346,6 +1350,9 @@ export class ConcorrentesController {
           ]);
           const rfb = rfbRes.status === 'fulfilled' ? rfbRes.value : null;
           if (rfb) {
+            if (rfb.razaoSocial && (!item.razaoSocial || /^(Empresa\s+\d|Vencedor|Participante|CNPJ\s)/i.test(item.razaoSocial))) {
+              item.razaoSocial = rfb.razaoSocial;
+            }
             if (rfb.uf) item.uf = rfb.uf;
             if (rfb.municipio) item.municipio = rfb.municipio;
             if (rfb.cnaePrincipal) item.cnaePrincipalReal = rfb.cnaePrincipal;
@@ -1371,6 +1378,40 @@ export class ConcorrentesController {
           }
         })
       );
+
+      for (const m of municipaisCe) {
+        if (!m?.cnpj || ownCnpjs.has(m.cnpj)) continue;
+        if (temPerfilCnae && !compatObjeto(m.objeto)) continue;
+        const prev = mapaUnificado.get(m.cnpj);
+        const novaVit = {
+          data: m.dataAssinatura,
+          orgao: m.orgao,
+          objeto: m.objeto,
+          valor: m.valor,
+          fonte: 'PORTAL_MUNICIPAL',
+          urlOrigem: m.urlOrigem,
+        };
+        if (!prev) {
+          mapaUnificado.set(m.cnpj, {
+            cnpj: m.cnpj,
+            razaoSocial: m.razaoSocial,
+            uf: m.uf,
+            municipio: m.municipio,
+            cnae,
+            totalVitorias: 1,
+            valorTotal: Math.round(m.valor * 100) / 100,
+            origemAmostra: 'PORTAL_MUNICIPAL',
+            vitoriasBrutas: [novaVit],
+          });
+        } else {
+          prev.totalVitorias = Number(prev.totalVitorias || 0) + 1;
+          prev.valorTotal = Math.round(((prev.valorTotal || 0) + m.valor) * 100) / 100;
+          prev.vitoriasBrutas = [...(prev.vitoriasBrutas || []), novaVit];
+          if (!prev.origemAmostra || prev.origemAmostra === 'SICAF_CNAE') {
+            prev.origemAmostra = 'PORTAL_MUNICIPAL';
+          }
+        }
+      }
 
       for (const item of porCnae) {
         if (!item?.cnpj) continue;
@@ -1427,13 +1468,22 @@ export class ConcorrentesController {
         };
       });
 
+      const isPncpOrigem = (o?: string) =>
+        o === 'ATA_PNCP' || o === 'RESULTADO_COMPRA_PNCP' || o === 'VENCEDOR_ORGAO_REAL' || o === 'VENCEDOR_OBJETO_PNCP';
+
       const concorrentesUnificados = enriquecidosScore.sort((a, b) => {
+        const pncpA = isPncpOrigem(a.origemAmostra) && Number(a.totalVitorias || 0) > 0 ? 1 : 0;
+        const pncpB = isPncpOrigem(b.origemAmostra) && Number(b.totalVitorias || 0) > 0 ? 1 : 0;
+        if (pncpB !== pncpA) return pncpB - pncpA;
         const temVitA = Number(a.totalVitorias || 0) > 0 ? 1 : 0;
         const temVitB = Number(b.totalVitorias || 0) > 0 ? 1 : 0;
         if (temVitB !== temVitA) return temVitB - temVitA;
+        const dtA = a.ultimaVitoria?.data ? new Date(a.ultimaVitoria.data).getTime() : 0;
+        const dtB = b.ultimaVitoria?.data ? new Date(b.ultimaVitoria.data).getTime() : 0;
         return (
-          (Number(b.scoreConcorrencia || 0) - Number(a.scoreConcorrencia || 0)) ||
           (Number(b.totalVitorias || 0) - Number(a.totalVitorias || 0)) ||
+          (dtB - dtA) ||
+          (Number(b.scoreConcorrencia || 0) - Number(a.scoreConcorrencia || 0)) ||
           (Number(b.valorTotal || 0) - Number(a.valorTotal || 0))
         );
       });

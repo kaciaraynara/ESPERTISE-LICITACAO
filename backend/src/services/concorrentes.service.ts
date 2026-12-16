@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { prisma } from '../database/prisma';
+import { consultarContratosSantaQuiteria } from './municipal-contratos.service';
 import { evaluateCnaeCompatibility } from './cnae-compatibility.service';
 import { consultarPerfilRfbResumido, cnaesSaoCompativeis } from './intelligence.service';
 import { consultarComprasGovContratos } from './intelligence.service';
@@ -246,13 +247,33 @@ export class ConcorrentesService {
     }
 
     const periodo = buildPeriod();
-    const [pncpResult, transparenciaResult, pncpItensResult, comprasGovMultiResult, localHistoryResult] = await Promise.all([
+    const [pncpResult, transparenciaResult, pncpItensResult, comprasGovMultiResult, localHistoryResult, municipalSqRaw] = await Promise.all([
       this.consultarPncp(cnpjLimpo, periodo),
       this.consultarPortalTransparencia(cnpjLimpo, userId),
       this.consultarResultadosHomologadosPncp14133(cnpjLimpo),
       this.consultarComprasGov(cnpjLimpo),
       this.consultarHistoricoLocal(cnpjLimpo),
+      consultarContratosSantaQuiteria(cnpjLimpo, { apenasUltimos12Meses: true, apenasContratosOriginais: true }).catch(() => []),
     ]);
+
+    const municipalContratos = municipalSqRaw.map((m) => ({
+      id: m.id,
+      fonte: 'local' as any,
+      numeroContrato: m.numeroContrato,
+      numeroControlePncp: null,
+      orgao: m.orgao,
+      objeto: m.objeto,
+      valor: m.valor,
+      dataAssinatura: m.dataAssinatura,
+      dataPublicacao: m.dataAssinatura,
+      modalidade: m.modalidade,
+      situacao: 'CONTRATO ORIGINAL',
+      cnpjOrgao: null,
+      categoria: null,
+      vigenciaInicio: null,
+      vigenciaFim: null,
+      url: m.urlOrigem,
+    }));
 
     const contratos = await enriquecerContratosReais(
       dedupeContratos([
@@ -261,6 +282,7 @@ export class ConcorrentesService {
         ...pncpItensResult.contratos,
         ...comprasGovMultiResult.contratos,
         ...localHistoryResult.contratos,
+        ...municipalContratos,
       ])
     );
 
@@ -1132,7 +1154,7 @@ export async function investigarMercadoPorOrgaoOuObjeto(params: {
               numeroControlePncp: pncpCtrl,
               objeto: desc,
               dataAssinatura: c.dataResultado || c.dataResultadoPncp || null,
-              fornecedorNome: String(c.nomeRazaoSocialFornecedor || `Empresa ${fornCnpj}`).trim(),
+              fornecedorNome: String(c.nomeRazaoSocialFornecedor || `Fornecedor ${fornCnpj}`).trim(),
               fornecedorCnpj: fornCnpj,
               valorHomologado: roundMoney(valorHomologado),
               valorEstimado: valorEstimado ? roundMoney(valorEstimado) : null,
@@ -1179,7 +1201,7 @@ export async function investigarMercadoPorOrgaoOuObjeto(params: {
               numeroControlePncp: pncpCtrl,
               objeto: obj,
               dataAssinatura: raw.dataAssinatura || raw.dataPublicacaoPncp || null,
-              fornecedorNome: String(raw.nomeRazaoSocialFornecedor || `Empresa ${fornCnpj || 'Vencedora'}`).trim(),
+              fornecedorNome: String(raw.nomeRazaoSocialFornecedor || `Fornecedor ${fornCnpj || 'Vencedor'}`).trim(),
               fornecedorCnpj: fornCnpj,
               valorHomologado: roundMoney(valorHomologado),
               valorEstimado: valorEstimado ? roundMoney(valorEstimado) : null,
