@@ -2316,3 +2316,69 @@ model AnnualProcurementPlanItem {
   @@index([buyerDocument])
   @@map("annual_procurement_plan_items")
 }
+
+model CompetitorProfile {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cnpj                String    @unique
+  razaoSocial         String    @map("razao_social")
+  nomeFantasia        String?   @map("nome_fantasia")
+  uf                  String?
+  municipio           String?
+  regiao              String?
+  cnaePrincipal       String?   @map("cnae_principal")
+  cnaeDescricao       String?   @map("cnae_descricao")
+  cnaesSecundarios    String[]  @default([]) @map("cnaes_secundarios")
+  porte               String?
+  capitalSocial       Decimal?  @map("capital_social") @db.Decimal(18, 2)
+  dataAbertura        String?   @map("data_abertura")
+  situacaoCadastral   String?   @map("situacao_cadastral")
+  sociosJson          Json?     @map("socios_json") @db.JsonB
+  totalParticipacoes  Int       @default(0) @map("total_participacoes")
+  totalVitorias       Int       @default(0) @map("total_vitorias")
+  valorTotalVencido   Decimal   @default(0) @map("valor_total_vencido") @db.Decimal(18, 2)
+  ultimaVitoriaEm     DateTime? @map("ultima_vitoria_em") @db.Timestamptz(6)
+  rfbAtualizadoEm     DateTime? @map("rfb_atualizado_em") @db.Timestamptz(6)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  participations CompetitorParticipation[]
+
+  @@index([uf, cnaePrincipal])
+  @@index([regiao, cnaePrincipal])
+  @@index([uf, municipio])
+  @@index([totalVitorias])
+  @@map("competitor_profiles")
+}
+
+model CompetitorParticipation {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  competitorId        String    @map("competitor_id") @db.Uuid
+  cnpjFornecedor      String    @map("cnpj_fornecedor")
+  cnpjOrgao           String?   @map("cnpj_orgao")
+  orgaoNome           String    @map("orgao_nome")
+  ufOrgao             String?   @map("uf_orgao")
+  municipioOrgao      String?   @map("municipio_orgao")
+  regiaoOrgao         String?   @map("regiao_orgao")
+  numeroContratoOuAta String?   @map("numero_contrato_ou_ata")
+  ano                 Int?
+  modalidade          String?
+  objeto              String?
+  cnaeRelacionado     String?   @map("cnae_relacionado")
+  valorEstimado       Decimal?  @map("valor_estimado") @db.Decimal(18, 2)
+  valorHomologado     Decimal   @default(0) @map("valor_homologado") @db.Decimal(18, 2)
+  descontoPercentual  Decimal?  @map("desconto_percentual") @db.Decimal(6, 2)
+  dataEvento          DateTime? @map("data_evento") @db.Timestamptz(6)
+  venceu              Boolean   @default(true)
+  fonte               String
+  urlOrigem           String?   @map("url_origem")
+  dedupKey            String    @unique @map("dedup_key")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  competitor CompetitorProfile @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+
+  @@index([cnpjFornecedor, dataEvento])
+  @@index([ufOrgao, cnaeRelacionado])
+  @@index([regiaoOrgao, cnaeRelacionado])
+  @@index([cnpjOrgao])
+  @@map("competitor_participations")
+}

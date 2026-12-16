@@ -3,6 +3,7 @@ import { consultarPerfilRfbResumido, cnaesSaoCompativeis } from '../services/int
 import { buildHistoricoVitoriasResumo, calcularScoreConcorrencia } from '../services/intelligence.service';
 import { descobrirConcorrentesPorCnae, descobrirVencedoresPorOrgao, descobrirVencedoresPorObjetoPncp } from '../services/intelligence.service';
 import { consultarContratosSantaQuiteria } from '../services/municipal-contratos.service';
+import { saveCompetitorParticipations } from '../services/competitor-region-db.service';
 
 function extractTransparenciaToken(raw?: string): string {
   const t = String(raw || '').trim();
@@ -1513,6 +1514,33 @@ export class ConcorrentesController {
         if (ownCnpjs.has(doc)) return false;
         return true;
       });
+
+      // Persiste perfis e participacoes validados no PostgreSQL em segundo plano (Etapa 2)
+      void Promise.allSettled(
+        concorrentesUnificados.slice(0, 20).map((item) => {
+          const parts = (Array.isArray(item.historicoVitorias) ? item.historicoVitorias : []).map((h: any) => ({
+            orgaoNome: h.orgao || 'Órgão Público',
+            ufOrgao: item.uf || uf || null,
+            objeto: h.objeto || null,
+            cnaeRelacionado: item.cnaePrincipalReal || item.cnae || cnae || null,
+            valorHomologado: Number(h.valor || 0),
+            dataEvento: h.data || null,
+            venceu: true,
+            fonte: item.origemAmostra === 'PORTAL_MUNICIPAL' ? 'PORTAL_MUNICIPAL' : 'PNCP',
+            urlOrigem: h.urlOrigem || null,
+          }));
+          return saveCompetitorParticipations(item.cnpj, item.razaoSocial, parts, {
+            uf: item.uf,
+            municipio: item.municipio,
+            cnaePrincipal: item.cnaePrincipalReal || item.cnae || null,
+            cnaesSecundarios: item.cnaesSecundariosReal || [],
+            porte: item.porte,
+            capitalSocial: item.capitalSocial,
+            situacaoCadastral: item.situacaoCadastral,
+            rfbAtualizado: Boolean(item.cnaePrincipalReal),
+          });
+        })
+      ).catch(() => undefined);
 
       const payloadResp = {
         concorrentesCnae: concorrentesUnificados,
