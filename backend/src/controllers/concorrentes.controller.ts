@@ -1229,11 +1229,19 @@ export class ConcorrentesController {
 
   async descoberta(req: AuthRequest, res: Response) {
     try {
-      const cnae = String(req.query.cnae || '').trim();
-      const cnaesSecRaw = String(req.query.cnaesSecundarios || '').trim();
-      const cnaesSecundarios = cnaesSecRaw
-        ? cnaesSecRaw.split(',').map((s) => s.trim()).filter(Boolean)
+      const cnaesFiltroRaw = String(req.query.cnaes || '').trim();
+      const cnaesFiltroLista = cnaesFiltroRaw
+        ? cnaesFiltroRaw.split(',').map((s) => s.replace(/\D/g, '').slice(0, 7)).filter((s) => s.length >= 4)
         : [];
+      const cnae = cnaesFiltroLista.length > 0
+        ? cnaesFiltroLista[0]
+        : String(req.query.cnae || '').trim();
+      const cnaesSecRaw = String(req.query.cnaesSecundarios || '').trim();
+      const cnaesSecundarios = cnaesFiltroLista.length > 0
+        ? cnaesFiltroLista.slice(1)
+        : (cnaesSecRaw
+            ? cnaesSecRaw.split(',').map((s) => s.trim()).filter(Boolean)
+            : []);
       const uf = String(req.query.uf || '').trim().toUpperCase() || undefined;
       const apenasUf = String(req.query.apenasUf || '').toLowerCase() === 'true';
       const orgaoCnpj = String(req.query.orgaoCnpj || '').replace(/\D/g, '');
@@ -1458,8 +1466,22 @@ export class ConcorrentesController {
           }
           const participanteDiretoEdital =
             item.origemAmostra === 'ATA_PNCP' || item.origemAmostra === 'RESULTADO_COMPRA_PNCP';
-          if (temPerfilCnae && !participanteDiretoEdital && item.cnaeMatch && !item.cnaeMatch.compativel) {
-            return false;
+          if (temPerfilCnae && !participanteDiretoEdital) {
+            if (item.cnaeMatch) {
+              if (!item.cnaeMatch.compativel) {
+                return false;
+              }
+            } else {
+              const textosHist = [
+                ...(Array.isArray(item.historicoVitorias) ? item.historicoVitorias.map((h: any) => h?.objeto) : []),
+                ...(Array.isArray(item.vitoriasBrutas) ? item.vitoriasBrutas.map((v: any) => v?.objeto) : []),
+                item.ultimaVitoria?.objeto,
+              ].filter(Boolean);
+              const algumObjetoCompativel = textosHist.some((t) => compatObjeto(String(t)));
+              if (!algumObjetoCompativel) {
+                return false;
+              }
+            }
           }
           if (!apenasUf || !uf) return true;
           const ufItem = String(item?.uf || '').trim().toUpperCase();
@@ -1512,6 +1534,57 @@ export class ConcorrentesController {
         );
       });
 
+      const mapaUfAgg = new Map<string, {
+        uf: string;
+        totalEmpresas: number;
+        totalVitorias: number;
+        totalParticipacoes: number;
+        valorTotal: number;
+        cidadesSet: Set<string>;
+        empresas: Array<{ cnpj: string; razaoSocial: string; municipio?: string | null; totalVitorias: number; valorTotal: number }>;
+      }>();
+
+      for (const c of concorrentesUnificados) {
+        const ufItem = String(c?.uf || '').trim().toUpperCase();
+        if (!/^[A-Z]{2}$/.test(ufItem)) continue;
+        const prev = mapaUfAgg.get(ufItem) || {
+          uf: ufItem,
+          totalEmpresas: 0,
+          totalVitorias: 0,
+          totalParticipacoes: 0,
+          valorTotal: 0,
+          cidadesSet: new Set<string>(),
+          empresas: [],
+        };
+        prev.totalEmpresas += 1;
+        prev.totalVitorias += Number(c.totalVitorias || 0);
+        prev.totalParticipacoes += Number(c.totalParticipacoes || c.totalVitorias || 0);
+        prev.valorTotal = Math.round((prev.valorTotal + Number(c.valorTotal || 0)) * 100) / 100;
+        if (c.municipio) prev.cidadesSet.add(String(c.municipio).trim());
+        if (prev.empresas.length < 8) {
+          prev.empresas.push({
+            cnpj: c.cnpj,
+            razaoSocial: c.razaoSocial,
+            municipio: c.municipio || null,
+            totalVitorias: Number(c.totalVitorias || 0),
+            valorTotal: Number(c.valorTotal || 0),
+          });
+        }
+        mapaUfAgg.set(ufItem, prev);
+      }
+
+      const mapaPorUf = Array.from(mapaUfAgg.values())
+        .map((m) => ({
+          uf: m.uf,
+          totalEmpresas: m.totalEmpresas,
+          totalVitorias: m.totalVitorias,
+          totalParticipacoes: m.totalParticipacoes,
+          valorTotal: m.valorTotal,
+          principaisCidades: Array.from(m.cidadesSet).slice(0, 5),
+          empresas: m.empresas,
+        }))
+        .sort((a, b) => b.totalEmpresas - a.totalEmpresas || b.valorTotal - a.valorTotal);
+
       const resumoRadar = {
         totalIdentificados: concorrentesUnificados.length,
         altaSimilaridade: concorrentesUnificados.filter((c) => Number(c.scoreConcorrencia || 0) >= 60).length,
@@ -1524,6 +1597,7 @@ export class ConcorrentesController {
       const vencedoresOrgaoFiltrados = porOrgao.filter((v: any) => {
         const doc = String(v?.cnpj || '').replace(/\D/g, '');
         if (ownCnpjs.has(doc)) return false;
+        if (temPerfilCnae && v?.objeto && !compatObjeto(v.objeto)) return false;
         return true;
       });
 
@@ -1558,6 +1632,7 @@ export class ConcorrentesController {
         concorrentesCnae: concorrentesUnificados,
         vencedoresOrgao: vencedoresOrgaoFiltrados,
         resumoRadar,
+        mapaPorUf,
       };
       if (CACHE_ENABLED) {
         cacheDescoberta.set(cacheKeyDesc, { exp: Date.now() + CACHE_TTL_MS, val: payloadResp });

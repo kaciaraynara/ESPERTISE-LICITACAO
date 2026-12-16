@@ -586,7 +586,7 @@ export function cnaesSaoCompativeis(
   const princ = String(cnaePrincipalCand || '').replace(/\D/g, '').slice(0, 7);
   const secs = cnaesSecCand.map((c) => String(c || '').replace(/\D/g, '').slice(0, 7)).filter((c) => c.length >= 4);
 
-  if (!princ && secs.length === 0) return { compativel: true, tipo: 'NAO_VERIFICADO' };
+  if (!princ && secs.length === 0) return { compativel: false, tipo: 'NAO_VERIFICADO' };
   if (princ && alvos.some((a) => a === princ)) return { compativel: true, tipo: 'PRINCIPAL_EXATO' };
   if (princ && alvos.some((a) => a.slice(0, 4) === princ.slice(0, 4))) return { compativel: true, tipo: 'PRINCIPAL_CLASSE' };
   if (secs.some((s) => alvos.some((a) => a === s || a.slice(0, 4) === s.slice(0, 4)))) {

@@ -526,6 +526,7 @@ export const concorrentesApi = {
     municipio?: string;
     cnae?: string;
     cnaesSecundarios?: string;
+    cnaes?: string;
     apenasComVitorias?: boolean;
     ordenarPor?: 'vitorias' | 'participacoes' | 'recorrencia' | 'volume';
     autoIndex?: boolean;
