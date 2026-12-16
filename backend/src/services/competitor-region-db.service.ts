@@ -471,9 +471,73 @@ export async function consultarInteligenciaRegional(params: {
     return b.totalVitorias - a.totalVitorias || b.valorTotal - a.valorTotal;
   });
 
+  // Mapa nacional por UF (mantem todos os estados visiveis mesmo quando uma UF esta filtrada)
+  const andMapa: any[] = [];
+  if (cnaes.length > 0) {
+    andMapa.push({
+      OR: [
+        { cnaePrincipal: { in: cnaes } },
+        { cnaesSecundarios: { hasSome: cnaes } },
+      ],
+    });
+  }
+  if (params.apenasComVitorias) {
+    andMapa.push({ totalVitorias: { gt: 0 } });
+  }
+  const perfisMapa = await repo.findMany({
+    where: andMapa.length > 0 ? { AND: andMapa } : {},
+    select: {
+      cnpj: true,
+      razaoSocial: true,
+      uf: true,
+      municipio: true,
+      totalVitorias: true,
+      totalParticipacoes: true,
+      valorTotalVencido: true,
+    },
+    orderBy: [{ totalVitorias: 'desc' }, { valorTotalVencido: 'desc' }],
+    take: 600,
+  }).catch(() => []);
+
+  const mapaUfAcc = new Map<string, any>();
+  for (const pm of perfisMapa) {
+    const ufSig = String(pm?.uf || '').trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(ufSig)) continue;
+    const prev = mapaUfAcc.get(ufSig) || {
+      uf: ufSig,
+      totalEmpresas: 0,
+      totalVitorias: 0,
+      totalParticipacoes: 0,
+      valorTotal: 0,
+      principaisCidades: [] as string[],
+      empresas: [] as any[],
+    };
+    prev.totalEmpresas += 1;
+    prev.totalVitorias += Number(pm?.totalVitorias || 0);
+    prev.totalParticipacoes += Number(pm?.totalParticipacoes || 0);
+    prev.valorTotal = Math.round((prev.valorTotal + Number(pm?.valorTotalVencido || 0)) * 100) / 100;
+    if (pm?.municipio && !prev.principaisCidades.includes(pm.municipio) && prev.principaisCidades.length < 5) {
+      prev.principaisCidades.push(pm.municipio);
+    }
+    if (prev.empresas.length < 8) {
+      prev.empresas.push({
+        cnpj: pm.cnpj,
+        razaoSocial: pm.razaoSocial,
+        municipio: pm.municipio || null,
+        totalVitorias: Number(pm?.totalVitorias || 0),
+        valorTotal: Number(pm?.valorTotalVencido || 0),
+      });
+    }
+    mapaUfAcc.set(ufSig, prev);
+  }
+  const mapaPorUf = Array.from(mapaUfAcc.values()).sort(
+    (a, b) => b.totalVitorias - a.totalVitorias || b.totalEmpresas - a.totalEmpresas
+  );
+
   const limit = Math.min(100, Math.max(10, Number(params.limit || 50)));
   return {
     totalEncontrados: enriquecidos.length,
+    mapaPorUf,
     resumoRegional: {
       totalConcorrentes: enriquecidos.length,
       totalParticipacoes: somaParticipacoes,

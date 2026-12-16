@@ -115,7 +115,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
   const [cidadeFilter, setCidadeFilter] = useState<string>('');
   const [cnaeFilter, setCnaeFilter] = useState<string>('');
   const [ordenarRegional, setOrdenarRegional] = useState<'vitorias' | 'participacoes' | 'recorrencia' | 'volume'>('vitorias');
-  const [apenasComVitorias, setApenasComVitorias] = useState<boolean>(false);
+  const [apenasComVitorias, setApenasComVitorias] = useState<boolean>(true);
   const [carregandoRegional, setCarregandoRegional] = useState<boolean>(false);
   const [indexandoRegional, setIndexandoRegional] = useState<boolean>(false);
   const [resumoRegional, setResumoRegional] = useState<any | null>(null);

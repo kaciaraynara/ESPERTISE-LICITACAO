@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { MapPin, Building2, Trophy, X } from 'lucide-react';
+import brazilMap from '@svg-maps/brazil';
+import { MapPin, Building2, Trophy, Filter, RotateCcw } from 'lucide-react';
 
 export interface MapaUfItem {
   uf: string;
   totalEmpresas: number;
   totalVitorias: number;
-  totalParticipacoes?: number;
   valorTotal: number;
   principaisCidades?: string[];
   empresas?: Array<{
@@ -22,47 +22,49 @@ interface BrasilConcorrentesMapProps {
   ufSelecionada?: string;
   ufEdital?: string;
   onSelectUf?: (uf: string) => void;
-  titulo?: string;
-  subtitulo?: string;
 }
 
-const UFS_COORD: Record<string, { nome: string; regiao: string; x: number; y: number }> = {
-  RR: { nome: 'Roraima', regiao: 'Norte', x: 165, y: 42 },
-  AP: { nome: 'Amapá', regiao: 'Norte', x: 258, y: 48 },
-  AM: { nome: 'Amazonas', regiao: 'Norte', x: 118, y: 112 },
-  PA: { nome: 'Pará', regiao: 'Norte', x: 250, y: 120 },
-  AC: { nome: 'Acre', regiao: 'Norte', x: 60, y: 158 },
-  RO: { nome: 'Rondônia', regiao: 'Norte', x: 138, y: 185 },
-  TO: { nome: 'Tocantins', regiao: 'Norte', x: 286, y: 185 },
-  MA: { nome: 'Maranhão', regiao: 'Nordeste', x: 325, y: 128 },
-  PI: { nome: 'Piauí', regiao: 'Nordeste', x: 356, y: 158 },
-  CE: { nome: 'Ceará', regiao: 'Nordeste', x: 396, y: 126 },
-  RN: { nome: 'Rio Grande do Norte', regiao: 'Nordeste', x: 432, y: 138 },
-  PB: { nome: 'Paraíba', regiao: 'Nordeste', x: 434, y: 158 },
-  PE: { nome: 'Pernambuco', regiao: 'Nordeste', x: 416, y: 174 },
-  AL: { nome: 'Alagoas', regiao: 'Nordeste', x: 428, y: 192 },
-  SE: { nome: 'Sergipe', regiao: 'Nordeste', x: 414, y: 206 },
-  BA: { nome: 'Bahia', regiao: 'Nordeste', x: 365, y: 222 },
-  MT: { nome: 'Mato Grosso', regiao: 'Centro-Oeste', x: 215, y: 225 },
-  GO: { nome: 'Goiás', regiao: 'Centro-Oeste', x: 284, y: 254 },
-  DF: { nome: 'Distrito Federal', regiao: 'Centro-Oeste', x: 304, y: 244 },
-  MS: { nome: 'Mato Grosso do Sul', regiao: 'Centro-Oeste', x: 226, y: 296 },
-  MG: { nome: 'Minas Gerais', regiao: 'Sudeste', x: 334, y: 286 },
-  ES: { nome: 'Espírito Santo', regiao: 'Sudeste', x: 382, y: 294 },
-  RJ: { nome: 'Rio de Janeiro', regiao: 'Sudeste', x: 366, y: 328 },
-  SP: { nome: 'São Paulo', regiao: 'Sudeste', x: 296, y: 324 },
-  PR: { nome: 'Paraná', regiao: 'Sul', x: 266, y: 356 },
-  SC: { nome: 'Santa Catarina', regiao: 'Sul', x: 280, y: 384 },
-  RS: { nome: 'Rio Grande do Sul', regiao: 'Sul', x: 250, y: 416 },
+const REGIAO_BY_UF: Record<string, string> = {
+  AC: 'Norte', AM: 'Norte', AP: 'Norte', PA: 'Norte', RO: 'Norte', RR: 'Norte', TO: 'Norte',
+  AL: 'Nordeste', BA: 'Nordeste', CE: 'Nordeste', MA: 'Nordeste', PB: 'Nordeste',
+  PE: 'Nordeste', PI: 'Nordeste', RN: 'Nordeste', SE: 'Nordeste',
+  DF: 'Centro-Oeste', GO: 'Centro-Oeste', MS: 'Centro-Oeste', MT: 'Centro-Oeste',
+  ES: 'Sudeste', MG: 'Sudeste', RJ: 'Sudeste', SP: 'Sudeste',
+  PR: 'Sul', RS: 'Sul', SC: 'Sul',
 };
 
-function formatMoeda(val: number): string {
-  return Number(val || 0).toLocaleString('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+const LABEL_POS: Record<string, { x: number; y: number }> = {
+  RR: { x: 228, y: 58 },
+  AP: { x: 356, y: 62 },
+  AM: { x: 165, y: 145 },
+  PA: { x: 342, y: 155 },
+  MA: { x: 438, y: 165 },
+  CE: { x: 518, y: 168 },
+  RN: { x: 562, y: 185 },
+  PB: { x: 566, y: 206 },
+  PE: { x: 552, y: 224 },
+  AL: { x: 564, y: 244 },
+  SE: { x: 552, y: 262 },
+  PI: { x: 472, y: 198 },
+  TO: { x: 392, y: 238 },
+  AC: { x: 64, y: 215 },
+  RO: { x: 175, y: 245 },
+  MT: { x: 278, y: 280 },
+  BA: { x: 486, y: 282 },
+  GO: { x: 365, y: 335 },
+  DF: { x: 395, y: 325 },
+  MG: { x: 446, y: 382 },
+  ES: { x: 510, y: 398 },
+  MS: { x: 285, y: 395 },
+  SP: { x: 388, y: 442 },
+  RJ: { x: 472, y: 442 },
+  PR: { x: 348, y: 488 },
+  SC: { x: 362, y: 530 },
+  RS: { x: 326, y: 580 },
+};
+
+function formatMoeda(v: number): string {
+  return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
 export const BrasilConcorrentesMap: React.FC<BrasilConcorrentesMapProps> = ({
@@ -70,16 +72,14 @@ export const BrasilConcorrentesMap: React.FC<BrasilConcorrentesMapProps> = ({
   ufSelecionada,
   ufEdital,
   onSelectUf,
-  titulo = 'Mapa Interativo de Concorrentes por Região',
-  subtitulo = 'Cada bola representa as empresas concorrentes encontradas no estado. Clique em uma bola para filtrar a região.',
 }) => {
-  const [ufHover, setUfHover] = useState<string | null>(null);
+  const [hoverUf, setHoverUf] = useState<string | null>(null);
 
-  const mapaDados = useMemo(() => {
+  const mapaPorSigla = useMemo(() => {
     const m = new Map<string, MapaUfItem>();
     for (const item of dadosPorUf || []) {
-      const code = String(item?.uf || '').trim().toUpperCase();
-      if (UFS_COORD[code]) m.set(code, item);
+      const uf = String(item?.uf || '').trim().toUpperCase();
+      if (uf.length === 2) m.set(uf, item);
     }
     return m;
   }, [dadosPorUf]);
@@ -92,162 +92,177 @@ export const BrasilConcorrentesMap: React.FC<BrasilConcorrentesMapProps> = ({
     return max;
   }, [dadosPorUf]);
 
-  const ufAtiva = (ufHover || ufSelecionada || ufEdital || '').toUpperCase();
-  const detalheUf = ufAtiva ? mapaDados.get(ufAtiva) : undefined;
-  const infoCoord = ufAtiva ? UFS_COORD[ufAtiva] : undefined;
+  const ufAtiva = useMemo(() => {
+    const h = hoverUf?.toUpperCase();
+    if (h && mapaPorSigla.has(h)) return h;
+    const sel = ufSelecionada?.toUpperCase();
+    if (sel && mapaPorSigla.has(sel)) return sel;
+    const ed = ufEdital?.toUpperCase();
+    if (ed && mapaPorSigla.has(ed)) return ed;
+    return dadosPorUf?.[0]?.uf?.toUpperCase() || 'SP';
+  }, [hoverUf, ufSelecionada, ufEdital, dadosPorUf, mapaPorSigla]);
+
+  const detalheUf = mapaPorSigla.get(ufAtiva);
+  const ufNome = useMemo(() => {
+    const found = brazilMap.locations.find((l) => l.id.toUpperCase() === ufAtiva);
+    return found?.name || ufAtiva;
+  }, [ufAtiva]);
+
+  const getFillColor = (uf: string, dado?: MapaUfItem) => {
+    const isSel = uf === (ufSelecionada || '').toUpperCase();
+    const isEdital = uf === (ufEdital || '').toUpperCase();
+    const isHover = uf === (hoverUf || '').toUpperCase();
+
+    if (isSel) return '#081C3A';
+    if (!dado || dado.totalEmpresas === 0) {
+      return isHover ? '#CBD5E1' : '#E2E8F0';
+    }
+    if (isEdital) return isHover ? '#C2410C' : '#EA580C';
+
+    const ratio = dado.totalEmpresas / maxEmpresas;
+    if (ratio >= 0.7) return '#1D4ED8';
+    if (ratio >= 0.35) return '#3B82F6';
+    return '#93C5FD';
+  };
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
         <div>
-          <h3 className="text-sm font-extrabold text-[#081C3A] flex items-center gap-2">
+          <h4 className="text-sm font-extrabold text-[#081C3A] flex items-center gap-2">
             <MapPin className="h-4 w-4 text-[#FF6600]" />
-            {titulo}
-          </h3>
-          <p className="mt-0.5 text-xs text-slate-500">{subtitulo}</p>
+            Mapa Geográfico de Concorrentes no Brasil
+          </h4>
+          <p className="text-xs text-slate-500">
+            Passe o mouse ou clique em qualquer estado para ver empresas, vitórias e volume contratado.
+          </p>
         </div>
-
         {ufSelecionada && onSelectUf && (
           <button
             type="button"
             onClick={() => onSelectUf('')}
-            className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-bold text-[#C2410C] hover:bg-orange-100 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
           >
-            <X className="h-3.5 w-3.5" />
-            Filtro ativo: {ufSelecionada} (Limpar)
+            <RotateCcw className="h-3.5 w-3.5" />
+            Ver Brasil inteiro
           </button>
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-center">
-        <div className="lg:col-span-7 relative rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-          <svg
-            viewBox="0 0 490 460"
-            className="w-full h-auto max-h-[360px] select-none"
-            role="img"
-            aria-label="Mapa interativo do Brasil com concorrentes por estado"
-          >
-            {/* Contorno estilizado do territorio brasileiro */}
-            <path
-              d="M 135 28 L 200 32 L 268 38 L 312 95 L 395 112 L 448 135 L 445 182 L 395 245 L 385 315 L 325 352 L 295 392 L 252 442 L 222 418 L 235 375 L 205 322 L 195 275 L 155 215 L 105 198 L 48 175 L 55 130 L 92 75 Z"
-              fill="#E2E8F0"
-              fillOpacity={0.55}
-              stroke="#CBD5E1"
-              strokeWidth={2}
-              strokeLinejoin="round"
-            />
-
-            {/* Divisores sutis de regioes */}
-            <line x1="185" y1="55" x2="295" y2="210" stroke="#CBD5E1" strokeDasharray="4 4" strokeWidth={1} />
-            <line x1="295" y1="210" x2="405" y2="225" stroke="#CBD5E1" strokeDasharray="4 4" strokeWidth={1} />
-            <line x1="215" y1="335" x2="345" y2="345" stroke="#CBD5E1" strokeDasharray="4 4" strokeWidth={1} />
-
-            {Object.entries(UFS_COORD).map(([uf, coord]) => {
-              const dado = mapaDados.get(uf);
-              const qtd = dado?.totalEmpresas || 0;
-              const isSelected = ufSelecionada?.toUpperCase() === uf;
-              const isEdital = ufEdital?.toUpperCase() === uf;
-              const isHovered = ufHover === uf;
-
-              const raio = qtd > 0
-                ? Math.max(10, Math.min(26, 9 + Math.round((qtd / maxEmpresas) * 16)))
-                : 6;
-
-              const fill = isSelected
-                ? '#FF6600'
-                : isEdital && qtd > 0
-                  ? '#EA580C'
-                  : qtd > 0
-                    ? '#0070C0'
-                    : '#94A3B8';
-
-              return (
-                <g
-                  key={uf}
-                  transform={`translate(${coord.x}, ${coord.y})`}
-                  onMouseEnter={() => setUfHover(uf)}
-                  onMouseLeave={() => setUfHover((prev) => (prev === uf ? null : prev))}
-                  onClick={() => {
-                    if (!onSelectUf) return;
-                    onSelectUf(isSelected ? '' : uf);
-                  }}
-                  className={onSelectUf ? 'cursor-pointer' : ''}
-                >
-                  {(isSelected || isEdital || isHovered) && qtd > 0 && (
-                    <circle
-                      r={raio + 5}
-                      fill={isSelected || isEdital ? '#FF6600' : '#0070C0'}
-                      fillOpacity={0.22}
-                    />
-                  )}
-                  <circle
-                    r={raio}
-                    fill={fill}
-                    fillOpacity={qtd > 0 ? 0.9 : 0.4}
-                    stroke="#FFFFFF"
-                    strokeWidth={isSelected || isHovered ? 2.5 : 1.5}
-                  />
-                  <text
-                    textAnchor="middle"
-                    dy={qtd > 0 ? '-1' : '3'}
-                    fill="#FFFFFF"
-                    fontSize={qtd > 0 ? '9' : '7.5'}
-                    fontWeight="800"
+      <div className="grid grid-cols-1 gap-4 pt-3 lg:grid-cols-12 items-start">
+        <div className="lg:col-span-7">
+          <div className="relative rounded-xl border border-slate-200 bg-gradient-to-b from-sky-50/50 to-slate-50 p-3">
+            <svg
+              viewBox={brazilMap.viewBox}
+              className="w-full max-h-[380px] select-none"
+              role="img"
+              aria-label="Mapa interativo do Brasil por estado"
+            >
+              {brazilMap.locations.map((loc) => {
+                const uf = loc.id.toUpperCase();
+                const dado = mapaPorSigla.get(uf);
+                const isHover = hoverUf === uf;
+                const isSel = ufSelecionada?.toUpperCase() === uf;
+                return (
+                  <path
+                    key={uf}
+                    d={loc.path}
+                    fill={getFillColor(uf, dado)}
+                    stroke={isSel || isHover ? '#081C3A' : '#FFFFFF'}
+                    strokeWidth={isSel || isHover ? 2 : 1.1}
+                    className="transition-colors duration-150 cursor-pointer"
+                    onMouseEnter={() => setHoverUf(uf)}
+                    onMouseLeave={() => setHoverUf(null)}
+                    onClick={() => onSelectUf && onSelectUf(uf)}
                   >
-                    {uf}
-                  </text>
-                  {qtd > 0 && (
-                    <text
-                      textAnchor="middle"
-                      dy="9"
-                      fill="#FFFFFF"
-                      fontSize="8"
-                      fontWeight="700"
-                    >
-                      {qtd}
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-          </svg>
+                    <title>
+                      {loc.name} ({uf}): {dado ? `${dado.totalEmpresas} empresa(s), ${dado.totalVitorias} vitória(s)` : 'Sem registros'}
+                    </title>
+                  </path>
+                );
+              })}
 
-          <div className="mt-2 flex flex-wrap items-center gap-4 text-[11px] text-slate-600">
+              {brazilMap.locations.map((loc) => {
+                const uf = loc.id.toUpperCase();
+                const pos = LABEL_POS[uf];
+                if (!pos) return null;
+                const dado = mapaPorSigla.get(uf);
+                const temDados = Boolean(dado && dado.totalEmpresas > 0);
+                const isSel = ufSelecionada?.toUpperCase() === uf;
+                const isEdital = uf === (ufEdital || '').toUpperCase();
+                const textoClaro = isSel || (temDados && (isEdital || (dado!.totalEmpresas / maxEmpresas) >= 0.35));
+
+                return (
+                  <g
+                    key={`lbl-${uf}`}
+                    className="pointer-events-none"
+                  >
+                    <text
+                      x={pos.x}
+                      y={pos.y}
+                      textAnchor="middle"
+                      fontSize={temDados ? 11 : 9}
+                      fontWeight={temDados ? 800 : 600}
+                      fill={textoClaro ? '#FFFFFF' : '#334155'}
+                    >
+                      {uf}
+                    </text>
+                    {temDados && (
+                      <text
+                        x={pos.x}
+                        y={pos.y + 12}
+                        textAnchor="middle"
+                        fontSize={10}
+                        fontWeight={800}
+                        fill={textoClaro ? '#FEF08A' : '#0F172A'}
+                      >
+                        {dado!.totalEmpresas}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+
+          <div className="mt-2.5 flex flex-wrap items-center gap-4 text-[11px] text-slate-600">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-full bg-[#0070C0]" /> Estados com concorrentes (tamanho = quantidade)
+              <span className="h-3 w-3 rounded bg-[#3B82F6]" /> Estados com concorrentes
             </span>
             {ufEdital && (
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-3 w-3 rounded-full bg-[#EA580C]" /> Região do edital ({ufEdital})
+                <span className="h-3 w-3 rounded bg-[#EA580C]" /> Estado da empresa/edital ({ufEdital.toUpperCase()})
               </span>
             )}
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded bg-[#081C3A]" /> Estado selecionado
+            </span>
           </div>
         </div>
 
-        {/* Painel de detalhes da UF selecionada / em foco */}
-        <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3 min-h-[240px]">
-          {infoCoord && detalheUf ? (
-            <>
-              <div className="flex items-start justify-between gap-2 border-b border-slate-200 pb-2.5">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#0070C0]">
-                    Região {infoCoord.regiao}
-                  </span>
-                  <h4 className="text-base font-extrabold text-[#081C3A]">
-                    {infoCoord.nome} ({detalheUf.uf})
-                  </h4>
-                </div>
-                {onSelectUf && (
-                  <button
-                    type="button"
-                    onClick={() => onSelectUf(ufSelecionada === detalheUf.uf ? '' : detalheUf.uf)}
-                    className="rounded-lg bg-[#081C3A] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#0f2d5e] cursor-pointer"
-                  >
-                    {ufSelecionada === detalheUf.uf ? 'Ver todos' : 'Filtrar estado'}
-                  </button>
-                )}
-              </div>
+        <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3 min-h-[280px]">
+          <div className="flex items-start justify-between gap-2 border-b border-slate-200 pb-2.5">
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                Região {REGIAO_BY_UF[ufAtiva] || 'Brasil'}
+              </span>
+              <h5 className="text-base font-extrabold text-[#081C3A]">
+                {ufNome} ({ufAtiva})
+              </h5>
+            </div>
+            {onSelectUf && (
+              <button
+                type="button"
+                onClick={() => onSelectUf(ufAtiva)}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#081C3A] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-slate-800 cursor-pointer"
+              >
+                <Filter className="h-3 w-3" /> Filtrar estado
+              </button>
+            )}
+          </div>
 
+          {detalheUf ? (
+            <>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="rounded-lg bg-white border border-slate-200 p-2.5">
                   <div className="text-slate-500 flex items-center gap-1">
@@ -267,7 +282,7 @@ export const BrasilConcorrentesMap: React.FC<BrasilConcorrentesMapProps> = ({
                 </div>
               </div>
 
-              <div className="text-xs text-slate-600">
+              <div className="text-xs text-slate-700">
                 <strong>Volume contratado:</strong> {formatMoeda(detalheUf.valorTotal)}
               </div>
 
@@ -282,12 +297,15 @@ export const BrasilConcorrentesMap: React.FC<BrasilConcorrentesMapProps> = ({
                   <div className="text-[11px] font-bold uppercase text-slate-500">
                     Principais concorrentes neste estado:
                   </div>
-                  <div className="max-h-32 overflow-y-auto space-y-1 pr-1">
+                  <div className="max-h-44 overflow-y-auto space-y-1 pr-1">
                     {detalheUf.empresas.map((emp) => (
-                      <div key={emp.cnpj} className="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 text-[11px]">
-                        <div className="font-bold text-[#081C3A] truncate">{emp.razaoSocial}</div>
-                        <div className="text-slate-500">
-                          {emp.municipio ? `${emp.municipio} • ` : ''}{emp.totalVitorias} vitória(s) • {formatMoeda(emp.valorTotal)}
+                      <div
+                        key={emp.cnpj}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                      >
+                        <div className="font-bold text-slate-800 truncate">{emp.razaoSocial}</div>
+                        <div className="text-[11px] text-slate-500">
+                          {emp.municipio || ufAtiva} · {emp.totalVitorias} vitória(s) · {formatMoeda(emp.valorTotal)}
                         </div>
                       </div>
                     ))}
@@ -296,15 +314,10 @@ export const BrasilConcorrentesMap: React.FC<BrasilConcorrentesMapProps> = ({
               )}
             </>
           ) : (
-            <div className="flex flex-col justify-center h-full space-y-2 py-4">
-              <div className="text-xs font-bold text-[#081C3A]">
-                Distribuição Nacional ({dadosPorUf.length} estado(s) com atuação)
-              </div>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Passe o mouse ou clique em qualquer bola azul/laranja no mapa ao lado para ver as empresas concorrentes, cidades e volume contratado naquela região.
-              </p>
+            <div className="space-y-2 py-2 text-xs text-slate-500">
+              <p>Nenhum concorrente mapeado para {ufNome} ({ufAtiva}) na amostra atual.</p>
               {dadosPorUf.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-2">
+                <div className="flex flex-wrap gap-1.5 pt-1">
                   {dadosPorUf.slice(0, 8).map((item) => (
                     <button
                       key={item.uf}
