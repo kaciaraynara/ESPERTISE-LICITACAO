@@ -1,5 +1,6 @@
 import { prisma } from '../database/prisma';
-import { descobrirConcorrentesPorCnae } from './intelligence.service';
+import { descobrirConcorrentesPorCnae, consultarCguCeisCnep } from './intelligence.service';
+import { consultarContratosSantaQuiteria } from './municipal-contratos.service';
 
 const UF_REGIAO_MAP: Record<string, string> = {
   AC: 'Norte', AM: 'Norte', AP: 'Norte', PA: 'Norte', RO: 'Norte', RR: 'Norte', TO: 'Norte',
@@ -27,6 +28,7 @@ function isPlaceholderName(name?: string | null): boolean {
 
 export interface UpsertCompetitorProfileInput {
   cnpj: string;
+  cnpjBasico?: string | null;
   razaoSocial?: string | null;
   nomeFantasia?: string | null;
   uf?: string | null;
@@ -38,7 +40,16 @@ export interface UpsertCompetitorProfileInput {
   capitalSocial?: number | null;
   dataAbertura?: string | null;
   situacaoCadastral?: string | null;
+  cep?: string | null;
+  numero?: string | null;
+  logradouro?: string | null;
+  telefone?: string | null;
+  email?: string | null;
+  simplesOptante?: boolean | null;
+  meiOptante?: boolean | null;
   sociosJson?: any;
+  sancoesJson?: any;
+  fontesConsultadas?: string[];
   rfbAtualizado?: boolean;
 }
 
@@ -64,7 +75,15 @@ export async function upsertCompetitorProfile(input: UpsertCompetitorProfileInpu
         ? existing.razaoSocial
         : String(input.razaoSocial || `CNPJ ${cnpj}`).trim();
 
+  const cepNorm = input.cep ? onlyDigits(input.cep).slice(0, 8) : undefined;
+  const telNorm = input.telefone ? onlyDigits(input.telefone).slice(0, 13) : undefined;
+  const emailNorm = input.email ? String(input.email).trim().toLowerCase() : undefined;
+  const fontesMerged = Array.isArray(input.fontesConsultadas)
+    ? Array.from(new Set([...(Array.isArray(existing?.fontesConsultadas) ? existing.fontesConsultadas : []), ...input.fontesConsultadas].filter(Boolean)))
+    : undefined;
+
   const dataUpdate: any = {
+    cnpjBasico: (input.cnpjBasico ? onlyDigits(input.cnpjBasico) : cnpj).slice(0, 8),
     razaoSocial: razaoValida,
     ...(input.nomeFantasia ? { nomeFantasia: String(input.nomeFantasia).trim() } : {}),
     ...(ufNorm && /^[A-Z]{2}$/.test(ufNorm) ? { uf: ufNorm, regiao: regiaoNorm } : {}),
@@ -78,7 +97,16 @@ export async function upsertCompetitorProfile(input: UpsertCompetitorProfileInpu
       : {}),
     ...(input.dataAbertura ? { dataAbertura: String(input.dataAbertura).trim() } : {}),
     ...(input.situacaoCadastral ? { situacaoCadastral: String(input.situacaoCadastral).trim() } : {}),
+    ...(cepNorm && cepNorm.length === 8 ? { cep: cepNorm } : {}),
+    ...(input.numero ? { numero: String(input.numero).trim().toUpperCase() } : {}),
+    ...(input.logradouro ? { logradouro: String(input.logradouro).trim() } : {}),
+    ...(telNorm && telNorm.length >= 8 ? { telefone: telNorm } : {}),
+    ...(emailNorm && emailNorm.includes('@') ? { email: emailNorm } : {}),
+    ...(typeof input.simplesOptante === 'boolean' ? { simplesOptante: input.simplesOptante } : {}),
+    ...(typeof input.meiOptante === 'boolean' ? { meiOptante: input.meiOptante } : {}),
     ...(input.sociosJson ? { sociosJson: input.sociosJson } : {}),
+    ...(input.sancoesJson ? { sancoesJson: input.sancoesJson } : {}),
+    ...(fontesMerged && fontesMerged.length > 0 ? { fontesConsultadas: fontesMerged } : {}),
     ...(input.rfbAtualizado ? { rfbAtualizadoEm: new Date() } : {}),
   };
 
@@ -550,6 +578,60 @@ export async function consultarInteligenciaRegional(params: {
   };
 }
 
+
+async function fetchRfbCompleta(cnpj14: string): Promise<Partial<UpsertCompetitorProfileInput> | null> {
+  const urls = [
+    `https://brasilapi.com.br/api/cnpj/v1/${cnpj14}`,
+    `https://minhareceita.org/${cnpj14}`,
+  ];
+  for (const url of urls) {
+    try {
+      const resp = await fetch(url, { signal: AbortSignal.timeout(3500), headers: { Accept: 'application/json' } });
+      if (!resp.ok) continue;
+      const d: any = await resp.json().catch(() => null);
+      if (!d || !d.razao_social) continue;
+      const cnaesSec = Array.isArray(d.cnaes_secundarios)
+        ? d.cnaes_secundarios.map((x: any) => onlyDigits(String(x?.codigo || x || '')).slice(0, 7)).filter((c: string) => c.length >= 4)
+        : [];
+      const socios = Array.isArray(d.qsa)
+        ? d.qsa.map((s: any) => ({
+            nome: String(s?.nome_socio || s?.nome || '').trim(),
+            cpfCnpj: String(s?.cnpj_cpf_do_socio || s?.cpf_cnpj_socio || '').trim(),
+            qualificacao: String(s?.qualificacao_socio || '').trim(),
+          })).filter((s: any) => s.nome)
+        : undefined;
+      return {
+        cnpj: cnpj14,
+        cnpjBasico: cnpj14.slice(0, 8),
+        razaoSocial: String(d.razao_social).trim(),
+        nomeFantasia: d.nome_fantasia ? String(d.nome_fantasia).trim() : null,
+        uf: d.uf ? String(d.uf).trim().toUpperCase().slice(0, 2) : null,
+        municipio: d.municipio ? String(d.municipio).trim() : null,
+        cnaePrincipal: d.cnae_fiscal ? onlyDigits(String(d.cnae_fiscal)).slice(0, 7) : null,
+        cnaeDescricao: d.cnae_fiscal_descricao ? String(d.cnae_fiscal_descricao).trim() : null,
+        cnaesSecundarios: cnaesSec,
+        porte: d.porte ? String(d.porte).trim() : null,
+        capitalSocial: d.capital_social != null ? Number(d.capital_social) : null,
+        dataAbertura: d.data_inicio_atividade ? String(d.data_inicio_atividade).trim() : null,
+        situacaoCadastral: d.descricao_situacao_cadastral ? String(d.descricao_situacao_cadastral).trim() : null,
+        cep: d.cep ? onlyDigits(String(d.cep)).slice(0, 8) : null,
+        numero: d.numero ? String(d.numero).trim().toUpperCase() : null,
+        logradouro: d.logradouro ? String(d.logradouro).trim() : null,
+        telefone: d.ddd_telefone_1 ? onlyDigits(String(d.ddd_telefone_1)) : null,
+        email: d.email ? String(d.email).trim().toLowerCase() : null,
+        simplesOptante: typeof d.opcao_pelo_simples === 'boolean' ? d.opcao_pelo_simples : null,
+        meiOptante: typeof d.opcao_pelo_mei === 'boolean' ? d.opcao_pelo_mei : null,
+        sociosJson: socios,
+        fontesConsultadas: ['RECEITA_FEDERAL'],
+        rfbAtualizado: true,
+      };
+    } catch {
+      // tenta proxima fonte
+    }
+  }
+  return null;
+}
+
 export async function indexarRegiaoPorCnae(params: {
   regiao?: string;
   uf?: string;
@@ -591,7 +673,18 @@ export async function indexarRegiaoPorCnae(params: {
       cnaesSec
     ).catch(() => []);
 
-    for (const cand of descobertos) {
+    // Prioriza vencedores e participantes reais antes de cadastros sem historico
+    const ordenados = [...descobertos].sort(
+      (a: any, b: any) =>
+        Number(b?.totalVitorias || 0) - Number(a?.totalVitorias || 0) ||
+        Number(b?.totalParticipacoes || 0) - Number(a?.totalParticipacoes || 0)
+    );
+    const comHistorico = ordenados.filter(
+      (c: any) => Number(c?.totalVitorias || 0) > 0 || Number(c?.totalParticipacoes || 0) > 0 || (Array.isArray(c?.historicoVitorias) && c.historicoVitorias.length > 0)
+    );
+    const candidatosFinais = (comHistorico.length >= 6 ? comHistorico : ordenados).slice(0, 35);
+
+    for (const cand of candidatosFinais) {
       const cnpjCand = onlyDigits(cand?.cnpj);
       if (cnpjCand.length !== 14 || (ownCnpj && cnpjCand === ownCnpj)) continue;
 
@@ -609,9 +702,23 @@ export async function indexarRegiaoPorCnae(params: {
         urlOrigem: h?.urlOrigem || null,
       }));
 
+      // Enriquecimento completo da Receita Federal + Sancoes apenas para os top vencedores sem ficha completa
+      let rfbExtra: Partial<UpsertCompetitorProfileInput> = {};
+      if (indexadosNestaExecucao < 12 && (participations.length > 0 || Number(cand?.totalVitorias || 0) > 0)) {
+        const [rfbData, sancData] = await Promise.all([
+          fetchRfbCompleta(cnpjCand).catch(() => null),
+          consultarCguCeisCnep(cnpjCand).catch(() => null),
+        ]);
+        if (rfbData) rfbExtra = rfbData;
+        if (sancData) {
+          rfbExtra.sancoesJson = sancData;
+          rfbExtra.fontesConsultadas = Array.from(new Set([...(rfbExtra.fontesConsultadas || []), 'PORTAL_TRANSPARENCIA']));
+        }
+      }
+
       await saveCompetitorParticipations(
         cnpjCand,
-        cand.razaoSocial,
+        rfbExtra.razaoSocial || cand.razaoSocial,
         participations,
         {
           uf: cand.uf || ufItem || null,
@@ -624,10 +731,49 @@ export async function indexarRegiaoPorCnae(params: {
           capitalSocial: cand.capitalSocial ?? null,
           dataAbertura: cand.dataAbertura || null,
           situacaoCadastral: cand.situacaoCadastral || null,
-          rfbAtualizado: true,
+          fontesConsultadas: [String(cand?.origemAmostra || 'PNCP_COMPRASGOV_REAL')],
+          ...rfbExtra,
         }
       );
       indexadosNestaExecucao += 1;
+    }
+  }
+
+  if (ufNorm === 'CE' || params.regiao === 'Nordeste' || (!ufNorm && !params.regiao)) {
+    const munContratos = await consultarContratosSantaQuiteria(undefined, { apenasUltimos12Meses: true, apenasContratosOriginais: true }).catch(() => []);
+    const porCnpjMun = new Map<string, SaveParticipationInput[]>();
+    for (const mc of (Array.isArray(munContratos) ? munContratos : []).slice(0, 60)) {
+      const docMun = onlyDigits((mc as any)?.cnpj || (mc as any)?.cnpjContratado);
+      if (docMun.length !== 14 || (ownCnpj && docMun === ownCnpj)) continue;
+      const arr = porCnpjMun.get(docMun) || [];
+      arr.push({
+        orgaoNome: 'Prefeitura Municipal de Santa Quitéria - CE',
+        ufOrgao: 'CE',
+        municipioOrgao: 'SANTA QUITERIA',
+        numeroContratoOuAta: (mc as any)?.numero || null,
+        objeto: (mc as any)?.objeto || 'Contrato Municipal',
+        cnaeRelacionado: cnaePrincipal,
+        valorHomologado: Number((mc as any)?.valor || 0),
+        dataEvento: (mc as any)?.dataAssinatura || (mc as any)?.data || null,
+        venceu: true,
+        fonte: 'PORTAL_MUNICIPAL_CE',
+        urlOrigem: (mc as any)?.url || 'https://www.santaquiteria.ce.gov.br/contratos.php',
+      });
+      porCnpjMun.set(docMun, arr);
+    }
+    for (const [docMun, itemsMun] of Array.from(porCnpjMun.entries()).slice(0, 10)) {
+      const rfbMun = await fetchRfbCompleta(docMun).catch(() => null);
+      const cnaesMun = [rfbMun?.cnaePrincipal, ...(rfbMun?.cnaesSecundarios || [])].filter(Boolean);
+      if (cnaesMun.length > 0 && !cnaesMun.some((c) => c === cnaePrincipal || cnaesSec.includes(String(c)))) {
+        continue;
+      }
+      await saveCompetitorParticipations(docMun, rfbMun?.razaoSocial || null, itemsMun, {
+        uf: 'CE',
+        municipio: rfbMun?.municipio || 'SANTA QUITERIA',
+        cnaePrincipal: rfbMun?.cnaePrincipal || cnaePrincipal,
+        fontesConsultadas: ['PORTAL_MUNICIPAL_CE'],
+        ...(rfbMun || {}),
+      });
     }
   }
 
