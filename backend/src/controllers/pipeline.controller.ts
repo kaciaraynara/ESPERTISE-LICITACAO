@@ -686,4 +686,280 @@ export class PipelineController {
       });
     }
   };
+
+  /**
+   * Leitor Inteligente de Mensagem / Chat do Pregoeiro.
+   * Identifica tipo de ato, calcula prazo real (horas, dias úteis/corridos ou data),
+   * cria alerta automático em Prazos & Alertas Críticos e avança etapa quando cabível.
+   */
+  public analisarMensagemPregoeiro = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const user = (req as any).user;
+      const userId = user?.id;
+      const tenantId = user?.tenantId;
+      const { id } = req.params;
+      const textoRaw = String(req.body?.texto || '').trim();
+      const criarAlerta = req.body?.criarAlerta !== false;
+
+      if (!userId) {
+        res.status(401).json({ success: false, code: 'UNAUTHORIZED', message: 'Não autenticado' });
+        return;
+      }
+      if (textoRaw.length < 10) {
+        res.status(400).json({
+          success: false,
+          code: 'TEXTO_CURTO',
+          message: 'Cole a mensagem completa do pregoeiro (mínimo de 10 caracteres).',
+        });
+        return;
+      }
+
+      const existing = await prisma.biddingPipeline.findFirst({
+        where: {
+          id,
+          userId,
+          ...(tenantId ? { user: { tenantId } } : {}),
+        },
+        include: { notice: true },
+      });
+
+      if (!existing) {
+        res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Oportunidade não encontrada no funil.' });
+        return;
+      }
+
+      const norm = textoRaw
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+
+      let tipo = 'GERAL';
+      let tituloTipo = 'Atualização do pregoeiro';
+      let acaoRecomendada = 'Revise a mensagem no portal oficial e registre o próximo passo.';
+      let rotaSugerida = '/fornecedor/prazos';
+      let deadlineType: DeadlineType = DeadlineType.SESSAO_PUBLICA;
+      let targetStage: string | null = null;
+
+      if (/exequibil|inexequ|planilha de custo|composicao de preco|diligencia/.test(norm)) {
+        tipo = 'EXEQUIBILIDADE';
+        tituloTipo = 'Convocação de exequibilidade / diligência';
+        acaoRecomendada = 'Prepare e envie a comprovação de exequibilidade (notas, contratos ou planilha de custos) dentro do prazo no portal oficial.';
+        rotaSugerida = '/fornecedor/propostas';
+        deadlineType = DeadlineType.PROPOSAL_SUBMISSION;
+        targetStage = 'HABILITACAO';
+      } else if (/homologad|adjudicad|vencedor definitivo/.test(norm)) {
+        tipo = 'ADJUDICACAO_HOMOLOGACAO';
+        tituloTipo = 'Adjudicação / homologação informada';
+        acaoRecomendada = 'Acompanhe a emissão da Nota de Empenho, Ata ou Contrato na área Pós-Vitória.';
+        rotaSugerida = '/fornecedor/pos-vitoria';
+        deadlineType = DeadlineType.SESSAO_PUBLICA;
+        targetStage = 'ADJUDICADO';
+      } else if (/contrarraza|contrarrazoes/.test(norm)) {
+        tipo = 'CONTRARRAZAO';
+        tituloTipo = 'Prazo para contrarrazões';
+        acaoRecomendada = 'Prepare e protocole as contrarrazões dentro do prazo legal para defender sua classificação.';
+        rotaSugerida = '/fornecedor/recursos';
+        deadlineType = DeadlineType.RECURSO;
+        targetStage = 'RECURSO';
+      } else if (/intencao de recurso|recurso|razoes recursais|fase recursal/.test(norm)) {
+        tipo = 'RECURSO';
+        tituloTipo = 'Prazo de recurso identificado';
+        acaoRecomendada = 'Registre a intenção ou as razões recursais no portal oficial antes do encerramento do prazo.';
+        rotaSugerida = '/fornecedor/recursos';
+        deadlineType = DeadlineType.RECURSO;
+        targetStage = 'RECURSO';
+      } else if (/amostra|prova de conceito|catalogo|ficha tecnica/.test(norm)) {
+        tipo = 'AMOSTRA';
+        tituloTipo = 'Convocação de amostra ou ficha técnica';
+        acaoRecomendada = 'Separe o catálogo, ficha técnica ou amostra conforme exigido no edital e acompanhe o protocolo.';
+        rotaSugerida = '/fornecedor/habilitacao';
+        deadlineType = DeadlineType.SESSAO_PUBLICA;
+        targetStage = 'HABILITACAO';
+      } else if (/habilita|certidao|documentos de habilitacao|regularidade|proposta ajustada|readequada/.test(norm)) {
+        tipo = 'HABILITACAO';
+        tituloTipo = 'Convocação de habilitação / proposta ajustada';
+        acaoRecomendada = 'Confira suas certidões atualizadas no Cofre e envie os documentos solicitados no portal oficial.';
+        rotaSugerida = '/fornecedor/habilitacao';
+        deadlineType = DeadlineType.SESSAO_PUBLICA;
+        targetStage = 'HABILITACAO';
+      } else if (/suspens|adiad|retomada|reagendad/.test(norm)) {
+        tipo = 'SUSPENSAO';
+        tituloTipo = 'Aviso de suspensão ou retomada';
+        acaoRecomendada = 'Fique atento à nova data e horário de retomada no portal oficial.';
+        rotaSugerida = '/fornecedor/prazos';
+      }
+
+      // Extração determinística de prazo no texto
+      const addBusinessDays = (base: Date, days: number): Date => {
+        const d = new Date(base.getTime());
+        let added = 0;
+        while (added < days) {
+          d.setDate(d.getDate() + 1);
+          const dow = d.getDay();
+          if (dow !== 0 && dow !== 6) added += 1;
+        }
+        return d;
+      };
+
+      const now = new Date();
+      let dueAt: Date | null = null;
+      let prazoDetectado: string | null = null;
+
+      // 1. Data explícita DD/MM/AAAA (com hora opcional)
+      const dataMatch = textoRaw.match(/\b(\d{2})\/(\d{2})\/(\d{4})(?:\s*(?:as|às|-)\s*(\d{1,2})[:h](\d{2})?)?/i);
+      if (dataMatch) {
+        const dd = Number(dataMatch[1]);
+        const mm = Number(dataMatch[2]) - 1;
+        const yyyy = Number(dataMatch[3]);
+        const hh = dataMatch[4] ? Number(dataMatch[4]) : 17;
+        const min = dataMatch[5] ? Number(dataMatch[5]) : 0;
+        const candidate = new Date(yyyy, mm, dd, hh, min, 0);
+        if (!isNaN(candidate.getTime())) {
+          dueAt = candidate;
+          prazoDetectado = candidate.toLocaleString('pt-BR', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          });
+        }
+      }
+
+      // 2. Prazo em horas (ex.: "2 horas", "24h")
+      if (!dueAt) {
+        const horasMatch = norm.match(/\b(\d{1,3})\s*(?:hora|horas|h\b|hs\b)/);
+        if (horasMatch) {
+          const h = Math.min(Number(horasMatch[1]), 720);
+          if (h > 0) {
+            dueAt = new Date(now.getTime() + h * 60 * 60 * 1000);
+            prazoDetectado = `${h} hora(s) — até ${dueAt.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`;
+          }
+        }
+      }
+
+      // 3. Prazo em minutos (ex.: "30 minutos")
+      if (!dueAt) {
+        const minMatch = norm.match(/\b(\d{1,3})\s*(?:minuto|minutos|min\b)/);
+        if (minMatch) {
+          const m = Math.min(Number(minMatch[1]), 1440);
+          if (m > 0) {
+            dueAt = new Date(now.getTime() + m * 60 * 1000);
+            prazoDetectado = `${m} minuto(s) — até ${dueAt.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`;
+          }
+        }
+      }
+
+      // 4. Prazo em dias úteis ou corridos (ex.: "3 dias úteis", "2 dias")
+      if (!dueAt) {
+        const diasMatch = norm.match(/\b(\d{1,2})\s*dias?(?:\s*(uteis|corridos))?/);
+        if (diasMatch) {
+          const dCount = Number(diasMatch[1]);
+          const isUtil = diasMatch[2] === 'uteis';
+          if (dCount > 0) {
+            dueAt = isUtil
+              ? addBusinessDays(now, dCount)
+              : new Date(now.getTime() + dCount * 24 * 60 * 60 * 1000);
+            dueAt.setHours(17, 0, 0, 0);
+            prazoDetectado = `${dCount} dia(s) ${isUtil ? 'útil(eis)' : 'corrido(s)'} — até ${dueAt.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
+          }
+        }
+      }
+
+      // Fallback amigável caso não haja prazo literal no texto
+      if (!dueAt) {
+        dueAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+      }
+
+      // Cria alerta automático em Prazos & Alertas Críticos
+      let alertaCriado = false;
+      if (criarAlerta) {
+        let company = await prisma.company.findFirst({ where: { userId } });
+        if (!company && tenantId) {
+          company = await prisma.company.findFirst({ where: { tenantId } });
+        }
+        if (company) {
+          const refEdital = existing.notice?.noticeNumber || existing.notice?.externalId || 'Edital';
+          const title = `${tituloTipo} — ${refEdital}`.slice(0, 150);
+          await prisma.deadline.create({
+            data: {
+              companyId: company.id,
+              procurementNoticeId: existing.noticeId,
+              responsibleUserId: userId,
+              userId,
+              title,
+              description: `${acaoRecomendada}\n\nTrecho registrado: "${textoRaw.slice(0, 400)}"`.slice(0, 1000),
+              type: deadlineType,
+              status: DeadlineStatus.PENDENTE,
+              dueAt,
+              date: dueAt,
+              source: 'chat_pregoeiro_auto',
+            },
+          });
+          alertaCriado = true;
+        }
+      }
+
+      // Avança etapa automaticamente se for maior que a atual (nunca regride)
+      const STAGE_ORDER: Record<string, number> = {
+        OPORTUNIDADE: 1,
+        MAPEADAS: 1,
+        ANALISE: 1,
+        PROPOSTA: 2,
+        DISPUTA: 3,
+        HABILITACAO: 4,
+        RECURSO: 5,
+        ADJUDICADO: 6,
+      };
+      const LOCKED_STAGES = new Set(['GANHO', 'PERDIDO', 'DESCLASSIFICADO', 'ARQUIVADO']);
+      let etapaAvancadaPara: string | null = null;
+      const currentStage = String(existing.stage || 'ANALISE').trim().toUpperCase();
+
+      if (
+        targetStage &&
+        !LOCKED_STAGES.has(currentStage) &&
+        (STAGE_ORDER[targetStage] ?? 0) > (STAGE_ORDER[currentStage] ?? 0)
+      ) {
+        await prisma.biddingPipeline.update({
+          where: { id: existing.id },
+          data: { stage: targetStage },
+        });
+        etapaAvancadaPara = targetStage;
+      }
+
+      await logCrmAuditEvent(req, {
+        action: 'CRM_PREGOEIRO_MSG_ANALYZED',
+        outcome: 'success',
+        entityId: existing.id,
+        metadata: {
+          tipo,
+          prazoDetectado,
+          alertaCriado,
+          etapaAvancadaPara,
+          noticeId: existing.noticeId,
+        },
+      });
+
+      res.status(200).json({
+        success: true,
+        data: {
+          tipo,
+          tituloTipo,
+          prazoDetectado: prazoDetectado || 'Prazo não informado literalmente — lembrete criado para 24h.',
+          dueAt: dueAt.toISOString(),
+          acaoRecomendada,
+          rotaSugerida,
+          alertaCriado,
+          etapaAvancadaPara,
+        },
+      });
+    } catch (error: any) {
+      console.error('[PipelineController] Erro ao analisar mensagem do pregoeiro:', error);
+      res.status(500).json({
+        success: false,
+        code: 'INTERNAL_ERROR',
+        message: 'Não foi possível analisar a mensagem agora. Tente novamente.',
+      });
+    }
+  };
 }

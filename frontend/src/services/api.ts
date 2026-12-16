@@ -768,6 +768,8 @@ export const crmApi = {
   removeOportunidade: (id: string) => api.delete(`/crm/oportunidades/${encodeURIComponent(id)}`),
   getMetrics: () => api.get('/crm/metricas'),
   sincronizarAutomatico: () => api.post('/crm/sincronizar-automatico'),
+  analisarMensagem: (id: string, body: { texto: string; criarAlerta?: boolean }) =>
+    api.post(`/crm/oportunidades/${encodeURIComponent(id)}/analisar-mensagem`, body),
 };
 
 export const roboApi = {

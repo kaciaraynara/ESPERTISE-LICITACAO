@@ -29,6 +29,9 @@ router.get('/oportunidades', handle(pipeline.listStages as RequestHandler));
 // Avança automaticamente etapas com base em datas e status reais do edital
 router.post('/sincronizar-automatico', handle(pipeline.syncAutomaticStages as RequestHandler));
 
+// Leitor Inteligente de Mensagem / Chat do Pregoeiro
+router.post('/oportunidades/:id/analisar-mensagem', handle(pipeline.analisarMensagemPregoeiro as RequestHandler));
+
 // Cria nova oportunidade no funil com validação Zod
 router.post(
   '/oportunidades',
