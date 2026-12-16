@@ -41,7 +41,32 @@ const ACCEPTED_FILE_TYPES = new Set([
   'application/pdf',
   'image/png',
   'image/jpeg',
+  'image/jpg',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+  'application/octet-stream',
+  '',
 ]);
+const ACCEPTED_FILE_EXTENSIONS = /\.(pdf|png|jpe?g|webp|heic|heif)$/i;
+const PERMANENT_DOC_TYPES = new Set<string>([
+  'Atestado de capacidade técnica',
+  'Contrato social',
+]);
+const MULTIPLE_UPLOAD_DOC_TYPES = new Set<string>([
+  'Atestado de capacidade técnica',
+  'Outro',
+]);
+const OFFICIAL_CERT_LINKS: Record<string, string> = {
+  'cnd-federal': 'https://solucoes.receita.fazenda.gov.br/Servicos/certidaointernet/PJ/Emitir',
+  'crf-fgts': 'https://consulta-crf.caixa.gov.br/consultacrf/pages/consultaEmpregador.jsf',
+  'cndt-tst': 'https://cndt-certidao.tst.jus.br/inicio.faces',
+};
+
+function isAcceptedFile(file: File): boolean {
+  if (ACCEPTED_FILE_EXTENSIONS.test(file.name)) return true;
+  return file.type !== '' && ACCEPTED_FILE_TYPES.has(file.type.toLowerCase());
+}
 
 type DocumentHealth = 'valido' | 'atencao' | 'vencido' | 'sem_validade';
 type DocumentFilter = 'todos' | DocumentHealth;
@@ -181,7 +206,8 @@ export default function CofrePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<DocumentFilter>('todos');
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [uploadProgress, setUploadProgress] = useState<string | null>(null);
   const [documentType, setDocumentType] = useState<DocumentType | ''>(matchedTipo);
   const [expiresAt, setExpiresAt] = useState('');
   const [selectedCompanyId, setSelectedCompanyId] = useState(empresaIdQuery);
@@ -248,25 +274,48 @@ export default function CofrePage() {
 
   const uploadMutation = useMutation({
     mutationFn: async () => {
-      if (!company || !selectedFile || !documentType || storageQuery.data !== true) {
+      if (!company || selectedFiles.length === 0 || !documentType || storageQuery.data !== true) {
         throw new Error('UPLOAD_INCOMPLETE');
       }
 
-      const formData = new FormData();
-      formData.append('arquivo', selectedFile);
-      formData.append('tipo', documentType);
-      formData.append('nome', selectedFile.name.replace(/\.(pdf|png|jpe?g)$/i, ''));
-      formData.append('empresa_id', company.id);
-      if (expiresAt) formData.append('validade', expiresAt);
+      const isPermanent = PERMANENT_DOC_TYPES.has(documentType);
+      let enviados = 0;
 
-      return documentosApi.upload(formData);
+      for (let i = 0; i < selectedFiles.length; i += 1) {
+        const file = selectedFiles[i];
+        setUploadProgress(
+          selectedFiles.length > 1
+            ? `Enviando ${i + 1} de ${selectedFiles.length}...`
+            : 'Enviando arquivo...',
+        );
+        const formData = new FormData();
+        formData.append('arquivo', file);
+        formData.append('tipo', documentType);
+        formData.append('nome', file.name.replace(/\.(pdf|png|jpe?g|webp|heic|heif)$/i, ''));
+        formData.append('empresa_id', company.id);
+        if (!isPermanent && expiresAt) {
+          formData.append('validade', expiresAt);
+        }
+        await documentosApi.upload(formData);
+        enviados += 1;
+      }
+
+      return enviados;
     },
-    onSuccess: async () => {
+    onSuccess: async (enviados) => {
       await queryClient.invalidateQueries({ queryKey: ['documents', company?.id] });
-      setSelectedFile(null);
+      setSelectedFiles([]);
       setExpiresAt('');
+      setUploadProgress(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
-      toast.success('Arquivo enviado e vinculado à empresa.');
+      toast.success(
+        enviados > 1
+          ? `${enviados} documentos enviados e salvos para a empresa.`
+          : 'Documento enviado e salvo para a empresa.',
+      );
+    },
+    onError: () => {
+      setUploadProgress(null);
     },
   });
 
@@ -407,23 +456,30 @@ export default function CofrePage() {
     });
   }, [documents]);
 
-  function chooseFile(file: File | undefined) {
-    if (!file) return;
-    if (!ACCEPTED_FILE_TYPES.has(file.type)) {
-      toast.error('Formato inválido. Envie PDF, PNG ou JPG.');
-      return;
+  function chooseFiles(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
+    const valid: File[] = [];
+    for (const file of files) {
+      if (!isAcceptedFile(file)) {
+        toast.error(`Formato não aceito em "${file.name}". Envie PDF ou foto (JPG, PNG, WEBP ou HEIC).`);
+        continue;
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        toast.error(`"${file.name}" ultrapassa o limite de 10 MB.`);
+        continue;
+      }
+      valid.push(file);
     }
-    if (file.size > MAX_FILE_SIZE) {
-      toast.error('O arquivo deve ter no máximo 10 MB.');
-      return;
-    }
-    setSelectedFile(file);
+    if (valid.length === 0) return;
+    const allowMultiple = MULTIPLE_UPLOAD_DOC_TYPES.has(documentType);
+    setSelectedFiles(allowMultiple ? valid : [valid[0]]);
   }
 
   async function submitUpload(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedFile) {
-      toast.error('Selecione um arquivo antes de enviar.');
+    if (selectedFiles.length === 0) {
+      toast.error('Selecione pelo menos um arquivo antes de enviar.');
       return;
     }
     if (!documentType) {
@@ -632,7 +688,7 @@ export default function CofrePage() {
                   </div>
                 </div>
 
-                <div className="mt-3 pt-2 border-t border-slate-200/60">
+                <div className="mt-3 pt-2 border-t border-slate-200/60 flex flex-wrap items-center justify-between gap-1.5">
                   {c.documento ? (
                     <button
                       type="button"
@@ -653,6 +709,17 @@ export default function CofrePage() {
                       <UploadCloud className="h-3 w-3" /> Enviar agora
                     </button>
                   )}
+                  {OFFICIAL_CERT_LINKS[c.key] && (
+                    <a
+                      href={OFFICIAL_CERT_LINKS[c.key]}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[10px] font-bold text-emerald-700 hover:underline inline-flex items-center gap-1"
+                      title="Abrir portal oficial gratuito para emitir esta certidão"
+                    >
+                      Site oficial <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
                 </div>
               </div>
             ))}
@@ -668,7 +735,7 @@ export default function CofrePage() {
                 </span>
                 <div>
                   <h2 className="font-bold text-slate-900">Enviar documento</h2>
-                  <p className="text-xs text-slate-500">PDF, PNG ou JPG de até 10 MB</p>
+                  <p className="text-xs text-slate-500">PDF ou foto do celular (até 10 MB cada)</p>
                 </div>
               </div>
 
@@ -703,24 +770,39 @@ export default function CofrePage() {
                   </select>
                 </label>
 
-                <label className="block">
-                  <span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-600">Validade, se aplicável</span>
-                  <input
-                    type="date"
-                    value={expiresAt}
-                    onChange={(event) => setExpiresAt(event.target.value)}
-                    className="h-11 w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-800 outline-none focus:border-brand-blue focus:ring-2 focus:ring-blue-100"
-                  />
-                </label>
+                {PERMANENT_DOC_TYPES.has(documentType) ? (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs leading-5 text-emerald-900">
+                    <strong>Sem data de vencimento.</strong>{' '}
+                    {documentType === 'Atestado de capacidade técnica'
+                      ? 'Você pode selecionar e enviar vários atestados de uma só vez.'
+                      : 'Este documento fica salvo permanentemente na pasta da empresa.'}
+                  </div>
+                ) : (
+                  <label className="block">
+                    <span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-600">
+                      Data de vencimento (opcional)
+                    </span>
+                    <input
+                      type="date"
+                      value={expiresAt}
+                      onChange={(event) => setExpiresAt(event.target.value)}
+                      className="h-11 w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-800 outline-none focus:border-brand-blue focus:ring-2 focus:ring-blue-100"
+                    />
+                    <span className="mt-1.5 block text-[11px] leading-4 text-slate-500">
+                      Se deixar em branco em um PDF, a plataforma lê a validade automaticamente.
+                    </span>
+                  </label>
+                )}
 
                 <div>
                   <input
                     ref={fileInputRef}
                     id="document-file"
                     type="file"
-                    accept=".pdf,.png,.jpg,.jpeg"
+                    accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif,application/pdf,image/*"
+                    multiple={MULTIPLE_UPLOAD_DOC_TYPES.has(documentType)}
                     className="sr-only"
-                    onChange={(event) => chooseFile(event.target.files?.[0])}
+                    onChange={(event) => chooseFiles(event.target.files)}
                   />
                   <label
                     htmlFor="document-file"
@@ -728,9 +810,19 @@ export default function CofrePage() {
                   >
                     <FileText className="h-6 w-6 text-brand-blue" aria-hidden="true" />
                     <span className="mt-2 max-w-full truncate text-sm font-bold text-slate-700">
-                      {selectedFile?.name ?? 'Selecionar arquivo'}
+                      {selectedFiles.length === 0
+                        ? MULTIPLE_UPLOAD_DOC_TYPES.has(documentType)
+                          ? 'Selecionar um ou mais arquivos'
+                          : 'Selecionar arquivo ou foto'
+                        : selectedFiles.length === 1
+                        ? selectedFiles[0].name
+                        : `${selectedFiles.length} arquivos selecionados`}
                     </span>
-                    <span className="mt-1 text-xs text-slate-500">A classificação é definida por você.</span>
+                    <span className="mt-1 text-xs text-slate-500">
+                      {MULTIPLE_UPLOAD_DOC_TYPES.has(documentType)
+                        ? 'Toque para escolher vários arquivos de uma vez.'
+                        : 'Aceita PDF ou foto tirada pelo celular.'}
+                    </span>
                   </label>
                 </div>
 
@@ -742,13 +834,13 @@ export default function CofrePage() {
 
                 <button
                   type="submit"
-                  disabled={!selectedFile || !documentType || uploadMutation.isPending}
+                  disabled={selectedFiles.length === 0 || !documentType || uploadMutation.isPending}
                   className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-orange px-4 py-3 text-sm font-bold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {uploadMutation.isPending
                     ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                     : <UploadCloud className="h-4 w-4" aria-hidden="true" />}
-                  {uploadMutation.isPending ? 'Enviando arquivo...' : 'Enviar documento'}
+                  {uploadMutation.isPending ? (uploadProgress ?? 'Enviando arquivo...') : selectedFiles.length > 1 ? `Enviar ${selectedFiles.length} documentos` : 'Enviar documento'}
                 </button>
               </div>
             </form>

@@ -757,12 +757,12 @@ export const HabilitacaoPage: React.FC = () => {
                 {/* Seletor de Arquivo */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-[#0B192C] block">
-                    Escolha o arquivo no seu aparelho (PDF):
+                    Escolha o arquivo ou foto no seu aparelho:
                   </label>
                   <div className="relative rounded-2xl border-2 border-dashed border-slate-300 p-6 text-center hover:border-[#14532D] transition bg-slate-50">
                     <input
                       type="file"
-                      accept=".pdf,application/pdf"
+                      accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif,application/pdf,image/*"
                       required
                       onChange={(e) => setArquivoSelecionado(e.target.files?.[0] || null)}
                       className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
@@ -773,7 +773,7 @@ export const HabilitacaoPage: React.FC = () => {
                         {arquivoSelecionado ? arquivoSelecionado.name : 'Clique aqui para escolher o arquivo'}
                       </p>
                       <p className="text-[11px] text-slate-500">
-                        {arquivoSelecionado ? `${(arquivoSelecionado.size / 1024).toFixed(0)} KB` : 'Formato PDF (tamanho máximo de 10 MB)'}
+                        {arquivoSelecionado ? `${(arquivoSelecionado.size / 1024).toFixed(0)} KB` : 'PDF ou foto (JPG, PNG, WEBP ou HEIC) de até 10 MB'}
                       </p>
                     </div>
                   </div>
