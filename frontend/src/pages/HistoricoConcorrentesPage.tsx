@@ -151,7 +151,16 @@ export const HistoricoConcorrentesPage: React.FC = () => {
         limit: 50,
       });
       const d = resp?.data?.data;
-      setResumoRegional(d?.resumoRegional ? { ...d.resumoRegional, mapaPorUf: d?.mapaPorUf || d?.resumoRegional?.mapaPorUf } : (d?.mapaPorUf ? { mapaPorUf: d.mapaPorUf } : null));
+      setResumoRegional(
+        d?.resumoRegional
+          ? {
+              ...d.resumoRegional,
+              panoramaPorEstado: d?.panoramaPorEstado || [],
+              alertasVinculos: d?.alertasVinculos || [],
+              coberturaFontes: d?.coberturaFontes || {},
+            }
+          : null
+      );
       setConcorrentesRegionais(Array.isArray(d?.concorrentes) ? d.concorrentes : []);
     } catch {
       // nao bloqueia a tela se banco estiver vazio ou oscilando
@@ -177,7 +186,16 @@ export const HistoricoConcorrentesPage: React.FC = () => {
         limit: 50,
       });
       const d = resp?.data?.data;
-      setResumoRegional(d?.resumoRegional ? { ...d.resumoRegional, mapaPorUf: d?.mapaPorUf || d?.resumoRegional?.mapaPorUf } : (d?.mapaPorUf ? { mapaPorUf: d.mapaPorUf } : null));
+      setResumoRegional(
+        d?.resumoRegional
+          ? {
+              ...d.resumoRegional,
+              panoramaPorEstado: d?.panoramaPorEstado || [],
+              alertasVinculos: d?.alertasVinculos || [],
+              coberturaFontes: d?.coberturaFontes || {},
+            }
+          : null
+      );
       setConcorrentesRegionais(Array.isArray(d?.concorrentes) ? d.concorrentes : []);
       toast.success(`Base regional atualizada: ${d?.indexadosNestaExecucao ?? 0} empresa(s) processada(s).`);
     } catch (err: any) {
@@ -682,6 +700,133 @@ export const HistoricoConcorrentesPage: React.FC = () => {
           );
         })()}
 
+
+        {resumoRegional && (
+          <div className="space-y-3 pt-1">
+            {Array.isArray((resumoRegional as any)?.panoramaPorEstado) && (resumoRegional as any).panoramaPorEstado.length > 0 && (
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-extrabold text-[#081C3A]">Panorama por Estado e Região</h4>
+                    <p className="text-[11px] text-slate-500">
+                      Compare onde há mais empresas ativas e vitórias neste ramo. Clique em um estado para filtrar.
+                    </p>
+                  </div>
+                  {ufFilter && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUfFilter('');
+                        setRegiaoFilter('BRASIL');
+                        void consultarBaseRegional({ regiao: 'BRASIL', uf: '', autoIndex: false });
+                      }}
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                    >
+                      Limpar estado ({ufFilter})
+                    </button>
+                  )}
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-100 text-[10px] font-bold uppercase text-slate-400">
+                        <th className="py-1.5 pr-3">Estado</th>
+                        <th className="py-1.5 pr-3">Região</th>
+                        <th className="py-1.5 pr-3 text-right">Empresas</th>
+                        <th className="py-1.5 pr-3 text-right">Vitórias</th>
+                        <th className="py-1.5 pr-3 text-right">Participações</th>
+                        <th className="py-1.5 text-right">Volume Contratado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(resumoRegional as any).panoramaPorEstado.slice(0, 12).map((row: any) => {
+                        const ativo = ufFilter.toUpperCase() === String(row.uf || '').toUpperCase();
+                        return (
+                          <tr
+                            key={row.uf}
+                            onClick={() => {
+                              setUfFilter(row.uf);
+                              void consultarBaseRegional({ uf: row.uf, autoIndex: false });
+                            }}
+                            className={`border-b border-slate-50 transition cursor-pointer ${ativo ? 'bg-orange-50/70 font-bold' : 'hover:bg-slate-50'}`}
+                          >
+                            <td className="py-2 pr-3 font-extrabold text-[#081C3A]">{row.uf}</td>
+                            <td className="py-2 pr-3 text-slate-600">{row.regiao || '-'}</td>
+                            <td className="py-2 pr-3 text-right text-slate-800">{row.empresas}</td>
+                            <td className="py-2 pr-3 text-right font-bold text-emerald-700">{row.vitorias}</td>
+                            <td className="py-2 pr-3 text-right text-slate-700">{row.participacoes}</td>
+                            <td className="py-2 text-right font-bold text-[#F97316]">{formatarMoeda(row.volume || 0)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {Array.isArray((resumoRegional as any)?.alertasVinculos) && (resumoRegional as any).alertasVinculos.length > 0 && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 space-y-2">
+                <div>
+                  <h4 className="text-xs font-extrabold text-amber-900">
+                    Alertas de Vínculos e Riscos ({(resumoRegional as any).alertasVinculos.length})
+                  </h4>
+                  <p className="text-[11px] text-amber-800">
+                    Cruzamento automático entre empresas do mesmo ramo para identificar relações societárias, endereço/contato repetido ou penalidades.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                  {(resumoRegional as any).alertasVinculos.slice(0, 8).map((al: any, idx: number) => (
+                    <div
+                      key={`al-${idx}-${al.tipo}`}
+                      className={`rounded-lg border bg-white p-2.5 text-xs ${al.severidade === 'ALTA' ? 'border-red-200' : 'border-amber-200'}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-extrabold text-[#081C3A]">{al.titulo}</span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${al.severidade === 'ALTA' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'}`}
+                        >
+                          {al.severidade === 'ALTA' ? 'Atenção alta' : 'Atenção'}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] text-slate-600">{al.detalhe}</p>
+                      {Array.isArray(al.empresas) && al.empresas.length > 0 && (
+                        <div className="mt-1 text-[11px] font-semibold text-slate-800">
+                          {al.empresas.join(' · ')}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {(resumoRegional as any)?.coberturaFontes && Object.keys((resumoRegional as any).coberturaFontes).length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+                <span className="font-bold text-slate-700">Fontes oficiais cruzadas:</span>
+                {Object.entries((resumoRegional as any).coberturaFontes).map(([chave, qtd]) => {
+                  const rotulo =
+                    chave === 'RECEITA_FEDERAL'
+                      ? 'Cadastro Nacional de Empresas'
+                      : chave === 'PNCP_COMPRASGOV_REAL'
+                        ? 'Portal Nacional e Compras Públicas'
+                        : chave === 'PORTAL_TRANSPARENCIA'
+                          ? 'Portal da Transparência'
+                          : chave === 'PORTAL_MUNICIPAL_CE'
+                            ? 'Portal Municipal de Contratos'
+                            : chave === 'SICAF_CADASTRO'
+                              ? 'Registro de Fornecedores'
+                              : chave;
+                  return (
+                    <span key={chave} className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-semibold text-slate-700">
+                      {rotulo}: <strong>{String(qtd)}</strong>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         {resumoRegional && (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
