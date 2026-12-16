@@ -901,22 +901,34 @@ export async function descobrirConcorrentesPorCnae(
       (async () => {
         if (!qPncp) return;
         const ufParam = ufAlvo ? `&ufs=${encodeURIComponent(ufAlvo)}` : '';
-        const buscarPncpTipo = async (tipo: 'contrato' | 'ata', usarUf: boolean) => {
-          const u = `https://pncp.gov.br/api/search/?q=${encodeURIComponent(qPncp)}&tipos_documento=${tipo}&ordenacao=-data&pagina=1&tam_pagina=30${usarUf ? ufParam : ''}`;
-          const resp = await fetch(u, { signal: AbortSignal.timeout(6500), headers: { Accept: 'application/json' } }).catch(() => null);
+        const buscarPncpTipo = async (tipo: 'contrato' | 'ata', usarUf: boolean, queryTerm = qPncp, pag = 1) => {
+          const u = `https://pncp.gov.br/api/search/?q=${encodeURIComponent(queryTerm)}&tipos_documento=${tipo}&ordenacao=-data&pagina=${pag}&tam_pagina=50${usarUf ? ufParam : ''}`;
+          const resp = await fetch(u, { signal: AbortSignal.timeout(7000), headers: { Accept: 'application/json' } }).catch(() => null);
           if (!resp || !resp.ok) return [];
           const j: any = await resp.json().catch(() => null);
           return Array.isArray(j?.items) ? j.items : [];
         };
 
-        const [contUf, ataUf] = await Promise.all([
-          buscarPncpTipo('contrato', Boolean(ufAlvo)),
-          buscarPncpTipo('ata', Boolean(ufAlvo)),
+        const termoPrincipal = termosBuscaCnae[0] || qPncp;
+        const [contUf, ataUf, contPag2] = await Promise.all([
+          buscarPncpTipo('contrato', Boolean(ufAlvo), qPncp, 1),
+          buscarPncpTipo('ata', Boolean(ufAlvo), qPncp, 1),
+          buscarPncpTipo('contrato', Boolean(ufAlvo), qPncp, 2),
         ]);
-        let items = [...contUf, ...ataUf];
-        if (!apenasUf && ufAlvo && items.length < 8) {
-          const contNac = await buscarPncpTipo('contrato', false);
-          items = [...items, ...contNac];
+        let items = [...contUf, ...ataUf, ...contPag2];
+        if (items.length < 15 && termoPrincipal && termoPrincipal !== qPncp) {
+          const [contSimples, ataSimples] = await Promise.all([
+            buscarPncpTipo('contrato', Boolean(ufAlvo), termoPrincipal, 1),
+            buscarPncpTipo('ata', Boolean(ufAlvo), termoPrincipal, 1),
+          ]);
+          items = [...items, ...contSimples, ...ataSimples];
+        }
+        if (!apenasUf && ufAlvo && items.length < 15) {
+          const [contNac, ataNac] = await Promise.all([
+            buscarPncpTipo('contrato', false, termoPrincipal, 1),
+            buscarPncpTipo('ata', false, termoPrincipal, 1),
+          ]);
+          items = [...items, ...contNac, ...ataNac];
         }
 
         const porDoc = new Map<string, { razaoSocial: string; uf: string | null; municipio: string | null; registros: any[]; valor: number }>();

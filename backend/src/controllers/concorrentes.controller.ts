@@ -1965,6 +1965,7 @@ export class ConcorrentesController {
         });
         resultado = {
           totalEncontrados: idxRes.totalEncontrados,
+          mapaPorUf: idxRes.mapaPorUf,
           resumoRegional: idxRes.resumoRegional,
           concorrentes: idxRes.concorrentes,
         };

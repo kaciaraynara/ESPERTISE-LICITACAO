@@ -152,7 +152,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
         limit: 50,
       });
       const d = resp?.data?.data;
-      setResumoRegional(d?.resumoRegional || null);
+      setResumoRegional(d?.resumoRegional ? { ...d.resumoRegional, mapaPorUf: d?.mapaPorUf || d?.resumoRegional?.mapaPorUf } : (d?.mapaPorUf ? { mapaPorUf: d.mapaPorUf } : null));
       setConcorrentesRegionais(Array.isArray(d?.concorrentes) ? d.concorrentes : []);
     } catch {
       // nao bloqueia a tela se banco estiver vazio ou oscilando
@@ -178,7 +178,7 @@ export const HistoricoConcorrentesPage: React.FC = () => {
         limit: 50,
       });
       const d = resp?.data?.data;
-      setResumoRegional(d?.resumoRegional || null);
+      setResumoRegional(d?.resumoRegional ? { ...d.resumoRegional, mapaPorUf: d?.mapaPorUf || d?.resumoRegional?.mapaPorUf } : (d?.mapaPorUf ? { mapaPorUf: d.mapaPorUf } : null));
       setConcorrentesRegionais(Array.isArray(d?.concorrentes) ? d.concorrentes : []);
       toast.success(`Base regional atualizada: ${d?.indexadosNestaExecucao ?? 0} empresa(s) processada(s).`);
     } catch (err: any) {
