@@ -759,6 +759,11 @@ export const contratosApi = {
   },
 };
 
+export const capagApi = {
+  consultar: (params: { cnpj?: string; codIbge?: string; uf?: string; municipio?: string }) =>
+    api.get('/capag/consulta', { params }),
+};
+
 export const crmApi = {
   getOportunidades: () => api.get('/crm/oportunidades'),
   createOportunidade: (body: { noticeId: string; stage?: string; notes?: string }) =>

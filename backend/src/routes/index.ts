@@ -1619,4 +1619,23 @@ if (legacyPricingStrategyEnabled) {
   );
 }
 
+// ==========================================
+// CAPAG / SAÚDE FISCAL DO ÓRGÃO (TESOURO NACIONAL / SICONFI)
+// ==========================================
+
+router.get(
+  '/capag/consulta',
+  fornecedor,
+  handle(async (req, res) => {
+    const { consultarCapagESiconfi } = await import('../services/capag.service');
+    const data = await consultarCapagESiconfi({
+      cnpj: typeof req.query.cnpj === 'string' ? req.query.cnpj : undefined,
+      codIbge: typeof req.query.codIbge === 'string' ? req.query.codIbge : undefined,
+      uf: typeof req.query.uf === 'string' ? req.query.uf : undefined,
+      municipio: typeof req.query.municipio === 'string' ? req.query.municipio : undefined,
+    });
+    res.json({ success: true, data });
+  }),
+);
+
 export default router;
