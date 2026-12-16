@@ -1965,7 +1965,10 @@ export class ConcorrentesController {
         });
         resultado = {
           totalEncontrados: idxRes.totalEncontrados,
-          mapaPorUf: idxRes.mapaPorUf,
+          mapaPorUf: idxRes.mapaPorUf || [],
+          panoramaPorEstado: idxRes.panoramaPorEstado || [],
+          alertasVinculos: idxRes.alertasVinculos || [],
+          coberturaFontes: idxRes.coberturaFontes || {},
           resumoRegional: idxRes.resumoRegional,
           concorrentes: idxRes.concorrentes,
         };

@@ -487,6 +487,22 @@ export async function consultarInteligenciaRegional(params: {
       ultimaVitoria: p.ultimaVitoriaEm ? new Date(p.ultimaVitoriaEm).toISOString().slice(0, 10) : null,
       orgaosGanhos,
       historicoVitorias,
+      cnpjBasico: p.cnpjBasico || String(p.cnpj || '').slice(0, 8),
+      cep: p.cep || null,
+      numero: p.numero || null,
+      logradouro: p.logradouro || null,
+      telefone: p.telefone || null,
+      email: p.email || null,
+      simplesOptante: typeof p.simplesOptante === 'boolean' ? p.simplesOptante : null,
+      meiOptante: typeof p.meiOptante === 'boolean' ? p.meiOptante : null,
+      temSancao: Boolean(
+        p.sancoesJson &&
+          (Number((p.sancoesJson as any)?.ceis?.length || 0) > 0 ||
+            Number((p.sancoesJson as any)?.cnep?.length || 0) > 0 ||
+            Number((p.sancoesJson as any)?.totalSancoes || 0) > 0 ||
+            (p.sancoesJson as any)?.possuiSancao === true)
+      ),
+      fontesConsultadas: Array.isArray(p.fontesConsultadas) ? p.fontesConsultadas : [],
       origemAmostra: metricas.totalVitorias > 0 ? 'PNCP_COMPRASGOV_REAL' : 'SICAF_CADASTRO',
     };
   });
@@ -562,10 +578,181 @@ export async function consultarInteligenciaRegional(params: {
     (a, b) => b.totalVitorias - a.totalVitorias || b.totalEmpresas - a.totalEmpresas
   );
 
+  // Alertas deterministicos e verificaveis entre concorrentes do mesmo recorte
+  const alertasVinculos: Array<{
+    tipo: 'MESMO_GRUPO' | 'SOCIO_COMUM' | 'MESMO_ENDERECO' | 'MESMO_CONTATO' | 'SANCAO_ATIVA';
+    severidade: 'ALTA' | 'MEDIA';
+    titulo: string;
+    detalhe: string;
+    cnpjs: string[];
+    empresas: string[];
+  }> = [];
+
+  const normTexto = (v?: string | null) =>
+    String(v || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Za-z0-9]/g, '')
+      .toUpperCase();
+
+  const porBasico = new Map<string, any[]>();
+  const porSocio = new Map<string, { label: string; itens: any[] }>();
+  const porEndereco = new Map<string, { label: string; itens: any[] }>();
+  const porContato = new Map<string, { label: string; itens: any[] }>();
+  const coberturaFontes: Record<string, number> = {};
+  const panoramaUfMap = new Map<string, { uf: string; regiao: string | null; empresas: number; vitorias: number; participacoes: number; volume: number }>();
+
+  for (const p of perfis) {
+    const ufSig = String(p.uf || '').trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(ufSig)) {
+      const acc = panoramaUfMap.get(ufSig) || {
+        uf: ufSig,
+        regiao: p.regiao || ufParaRegiao(ufSig),
+        empresas: 0,
+        vitorias: 0,
+        participacoes: 0,
+        volume: 0,
+      };
+      acc.empresas += 1;
+      acc.vitorias += Number(p.totalVitorias || 0);
+      acc.participacoes += Number(p.totalParticipacoes || 0);
+      acc.volume = Math.round((acc.volume + Number(p.valorTotalVencido || 0)) * 100) / 100;
+      panoramaUfMap.set(ufSig, acc);
+    }
+
+    const fontes = Array.isArray(p.fontesConsultadas) ? p.fontesConsultadas : [];
+    for (const f of fontes) {
+      const k = String(f || '').trim().toUpperCase();
+      if (k) coberturaFontes[k] = (coberturaFontes[k] || 0) + 1;
+    }
+
+    const basico = String(p.cnpjBasico || p.cnpj || '').replace(/\D/g, '').slice(0, 8);
+    if (basico.length === 8) {
+      const arr = porBasico.get(basico) || [];
+      arr.push(p);
+      porBasico.set(basico, arr);
+    }
+
+    if (Array.isArray(p.sociosJson)) {
+      for (const s of p.sociosJson) {
+        const nomeS = normTexto(s?.nome || s?.nome_socio);
+        const docS = String(s?.cpfCnpj || s?.cnpj_cpf_do_socio || '').replace(/[^0-9*]/g, '');
+        if (nomeS.length >= 6 && docS.length >= 6) {
+          const chave = `${nomeS}|${docS}`;
+          const cur = porSocio.get(chave) || { label: String(s?.nome || s?.nome_socio).trim(), itens: [] };
+          if (!cur.itens.some((x) => x.cnpj === p.cnpj)) cur.itens.push(p);
+          porSocio.set(chave, cur);
+        }
+      }
+    }
+
+    const cepD = String(p.cep || '').replace(/\D/g, '');
+    const numD = normTexto(p.numero);
+    if (cepD.length === 8 && numD && numD !== 'SN' && numD !== '0') {
+      const chaveEnd = `${cepD}|${numD}`;
+      const cur = porEndereco.get(chaveEnd) || { label: `CEP ${cepD.slice(0, 5)}-${cepD.slice(5)}, nº ${p.numero}`, itens: [] };
+      cur.itens.push(p);
+      porEndereco.set(chaveEnd, cur);
+    }
+
+    const telD = String(p.telefone || '').replace(/\D/g, '');
+    if (telD.length >= 8) {
+      const chaveTel = `TEL|${telD}`;
+      const cur = porContato.get(chaveTel) || { label: `Telefone ${telD}`, itens: [] };
+      cur.itens.push(p);
+      porContato.set(chaveTel, cur);
+    }
+    const emailD = String(p.email || '').trim().toLowerCase();
+    if (emailD.includes('@') && !emailD.endsWith('exemplo.com')) {
+      const chaveMail = `EMAIL|${emailD}`;
+      const cur = porContato.get(chaveMail) || { label: `E-mail ${emailD}`, itens: [] };
+      cur.itens.push(p);
+      porContato.set(chaveMail, cur);
+    }
+
+    const sanc = p.sancoesJson as any;
+    const qtdSanc =
+      Number(sanc?.ceis?.length || 0) +
+      Number(sanc?.cnep?.length || 0) +
+      Number(sanc?.totalSancoes || 0);
+    if (qtdSanc > 0 || sanc?.possuiSancao === true) {
+      alertasVinculos.push({
+        tipo: 'SANCAO_ATIVA',
+        severidade: 'ALTA',
+        titulo: 'Empresa com registro de penalidade ou impedimento',
+        detalhe: `${p.razaoSocial} apresenta registro(s) no cadastro oficial de sanções. Confira a vigência e a abrangência antes da disputa.`,
+        cnpjs: [p.cnpj],
+        empresas: [p.razaoSocial],
+      });
+    }
+  }
+
+  for (const [basico, grupo] of porBasico.entries()) {
+    if (grupo.length > 1) {
+      alertasVinculos.push({
+        tipo: 'MESMO_GRUPO',
+        severidade: 'ALTA',
+        titulo: 'Matriz e filial(is) do mesmo grupo econômico',
+        detalhe: `Compartilham a mesma raiz de CNPJ (${basico}) — devem ser analisadas em conjunto na disputa.`,
+        cnpjs: grupo.map((g) => g.cnpj),
+        empresas: grupo.map((g) => g.razaoSocial),
+      });
+    }
+  }
+
+  for (const [, info] of porSocio.entries()) {
+    const basicos = new Set(info.itens.map((x) => String(x.cnpj).slice(0, 8)));
+    if (basicos.size > 1) {
+      alertasVinculos.push({
+        tipo: 'SOCIO_COMUM',
+        severidade: 'ALTA',
+        titulo: `Sócio em comum: ${info.label}`,
+        detalhe: 'Empresas distintas neste ramo compartilham o mesmo sócio (nome e faixa do documento conferidos).',
+        cnpjs: info.itens.map((x) => x.cnpj),
+        empresas: info.itens.map((x) => x.razaoSocial),
+      });
+    }
+  }
+
+  for (const [, info] of porEndereco.entries()) {
+    const basicos = new Set(info.itens.map((x) => String(x.cnpj).slice(0, 8)));
+    if (basicos.size > 1) {
+      alertasVinculos.push({
+        tipo: 'MESMO_ENDERECO',
+        severidade: 'MEDIA',
+        titulo: `Mesmo endereço comercial (${info.label})`,
+        detalhe: 'CNPJs diferentes registrados no mesmo CEP e número — vale verificar eventual vínculo operacional.',
+        cnpjs: info.itens.map((x) => x.cnpj),
+        empresas: info.itens.map((x) => x.razaoSocial),
+      });
+    }
+  }
+
+  for (const [, info] of porContato.entries()) {
+    const basicos = new Set(info.itens.map((x) => String(x.cnpj).slice(0, 8)));
+    if (basicos.size > 1) {
+      alertasVinculos.push({
+        tipo: 'MESMO_CONTATO',
+        severidade: 'MEDIA',
+        titulo: `Contato compartilhado (${info.label})`,
+        detalhe: 'Empresas distintas informam o mesmo telefone ou e-mail cadastral.',
+        cnpjs: info.itens.map((x) => x.cnpj),
+        empresas: info.itens.map((x) => x.razaoSocial),
+      });
+    }
+  }
+
+  const panoramaPorEstado = Array.from(panoramaUfMap.values()).sort(
+    (a, b) => b.vitorias - a.vitorias || b.empresas - a.empresas
+  );
+
   const limit = Math.min(100, Math.max(10, Number(params.limit || 50)));
   return {
     totalEncontrados: enriquecidos.length,
     mapaPorUf,
+    panoramaPorEstado,
+    alertasVinculos: alertasVinculos.slice(0, 30),
+    coberturaFontes,
     resumoRegional: {
       totalConcorrentes: enriquecidos.length,
       totalParticipacoes: somaParticipacoes,
