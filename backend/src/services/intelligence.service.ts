@@ -47,7 +47,7 @@ export async function consultarComprasGovContratos(cnpj: string, timeoutMs = 800
   };
 
   const hoje = new Date();
-  const janela360 = new Date(hoje.getTime() - 360 * 24 * 60 * 60 * 1000);
+  const janela360 = new Date(hoje.getTime() - 730 * 24 * 60 * 60 * 1000);
   const fmtIso = (d: Date) => d.toISOString().slice(0, 10);
   const fmtPncp = (d: Date) => fmtIso(d).replace(/-/g, '');
   const tokenTransp = extractTransparenciaToken(process.env.TRANSPARENCIA_API_TOKEN || process.env.PORTAL_TRANSPARENCIA_TOKEN);
@@ -845,23 +845,227 @@ export async function descobrirConcorrentesPorCnae(
     }
 
     const mapa = new Map<string, any>();
+
+    // Helper para registrar concorrente preservando melhor fonte e somando participacoes/vitorias reais
+    const upsertMapa = (docRaw: string, dados: any) => {
+      const doc = String(docRaw || '').replace(/\D/g, '');
+      if (doc.length !== 14) return;
+      const prev = mapa.get(doc);
+      if (!prev) {
+        mapa.set(doc, {
+          cnpj: doc,
+          razaoSocial: String(dados.razaoSocial || `CNPJ ${doc}`).trim(),
+          uf: dados.uf || null,
+          municipio: dados.municipio || null,
+          porte: dados.porte || null,
+          cnae: dados.cnae || codigoCnae || cnae,
+          totalVitorias: Number(dados.totalVitorias || 0),
+          totalParticipacoes: Number(dados.totalParticipacoes || dados.totalVitorias || 0),
+          valorTotal: Number(dados.valorTotal || 0),
+          origemAmostra: dados.origemAmostra || 'SICAF_CADASTRO',
+          _prioridade: Number(dados._prioridade || 0),
+          _registrosIniciais: Array.isArray(dados._registrosIniciais) ? dados._registrosIniciais : [],
+        });
+      } else {
+        if (dados.razaoSocial && /^(CNPJ\s|Empresa\s+\d|Fornecedor\s)/i.test(prev.razaoSocial)) {
+          prev.razaoSocial = String(dados.razaoSocial).trim();
+        }
+        if (!prev.uf && dados.uf) prev.uf = dados.uf;
+        if (!prev.municipio && dados.municipio) prev.municipio = dados.municipio;
+        if (!prev.porte && dados.porte) prev.porte = dados.porte;
+        prev.totalVitorias = Math.max(prev.totalVitorias, Number(dados.totalVitorias || 0));
+        prev.totalParticipacoes = Math.max(prev.totalParticipacoes, Number(dados.totalParticipacoes || 0), prev.totalVitorias);
+        prev.valorTotal = Math.max(prev.valorTotal, Number(dados.valorTotal || 0));
+        prev._prioridade = Math.max(prev._prioridade, Number(dados._prioridade || 0));
+        if (dados._prioridade > 0 && prev.origemAmostra === 'SICAF_CADASTRO') {
+          prev.origemAmostra = dados.origemAmostra;
+        }
+        if (Array.isArray(dados._registrosIniciais) && dados._registrosIniciais.length > 0) {
+          prev._registrosIniciais.push(...dados._registrosIniciais);
+        }
+      }
+    };
+
+    // 1) Sempre consulta em paralelo: PNCP Search (contratos, atas e participantes de editais) + Banco Regional + Portal Municipal
+    let termosBuscaCnae: string[] = [];
+    try {
+      const { expandirTermosCnae } = await import('./cnae-dictionary.service');
+      termosBuscaCnae = expandirTermosCnae([cnae, ...cnaesSecundarios].filter(Boolean).join(' ')).slice(0, 3);
+    } catch {
+      termosBuscaCnae = [];
+    }
+    const qPncp = termosBuscaCnae.join(' ').trim();
+
+    await Promise.allSettled([
+      // 1a) PNCP Search Contratos e Atas (Prefeituras, Estados e Uniao) — SEMPRE executa
+      (async () => {
+        if (!qPncp) return;
+        const ufParam = ufAlvo ? `&ufs=${encodeURIComponent(ufAlvo)}` : '';
+        const buscarPncpTipo = async (tipo: 'contrato' | 'ata', usarUf: boolean) => {
+          const u = `https://pncp.gov.br/api/search/?q=${encodeURIComponent(qPncp)}&tipos_documento=${tipo}&ordenacao=-data&pagina=1&tam_pagina=30${usarUf ? ufParam : ''}`;
+          const resp = await fetch(u, { signal: AbortSignal.timeout(6500), headers: { Accept: 'application/json' } }).catch(() => null);
+          if (!resp || !resp.ok) return [];
+          const j: any = await resp.json().catch(() => null);
+          return Array.isArray(j?.items) ? j.items : [];
+        };
+
+        const [contUf, ataUf] = await Promise.all([
+          buscarPncpTipo('contrato', Boolean(ufAlvo)),
+          buscarPncpTipo('ata', Boolean(ufAlvo)),
+        ]);
+        let items = [...contUf, ...ataUf];
+        if (!apenasUf && ufAlvo && items.length < 8) {
+          const contNac = await buscarPncpTipo('contrato', false);
+          items = [...items, ...contNac];
+        }
+
+        const porDoc = new Map<string, { razaoSocial: string; uf: string | null; municipio: string | null; registros: any[]; valor: number }>();
+        for (const it of items) {
+          const doc = String(it?.ni_fornecedor || it?.cnpj_fornecedor || '').replace(/\D/g, '');
+          const orgDoc = String(it?.orgao_cnpj || '').replace(/\D/g, '');
+          if (doc.length !== 14 || doc === orgDoc) continue;
+          const ufIt = String(it?.uf || '').trim().toUpperCase();
+          const ufRes = /^[A-Z]{2}$/.test(ufIt) ? ufIt : (ufAlvo || null);
+          const val = Number(it?.valor_global || it?.valor_homologado || it?.valor_inicial || 0);
+          const reg = {
+            id: String(it?.numero_controle_pncp || it?.id || `pncp-${doc}-${porDoc.size}`),
+            orgao: String(it?.orgao_nome || it?.unidade_nome || 'Órgão Público').trim(),
+            objeto: String(it?.description || it?.title || 'Contratação pública').trim(),
+            valor: val,
+            dataAssinatura: it?.data_publicacao_pncp || it?.data_atualizacao_pncp || null,
+            modalidade: String(it?.modalidade_licitacao_nome || it?.tipo_nome || 'Contratação Pública'),
+          };
+          const cur = porDoc.get(doc);
+          if (cur) {
+            cur.registros.push(reg);
+            cur.valor += val;
+          } else {
+            porDoc.set(doc, {
+              razaoSocial: String(it?.nome_fornecedor || it?.razao_social_fornecedor || `CNPJ ${doc}`).trim(),
+              uf: ufRes,
+              municipio: it?.municipio_nome || null,
+              registros: [reg],
+              valor: val,
+            });
+          }
+        }
+
+        for (const [doc, info] of porDoc.entries()) {
+          upsertMapa(doc, {
+            razaoSocial: info.razaoSocial,
+            uf: info.uf,
+            municipio: info.municipio,
+            totalVitorias: info.registros.length,
+            totalParticipacoes: info.registros.length,
+            valorTotal: Math.round(info.valor * 100) / 100,
+            origemAmostra: 'PNCP_COMPRASGOV_REAL',
+            _prioridade: 3,
+            _registrosIniciais: info.registros,
+          });
+        }
+      })(),
+
+      // 1b) PNCP Participantes de Licitacoes Recentes (quem participou mesmo sem ganhar)
+      (async () => {
+        if (!qPncp) return;
+        const ufParam = ufAlvo ? `&ufs=${encodeURIComponent(ufAlvo)}` : '';
+        const uEd = `https://pncp.gov.br/api/search/?q=${encodeURIComponent(qPncp)}&tipos_documento=edital&ordenacao=-data&pagina=1&tam_pagina=10${ufParam}`;
+        const rEd = await fetch(uEd, { signal: AbortSignal.timeout(5500), headers: { Accept: 'application/json' } }).catch(() => null);
+        if (!rEd || !rEd.ok) return;
+        const jEd: any = await rEd.json().catch(() => null);
+        const editais: any[] = Array.isArray(jEd?.items) ? jEd.items.slice(0, 4) : [];
+
+        await Promise.allSettled(
+          editais.map(async (ed: any) => {
+            const ctrl = String(ed?.numero_controle_pncp || '').trim();
+            const m = ctrl.match(/^(\d{14})-\d+-(\d+)\/(\d{4})$/);
+            if (!m) return;
+            const cnpjOrg = m[1];
+            const seq = Number(m[2]);
+            const ano = m[3];
+            for (const numItem of [1, 2, 3]) {
+              const uRes = `https://pncp.gov.br/api/pncp/v1/orgaos/${cnpjOrg}/compras/${ano}/${seq}/itens/${numItem}/resultados`;
+              const rr = await fetch(uRes, { signal: AbortSignal.timeout(3500) }).catch(() => null);
+              if (!rr || !rr.ok) break;
+              const arr: any = await rr.json().catch(() => null);
+              if (!Array.isArray(arr) || arr.length === 0) continue;
+              for (const resItem of arr) {
+                const docP = String(resItem?.niFornecedor || '').replace(/\D/g, '');
+                if (docP.length !== 14 || docP === cnpjOrg) continue;
+                const venceuItem = Boolean(resItem?.situacaoCompraItemResultadoNome && /adjudic|homolog|vencedor/i.test(resItem.situacaoCompraItemResultadoNome));
+                upsertMapa(docP, {
+                  razaoSocial: resItem?.nomeRazaoSocialFornecedor || `CNPJ ${docP}`,
+                  uf: ed?.uf || ufAlvo || null,
+                  municipio: ed?.municipio_nome || null,
+                  totalVitorias: venceuItem ? 1 : 0,
+                  totalParticipacoes: 1,
+                  valorTotal: venceuItem ? Number(resItem?.valorTotalHomologado || 0) : 0,
+                  origemAmostra: venceuItem ? 'PNCP_COMPRASGOV_REAL' : 'PARTICIPANTE_DISPUTA',
+                  _prioridade: venceuItem ? 2 : 1,
+                });
+              }
+            }
+          })
+        );
+      })(),
+
+      // 1c) Base Regional Persistida (competitor_profiles)
+      (async () => {
+        try {
+          const profRepo = (prisma as any).competitorProfile;
+          if (!profRepo || !codigoCnae) return;
+          const whereDb: any = {
+            OR: [
+              { cnaePrincipal: { in: alvosCnae } },
+              { cnaesSecundarios: { hasSome: alvosCnae } },
+            ],
+            ...(apenasUf && ufAlvo ? { uf: ufAlvo } : {}),
+          };
+          const salvos = await profRepo.findMany({
+            where: whereDb,
+            orderBy: [{ totalVitorias: 'desc' }, { totalParticipacoes: 'desc' }],
+            take: 25,
+          });
+          for (const s of salvos) {
+            upsertMapa(s.cnpj, {
+              razaoSocial: s.razaoSocial,
+              uf: s.uf,
+              municipio: s.municipio,
+              porte: s.porte,
+              cnae: s.cnaePrincipal || codigoCnae,
+              totalVitorias: Number(s.totalVitorias || 0),
+              totalParticipacoes: Number(s.totalParticipacoes || 0),
+              valorTotal: Number(s.valorTotalVencido || 0),
+              origemAmostra: Number(s.totalVitorias || 0) > 0 ? 'PNCP_COMPRASGOV_REAL' : Number(s.totalParticipacoes || 0) > 0 ? 'PARTICIPANTE_DISPUTA' : 'SICAF_CADASTRO',
+              _prioridade: Number(s.totalVitorias || 0) > 0 ? 3 : Number(s.totalParticipacoes || 0) > 0 ? 1 : 0,
+            });
+          }
+        } catch {
+          // segue se tabela nao existir em teste unitario
+        }
+      })(),
+    ]);
+
+    // 2) Complementa com empresas cadastradas no SICAF (com prioridade inferior as que ja tem historico real)
     for (const f of bruto) {
       const cnpj = String(f.cnpj || f.niFornecedor || '').replace(/\D/g, '');
-      if (cnpj.length !== 14 || mapa.has(cnpj)) continue;
+      if (cnpj.length !== 14) continue;
       const ufFornecedor = String(f.ufSigla || f.uf || f.siglaUf || '').trim().toUpperCase();
-      mapa.set(cnpj, {
-        cnpj,
+      upsertMapa(cnpj, {
         razaoSocial: String(f.nomeRazaoSocialFornecedor || f.nome || f.razaoSocial || f.nomeFantasia || 'Fornecedor Habilitado').trim(),
         uf: /^[A-Z]{2}$/.test(ufFornecedor) ? ufFornecedor : null,
         municipio: f.nomeMunicipio || f.municipio || null,
         porte: f.porteEmpresaNome || f.porteEmpresa || f.porte || null,
         cnae: codigoCnae,
         totalVitorias: 0,
+        totalParticipacoes: 0,
         valorTotal: 0,
+        origemAmostra: 'SICAF_CADASTRO',
+        _prioridade: 0,
       });
     }
 
-    // Injeta vencedores reais ja indexados no banco (biddingHistory) mesmo fora do topo do SICAF
+    // Injeta vencedores reais ja indexados no banco (biddingHistory)
     const mapaVitoriasDb = new Map<string, { count: number; valor: number }>();
     try {
       const topWinnersDb = await prisma.biddingHistory.groupBy({
@@ -872,85 +1076,29 @@ export async function descobrirConcorrentesPorCnae(
         orderBy: { _count: { id: 'desc' } },
         take: 40,
       });
-      const docsDb = (topWinnersDb as any[])
-        .map((g) => String(g?.bidderDocument || '').replace(/\D/g, ''))
-        .filter((d) => d.length === 14);
-      const nomesRows = docsDb.length > 0
-        ? await prisma.biddingHistory.findMany({
-            where: { bidderDocument: { in: docsDb }, isWinner: true },
-            select: { bidderDocument: true, bidderName: true, metadata: true },
-            orderBy: { eventAt: 'desc' },
-            take: 80,
-          })
-        : [];
-      const metaPorDoc = new Map<string, { nome?: string; uf?: string }>();
-      for (const r of nomesRows as any[]) {
-        const doc = String(r?.bidderDocument || '').replace(/\D/g, '');
-        if (!doc || metaPorDoc.has(doc)) continue;
-        const m = (r?.metadata && typeof r.metadata === 'object' ? r.metadata : {}) as Record<string, any>;
-        const orgUf = String(m?.orgaoNome || '').match(/\b([A-Z]{2})\b/)?.[1];
-        metaPorDoc.set(doc, {
-          nome: r?.bidderName ? String(r.bidderName).trim() : undefined,
-          uf: m?.uf ? String(m.uf).toUpperCase() : orgUf,
-        });
-      }
       for (const g of topWinnersDb as any[]) {
         const doc = String(g?.bidderDocument || '').replace(/\D/g, '');
         if (doc.length !== 14) continue;
-        const count = Number(g?._count?.id || 0);
-        const valor = Number(g?._sum?.bidValue || 0);
-        mapaVitoriasDb.set(doc, { count, valor });
+        mapaVitoriasDb.set(doc, {
+          count: Number(g?._count?.id || 0),
+          valor: Number(g?._sum?.bidValue || 0),
+        });
       }
     } catch {
       // Banco indisponivel em teste unitario isolado
     }
 
-    // Fallback PNCP Search por termos do CNAE quando SICAF trouxer menos de 8 empresas
-    if (mapa.size < 8) {
-      try {
-        const { expandirTermosCnae } = await import('./cnae-dictionary.service');
-        const termosCnae = expandirTermosCnae([cnae, ...cnaesSecundarios].filter(Boolean).join(' ')).slice(0, 3);
-        const qPncp = termosCnae.join(' ').trim();
-        if (qPncp) {
-          const ufParam = apenasUf && ufAlvo ? `&ufs=${encodeURIComponent(ufAlvo)}` : '';
-          const urlPncp = `https://pncp.gov.br/api/search/?q=${encodeURIComponent(qPncp)}&tipos_documento=contrato&ordenacao=-data&pagina=1&tam_pagina=25${ufParam}`;
-          const respPncp = await fetch(urlPncp, { signal: AbortSignal.timeout(6500), headers: { Accept: 'application/json' } });
-          if (respPncp.ok) {
-            const jsonPncp: any = await respPncp.json();
-            const itemsPncp: any[] = Array.isArray(jsonPncp?.items) ? jsonPncp.items : [];
-            for (const it of itemsPncp) {
-              const doc = String(it?.ni_fornecedor || it?.cnpj_fornecedor || '').replace(/\D/g, '');
-              const orgDoc = String(it?.orgao_cnpj || '').replace(/\D/g, '');
-              if (doc.length !== 14 || doc === orgDoc || mapa.has(doc)) continue;
-              const ufIt = String(it?.uf || '').trim().toUpperCase();
-              mapa.set(doc, {
-                cnpj: doc,
-                razaoSocial: String(it?.nome_fornecedor || it?.razao_social_fornecedor || `CNPJ ${doc.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')}`).trim(),
-                uf: /^[A-Z]{2}$/.test(ufIt) ? ufIt : (ufAlvo || null),
-                municipio: it?.municipio_nome || null,
-                porte: null,
-                cnae: codigoCnae || cnae,
-                totalVitorias: 1,
-                valorTotal: Number(it?.valor_global || it?.valor_inicial || 0),
-                origemAmostra: 'VENCEDOR_OBJETO_PNCP',
-              });
-            }
-          }
-        }
-      } catch {
-        // segue com a amostra disponivel
-      }
-    }
-
     const todosBrutos = Array.from(mapa.values());
 
+    // Prioriza no lote de enriquecimento quem ja tem vitorias/participacoes reais antes de cadastros vazios
     todosBrutos.sort((a, b) => {
-      const va = mapaVitoriasDb.get(a.cnpj)?.count || 0;
-      const vb = mapaVitoriasDb.get(b.cnpj)?.count || 0;
-      return vb - va;
+      if ((b._prioridade || 0) !== (a._prioridade || 0)) return (b._prioridade || 0) - (a._prioridade || 0);
+      const va = Math.max(a.totalVitorias || 0, mapaVitoriasDb.get(a.cnpj)?.count || 0);
+      const vb = Math.max(b.totalVitorias || 0, mapaVitoriasDb.get(b.cnpj)?.count || 0);
+      return vb - va || (b.valorTotal || 0) - (a.valorTotal || 0);
     });
 
-    const candidatos = todosBrutos.slice(0, 24);
+        const candidatos = todosBrutos.slice(0, 24);
 
     for (let i = 0; i < candidatos.length; i += 12) {
       const lote = candidatos.slice(i, i + 12);
@@ -967,10 +1115,28 @@ export async function descobrirConcorrentesPorCnae(
           const histLocalValor = dbInfo?.valor || 0;
           const valCg = listaCg.reduce((s: number, x: any) => s + Number(x.valor || 0), 0);
 
-          cand.totalVitorias = Math.max(listaCg.length, histLocalCount);
-          cand.valorTotal = Math.round(Math.max(valCg, histLocalValor) * 100) / 100;
-          cand.origemAmostra = cand.totalVitorias > 0 ? 'PNCP_COMPRASGOV_REAL' : 'SICAF_CADASTRO';
-          const resumoHist = buildHistoricoVitoriasResumo(listaCg);
+          const iniciais = Array.isArray(cand._registrosIniciais) ? cand._registrosIniciais : [];
+          const listaCombinadaMap = new Map<string, any>();
+          for (const item of [...listaCg, ...iniciais]) {
+            const k = String(item?.id || `${item?.orgao}-${item?.objeto}-${item?.valor}`).slice(0, 120);
+            if (!listaCombinadaMap.has(k)) listaCombinadaMap.set(k, item);
+          }
+          const listaCombinada = Array.from(listaCombinadaMap.values());
+          const valCombinado = listaCombinada.reduce((s: number, x: any) => s + Number(x.valor || 0), 0);
+
+          cand.totalVitorias = Math.max(listaCombinada.length, Number(cand.totalVitorias || 0), histLocalCount);
+          cand.totalParticipacoes = Math.max(Number(cand.totalParticipacoes || 0), cand.totalVitorias);
+          cand.participouSemVencer = cand.totalParticipacoes > 0 && cand.totalVitorias === 0;
+          cand.valorTotal = Math.round(Math.max(valCombinado, Number(cand.valorTotal || 0), histLocalValor) * 100) / 100;
+          cand.origemAmostra =
+            cand.totalVitorias > 0
+              ? 'PNCP_COMPRASGOV_REAL'
+              : cand.totalParticipacoes > 0
+                ? 'PARTICIPANTE_DISPUTA'
+                : 'SICAF_CADASTRO';
+          delete cand._registrosIniciais;
+          delete cand._prioridade;
+          const resumoHist = buildHistoricoVitoriasResumo(listaCombinada);
           cand.ultimaVitoria = resumoHist.ultimaVitoria;
           cand.orgaosGanhos = resumoHist.orgaosGanhos;
           cand.historicoVitorias = resumoHist.historicoVitorias;
@@ -1009,9 +1175,9 @@ export async function descobrirConcorrentesPorCnae(
       t === 'PRINCIPAL_EXATO' ? 4 : t === 'PRINCIPAL_CLASSE' ? 3 : t === 'SECUNDARIO_EXATO' ? 2 : 1;
 
     return ativos.sort((a, b) => {
-      const winA = a.totalVitorias > 0 ? 1 : 0;
-      const winB = b.totalVitorias > 0 ? 1 : 0;
-      if (winB !== winA) return winB - winA;
+      const rankA = a.totalVitorias > 0 ? 2 : (a.totalParticipacoes || 0) > 0 ? 1 : 0;
+      const rankB = b.totalVitorias > 0 ? 2 : (b.totalParticipacoes || 0) > 0 ? 1 : 0;
+      if (rankB !== rankA) return rankB - rankA;
       const pB = pesoTipo(b.cnaeMatch?.tipo);
       const pA = pesoTipo(a.cnaeMatch?.tipo);
       if (pB !== pA) return pB - pA;
