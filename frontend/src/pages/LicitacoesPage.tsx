@@ -1212,6 +1212,15 @@ export default function LicitacoesPage({
               </span>
             )}
 
+            {tipoObjetoAtivo === 'TODAS' && facets && facets.semClassificacao > 0 && (
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600"
+                title="Alguns editais publicados pelos órgãos chegam sem classificação definida e já estão incluídos no total da aba Todas."
+              >
+                {facets.semClassificacao.toLocaleString('pt-BR')} sem categoria no total
+              </span>
+            )}
+
             {tipoObjetoAtivo !== 'TODAS' && (
               <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer">
                 <input
