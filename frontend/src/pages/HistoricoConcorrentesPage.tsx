@@ -31,6 +31,7 @@ import { useCompany } from '../contexts/CompanyContext';
 import { formatCnpjMask, isValidCnpj, sanitizeCnpj } from '@/utils/cnpj';
 import EditalSelector from '../components/EditalSelector';
 import { ConcorrentesRankingPanel } from '../components/ConcorrentesRankingPanel';
+import { BrasilConcorrentesMap, type MapaUfItem } from '../components/BrasilConcorrentesMap';
 
 interface DossieItem {
   cnpj: string;
@@ -640,6 +641,52 @@ export const HistoricoConcorrentesPage: React.FC = () => {
             Buscar Concorrentes na Região
           </button>
         </div>
+
+        {(() => {
+          const compAny = selectedCompany as any;
+          const listaCnaes: Array<{ codigo: string; principal: boolean }> = [];
+          const seen = new Set<string>();
+          const p = String(compAny?.cnaePrincipal || compAny?.cnae_principal || '').replace(/\D/g, '').slice(0, 7);
+          if (p.length >= 4) { seen.add(p); listaCnaes.push({ codigo: p, principal: true }); }
+          for (const s of (Array.isArray(compAny?.cnaesSecundarios) ? compAny.cnaesSecundarios : [])) {
+            const c = String(typeof s === 'object' ? (s?.codigo || s?.id || '') : s).replace(/\D/g, '').slice(0, 7);
+            if (c.length >= 4 && !seen.has(c)) { seen.add(c); listaCnaes.push({ codigo: c, principal: false }); }
+          }
+          if (listaCnaes.length === 0) return null;
+          return (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="text-[11px] font-bold text-slate-500">Seus CNAEs:</span>
+              {listaCnaes.map((item) => {
+                const ativo = cnaeFilter.replace(/\D/g, '').slice(0, 7) === item.codigo;
+                return (
+                  <button key={item.codigo} type="button" onClick={() => { setCnaeFilter(item.codigo); void consultarBaseRegional({ cnae: item.codigo, autoIndex: true }); }}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition cursor-pointer ${ativo ? 'border-[#0070C0] bg-blue-50 text-[#0070C0]' : 'border-slate-200 bg-white text-slate-600'}`}>
+                    {item.codigo} {item.principal ? '(Principal)' : ''}
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })()}
+
+        {concorrentesRegionais.length > 0 && (() => {
+          const agg = new Map<string, MapaUfItem>();
+          for (const c of concorrentesRegionais) {
+            const ufItem = String(c?.uf || '').trim().toUpperCase();
+            if (!/^[A-Z]{2}$/.test(ufItem)) continue;
+            const prev = agg.get(ufItem) || { uf: ufItem, totalEmpresas: 0, totalVitorias: 0, valorTotal: 0, principaisCidades: [], empresas: [] };
+            prev.totalEmpresas += 1;
+            prev.totalVitorias += Number(c.totalVitorias || 0);
+            prev.valorTotal = Math.round((prev.valorTotal + Number(c.valorTotalVencido || 0)) * 100) / 100;
+            if (c.municipio && !prev.principaisCidades!.includes(c.municipio) && prev.principaisCidades!.length < 5) prev.principaisCidades!.push(c.municipio);
+            if (prev.empresas!.length < 8) prev.empresas!.push({ cnpj: c.cnpj, razaoSocial: c.razaoSocial, municipio: c.municipio || null, totalVitorias: Number(c.totalVitorias || 0), valorTotal: Number(c.valorTotalVencido || 0) });
+            agg.set(ufItem, prev);
+          }
+          const dadosMapa = Array.from(agg.values());
+          return dadosMapa.length > 0 ? (
+            <BrasilConcorrentesMap dadosPorUf={dadosMapa} ufSelecionada={ufFilter} ufEdital={(selectedCompany as any)?.estado || (selectedCompany as any)?.uf || ''} onSelectUf={(novaUf) => { setUfFilter(novaUf); void consultarBaseRegional({ uf: novaUf, autoIndex: false }); }} />
+          ) : null;
+        })()}
 
         {resumoRegional && (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">

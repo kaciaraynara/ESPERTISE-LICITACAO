@@ -20,6 +20,7 @@ import {
 import toast from 'react-hot-toast';
 import { formatDateBrSafe } from '@/utils/formatDateBr';
 import api, { concorrentesApi } from '@/services/api';
+import { BrasilConcorrentesMap, type MapaUfItem } from '@/components/BrasilConcorrentesMap';
 import { useCompany } from '@/contexts/CompanyContext';
 import { ConcorrentesRankingPanel } from '../../components/ConcorrentesRankingPanel';
 import { EditalSelector, EditalOption } from '@/components/EditalSelector';
@@ -63,6 +64,9 @@ export const ExpertiseIntelligencePage: React.FC = () => {
   const [origemDescobertaMsg, setOrigemDescobertaMsg] = useState<string>('');
   const [contratoExpandido, setContratoExpandido] = useState<Record<string, boolean>>({});
   const [cnaesExpandidos, setCnaesExpandidos] = useState<Record<string, boolean>>({});
+  const [mapaPorUf, setMapaPorUf] = useState<MapaUfItem[]>([]);
+  const [ufMapaFiltro, setUfMapaFiltro] = useState<string>('');
+  const [cnaesSelecionados, setCnaesSelecionados] = useState<string[]>([]);
 
 
 
@@ -117,11 +121,32 @@ export const ExpertiseIntelligencePage: React.FC = () => {
     }
   };
 
-  const carregarConcorrentesAutomatico = async (orgaoCnpj?: string, processoTexto?: string, objetoTexto?: string, numeroControlePNCP?: string, ufEditalParam?: string) => {
+  const cnaesDisponiveisEmpresa = (() => {
     const compAny = selectedCompany as any;
-    const cnae = String(compAny?.cnaePrincipal || compAny?.cnae_principal || compAny?.palavrasChave?.[0] || '').trim();
-    const cnaesSec = Array.isArray(compAny?.cnaesSecundarios) ? compAny.cnaesSecundarios.join(',') : '';
-    const uf = String(ufEditalParam || compAny?.estado || compAny?.uf || compAny?.ufSede || '').trim().toUpperCase();
+    const lista: Array<{ codigo: string; principal: boolean }> = [];
+    const seen = new Set<string>();
+    const princ = String(compAny?.cnaePrincipal || compAny?.cnae_principal || '').replace(/\D/g, '').slice(0, 7);
+    if (princ.length >= 4) { seen.add(princ); lista.push({ codigo: princ, principal: true }); }
+    for (const s of (Array.isArray(compAny?.cnaesSecundarios) ? compAny.cnaesSecundarios : [])) {
+      const code = String(typeof s === 'object' ? (s?.codigo || s?.id || '') : s).replace(/\D/g, '').slice(0, 7);
+      if (code.length >= 4 && !seen.has(code)) { seen.add(code); lista.push({ codigo: code, principal: false }); }
+    }
+    return lista;
+  })();
+
+  const carregarConcorrentesAutomatico = async (
+    orgaoCnpj?: string, processoTexto?: string, objetoTexto?: string, numeroControlePNCP?: string,
+    ufEditalParam?: string, cnaesOverride?: string[], ufOverrideMapa?: string
+  ) => {
+    const compAny = selectedCompany as any;
+    const cnaesAtivos = (cnaesOverride && cnaesOverride.length > 0)
+      ? cnaesOverride
+      : (cnaesSelecionados.length > 0 ? cnaesSelecionados : cnaesDisponiveisEmpresa.map((x) => x.codigo));
+    const cnae = cnaesAtivos[0] || String(compAny?.cnaePrincipal || compAny?.cnae_principal || compAny?.palavrasChave?.[0] || '').trim();
+    const cnaesSec = cnaesAtivos.length > 1
+      ? cnaesAtivos.slice(1).join(',')
+      : (Array.isArray(compAny?.cnaesSecundarios) ? compAny.cnaesSecundarios.join(',') : '');
+    const uf = String(ufOverrideMapa !== undefined ? ufOverrideMapa : (ufMapaFiltro || ufEditalParam || compAny?.estado || compAny?.uf || compAny?.ufSede || '')).trim().toUpperCase();
     const ownCnpj = String(compAny?.cnpj || '').replace(/\D/g, '');
     if (!cnae && !orgaoCnpj && !numeroControlePNCP) return;
 
@@ -164,13 +189,15 @@ export const ExpertiseIntelligencePage: React.FC = () => {
         const res = await concorrentesApi.descoberta({
           cnae: cnae || undefined,
           cnaesSecundarios: cnaesSec || undefined,
-          uf: escopoRegiao === 'UF' && uf ? uf : undefined,
-          apenasUf: escopoRegiao === 'UF' && Boolean(uf),
+          cnaes: cnaesAtivos.length > 0 ? cnaesAtivos.join(',') : undefined,
+          uf: (ufOverrideMapa || (escopoRegiao === 'UF' && uf)) ? uf : undefined,
+          apenasUf: Boolean(ufOverrideMapa) || (escopoRegiao === 'UF' && Boolean(uf)),
           orgaoCnpj: orgaoCnpj ? sanitizeCnpj(orgaoCnpj) : undefined,
           ownCnpj: ownCnpj || undefined,
           objetoEdital: objetoTexto || undefined,
         });
         const listaDesc = res?.data?.data?.concorrentesCnae || [];
+        if (Array.isArray(res?.data?.data?.mapaPorUf)) setMapaPorUf(res.data.data.mapaPorUf);
         const vistos = new Set(listaFinal.map((x) => x.cnpj));
         for (const item of listaDesc) {
           if (item?.cnpj && !vistos.has(item.cnpj)) {
@@ -183,11 +210,13 @@ export const ExpertiseIntelligencePage: React.FC = () => {
           const resBr = await concorrentesApi.descoberta({
             cnae: cnae || undefined,
             cnaesSecundarios: cnaesSec || undefined,
+            cnaes: cnaesAtivos.length > 0 ? cnaesAtivos.join(',') : undefined,
             apenasUf: false,
             orgaoCnpj: orgaoCnpj ? sanitizeCnpj(orgaoCnpj) : undefined,
             ownCnpj: ownCnpj || undefined,
             objetoEdital: objetoTexto || undefined,
           });
+          if (Array.isArray(resBr?.data?.data?.mapaPorUf)) setMapaPorUf(resBr.data.data.mapaPorUf);
           for (const item of resBr?.data?.data?.concorrentesCnae || []) {
             if (item?.cnpj && !vistos.has(item.cnpj)) {
               vistos.add(item.cnpj);
@@ -752,6 +781,48 @@ export const ExpertiseIntelligencePage: React.FC = () => {
           )}
         </div>
 
+        {cnaesDisponiveisEmpresa.length > 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-extrabold text-[#081C3A]">Filtro Preciso por Ramo de Atividade (seus CNAEs)</h3>
+                <p className="text-[11px] text-slate-500">Marque apenas os códigos CNAE ligados ao serviço desejado para evitar empresas de outros ramos.</p>
+              </div>
+              <button
+                type="button"
+                disabled={buscandoSugestoes}
+                onClick={() => void carregarConcorrentesAutomatico(undefined, processoRef, objetoEdital, undefined, ufMapaFiltro || undefined, cnaesSelecionados)}
+                className="rounded-xl bg-[#081C3A] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#0f2d5e] disabled:opacity-50 cursor-pointer"
+              >Aplicar filtro de CNAE</button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {cnaesDisponiveisEmpresa.map((item) => {
+                const ativo = cnaesSelecionados.length === 0 || cnaesSelecionados.includes(item.codigo);
+                return (
+                  <button key={item.codigo} type="button" onClick={() => {
+                    const base = cnaesSelecionados.length === 0 ? cnaesDisponiveisEmpresa.map((x) => x.codigo) : cnaesSelecionados;
+                    const next = base.includes(item.codigo) ? base.filter((c) => c !== item.codigo) : [...base, item.codigo];
+                    if (next.length > 0) setCnaesSelecionados(next);
+                  }} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition cursor-pointer ${ativo ? 'border-[#0070C0] bg-blue-50 text-[#0070C0]' : 'border-slate-200 bg-slate-50 text-slate-400'}`}>
+                    <span>{item.codigo}</span>
+                    {item.principal && <span className="rounded bg-[#0070C0] px-1.5 py-0.5 text-[9px] font-extrabold text-white">Principal</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {mapaPorUf.length > 0 && (
+          <BrasilConcorrentesMap
+            dadosPorUf={mapaPorUf}
+            ufSelecionada={ufMapaFiltro}
+            ufEdital={(selectedCompany as any)?.estado || (selectedCompany as any)?.uf || ''}
+            onSelectUf={(novaUf) => {
+              setUfMapaFiltro(novaUf);
+              void carregarConcorrentesAutomatico(undefined, processoRef, objetoEdital, undefined, novaUf || undefined, cnaesSelecionados, novaUf);
+            }}
+          />
+        )}
         {(buscandoSugestoes || carregando) && (
           <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs font-semibold text-blue-900">
             <Loader2 className="h-4 w-4 animate-spin text-[#081C3A]" />
@@ -1132,6 +1203,19 @@ export const ExpertiseIntelligencePage: React.FC = () => {
                       </div>
                     </div>
 
+                    <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-3 text-xs text-slate-700 space-y-1 leading-relaxed">
+                      <div className="font-extrabold text-[#081C3A]">Leitura rápida desta empresa</div>
+                      <p>
+                        Porte <strong>{emp.porte || 'não informado'}</strong>{emp.tempoMercadoMeses != null ? `, ativa há cerca de ${emp.tempoMercadoMeses} meses` : ''}, capital social de <strong>{formatMoeda(emp.capitalSocial)}</strong>.{' '}
+                        {(act.totalContratos || 0) > 0
+                          ? `Nos últimos 12 meses, localizamos ${act.totalContratos} contrato(s) somando ${formatMoeda(act.valorTotalContratado || 0)}${act.principaisOrgaos?.[0]?.nome ? `, principalmente com ${act.principaisOrgaos[0].nome}` : ''}.`
+                          : 'Ainda não foram localizados contratos recentes nos portais públicos consultados.'}
+                      </p>
+                      <p className="text-[11px] text-slate-600">
+                        <strong>Idoneidade e Riscos:</strong>{' '}
+                        {emp.tcuAlerta || emp.cguAlerta || emp.cadeAlerta ? 'Há apontamento(s) nos cadastros oficiais abaixo.' : 'Sem ocorrências impeditivas localizadas nas bases oficiais.'}
+                      </p>
+                    </div>
                     {/* Comportamento Real em Licitacoes */}
                     <div className="rounded-xl border border-slate-200 p-3.5 space-y-2.5">
                       <div className="flex items-center justify-between">
