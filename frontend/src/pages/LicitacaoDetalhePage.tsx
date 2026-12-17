@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CapagSaudeFiscalCard } from '../components/CapagSaudeFiscalCard';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -732,6 +733,13 @@ export default function LicitacaoDetalhePage() {
             municipio={lic.municipio}
             uf={lic.uf}
             dataAbertura={lic.data_abertura}
+          />
+
+          <CapagSaudeFiscalCard
+            cnpj={(lic as any)?.cnpjOrgao || (lic as any)?.buyerDocument || (lic as any)?.cnpj}
+            uf={lic.uf}
+            municipio={lic.municipio}
+            orgao={lic.orgao}
           />
 
           <section className="grid gap-6 xl:grid-cols-[1.05fr_0.95fr]">
