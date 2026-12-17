@@ -24,6 +24,10 @@ export const EngenhariaObrasPage: React.FC = () => {
   const editalUrlId = searchParams.get('edital') || searchParams.get('editalId') || searchParams.get('noticeId') || '';
   const [dadosEditalRef, setDadosEditalRef] = useState<{ orgao: string; numeroEdital: string; objeto: string }>({ orgao: '', numeroEdital: '', objeto: '' });
   const [nomeObra, setNomeObra] = useState('Orçamento de Obra / Serviço de Engenharia');
+  const [abaAtiva, setAbaAtiva] = useState<'dados' | 'bdi' | 'planilha' | 'acervo' | 'execucao' | 'lances' | 'todas'>('dados');
+  const [ufObra, setUfObra] = useState<string>('');
+  const [regimeDesoneracao, setRegimeDesoneracao] = useState<'DESONERADO' | 'NAO_DESONERADO'>('NAO_DESONERADO');
+  const UFS_BRASIL = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
   const [tipoLicitacao, setTipoLicitacao] = useState<'PUBLICA_14133' | 'PRIVADA'>('PUBLICA_14133');
   const [regimeTributario, setRegimeTributario] = useState<'SIMPLES_NACIONAL' | 'LUCRO_PRESUMIDO' | 'LUCRO_REAL'>('LUCRO_PRESUMIDO');
   const [valorOrcadoOrgao, setValorOrcadoOrgao] = useState<string>('');
@@ -112,6 +116,8 @@ export const EngenhariaObrasPage: React.FC = () => {
         if (typeof p.prazoRecebimentoDias === 'number') setPrazoRecebimentoDias(p.prazoRecebimentoDias);
         if (typeof p.retencaoContratualPercentual === 'number') setRetencaoContratualPercentual(p.retencaoContratualPercentual);
         if (p.bdiObra) setBdiObra(p.bdiObra);
+          if (typeof p.ufObra === 'string') setUfObra(p.ufObra);
+          if (p.regimeDesoneracao === 'DESONERADO' || p.regimeDesoneracao === 'NAO_DESONERADO') setRegimeDesoneracao(p.regimeDesoneracao);
         if (p.bdiDiferenciado) setBdiDiferenciado(p.bdiDiferenciado);
         if (typeof p.mostrarBdiDif === 'boolean') setMostrarBdiDif(p.mostrarBdiDif);
         if (Array.isArray(p.itens) && p.itens.length > 0) setItens(p.itens);
@@ -150,6 +156,8 @@ export const EngenhariaObrasPage: React.FC = () => {
           prazoRecebimentoDias,
           retencaoContratualPercentual,
           bdiObra,
+          ufObra,
+          regimeDesoneracao,
           bdiDiferenciado,
           mostrarBdiDif,
           itens,
@@ -544,9 +552,31 @@ export const EngenhariaObrasPage: React.FC = () => {
         )}
       </div>
 
+      {/* NAVEGAÇÃO POR 6 ABAS LIMPAS */}
+      <div className="flex flex-wrap items-center gap-2 bg-white border border-slate-200 rounded-2xl p-2">
+        {[
+          { id: 'dados', label: '1. Dados & UF' },
+          { id: 'bdi', label: '2. BDI (TCU)' },
+          { id: 'planilha', label: '3. Planilha & Cronograma' },
+          { id: 'acervo', label: '4. CAT / CAO' },
+          { id: 'execucao', label: '5. Pós-Obra' },
+          { id: 'lances', label: '6. Equipe & Lances' },
+          { id: 'todas', label: 'Ver Tudo' },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setAbaAtiva(tab.id as any)}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${abaAtiva === tab.id ? 'bg-[#081C3A] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {/* PARÂMETROS DA OBRA E BDI */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+      <div className={`grid gap-6 ${abaAtiva === 'todas' ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'}`}>
+        <section className={`bg-white rounded-2xl border border-slate-200 p-5 space-y-4 ${abaAtiva === 'dados' || abaAtiva === 'todas' ? '' : 'hidden'}`}>
           <h2 className="text-base font-bold text-slate-900">1. Dados da Obra & Cenário de Disputa</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2">
@@ -558,6 +588,22 @@ export const EngenhariaObrasPage: React.FC = () => {
               <select value={tipoLicitacao} onChange={(e) => setTipoLicitacao(e.target.value as any)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                 <option value="PUBLICA_14133">Licitação Pública (Lei 14.133/2021)</option>
                 <option value="PRIVADA">Obra / Concorrência Privada</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-600">UF de Referência (SINAPI / SICRO)</label>
+              <select value={ufObra} onChange={(e) => setUfObra(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <option value="">Selecione a UF (27 estados/DF)</option>
+                {UFS_BRASIL.map((uf) => (
+                  <option key={uf} value={uf}>{uf}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-600">Regime de Encargos (Folha)</label>
+              <select value={regimeDesoneracao} onChange={(e) => setRegimeDesoneracao(e.target.value as any)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <option value="NAO_DESONERADO">Não Desonerado</option>
+                <option value="DESONERADO">Desonerado (CPRB)</option>
               </select>
             </div>
             <div>
@@ -602,7 +648,7 @@ export const EngenhariaObrasPage: React.FC = () => {
           </div>
         </section>
 
-        <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+        <section className={`bg-white rounded-2xl border border-slate-200 p-5 space-y-4 ${abaAtiva === 'bdi' || abaAtiva === 'todas' ? '' : 'hidden'}`}>
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-900">2. Composição Analítica de BDI (TCU)</h2>
             <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
@@ -663,7 +709,7 @@ export const EngenhariaObrasPage: React.FC = () => {
       </div>
 
       {/* PLANILHA DE ITENS */}
-      <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+      <section className={`bg-white rounded-2xl border border-slate-200 p-5 space-y-4 ${abaAtiva === 'planilha' || abaAtiva === 'todas' ? '' : 'hidden'}`}>
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold text-slate-900">3. Planilha Orçamentária (Arredondamento TCU 2 casas)</h2>
           <div className="flex items-center gap-2">
@@ -752,7 +798,7 @@ export const EngenhariaObrasPage: React.FC = () => {
             </div>
           </div>
 
-          <section className="bg-white rounded-2xl border border-slate-200 p-5">
+          <section className={`bg-white rounded-2xl border border-slate-200 p-5 ${abaAtiva === 'planilha' || abaAtiva === 'todas' ? '' : 'hidden'}`}>
             <h3 className="text-base font-bold text-slate-900 mb-3">Curva ABC Automática</h3>
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
@@ -785,7 +831,7 @@ export const EngenhariaObrasPage: React.FC = () => {
           </section>
 
           {cronograma && (
-            <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+            <section className={`bg-white rounded-2xl border border-slate-200 p-5 space-y-4 ${abaAtiva === 'planilha' || abaAtiva === 'todas' ? '' : 'hidden'}`}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h3 className="text-base font-bold text-slate-900">Cronograma Físico-Financeiro & Exposição de Caixa</h3>
@@ -827,7 +873,7 @@ export const EngenhariaObrasPage: React.FC = () => {
       )}
 
       {/* SEÇÃO 5: COFRE DE CAT / CAO & PARCELAS DE MAIOR RELEVÂNCIA (ART. 67) */}
-      <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+      <section className={`bg-white rounded-2xl border border-slate-200 p-5 space-y-4 ${abaAtiva === 'acervo' || abaAtiva === 'todas' ? '' : 'hidden'}`}>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-slate-900">4. Cofre de CAT / CAO & Parcelas de Maior Relevância (Art. 67, Lei 14.133/2021)</h2>
@@ -899,7 +945,7 @@ export const EngenhariaObrasPage: React.FC = () => {
       </section>
 
       {/* SEÇÃO 5: PÓS-OBRA (MEDIÇÕES, ADITIVOS 25%/50% E REAJUSTE) */}
-      <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+      <section className={`bg-white rounded-2xl border border-slate-200 p-5 space-y-4 ${abaAtiva === 'execucao' || abaAtiva === 'todas' ? '' : 'hidden'}`}>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-slate-900">5. Execução Pós-Obra: Medições, Aditivos (25% / 50%) & Reajuste</h2>
@@ -989,7 +1035,7 @@ export const EngenhariaObrasPage: React.FC = () => {
       </section>
 
       {/* SEÇÃO 6: PLANILHA COMPLETA POR Nº DE FUNCIONÁRIOS (MÓDULOS 1 A 6) & 3 DESCONTOS */}
-      <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+      <section className={`bg-white rounded-2xl border border-slate-200 p-5 space-y-4 ${abaAtiva === 'lances' || abaAtiva === 'todas' ? '' : 'hidden'}`}>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-slate-900">6. Planilha Completa por Nº de Funcionários (Módulos 1 a 6) & Estratégia de Lances</h2>
