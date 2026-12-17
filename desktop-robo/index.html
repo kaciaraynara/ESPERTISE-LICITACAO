@@ -18,8 +18,10 @@
       background: #0F294A; color: #fff; border: 1px solid rgba(255,255,255,0.2);
       border-radius: 8px; padding: 6px 10px; font-size: 12px; outline: none;
     }
+    select:focus, input[type="text"]:focus { border-color: #EA580C; }
     input[type="text"] { width: 220px; }
     button { border: none; border-radius: 8px; padding: 7px 12px; font-size: 12px; font-weight: 700; cursor: pointer; transition: .15s; }
+    button:hover { opacity: 0.92; }
     .btn-go { background: #0070C0; color: #fff; }
     .btn-auth { background: #10B981; color: #052e16; }
     .btn-stop { background: #EF4444; color: #fff; }
@@ -43,8 +45,9 @@
     .pane { display: flex; flex-direction: column; background: #fff; min-height: 0; overflow: hidden; }
     .pane-header {
       background: #0F294A; color: #cbd5e1; font-size: 11px; font-weight: 700;
-      padding: 5px 12px; display: flex; justify-content: space-between; align-items: center;
+      padding: 5px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
+    .pane-header .host-tag { color: #FCD34D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
     webview { flex: 1; width: 100%; height: 100%; background: #fff; }
   </style>
 </head>
@@ -61,6 +64,11 @@
         <option value="https://www.portaldecompraspublicas.com.br/">Portal de Compras Públicas</option>
         <option value="https://bllcompras.com/">BLL Compras</option>
         <option value="https://bnccompras.com/">BNC — Bolsa Nacional</option>
+        <option value="https://licitardigital.com.br/">Licitar Digital</option>
+        <option value="https://licitanet.com.br/">Licitanet</option>
+        <option value="https://novobbmnet.com.br/">BBMNET</option>
+        <option value="https://www.licitacoes-e.com.br/">Licitações-e (Banco do Brasil)</option>
+        <option value="https://www.bec.sp.gov.br/">BEC/SP</option>
       </select>
       <input id="portalUrlInput" type="text" placeholder="Ou cole o link direto da disputa..." />
       <button class="btn-go" id="btnAbrirUrl">Ir</button>
@@ -82,8 +90,8 @@
   <main class="workspace">
     <section class="pane">
       <div class="pane-header">
-        <span>1. PORTAL OFICIAL (Faça login com Gov.br ou Certificado aqui)</span>
-        <span id="portalHostLabel">Compras.gov.br</span>
+        <span>1. PORTAL OFICIAL (Login Gov.br ou Certificado fica apenas nesta janela)</span>
+        <span id="portalHostLabel" class="host-tag">Compras.gov.br (Federal)</span>
       </div>
       <webview
         id="portalView"
@@ -95,7 +103,7 @@
 
     <section class="pane">
       <div class="pane-header">
-        <span>2. ROBÔ DE LANCE — EXPERTISE LICITATÓRIA</span>
+        <span>2. SALA DE DISPUTA — EXPERTISE LICITATÓRIA</span>
         <span>Controle do Empresário</span>
       </div>
       <webview
@@ -120,55 +128,147 @@
     const layoutSelect = document.getElementById('layoutSelect');
     const workspaceEl = document.querySelector('.workspace');
 
+    let autorizadoAtivo = false;
+    let dominioAutorizado = '';
+    let heartbeatTimer = null;
+
+    function normalizarUrlSegura(raw) {
+      const limpo = String(raw || '').trim();
+      if (!limpo) return null;
+      const candidato = /^https?:\/\//i.test(limpo) ? limpo : 'https://' + limpo;
+      try {
+        const parsed = new URL(candidato);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+        return parsed;
+      } catch {
+        return null;
+      }
+    }
+
+    function detectarNomePortal(urlStr) {
+      const u = String(urlStr || '').toLowerCase();
+      if (u.includes('comprasnet') || u.includes('compras.gov.br') || u.includes('serpro.gov.br')) return 'Compras.gov.br';
+      if (u.includes('portaldecompraspublicas')) return 'Portal de Compras Públicas';
+      if (u.includes('bllcompras') || u.includes('bll.org.br')) return 'BLL Compras';
+      if (u.includes('bnc.org.br') || u.includes('bnccompras')) return 'BNC';
+      if (u.includes('licitardigital')) return 'Licitar Digital';
+      if (u.includes('licitanet')) return 'Licitanet';
+      if (u.includes('bbmnet')) return 'BBMNET';
+      if (u.includes('licitacoes-e')) return 'Licitações-e (Banco do Brasil)';
+      if (u.includes('bec.sp.gov.br')) return 'BEC/SP';
+      if (u.includes('pncp.gov.br')) return 'PNCP';
+      try {
+        return new URL(urlStr).hostname.replace(/^www\./, '');
+      } catch {
+        return 'Portal Oficial';
+      }
+    }
+
+    function enviarHeartbeat(connected, portalName) {
+      const payload = JSON.stringify({
+        source: 'EXPERTISE_CHROME_EXTENSION',
+        type: 'HEARTBEAT',
+        connected: Boolean(connected),
+        portalName: connected ? String(portalName || '') : '',
+        itens: []
+      });
+      expertiseView.executeJavaScript(
+        `window.postMessage(${payload}, window.location.origin);`
+      ).catch(() => {});
+    }
+
+    function pararHeartbeat() {
+      if (heartbeatTimer) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
+    }
+
+    async function pausarAutorizacao(motivo) {
+      autorizadoAtivo = false;
+      dominioAutorizado = '';
+      pararHeartbeat();
+      await window.expertiseDesktop.setAutorizacao(false);
+      authStatus.textContent = motivo || 'Pausado pelo Empresário';
+      authStatus.classList.remove('active');
+      btnPausar.style.display = 'none';
+      btnAutorizar.style.display = 'inline-block';
+      enviarHeartbeat(false, '');
+    }
+
+    function atualizarEstadoPortal(urlStr) {
+      const parsed = normalizarUrlSegura(urlStr);
+      if (!parsed) return;
+      const nome = detectarNomePortal(parsed.href);
+      portalHostLabel.textContent = nome;
+      if (autorizadoAtivo && dominioAutorizado && parsed.hostname !== dominioAutorizado) {
+        pausarAutorizacao('Autorização pausada (domínio alterado)');
+      }
+    }
+
     layoutSelect.addEventListener('change', () => {
       workspaceEl.className = 'workspace' + (layoutSelect.value === 'default' ? '' : ' ' + layoutSelect.value);
     });
 
-    portalSelect.addEventListener('change', () => {
+    portalSelect.addEventListener('change', async () => {
+      if (autorizadoAtivo) {
+        await pausarAutorizacao('Pausado ao trocar de portal');
+      }
       portalView.loadURL(portalSelect.value);
       portalHostLabel.textContent = portalSelect.options[portalSelect.selectedIndex].text;
     });
 
-    btnAbrirUrl.addEventListener('click', () => {
-      const raw = portalUrlInput.value.trim();
-      if (!raw) return;
-      const url = /^https?:\/\//i.test(raw) ? raw : 'https://' + raw;
-      portalView.loadURL(url);
+    function abrirUrlDigitada() {
+      const parsed = normalizarUrlSegura(portalUrlInput.value);
+      if (!parsed) {
+        portalUrlInput.focus();
+        return;
+      }
+      if (autorizadoAtivo && dominioAutorizado && parsed.hostname !== dominioAutorizado) {
+        pausarAutorizacao('Pausado ao abrir novo endereço');
+      }
+      portalView.loadURL(parsed.href);
+      portalHostLabel.textContent = detectarNomePortal(parsed.href);
+    }
+
+    btnAbrirUrl.addEventListener('click', abrirUrlDigitada);
+    portalUrlInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') abrirUrlDigitada();
     });
 
+    portalView.addEventListener('did-navigate', (e) => atualizarEstadoPortal(e.url));
+    portalView.addEventListener('did-navigate-in-page', (e) => atualizarEstadoPortal(e.url));
+
     btnAutorizar.addEventListener('click', async () => {
+      let currentUrl = portalSelect.value;
+      try {
+        currentUrl = portalView.getURL() || portalSelect.value;
+      } catch {}
+      const parsed = normalizarUrlSegura(currentUrl);
+      dominioAutorizado = parsed ? parsed.hostname : '';
+      const nomeAtual = detectarNomePortal(currentUrl);
+      portalHostLabel.textContent = nomeAtual;
+
+      autorizadoAtivo = true;
       await window.expertiseDesktop.setAutorizacao(true);
-      authStatus.textContent = 'Robô Autorizado (Trava de Piso Ativa)';
+      authStatus.textContent = 'Autorizado · Trava de Piso Ativa';
       authStatus.classList.add('active');
       btnAutorizar.style.display = 'none';
       btnPausar.style.display = 'inline-block';
 
-      expertiseView.executeJavaScript(`
-        window.postMessage({
-          source: 'EXPERTISE_CHROME_EXTENSION',
-          type: 'HEARTBEAT',
-          connected: true,
-          portalName: ${JSON.stringify(portalHostLabel.textContent)},
-          itens: []
-        }, '*');
-      `).catch(() => {});
+      enviarHeartbeat(true, nomeAtual);
+      pararHeartbeat();
+      heartbeatTimer = setInterval(() => {
+        if (!autorizadoAtivo) {
+          pararHeartbeat();
+          return;
+        }
+        enviarHeartbeat(true, portalHostLabel.textContent);
+      }, 8000);
     });
 
-    btnPausar.addEventListener('click', async () => {
-      await window.expertiseDesktop.setAutorizacao(false);
-      authStatus.textContent = 'Pausado pelo Empresário';
-      authStatus.classList.remove('active');
-      btnPausar.style.display = 'none';
-      btnAutorizar.style.display = 'inline-block';
-
-      expertiseView.executeJavaScript(`
-        window.postMessage({
-          source: 'EXPERTISE_CHROME_EXTENSION',
-          type: 'HEARTBEAT',
-          connected: false,
-          portalName: ''
-        }, '*');
-      `).catch(() => {});
+    btnPausar.addEventListener('click', () => {
+      pausarAutorizacao('Pausado pelo Empresário');
     });
   </script>
 </body>
