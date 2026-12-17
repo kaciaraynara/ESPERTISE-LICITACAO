@@ -61,6 +61,7 @@ const OFFICIAL_CERT_LINKS: Record<string, string> = {
   'cnd-federal': 'https://solucoes.receita.fazenda.gov.br/Servicos/certidaointernet/PJ/Emitir',
   'crf-fgts': 'https://consulta-crf.caixa.gov.br/consultacrf/pages/consultaEmpregador.jsf',
   'cndt-tst': 'https://cndt-certidao.tst.jus.br/inicio.faces',
+  'sancoes-cgu': 'https://portaldatransparencia.gov.br/sancoes/consulta',
 };
 
 function isAcceptedFile(file: File): boolean {
@@ -723,6 +724,20 @@ export default function CofrePage() {
                 </div>
               </div>
             ))}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 mt-2">
+            <div>
+              <p className="text-sm font-semibold text-slate-900">Portal da Transparência — Sanções (CEIS / CNEP)</p>
+              <p className="text-xs text-slate-600">Consulta oficial gratuita de impedimentos e inidoneidade na Controladoria-Geral da União.</p>
+            </div>
+            <a
+              href="https://portaldatransparencia.gov.br/sancoes/consulta"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-[#081C3A] hover:bg-slate-100 transition"
+            >
+              Consultar
+            </a>
+          </div>
           </div>
         </div>
 
