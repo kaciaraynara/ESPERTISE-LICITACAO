@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Expertise Licitatória — Copiloto</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; }
+    body { background: #F8FAFC; color: #0F172A; font-size: 13px; }
+    header { background: #081C3A; color: #fff; padding: 12px 14px; border-bottom: 2px solid #EA580C; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 13px; }
+    .badge { background: #EA580C; color: #fff; padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 900; }
+    main { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .card { background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; padding: 12px; }
+    .label { font-size: 10px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: .04em; }
+    .portal-name { font-size: 15px; font-weight: 900; color: #081C3A; margin-top: 2px; }
+    .portal-login { font-size: 11px; color: #475569; margin-top: 2px; }
+    .status { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 999px; background: #FEF3C7; color: #92400E; }
+    .status.on { background: #D1FAE5; color: #065F46; }
+    .actions { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    button, a.btn-link {
+      display: block; width: 100%; text-align: center; text-decoration: none;
+      border: none; border-radius: 9px; padding: 9px 12px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .btn-primary { background: #10B981; color: #052E16; }
+    .btn-stop { background: #EF4444; color: #fff; }
+    .btn-dark { background: #081C3A; color: #fff; }
+    .btn-clear { background: #E2E8F0; color: #334155; padding: 5px 8px; font-size: 11px; width: auto; }
+    .alerts-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .alert-list { display: flex; flex-direction: column; gap: 7px; max-height: 360px; overflow-y: auto; }
+    .alert-item { border: 1px solid #E2E8F0; border-left: 4px solid #3B82F6; border-radius: 8px; padding: 8px; background: #F8FAFC; }
+    .alert-item.critico { border-left-color: #DC2626; background: #FEF2F2; }
+    .alert-item.alto { border-left-color: #EA580C; background: #FFF7ED; }
+    .alert-top { display: flex; justify-content: space-between; font-size: 10px; font-weight: 800; color: #0F172A; margin-bottom: 3px; }
+    .alert-text { font-size: 11px; color: #334155; line-height: 1.35; }
+    .empty { font-size: 11px; color: #64748B; text-align: center; padding: 14px 6px; }
+    .note { font-size: 10.5px; color: #64748B; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="badge">EXPERTISE</span>
+      <span>Copiloto de Disputa</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="label">Aba atual</div>
+      <div id="portalNome" class="portal-name">Carregando aba...</div>
+      <div id="portalLogin" class="portal-login"></div>
+      <div id="statusBadge" class="status">Aguardando sua permissão nesta aba</div>
+
+      <div class="actions">
+        <button id="btnPermitir" class="btn-primary" type="button">Permitir nesta aba</button>
+        <button id="btnPausar" class="btn-stop" type="button" style="display:none;">Pausar nesta aba</button>
+        <a class="btn-link btn-dark" href="https://www.expertiselicitatoria.com.br/fornecedor/robo-lances" target="_blank" rel="noopener noreferrer">
+          Abrir Sala de Disputa Expertise
+        </a>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="alerts-header">
+        <div class="label">Alertas detectados no portal</div>
+        <button id="btnLimpar" class="btn-clear" type="button">Limpar</button>
+      </div>
+      <div id="alertList" class="alert-list">
+        <div class="empty">Nenhum alerta capturado ainda. Clique em <strong>Permitir nesta aba</strong> dentro do portal em disputa.</div>
+      </div>
+    </section>
+
+    <p class="note">
+      <strong>Privacidade:</strong> a extensão atua apenas na aba autorizada e nunca lê, grava ou envia senhas, tokens ou certificados digitais.
+    </p>
+  </main>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>
