@@ -1,4 +1,6 @@
 import { Router, Request, Response } from 'express';
+import { prisma } from '../../database/prisma';
+import { AuthRequest } from '../../shared/middlewares/auth.middleware';
 import { simularOrcamentoEngenharia } from './engenharia-engine.service';
 import { gerarPlanilhaEngenhariaXlsx } from './engenharia-excel.service';
 import { importarPlanilhaEngenhariaXlsx } from './engenharia-import.service';
@@ -156,6 +158,117 @@ router.post('/planilha-completa/exportar-xlsx', async (req: Request, res: Respon
     return res.send(buffer);
   } catch (err: any) {
     return res.status(400).json({ success: false, message: err?.message || 'Erro ao exportar planilha completa.' });
+  }
+});
+
+
+let engineeringTableReady = false;
+async function ensureEngineeringBudgetsTable(): Promise<void> {
+  if (engineeringTableReady) return;
+  await prisma.$executeRawUnsafe(`
+    CREATE TABLE IF NOT EXISTS engineering_budgets (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      company_id TEXT NOT NULL,
+      notice_key TEXT NOT NULL,
+      notice_id TEXT,
+      nome_obra TEXT NOT NULL,
+      payload JSONB NOT NULL,
+      valor_total DOUBLE PRECISION DEFAULT 0,
+      piso_75 DOUBLE PRECISION DEFAULT 0,
+      garantia_adicional DOUBLE PRECISION DEFAULT 0,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (user_id, company_id, notice_key)
+    );
+  `);
+  engineeringTableReady = true;
+}
+
+router.get('/orcamentos', async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user?.id;
+    const companyId = req.companyId || String(req.query.companyId || '');
+    if (!userId) return res.status(401).json({ success: false, message: 'Usuário não autenticado.' });
+    if (!companyId) return res.json({ success: true, data: null, lista: [] });
+
+    await ensureEngineeringBudgetsTable();
+    const editalId = String(req.query.editalId || '').trim();
+
+    if (editalId) {
+      const rows: any[] = await prisma.$queryRawUnsafe(
+        `SELECT id, notice_id, nome_obra, payload, valor_total, piso_75, garantia_adicional, updated_at
+         FROM engineering_budgets
+         WHERE user_id = $1 AND company_id = $2 AND notice_key = $3
+         LIMIT 1`,
+        userId,
+        companyId,
+        editalId,
+      );
+      return res.json({ success: true, data: rows[0] || null });
+    }
+
+    const lista: any[] = await prisma.$queryRawUnsafe(
+      `SELECT id, notice_id, notice_key, nome_obra, valor_total, piso_75, garantia_adicional, updated_at
+       FROM engineering_budgets
+       WHERE user_id = $1 AND company_id = $2
+       ORDER BY updated_at DESC
+       LIMIT 30`,
+      userId,
+      companyId,
+    );
+    return res.json({ success: true, lista });
+  } catch (err: any) {
+    console.error('[Engenharia] Erro ao carregar orçamento:', err);
+    return res.status(500).json({ success: false, message: 'Erro ao carregar orçamento salvo.' });
+  }
+});
+
+router.put('/orcamentos', async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user?.id;
+    const companyId = req.companyId || String(req.body?.companyId || '');
+    if (!userId) return res.status(401).json({ success: false, message: 'Usuário não autenticado.' });
+    if (!companyId) return res.status(400).json({ success: false, message: 'Selecione uma empresa para salvar o orçamento.' });
+
+    await ensureEngineeringBudgetsTable();
+    const noticeId = String(req.body?.noticeId || '').trim() || null;
+    const noticeKey = noticeId || 'AVULSO';
+    const nomeObra = String(req.body?.nomeObra || 'Orçamento de Engenharia').slice(0, 200);
+    const payload = req.body?.payload || {};
+    const valorTotal = Number(req.body?.valorTotal || 0);
+    const piso75 = Number(req.body?.piso75 || 0);
+    const garantiaAdicional = Number(req.body?.garantiaAdicional || 0);
+    const rowId = `eng_${userId}_${companyId}_${noticeKey}`.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120);
+
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO engineering_budgets
+        (id, user_id, company_id, notice_key, notice_id, nome_obra, payload, valor_total, piso_75, garantia_adicional, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, NOW())
+       ON CONFLICT (user_id, company_id, notice_key)
+       DO UPDATE SET
+         nome_obra = EXCLUDED.nome_obra,
+         payload = EXCLUDED.payload,
+         valor_total = EXCLUDED.valor_total,
+         piso_75 = EXCLUDED.piso_75,
+         garantia_adicional = EXCLUDED.garantia_adicional,
+         updated_at = NOW()`,
+      rowId,
+      userId,
+      companyId,
+      noticeKey,
+      noticeId,
+      nomeObra,
+      JSON.stringify(payload),
+      valorTotal,
+      piso75,
+      garantiaAdicional,
+    );
+
+    return res.json({ success: true, data: { id: rowId, noticeKey, savedAt: new Date().toISOString() } });
+  } catch (err: any) {
+    console.error('[Engenharia] Erro ao salvar orçamento:', err);
+    return res.status(500).json({ success: false, message: 'Erro ao salvar orçamento no servidor.' });
   }
 });
 

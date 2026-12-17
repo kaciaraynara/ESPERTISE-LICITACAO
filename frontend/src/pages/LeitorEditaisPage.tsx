@@ -1298,6 +1298,14 @@ const LeitorEditaisPage: React.FC = () => {
                                     <p className="text-[11px] text-slate-600 mt-0.5">
                                       Lances abaixo deste patamar podem exigir planilha de custos provando que você não terá prejuízo.
                                     </p>
+                                    {ehObra && (
+                                      <a
+                                        href={`/fornecedor/engenharia-obras?edital=${encodeURIComponent(String(selectedEditalData?.id || ''))}`}
+                                        className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-orange-600 transition-colors"
+                                      >
+                                        Orçar Obra em Engenharia
+                                      </a>
+                                    )}
                                   </div>
                                 </div>
                               </div>

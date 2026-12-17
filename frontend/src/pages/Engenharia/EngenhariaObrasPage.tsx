@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Calculator, Download, Upload, Plus, Trash2, AlertTriangle, CheckCircle2, ShieldAlert, Building2 } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Calculator, Download, Upload, Plus, Trash2, AlertTriangle, CheckCircle2, ShieldAlert, Building2, Save, FileText, Gavel } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useCompany } from '@/contexts/CompanyContext';
 import api from '@/services/api';
@@ -20,7 +20,7 @@ interface ItemPlanilha {
 
 export const EngenhariaObrasPage: React.FC = () => {
   const { selectedCompany } = useCompany();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const editalUrlId = searchParams.get('edital') || searchParams.get('editalId') || searchParams.get('noticeId') || '';
   const [dadosEditalRef, setDadosEditalRef] = useState<{ orgao: string; numeroEdital: string; objeto: string }>({ orgao: '', numeroEdital: '', objeto: '' });
   const [nomeObra, setNomeObra] = useState('Orçamento de Obra / Serviço de Engenharia');
@@ -73,6 +73,98 @@ export const EngenhariaObrasPage: React.FC = () => {
     desonerado: false,
   });
   const [resultado, setResultado] = useState<any>(null);
+  const [editaisSalvos, setEditaisSalvos] = useState<Array<{ id: string; label: string }>>([]);
+  const [salvandoOrcamento, setSalvandoOrcamento] = useState(false);
+  const [salvoEm, setSalvoEm] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!selectedCompany?.id) return;
+    api.get('/crm/oportunidades')
+      .then((res) => {
+        const list = res.data?.data?.oportunidades || res.data?.oportunidades || res.data?.data || [];
+        if (Array.isArray(list)) {
+          const mapped = list
+            .map((op: any) => ({
+              id: String(op.noticeId || op.editalId || op.notice?.id || ''),
+              label: [op.notice?.noticeNumber || op.noticeNumber || '', op.notice?.buyerName || op.buyerName || op.titulo || 'Edital'].filter(Boolean).join(' — '),
+            }))
+            .filter((x) => x.id);
+          const uniq = Array.from(new Map(mapped.map((m) => [m.id, m])).values());
+          setEditaisSalvos(uniq);
+        }
+      })
+      .catch(() => null);
+  }, [selectedCompany?.id]);
+
+  useEffect(() => {
+    if (!selectedCompany?.id) return;
+    const key = editalUrlId || 'AVULSO';
+    api.get('/engenharia/orcamentos', { params: { editalId: key, companyId: selectedCompany.id } })
+      .then((res) => {
+        const row = res.data?.data;
+        if (!row?.payload) return;
+        const p = row.payload;
+        if (p.nomeObra) setNomeObra(p.nomeObra);
+        if (p.tipoLicitacao) setTipoLicitacao(p.tipoLicitacao);
+        if (p.regimeTributario) setRegimeTributario(p.regimeTributario);
+        if (p.valorOrcadoOrgao !== undefined) setValorOrcadoOrgao(String(p.valorOrcadoOrgao));
+        if (p.valorPropostaSimulada !== undefined) setValorPropostaSimulada(String(p.valorPropostaSimulada));
+        if (typeof p.prazoRecebimentoDias === 'number') setPrazoRecebimentoDias(p.prazoRecebimentoDias);
+        if (typeof p.retencaoContratualPercentual === 'number') setRetencaoContratualPercentual(p.retencaoContratualPercentual);
+        if (p.bdiObra) setBdiObra(p.bdiObra);
+        if (p.bdiDiferenciado) setBdiDiferenciado(p.bdiDiferenciado);
+        if (typeof p.mostrarBdiDif === 'boolean') setMostrarBdiDif(p.mostrarBdiDif);
+        if (Array.isArray(p.itens) && p.itens.length > 0) setItens(p.itens);
+        if (p.resultado) setResultado(p.resultado);
+        if (row.updated_at) {
+          setSalvoEm(new Date(row.updated_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+        }
+      })
+      .catch(() => null);
+  }, [selectedCompany?.id, editalUrlId]);
+
+  const salvarOrcamentoServidor = async () => {
+    if (!selectedCompany?.id) {
+      toast.error('Selecione uma empresa para salvar o orçamento.');
+      return;
+    }
+    setSalvandoOrcamento(true);
+    try {
+      const valorTotal = Number(resultado?.precoTotalComBdi || 0);
+      const valOrc = Number(valorOrcadoOrgao || valorTotal || 0);
+      const piso75 = valOrc > 0 ? valOrc * 0.75 : 0;
+      const garantiaAdicional = Number(resultado?.termometroInexequibilidade?.garantiaAdicional || 0);
+      await api.put('/engenharia/orcamentos', {
+        companyId: selectedCompany.id,
+        noticeId: editalUrlId || null,
+        nomeObra,
+        valorTotal,
+        piso75,
+        garantiaAdicional,
+        payload: {
+          nomeObra,
+          tipoLicitacao,
+          regimeTributario,
+          valorOrcadoOrgao,
+          valorPropostaSimulada,
+          prazoRecebimentoDias,
+          retencaoContratualPercentual,
+          bdiObra,
+          bdiDiferenciado,
+          mostrarBdiDif,
+          itens,
+          resultado,
+        },
+      });
+      const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      setSalvoEm(hora);
+      toast.success('Orçamento salvo no servidor!');
+    } catch {
+      toast.error('Não foi possível salvar o orçamento agora.');
+    } finally {
+      setSalvandoOrcamento(false);
+    }
+  };
 
   useEffect(() => {
     const emp: any = selectedCompany;
@@ -384,7 +476,29 @@ export const EngenhariaObrasPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={salvarOrcamentoServidor}
+            disabled={salvandoOrcamento}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold hover:bg-emerald-700 disabled:opacity-60"
+          >
+            <Save size={18} />
+            {salvandoOrcamento ? 'Salvando...' : salvoEm ? `Salvar (salvo ${salvoEm})` : 'Salvar Orçamento'}
+          </button>
+          <Link
+            to={editalUrlId ? `/fornecedor/propostas/criar?edital=${encodeURIComponent(editalUrlId)}` : '/fornecedor/propostas/criar'}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 font-semibold hover:bg-slate-50"
+          >
+            <FileText size={16} />
+            Gerar Proposta
+          </Link>
+          <Link
+            to="/fornecedor/robo-lances"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 font-semibold hover:bg-slate-50"
+          >
+            <Gavel size={16} />
+            Sala de Disputa
+          </Link>
           <button
             onClick={calcularOrcamento}
             disabled={calculando}
@@ -402,6 +516,32 @@ export const EngenhariaObrasPage: React.FC = () => {
             {exportando ? 'Exportando...' : 'Baixar Excel (.xlsx)'}
           </button>
         </div>
+      </div>
+
+      {/* SELETOR DE EDITAL SALVO (VÍNCULO REAL COM O SERVIDOR) */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-col sm:flex-row sm:items-center gap-3 shadow-sm">
+        <label className="text-xs font-bold uppercase tracking-wide text-slate-600 whitespace-nowrap">
+          Edital vinculado:
+        </label>
+        <select
+          value={editalUrlId}
+          onChange={(e) => {
+            const val = e.target.value;
+            if (val) setSearchParams({ edital: val });
+            else setSearchParams({});
+          }}
+          className="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500"
+        >
+          <option value="">Orçamento avulso (salvo automaticamente por empresa)</option>
+          {editaisSalvos.map((ed) => (
+            <option key={ed.id} value={ed.id}>{ed.label}</option>
+          ))}
+        </select>
+        {salvoEm && (
+          <span className="text-xs font-semibold text-emerald-700 whitespace-nowrap">
+            Gravado no banco às {salvoEm}
+          </span>
+        )}
       </div>
 
       {/* PARÂMETROS DA OBRA E BDI */}
