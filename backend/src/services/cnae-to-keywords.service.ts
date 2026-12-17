@@ -70,7 +70,7 @@ function extractSubgroupKeywords(cnae: string): string[] {
 
   // Comércio e fabricação de vestuário, uniformes e calçados
   if (/^(13|14|15|4641|4642|4781|4782)/.test(digits)) {
-    return ['vestuário', 'vestuario', 'uniformes', 'roupas', 'calçados', 'fardamento', 'têxteis', 'confecção', 'camisas', 'calças', 'jalecos', 'agasalhos'];
+    return ['vestuário', 'uniformes', 'roupas', 'calçados', 'fardamento', 'têxteis', 'confecção', 'camisas', 'calças', 'jalecos', 'agasalhos'];
   }
   // Alimentos, merenda, refeições
   if (/^(10|11|463|472|56)/.test(digits)) {
@@ -139,6 +139,38 @@ function extractSubgroupKeywords(cnae: string): string[] {
   // Eventos, gráfica, comunicação e publicidade
   if (/^(73|823|90|93)/.test(digits)) {
     return ['eventos', 'sonorização', 'iluminação', 'palco', 'comunicação', 'publicidade', 'gráfica'];
+  }
+  // Energia solar/fotovoltaica, saneamento, água e gestão de resíduos
+  if (/^(35|36|37|38|39)/.test(digits)) {
+    return ['energia solar', 'fotovoltaica', 'saneamento', 'água', 'esgoto', 'coleta de resíduos', 'lixo hospitalar', 'drenagem'];
+  }
+  // Telecomunicações, internet e conectividade
+  if (/^(61)/.test(digits)) {
+    return ['telecomunicações', 'internet', 'fibra óptica', 'telefonia', 'link dedicado', 'rede', 'conectividade'];
+  }
+  // Máquinas, equipamentos, ar-condicionado e manutenção industrial
+  if (/^(28|33)/.test(digits)) {
+    return ['ar condicionado', 'climatização', 'refrigeração', 'manutenção de máquinas', 'equipamentos', 'gerador', 'elevador'];
+  }
+  // Locação de máquinas pesadas e equipamentos diversos
+  if (/^(772|773|774)/.test(digits)) {
+    return ['locação de máquinas', 'retroescavadeira', 'patrol', 'trator', 'locação de equipamentos', 'tenda', 'gerador'];
+  }
+  // Hotelaria, hospedagem e agências de viagens / passagens aéreas
+  if (/^(55|79)/.test(digits)) {
+    return ['hospedagem', 'hotelaria', 'passagens aéreas', 'passagem', 'agência de viagens', 'diárias'];
+  }
+  // Seguros, previdência e planos de saúde
+  if (/^(65)/.test(digits)) {
+    return ['seguro', 'seguros veiculares', 'apólice', 'plano de saúde', 'odontológico'];
+  }
+  // Laboratórios, ensaios técnicos e análises clínicas
+  if (/^(712|864)/.test(digits)) {
+    return ['laboratório', 'exames laboratoriais', 'análises clínicas', 'diagnóstico', 'ensaio técnico'];
+  }
+  // Mão de obra terceirizada, apoio administrativo e assistência social
+  if (/^(78|821|822|829|88|91)/.test(digits)) {
+    return ['apoio administrativo', 'mão de obra', 'terceirização', 'recepção', 'brigadista', 'copeiragem', 'assistência social'];
   }
 
   return [];
