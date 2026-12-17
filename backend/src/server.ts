@@ -1,5 +1,6 @@
 import { setupCronJobs } from './jobs/radar.cron';
 import { setupDeadlineAlertsCron } from './jobs/deadline-alerts.cron';
+import { setupPncpWatcherCron } from './jobs/pncp-watcher.cron';
 import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
@@ -135,6 +136,7 @@ server.listen(port, () => {
   if (getBooleanEnv('ENABLE_BACKGROUND_CRONS', true)) {
     try { setupCronJobs(); } catch (e) { console.warn('[Cron] Aviso:', e); }
     try { setupDeadlineAlertsCron(); } catch (e) { console.warn('[DeadlineAlertsCron] Aviso:', e); }
+try { setupPncpWatcherCron(); } catch (e) { console.warn('[PncpWatcherCron] Aviso:', e); }
   }
   void ensureDatabaseIndexes();
   console.info(JSON.stringify({
