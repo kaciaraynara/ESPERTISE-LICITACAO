@@ -13,6 +13,7 @@ import {
   Buildings,
 } from '@phosphor-icons/react';
 import toast from 'react-hot-toast';
+import api from '../services/api';
 import { guaranteesService } from '../services/guarantees.service';
 import {
   GarantiaItem,
@@ -40,6 +41,63 @@ export default function GestaoPosVitoriaPage() {
   const [filterStatus, setFilterStatus] = useState<string>('TODAS');
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const [editaisParaGarantia, setEditaisParaGarantia] = useState<Array<{ id: string; label: string; orgao: string; numero: string; valorBase: number }>>([]);
+  const [editalGarantiaId, setEditalGarantiaId] = useState<string>('');
+  const [valorBaseEdital, setValorBaseEdital] = useState<number>(0);
+
+  useEffect(() => {
+    if (!isModalOpen) return;
+    api.get('/crm/oportunidades')
+      .then((res) => {
+        const list = res.data?.data?.oportunidades || res.data?.oportunidades || res.data?.data || [];
+        if (!Array.isArray(list)) return;
+        const mapped = list
+          .map((op: any) => {
+            const n = op.notice || {};
+            const id = String(op.noticeId || op.editalId || n.id || '');
+            const orgao = String(n.buyerName || op.buyerName || '').trim();
+            const numero = String(n.noticeNumber || op.noticeNumber || '').trim();
+            const valorBase = Number(n.estimatedValue || op.estimatedValue || op.valorEstimado || 0);
+            return {
+              id,
+              orgao,
+              numero,
+              valorBase: Number.isFinite(valorBase) && valorBase > 0 ? valorBase : 0,
+              label: [numero, orgao || op.titulo || 'Edital salvo'].filter(Boolean).join(' — '),
+            };
+          })
+          .filter((x) => x.id);
+        const uniq = Array.from(new Map(mapped.map((m) => [m.id, m])).values());
+        setEditaisParaGarantia(uniq);
+      })
+      .catch(() => null);
+  }, [isModalOpen]);
+
+  const aplicarEditalNaGarantia = (id: string) => {
+    setEditalGarantiaId(id);
+    const ed = editaisParaGarantia.find((x) => x.id === id);
+    if (!ed) {
+      setValorBaseEdital(0);
+      return;
+    }
+    setValorBaseEdital(ed.valorBase);
+    const pct = Number(formData.percentual || 5);
+    const valorCalc = ed.valorBase > 0 ? Number(((ed.valorBase * pct) / 100).toFixed(2)) : formData.valor;
+    setFormData((prev) => ({
+      ...prev,
+      valor: valorCalc,
+      observacoes: [ed.numero ? `Edital ${ed.numero}` : '', ed.orgao].filter(Boolean).join(' — ') || prev.observacoes,
+    }));
+  };
+
+  const aplicarPercentualLegal = (pct: number, tipo: TipoGarantia) => {
+    setFormData((prev) => ({
+      ...prev,
+      tipo,
+      percentual: pct,
+      valor: valorBaseEdital > 0 ? Number(((valorBaseEdital * pct) / 100).toFixed(2)) : prev.valor,
+    }));
+  };
 
   // Formulário de Nova Garantia
   const [formData, setFormData] = useState<CreateGuaranteePayload>({
@@ -478,6 +536,46 @@ export default function GestaoPosVitoriaPage() {
             </div>
 
             <form onSubmit={handleCreateGuarantee} className="mt-4 space-y-4">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 space-y-2.5">
+                <label className="block text-[11px] font-black uppercase tracking-wide text-slate-600">
+                  Puxar automaticamente de um edital salvo
+                </label>
+                <select
+                  value={editalGarantiaId}
+                  onChange={(e) => aplicarEditalNaGarantia(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-brand-orange focus:outline-none"
+                >
+                  <option value="">Preenchimento manual (ou selecione um edital)</option>
+                  {editaisParaGarantia.map((ed) => (
+                    <option key={ed.id} value={ed.id}>
+                      {ed.label}{ed.valorBase > 0 ? ` (R$ ${ed.valorBase.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})` : ''}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => aplicarPercentualLegal(1, 'PROPOSTA' as TipoGarantia)}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-brand-orange hover:text-brand-orange"
+                  >
+                    1% Proposta (Art. 58)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => aplicarPercentualLegal(5, 'EXECUCAO_CONTRATUAL')}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-brand-orange hover:text-brand-orange"
+                  >
+                    5% Execução (Art. 98)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => aplicarPercentualLegal(10, 'EXECUCAO_CONTRATUAL')}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-brand-orange hover:text-brand-orange"
+                  >
+                    10% Obra/Complexa (Art. 98)
+                  </button>
+                </div>
+              </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-black uppercase text-slate-600">Modalidade</label>
