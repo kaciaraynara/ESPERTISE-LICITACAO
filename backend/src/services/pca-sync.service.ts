@@ -659,11 +659,11 @@ export async function queryPcaFromDb(filtros: {
 
   for (const r of rows as any[]) {
     const descNorm = normPca(`${r.description || ''} ${r.category || ''}`);
-    // Bloqueia falsos cognatos de "uniforme" em alimentos/insumos (ex: "moagem uniforme", "granulometria uniforme", "cafe")
+    // Bloqueia falsos cognatos de "uniforme" em alimentos/insumos/informática (ex: "moagem uniforme", "impressão uniforme")
     if (
       buscaUniforme &&
-      (/(?:moagem|granulometria|cor|superficie|distribuicao|torra|textura)\s+uniforme/.test(descNorm) ||
-        (/\b(?:cafe|acucar|arroz|feijao|farinha|leite|generos\s+alimenticios|alimentos)\b/.test(descNorm) &&
+      (/(?:moagem|granulometria|cor|superficie|distribuicao|torra|textura|impressao|acabamento|cobertura|pintura|densidade|temperatura|espessura|aplicacao|mistura)\s+uniforme/.test(descNorm) ||
+        (/\b(?:cafe|acucar|arroz|feijao|farinha|leite|generos\s+alimenticios|alimentos|toner|cartucho|impressora|suprimento|tinta|papel)\b/.test(descNorm) &&
           !/\b(?:vestuario|fardamento|camisa|calca|jaleco|avental|uniforme\s+(?:escolar|profissional|esportivo|militar|social))\b/.test(descNorm)))
     ) {
       continue;

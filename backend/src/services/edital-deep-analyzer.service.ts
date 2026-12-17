@@ -587,13 +587,25 @@ export class EditalDeepAnalyzerService {
       160,
     ) || (capSancoes ? capSancoes.formatado : NAO_ESPECIFICADO_REAL);
 
-    // 6. Benefício ME / EPP
-    const temNegacaoExclusivaMeEpp = /(?:n[ãa]o\s+(?:ser[áa]\s+)?exclusiv[oa]|ampla\s+concorr[êe]ncia|n[ãa]o\s+sendo\s+a\s+participa[çc][ãa]o\s+exclusiva)/i.test(textoCompleto);
+    // 6. Benefício ME / EPP (respeita Art. 4º, § 2º da Lei 14.133/2021 — teto R$ 4.800.000,00)
     const valorEstimadoNum = Number(notice?.estimatedValue || 0);
-    const exclusivoOuCotaMeEpp = !temNegacaoExclusivaMeEpp && (valorEstimadoNum <= 0 || valorEstimadoNum <= 80000) && /(?:exclusiv[oa]\s+para\s+(?:me|epp|microempresa)|cota\s+reservada\s+de\s+25%|participa[çc][ãa]o\s+exclusiva\s+de\s+microempresas)/i.test(textoCompleto);
-    const detalhesMeEpp = exclusivoOuCotaMeEpp
-      ? (extrairSentencaPorRegex(textoCompleto, /(?:exclusiv[oa]\s+para\s+me|cota\s+reservada|microempresas\s+e\s+empresas\s+de\s+pequeno\s+porte)[^.\n]{0,160}/i, 140) || 'Prevê tratamento diferenciado ou exclusividade para ME/EPP (LC 123/2006).')
-      : 'Disputa aberta para ampla concorrência (sem menção expressa de exclusividade ME/EPP nos trechos analisados).';
+    const superaTetoLc123 = valorEstimadoNum > 4800000;
+    const isConcorrenciaModalidade = /concorr[êe]ncia/i.test(String(notice?.modality || ''));
+    const titulosAnexos = Array.isArray(notice?.attachments)
+      ? notice.attachments.map((att: any) => String(att?.titulo || att?.fileName || att?.name || '')).join(' ')
+      : '';
+    const refExclusividade = `${notice?.object || ''} ${notice?.title || ''} ${titulosAnexos}`;
+    const exclusivoNoTituloOuArquivo = !superaTetoLc123 && /\b(?:exclusiv[oa]\s*(?:para\s*)?me\s*[-/]?\s*epp|me\s*[-/]\s*epp(?:\.pdf)?|licita[cç][aã]o\s+exclusiva\s+me)\b/i.test(refExclusividade);
+    const temNegacaoExclusivaMeEpp = /(?:n[ãa]o\s+(?:ser[áa]\s+)?exclusiv[oa]\s+(?:para|a)\s+(?:me|epp|microempresa)|n[ãa]o\s+sendo\s+a\s+participa[cç][ãa]o\s+exclusiva|licita[cç][aã]o\s+de\s+ampla\s+concorr[êe]ncia)/i.test(textoCompleto);
+    const exclusivoOuCotaMeEpp = !superaTetoLc123 && (
+      exclusivoNoTituloOuArquivo ||
+      (!temNegacaoExclusivaMeEpp && (valorEstimadoNum <= 0 || valorEstimadoNum <= 80000) && /(?:exclusiv[oa]\s+para\s+(?:me|epp|microempresa)|cota\s+reservada\s+de\s+25%|participa[cç][ãa]o\s+exclusiva\s+de\s+microempresas)/i.test(textoCompleto))
+    );
+    const detalhesMeEpp = superaTetoLc123
+      ? 'Atenção: o valor estimado supera o teto anual de R$ 4.800.000,00 (Art. 4º, § 2º da Lei nº 14.133/2021) — não se aplicam os benefícios da LC 123/2006 (exclusividade, cota reservada ou empate ficto).'
+      : exclusivoOuCotaMeEpp
+        ? (extrairSentencaPorRegex(textoCompleto, /(?:exclusiv[oa]\s+para\s+me|cota\s+reservada|microempresas\s+e\s+empresas\s+de\s+pequeno\s+porte)[^.\n]{0,160}/i, 140) || 'Licitação com exclusividade ou cota reservada para ME/EPP (LC 123/2006).')
+        : 'Disputa aberta para ampla concorrência (sem menção expressa de exclusividade ME/EPP nos trechos analisados).';
 
     // 7. Auditoria Especialista em 2 Etapas (Zero Falsos Positivos em Modelos de Declaração)
     const vicios: VicioIrregularidadeEdital[] = possuiArquivosReaisLidos
@@ -670,8 +682,21 @@ export class EditalDeepAnalyzerService {
       : !possuiArquivosReaisLidos
         ? 'Não verificado (anexos digitalizados sem leitura concluída)'
         : NAO_ESPECIFICADO;
-    const mPortalTexto = textoCompleto.match(/\b([a-z0-9.-]*(?:compras|bll|bnc|licitanet|licitacoes-e|bbmnet|m2atecnologia|portaldecompraspublicas)[a-z0-9.-]*\.(?:com\.br|gov\.br))\b/i);
-    const portalDisputaReal = mPortalTexto ? mPortalTexto[1].toLowerCase() : (notice?.source || fallbackCampoTexto);
+    const textoBuscaPortal = `${notice?.object || ''} ${textoCompleto}`;
+    const portaisNomeados: Array<[RegExp, string]> = [
+      [/portal\s+de\s+compras\s+p[úu]blicas|portaldecompraspublicas/i, 'Portal de Compras Públicas'],
+      [/\bBLL\b|bllcompras|bolsa\s+de\s+licita[çc][õo]es\s+e\s+leil[õo]es/i, 'BLL Compras'],
+      [/\bBNC\b|bnccompras|bolsa\s+nacional\s+de\s+compras/i, 'BNC — Bolsa Nacional de Compras'],
+      [/licitar\s+digital|licitardigital/i, 'Licitar Digital'],
+      [/compras\.gov\.br|comprasnet|gov\.br\/compras/i, 'Compras.gov.br'],
+      [/licitanet/i, 'Licitanet'],
+      [/bbmnet/i, 'BBMNET'],
+      [/licita[çc][õo]es-e|licitacoes-e/i, 'Licitações-e (Banco do Brasil)'],
+      [/\bBEC\b|bec\.sp\.gov\.br/i, 'BEC/SP'],
+    ];
+    const mPortalTexto = textoBuscaPortal.match(/\b([a-z0-9.-]*(?:compras|bll|bnc|licitanet|licitacoes-e|bbmnet|m2atecnologia|portaldecompraspublicas|licitardigital)[a-z0-9.-]*\.(?:com\.br|gov\.br))\b/i);
+    const portalNomeadoEncontrado = portaisNomeados.find(([rx]) => rx.test(textoBuscaPortal))?.[1] || null;
+    const portalDisputaReal = portalNomeadoEncontrado || (mPortalTexto ? mPortalTexto[1].toLowerCase() : (notice?.source || fallbackCampoTexto));
     const sanitizarCampo = (val: string) =>
       (!possuiArquivosReaisLidos || emAndamento) && (val === NAO_ESPECIFICADO || val === NAO_EXIGIDO)
         ? fallbackCampoTexto
@@ -848,11 +873,14 @@ export class EditalDeepAnalyzerService {
       /(?:planilha\s+(?:detalhada\s+)?de\s+custos|composi[cç][aã]o\s+(?:detalhada\s+)?de\s+custos|\bbdi\b)[^.\n]{0,160}/i,
       140,
     );
-    const indicacaoMarca = extrairSentencaPorRegex(
+    const marcaBruta = extrairSentencaPorRegex(
       textoCompleto,
-      /(?:marca\s+de\s+refer[eê]ncia|vedad[ao]\s+indica[cç][aã]o\s+de\s+marca|ou\s+similar|equivalente)[^.\n]{0,140}/i,
+      /(?:marca\s+de\s+refer[eê]ncia|vedad[ao]\s+(?:a\s+)?indica[cç][aã]o\s+de\s+marca|marca\/modelo|marca\s+ou\s+modelo|similar\s+ou\s+equivalente|equivalente\s+ou\s+superior)[^.\n]{0,140}/i,
       120,
-    ) || 'Sem indicação restritiva de marca identificada nos trechos lidos.';
+    ) || '';
+    const indicacaoMarca = marcaBruta && !/(?:certid[aã]o|regularidade|habilita[cç][aã]o|cnpj|cndt|fgts|inss|fazenda|tribut|na\s+forma\s+da\s+lei)/i.test(marcaBruta)
+      ? marcaBruta
+      : 'Sem indicação restritiva de marca identificada nos trechos lidos.';
 
     const trechosLiterais: TrechosLiteraisCapitulos = {
       disputaEPrazos: capDisputa?.formatado || trechoComprovante || null,
@@ -906,7 +934,9 @@ export class EditalDeepAnalyzerService {
       },
       bloco6BeneficiosMeEppEstrategia: {
         titulo: '6. Benefícios ME/EPP e estratégia prática',
-        resumoDidatico: `${detalhesMeEpp} Lembre-se da preferência do empate ficto (até 5% no pregão / 10% nas demais modalidades — Arts. 44 e 45 da LC 123/2006) e do prazo de 5 dias úteis para regularização fiscal tardia caso haja restrição em certidão (Art. 43, §1º).`,
+        resumoDidatico: superaTetoLc123
+          ? `${detalhesMeEpp}`
+          : `${detalhesMeEpp} ${isConcorrenciaModalidade ? 'Na modalidade Concorrência, o empate ficto é de até 10% para ME/EPP (Arts. 44 e 45 da LC 123/2006).' : 'Lembre-se da preferência do empate ficto (até 5% no pregão — Arts. 44 e 45 da LC 123/2006).'} Prazo de 5 dias úteis para regularização fiscal tardia caso haja restrição em certidão (Art. 43, §1º).`,
         referenciaFonte: possuiArquivosReaisLidos ? 'Regras de Tratamento Diferenciado ME/EPP (LC 123/2006)' : 'Regra geral LC 123/2006 (confirmar no PDF)',
       },
       bloco7PontosCriticosEFormalismo: {
@@ -1099,30 +1129,53 @@ export class EditalDeepAnalyzerService {
     notice: any,
   ): NonNullable<ExtractedSpecsFicha['tipoEmpresaParticipacao']> {
     const valorEditalPorte = Number(notice?.estimatedValue || 0);
-    const temNegacaoPorte = /(?:ampla\s+concorr[êe]ncia|n[ãa]o\s+(?:ser[áa]\s+)?exclusiv[oa])/i.test(texto);
-    const exclusivo80k = !temNegacaoPorte && (valorEditalPorte <= 0 || valorEditalPorte <= 80000) && /(?:exclusiv[oa]\s+para\s+(?:me|epp|microempresa)|at[eé]\s+r\$\s*80\.?000|art\.?\s*48,?\s*(?:inciso\s*)?i\b)/i.test(texto);
+    const superaTeto48M = valorEditalPorte > 4800000;
+    const isConcorrenciaPorte = /concorr[êe]ncia/i.test(String(notice?.modality || ''));
+    const anexosTextoPorte = Array.isArray(notice?.attachments)
+      ? notice.attachments.map((att: any) => String(att?.titulo || att?.fileName || att?.name || '')).join(' ')
+      : '';
+    const refExclPorte = `${notice?.object || ''} ${notice?.title || ''} ${anexosTextoPorte}`;
+    const exclPorTitulo = !superaTeto48M && /\b(?:exclusiv[oa]\s*(?:para\s*)?me\s*[-/]?\s*epp|me\s*[-/]\s*epp(?:\.pdf)?|licita[cç][aã]o\s+exclusiva\s+me)\b/i.test(refExclPorte);
+    const temNegacaoPorte = /(?:n[ãa]o\s+(?:ser[áa]\s+)?exclusiv[oa]\s+(?:para|a)\s+(?:me|epp|microempresa)|licita[cç][aã]o\s+de\s+ampla\s+concorr[êe]ncia|participa[cç][aã]o\s+ampla\s+e\s+irrestrita)/i.test(texto);
+    const exclusivo80k = !superaTeto48M && (
+      exclPorTitulo ||
+      (!temNegacaoPorte && (valorEditalPorte <= 0 || valorEditalPorte <= 80000) && /(?:exclusiv[oa]\s+para\s+(?:me|epp|microempresa)|at[eé]\s+r\$\s*80\.?000|art\.?\s*48,?\s*(?:inciso\s*)?i\b)/i.test(texto))
+    );
     const temNegacaoCota25 = /(?:cota\s+reservada[^.\n]{0,80}(?:n[aã]o\s+(?:se\s+aplica|aplicad[oa]|haver[aá]|previst[oa])|incompatibilidade\s+t[eé]cnica|afastad[oa])|(?:n[aã]o\s+(?:se\s+aplica|haver[aá])|sem)\s+cota\s+reservada)/i.test(texto);
-    const cota25 = !temNegacaoCota25 && /(?:cota\s+reservada\s+(?:de\s+at[eé]\s+25%|para\s+me|para\s+micro)|art\.?\s*48,?\s*(?:inciso\s*)?iii\b)/i.test(texto);
-    const regimePorte = exclusivo80k
-      ? 'Licitação Exclusiva para MEI, ME e EPP (LC nº 123/2006, Art. 48, I)'
-      : cota25
-        ? 'Ampla Concorrência com Cota Reservada de até 25% para ME/EPP (LC nº 123/2006)'
-        : 'Ampla Concorrência (MEI, ME, EPP, médias e grandes empresas podem participar)';
+    const cota25 = !superaTeto48M && !temNegacaoCota25 && /(?:cota\s+reservada\s+(?:de\s+at[eé]\s+25%|para\s+me|para\s+micro)|art\.?\s*48,?\s*(?:inciso\s*)?iii\b)/i.test(texto);
+    const regimePorte = superaTeto48M
+      ? 'Ampla Concorrência (acima de R$ 4.800.000,00 — benefícios ME/EPP vedados pelo Art. 4º, § 2º da Lei 14.133/2021)'
+      : exclusivo80k
+        ? 'Licitação Exclusiva para MEI, ME e EPP (LC nº 123/2006, Art. 48, I)'
+        : cota25
+          ? 'Ampla Concorrência com Cota Reservada de até 25% para ME/EPP (LC nº 123/2006)'
+          : 'Ampla Concorrência (MEI, ME, EPP, médias e grandes empresas podem participar)';
 
-    const regrasMeEpp: string[] = [
-      'Empate ficto (margem de até 5% no pregão para ME/EPP cobrir o menor lance, Arts. 44 e 45 da LC 123/2006).',
-      'Regularização fiscal tardia: prazo de 5 dias úteis (prorrogável por mais 5) para regularizar certidão fiscal/trabalhista vencida caso vença a disputa.',
-      'Enquadramento válido apenas se a receita bruta no ano-calendário não ultrapassar os limites legais da LC 123/2006 (Art. 4º da Lei 14.133/2021).',
-    ];
+    const regrasMeEpp: string[] = superaTeto48M
+      ? [
+          'Benefícios da LC 123/2006 NÃO se aplicam nesta licitação: valor estimado acima de R$ 4.800.000,00 (Art. 4º, § 2º da Lei nº 14.133/2021).',
+          'Não há empate ficto nem exclusividade/cota reservada para ME/EPP neste certame.',
+        ]
+      : [
+          isConcorrenciaPorte
+            ? 'Empate ficto (margem de até 10% na modalidade Concorrência para ME/EPP cobrir a melhor proposta, Arts. 44 e 45 da LC 123/2006).'
+            : 'Empate ficto (margem de até 5% no pregão para ME/EPP cobrir o menor lance, Arts. 44 e 45 da LC 123/2006).',
+          'Regularização fiscal tardia: prazo de 5 dias úteis (prorrogável por mais 5) para regularizar certidão fiscal/trabalhista vencida caso vença a disputa.',
+          'Enquadramento válido apenas se a receita bruta no ano-calendário não ultrapassar os limites legais da LC 123/2006 (Art. 4º da Lei 14.133/2021).',
+        ];
 
     const objResumo = String(notice?.object || ficha.secoes?.objetoContratacao?.oQueOrgaoQuer || '').slice(0, 140);
     const ramoAtividadeCompativel = `O contrato social e o CNAE da empresa precisam comprovar atividade compatível com o objeto: ${objResumo || 'conforme especificações do edital'}.`;
 
-    const mConsorcio = texto.match(/(?:cons[oó]rcio[s]?)[^.\n]{0,200}/i);
-    const refConsorcio = mConsorcio?.index !== undefined ? this.localizarPaginaEArquivo(texto, mConsorcio.index) : 'Edital / Regras de Participação';
-    const trechoCons = mConsorcio ? limparFormatacaoTexto(mConsorcio[0]) : '';
-    const consVedado = /(?:vedad[oa]|proibid[oa]|n[aã]o\s+ser[aá]\s+permitid[oa]|n[aã]o\s+poder[aã]o\s+participar)[^.\n]{0,80}cons[oó]rcio|cons[oó]rcio[^.\n]{0,80}(?:vedad[oa]|proibid[oa]|n[aã]o\s+ser[aá]\s+admitid[oa])/i.test(texto);
-    const consPermitido = !consVedado && /(?:permitid[oa]|admitid[oa]|poder[aã]o\s+participar)[^.\n]{0,80}cons[oó]rcio|cons[oó]rcio[^.\n]{0,80}(?:permitid[oa]|admitid[oa])/i.test(texto);
+    const sentencasConsorcio = [...texto.matchAll(/[^.\n]{0,140}cons[oó]rcio[s]?[^.\n]{0,180}/gi)];
+    const ehBoilerplateAutorProjeto = (s: string) => /(?:autor\s+do\s+projeto|elabora[cç][aã]o\s+do\s+projeto|anteprojeto|projeto\s+b[aá]sico|projeto\s+executivo|art\.?\s*14\b)/i.test(s);
+    const matchConsGeral = sentencasConsorcio.find((m) => !ehBoilerplateAutorProjeto(m[0])) || sentencasConsorcio[0] || null;
+    const refConsorcio = matchConsGeral?.index !== undefined ? this.localizarPaginaEArquivo(texto, matchConsGeral.index) : 'Edital / Regras de Participação';
+    const trechoCons = matchConsGeral ? limparFormatacaoTexto(matchConsGeral[0]) : '';
+    const rxConsVedado = /(?:vedad[oa]|proibid[oa]|n[aã]o\s+ser[aá]\s+permitid[oa]|n[aã]o\s+ser[aá]\s+admitid[oa]|n[aã]o\s+poder[aã]o\s+participar)[^.\n]{0,80}cons[oó]rcio|cons[oó]rcio[^.\n]{0,80}(?:vedad[oa]|proibid[oa]|n[aã]o\s+ser[aá]\s+admitid[oa]|n[aã]o\s+ser[aá]\s+permitid[oa])/i;
+    const rxConsPermitido = /(?:permitid[oa]|admitid[oa]|poder[aã]o\s+participar)[^.\n]{0,80}cons[oó]rcio|cons[oó]rcio[^.\n]{0,80}(?:permitid[oa]|admitid[oa])/i;
+    const consVedado = sentencasConsorcio.some((m) => !ehBoilerplateAutorProjeto(m[0]) && rxConsVedado.test(m[0]));
+    const consPermitido = !consVedado && sentencasConsorcio.some((m) => !ehBoilerplateAutorProjeto(m[0]) && rxConsPermitido.test(m[0]));
     const hasJustCons = /(?:justificativa|etp|estudo\s+t[eé]cnico)[^.\n]{0,120}cons[oó]rcio/i.test(texto);
 
     const mCoop = texto.match(/(?:cooperativa[s]?|oscip)[^.\n]{0,200}/i);

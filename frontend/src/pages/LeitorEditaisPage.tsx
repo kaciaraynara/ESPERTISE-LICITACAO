@@ -1257,8 +1257,8 @@ const LeitorEditaisPage: React.FC = () => {
                             const plPct = plMatch ? Math.min(10, Number(plMatch[1])) : 10;
                             const valorPl = valorEst * (plPct / 100);
                             const valorGarantia1Pct = valorEst * 0.01;
-                            const ehObra = /obra|engenharia/i.test(`${ficha?.modalidade || ''} ${ficha?.objeto || ''}`);
-                            const pisoInex = valorEst * (ehObra ? 0.75 : 0.5);
+                            const ehObra = /obra|engenharia|concorr[êe]ncia|pavimenta[çc][ãa]o|bloquete|asfalto|asf[áa]ltic|drenagem|recapeamento|terraplanagem|saneamento|cal[çc]ada|meio-?fio|sarjeta|constru[çc][ãa]o|amplia[çc][ãa]o|edifica[çc][ãa]o|reforma\s+(?:de|da|do|predial)|ponte|viaduto/i.test(`${ficha?.modalidade || ''} ${ficha?.objeto || ''} ${selectedEditalData?.object || ''}`);
+                    const pisoInex = valorEst * (ehObra ? 0.75 : 0.5);
 
                             return (
                               <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-2.5 text-xs">
@@ -1609,7 +1609,7 @@ const LeitorEditaisPage: React.FC = () => {
                               {(() => {
                                 const p = String(secoes?.disputaEPrazos?.portalDisputa || '').trim();
                                 if (p && !/^PNCP$/i.test(p) && !/portal nacional de contrata/i.test(p)) return p;
-                                const txtBusca = `${fichaSpecs?.explicacaoProfessor?.bloco2DisputaEPrazos?.resumoDidatico || ''} ${fichaSpecs?.trechosLiterais?.disputaEPrazos || ''} ${fichaSpecs?.resumoExecutivo || ''} ${selectedEditalData?.url || ''}`;
+                                const txtBusca = `${ficha?.objeto || ''} ${selectedEditalData?.object || ''} ${fichaSpecs?.explicacaoProfessor?.bloco2DisputaEPrazos?.resumoDidatico || ''} ${fichaSpecs?.trechosLiterais?.disputaEPrazos || ''} ${fichaSpecs?.resumoExecutivo || ''} ${selectedEditalData?.url || ''}`;
                                 const portaisConhecidos: Array<[RegExp, string]> = [
                                   [/\bBNC\b|bolsa\s+nacional\s+de\s+compras|bnccompras/i, 'BNC — Bolsa Nacional de Compras'],
                                   [/compras\.gov\.br|comprasnet|gov\.br\/compras/i, 'Compras.gov.br'],
