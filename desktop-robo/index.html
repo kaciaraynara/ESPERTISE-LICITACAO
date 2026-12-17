@@ -2,41 +2,68 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <title>Expertise Licitatória — Robô de Lance</title>
+  <title>Expertise Licitatória — Sala de Disputa Desktop</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; }
     body { background: #081C3A; color: #fff; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
     .topbar {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
       padding: 8px 14px; background: #081C3A; border-bottom: 1px solid rgba(255,255,255,0.12);
       flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 13px; }
-    .brand-badge { background: #EA580C; color: #fff; padding: 4px 8px; border-radius: 8px; font-size: 11px; font-weight: 900; }
-    .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 13px; }
+    .brand-badge { background: #EA580C; color: #fff; padding: 4px 8px; border-radius: 7px; font-size: 11px; font-weight: 900; }
+    .controls { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
     select, input[type="text"] {
-      background: #0F294A; color: #fff; border: 1px solid rgba(255,255,255,0.2);
+      background: #0F294A; color: #fff; border: 1px solid rgba(255,255,255,0.22);
       border-radius: 8px; padding: 6px 10px; font-size: 12px; outline: none;
     }
     select:focus, input[type="text"]:focus { border-color: #EA580C; }
-    input[type="text"] { width: 220px; }
-    button { border: none; border-radius: 8px; padding: 7px 12px; font-size: 12px; font-weight: 700; cursor: pointer; transition: .15s; }
+    input[type="text"] { width: 215px; }
+    button { border: none; border-radius: 8px; padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer; transition: .15s; }
     button:hover { opacity: 0.92; }
     .btn-go { background: #0070C0; color: #fff; }
+    .btn-sala { background: #EA580C; color: #fff; font-size: 11px; padding: 4px 9px; border-radius: 6px; }
     .btn-auth { background: #10B981; color: #052e16; }
     .btn-stop { background: #EF4444; color: #fff; }
     .status-pill {
       font-size: 11px; font-weight: 800; padding: 5px 10px; border-radius: 999px;
       background: rgba(245, 158, 11, 0.2); color: #FCD34D; border: 1px solid rgba(245, 158, 11, 0.4);
+      white-space: nowrap;
     }
     .status-pill.active { background: rgba(16, 185, 129, 0.2); color: #6EE7B7; border-color: rgba(16, 185, 129, 0.5); }
-    .workspace {
-      flex: 1; display: grid; grid-template-columns: 55% 45%; gap: 2px; background: #1e293b; min-height: 0;
+    .status-pill.warn { background: rgba(239, 68, 68, 0.22); color: #FCA5A5; border-color: rgba(239, 68, 68, 0.55); }
+
+    /* Guia visual de 3 passos */
+    .guide-bar {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      background: #0B2242; border-bottom: 1px solid rgba(255,255,255,0.1);
+      padding: 6px 14px; font-size: 11px;
     }
-    .workspace.split-50 { grid-template-columns: 50% 50%; }
+    .step-card {
+      display: flex; align-items: center; gap: 8px;
+      padding: 5px 10px; border-radius: 8px;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09);
+      color: #cbd5e1;
+    }
+    .step-card.active { border-color: #EA580C; background: rgba(234,88,12,0.14); color: #fff; }
+    .step-card.done { border-color: rgba(16,185,129,0.5); background: rgba(16,185,129,0.14); color: #A7F3D0; }
+    .step-num {
+      min-width: 20px; height: 20px; border-radius: 999px; display: inline-flex;
+      align-items: center; justify-content: center; font-weight: 900; font-size: 11px;
+      background: rgba(255,255,255,0.14); color: #fff;
+    }
+    .step-card.active .step-num { background: #EA580C; }
+    .step-card.done .step-num { background: #10B981; color: #052e16; }
+
+    .workspace {
+      flex: 1; display: grid; grid-template-columns: 50% 50%; gap: 2px; background: #1e293b; min-height: 0;
+    }
+    .workspace.split-55 { grid-template-columns: 55% 45%; }
     .workspace.focus-portal { grid-template-columns: 1fr 0fr; }
     .workspace.focus-robo { grid-template-columns: 0fr 1fr; }
     @media (max-width: 1024px) {
+      .guide-bar { grid-template-columns: 1fr; gap: 4px; }
       .workspace { grid-template-columns: 1fr; grid-template-rows: 50% 50%; }
       .workspace.focus-portal { grid-template-rows: 1fr 0fr; }
       .workspace.focus-robo { grid-template-rows: 0fr 1fr; }
@@ -47,7 +74,8 @@
       background: #0F294A; color: #cbd5e1; font-size: 11px; font-weight: 700;
       padding: 5px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
-    .pane-header .host-tag { color: #FCD34D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+    .pane-right-actions { display: flex; align-items: center; gap: 8px; }
+    .host-tag { color: #FCD34D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
     webview { flex: 1; width: 100%; height: 100%; background: #fff; }
   </style>
 </head>
@@ -55,11 +83,11 @@
   <header class="topbar">
     <div class="brand">
       <span class="brand-badge">EXPERTISE</span>
-      <span>Robô de Lance · Multiplataforma</span>
+      <span>Sala de Disputa · Desktop</span>
     </div>
 
     <div class="controls">
-      <select id="portalSelect" title="Escolher portal de disputa">
+      <select id="portalSelect" title="Escolher portal oficial da disputa">
         <option value="https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/public/compras">Compras.gov.br (Federal)</option>
         <option value="https://www.portaldecompraspublicas.com.br/">Portal de Compras Públicas</option>
         <option value="https://bllcompras.com/">BLL Compras</option>
@@ -70,41 +98,59 @@
         <option value="https://www.licitacoes-e.com.br/">Licitações-e (Banco do Brasil)</option>
         <option value="https://www.bec.sp.gov.br/">BEC/SP</option>
       </select>
-      <input id="portalUrlInput" type="text" placeholder="Ou cole o link direto da disputa..." />
+      <input id="portalUrlInput" type="text" placeholder="Cole o link direto da disputa..." />
       <button class="btn-go" id="btnAbrirUrl">Ir</button>
-      <select id="layoutSelect" title="Proporção da tela espelhada">
-        <option value="default">Tela 55% / 45%</option>
-        <option value="split-50">Tela 50% / 50%</option>
+      <select id="layoutSelect" title="Proporção da tela dividida">
+        <option value="default">Tela 50% / 50%</option>
+        <option value="split-55">Tela 55% / 45%</option>
         <option value="focus-portal">Foco no Portal</option>
-        <option value="focus-robo">Foco no Robô</option>
+        <option value="focus-robo">Foco na Expertise</option>
       </select>
     </div>
 
     <div class="controls">
-      <span id="authStatus" class="status-pill">Aguardando Login no Portal</span>
-      <button id="btnAutorizar" class="btn-auth">Já fiz login · Autorizar Robô</button>
-      <button id="btnPausar" class="btn-stop" style="display:none;">PAUSAR TUDO</button>
+      <span id="authStatus" class="status-pill">Modo Assistido · Aguardando Login</span>
+      <button id="btnAutorizar" class="btn-auth">Já estou na disputa · Ativar</button>
+      <button id="btnPausar" class="btn-stop" style="display:none;">PAUSAR</button>
     </div>
   </header>
+
+  <section class="guide-bar" aria-label="Passo a passo da Sala de Disputa">
+    <div id="step1" class="step-card active">
+      <span class="step-num">1</span>
+      <span id="step1Text"><strong>Portal à esquerda:</strong> faça login e abra o pregão em disputa.</span>
+    </div>
+    <div id="step2" class="step-card">
+      <span class="step-num">2</span>
+      <span><strong>Expertise à direita:</strong> selecione o edital e confira seu <strong>Piso Mínimo</strong>.</span>
+    </div>
+    <div id="step3" class="step-card">
+      <span class="step-num">3</span>
+      <span id="step3Text"><strong>Acompanhamento:</strong> clique em <em>Ativar</em> quando entrar na sala (sem envio automático sem adaptador).</span>
+    </div>
+  </section>
 
   <main class="workspace">
     <section class="pane">
       <div class="pane-header">
-        <span>1. PORTAL OFICIAL (Login Gov.br ou Certificado fica apenas nesta janela)</span>
+        <span>1. PORTAL OFICIAL (Login Gov.br / Certificado fica apenas aqui)</span>
         <span id="portalHostLabel" class="host-tag">Compras.gov.br (Federal)</span>
       </div>
       <webview
         id="portalView"
         src="https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/public/compras"
         partition="persist:portal"
+        preload="./preload-portal.js"
         allowpopups
       ></webview>
     </section>
 
     <section class="pane">
       <div class="pane-header">
-        <span>2. SALA DE DISPUTA — EXPERTISE LICITATÓRIA</span>
-        <span>Controle do Empresário</span>
+        <span>2. SALA DE DISPUTA — EXPERTISE</span>
+        <div class="pane-right-actions">
+          <button type="button" id="btnIrSala" class="btn-sala" title="Abrir diretamente a Sala de Disputa Assistida">Ir para Sala de Disputa</button>
+        </div>
       </div>
       <webview
         id="expertiseView"
@@ -116,21 +162,29 @@
   </main>
 
   <script>
+    const EXPERTISE_SALA_URL = 'https://www.expertiselicitatoria.com.br/fornecedor/robo-lances';
     const portalView = document.getElementById('portalView');
     const expertiseView = document.getElementById('expertiseView');
     const portalSelect = document.getElementById('portalSelect');
     const portalUrlInput = document.getElementById('portalUrlInput');
     const btnAbrirUrl = document.getElementById('btnAbrirUrl');
+    const btnIrSala = document.getElementById('btnIrSala');
     const btnAutorizar = document.getElementById('btnAutorizar');
     const btnPausar = document.getElementById('btnPausar');
     const authStatus = document.getElementById('authStatus');
     const portalHostLabel = document.getElementById('portalHostLabel');
     const layoutSelect = document.getElementById('layoutSelect');
     const workspaceEl = document.querySelector('.workspace');
+    const step1 = document.getElementById('step1');
+    const step2 = document.getElementById('step2');
+    const step3 = document.getElementById('step3');
+    const step1Text = document.getElementById('step1Text');
+    const step3Text = document.getElementById('step3Text');
 
     let autorizadoAtivo = false;
     let dominioAutorizado = '';
     let heartbeatTimer = null;
+    let jaRedirecionouDashboard = false;
 
     function normalizarUrlSegura(raw) {
       const limpo = String(raw || '').trim();
@@ -164,6 +218,12 @@
       }
     }
 
+    function atualizarPassos({ portalOk, salaExpertiseOk, ativoOk }) {
+      step1.className = 'step-card ' + (portalOk ? 'done' : 'active');
+      step2.className = 'step-card ' + (salaExpertiseOk ? 'done' : (portalOk ? 'active' : ''));
+      step3.className = 'step-card ' + (ativoOk ? 'done' : (portalOk && salaExpertiseOk ? 'active' : ''));
+    }
+
     function enviarHeartbeat(connected, portalName) {
       const payload = JSON.stringify({
         source: 'EXPERTISE_CHROME_EXTENSION',
@@ -189,10 +249,11 @@
       dominioAutorizado = '';
       pararHeartbeat();
       await window.expertiseDesktop.setAutorizacao(false);
-      authStatus.textContent = motivo || 'Pausado pelo Empresário';
-      authStatus.classList.remove('active');
+      authStatus.textContent = motivo || 'Modo Assistido · Pausado';
+      authStatus.className = 'status-pill';
       btnPausar.style.display = 'none';
       btnAutorizar.style.display = 'inline-block';
+      step3Text.innerHTML = '<strong>Acompanhamento:</strong> clique em <em>Ativar</em> quando entrar na sala (sem envio automático sem adaptador).';
       enviarHeartbeat(false, '');
     }
 
@@ -202,12 +263,30 @@
       const nome = detectarNomePortal(parsed.href);
       portalHostLabel.textContent = nome;
       if (autorizadoAtivo && dominioAutorizado && parsed.hostname !== dominioAutorizado) {
-        pausarAutorizacao('Autorização pausada (domínio alterado)');
+        pausarAutorizacao('Pausado (domínio alterado)');
+      }
+    }
+
+    function checarRotaExpertise(urlStr) {
+      const u = String(urlStr || '').toLowerCase();
+      const naSala = u.includes('/fornecedor/robo-lances');
+      if (naSala) {
+        atualizarPassos({ portalOk: autorizadoAtivo, salaExpertiseOk: true, ativoOk: autorizadoAtivo });
+        return;
+      }
+      // Se após o login a Expertise cair no Dashboard (/fornecedor ou /fornecedor/), leva automaticamente 1 vez para a Sala de Disputa
+      if (!jaRedirecionouDashboard && /\/fornecedor\/?(\?.*)?$/.test(u)) {
+        jaRedirecionouDashboard = true;
+        expertiseView.loadURL(EXPERTISE_SALA_URL);
       }
     }
 
     layoutSelect.addEventListener('change', () => {
       workspaceEl.className = 'workspace' + (layoutSelect.value === 'default' ? '' : ' ' + layoutSelect.value);
+    });
+
+    btnIrSala.addEventListener('click', () => {
+      expertiseView.loadURL(EXPERTISE_SALA_URL);
     });
 
     portalSelect.addEventListener('change', async () => {
@@ -238,6 +317,27 @@
 
     portalView.addEventListener('did-navigate', (e) => atualizarEstadoPortal(e.url));
     portalView.addEventListener('did-navigate-in-page', (e) => atualizarEstadoPortal(e.url));
+    expertiseView.addEventListener('did-navigate', (e) => checarRotaExpertise(e.url));
+    expertiseView.addEventListener('did-navigate-in-page', (e) => checarRotaExpertise(e.url));
+
+    // Recebe contexto real do preload-portal.js (sem senhas ou tokens)
+    window.expertiseDesktop.onRelayToExpertise((data) => {
+      if (!data || data.type !== 'PORTAL_CONTEXT_UPDATE') return;
+      if (data.portalName) portalHostLabel.textContent = data.portalName;
+
+      if (data.alertaSuspensao) {
+        authStatus.textContent = 'Alerta: Suspensão / Chat detectado';
+        authStatus.className = 'status-pill warn';
+      }
+
+      if (data.emTelaLogin) {
+        step1Text.innerHTML = '<strong>Portal à esquerda:</strong> faça login com Gov.br ou certificado digital.';
+        atualizarPassos({ portalOk: false, salaExpertiseOk: true, ativoOk: autorizadoAtivo });
+      } else if (data.possivelSalaDisputa) {
+        step1Text.innerHTML = '<strong>Portal pronto:</strong> sala/pregão detectado em <em>' + data.portalName + '</em>.';
+        atualizarPassos({ portalOk: true, salaExpertiseOk: true, ativoOk: autorizadoAtivo });
+      }
+    });
 
     btnAutorizar.addEventListener('click', async () => {
       let currentUrl = portalSelect.value;
@@ -251,10 +351,12 @@
 
       autorizadoAtivo = true;
       await window.expertiseDesktop.setAutorizacao(true);
-      authStatus.textContent = 'Autorizado · Trava de Piso Ativa';
-      authStatus.classList.add('active');
+      authStatus.textContent = 'Ativo (Modo Assistido · Piso Travado)';
+      authStatus.className = 'status-pill active';
       btnAutorizar.style.display = 'none';
       btnPausar.style.display = 'inline-block';
+      step3Text.innerHTML = '<strong>Ativo em Modo Assistido:</strong> use a trava de piso à direita; envio automático depende do adaptador do portal.';
+      atualizarPassos({ portalOk: true, salaExpertiseOk: true, ativoOk: true });
 
       enviarHeartbeat(true, nomeAtual);
       pararHeartbeat();
@@ -268,7 +370,7 @@
     });
 
     btnPausar.addEventListener('click', () => {
-      pausarAutorizacao('Pausado pelo Empresário');
+      pausarAutorizacao('Modo Assistido · Pausado');
     });
   </script>
 </body>
