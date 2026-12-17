@@ -1,4 +1,5 @@
 import { setupCronJobs } from './jobs/radar.cron';
+import { setupDeadlineAlertsCron } from './jobs/deadline-alerts.cron';
 import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
@@ -133,6 +134,7 @@ server.listen(port, () => {
   // Crons ativos por padrão (e-mail diário 08h, reset de cotas, alertas). Em cluster multi-réplica com worker dedicado, defina ENABLE_BACKGROUND_CRONS=false.
   if (getBooleanEnv('ENABLE_BACKGROUND_CRONS', true)) {
     try { setupCronJobs(); } catch (e) { console.warn('[Cron] Aviso:', e); }
+    try { setupDeadlineAlertsCron(); } catch (e) { console.warn('[DeadlineAlertsCron] Aviso:', e); }
   }
   void ensureDatabaseIndexes();
   console.info(JSON.stringify({
