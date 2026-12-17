@@ -22,9 +22,11 @@
     input[type="text"] { width: 205px; }
     button { border: none; border-radius: 8px; padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer; transition: .15s; }
     button:hover { opacity: 0.92; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-go { background: #0070C0; color: #fff; }
     .btn-test { background: #1E3A5F; color: #E2E8F0; border: 1px solid rgba(255,255,255,0.2); }
     .btn-sala { background: #EA580C; color: #fff; font-size: 11px; padding: 4px 9px; border-radius: 6px; }
+    .btn-subtle { background: rgba(255,255,255,0.12); color: #E2E8F0; font-size: 11px; padding: 4px 9px; border-radius: 6px; }
     .btn-auth { background: #10B981; color: #052e16; }
     .btn-stop { background: #EF4444; color: #fff; }
     .status-pill {
@@ -69,14 +71,44 @@
       .workspace.focus-robo { grid-template-rows: 0fr 1fr; }
       input[type="text"] { width: 150px; }
     }
-    .pane { display: flex; flex-direction: column; background: #fff; min-height: 0; overflow: hidden; }
+    .pane { display: flex; flex-direction: column; background: #fff; min-height: 0; overflow: hidden; position: relative; }
     .pane-header {
       background: #0F294A; color: #cbd5e1; font-size: 11px; font-weight: 700;
       padding: 5px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
     .pane-right-actions { display: flex; align-items: center; gap: 8px; }
-    .host-tag { color: #FCD34D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+    .host-tag { color: #FCD34D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
     webview { flex: 1; width: 100%; height: 100%; background: #fff; }
+    webview.hidden { display: none; }
+
+    /* Seletor neutro de portal (não força Gov.br) */
+    .launcher {
+      flex: 1; background: #F8FAFC; color: #0F172A; padding: 24px;
+      overflow-y: auto; display: flex; flex-direction: column; gap: 16px;
+    }
+    .launcher.hidden { display: none; }
+    .launcher h2 { font-size: 18px; font-weight: 900; color: #081C3A; }
+    .launcher p { font-size: 12.5px; color: #475569; line-height: 1.5; max-width: 540px; }
+    .portal-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px;
+    }
+    .portal-card {
+      text-align: left; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px;
+      padding: 12px 14px; cursor: pointer; transition: .15s; color: #0F172A;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .portal-card:hover { border-color: #EA580C; box-shadow: 0 6px 18px rgba(8,28,58,0.08); transform: translateY(-1px); }
+    .portal-card strong { font-size: 13px; color: #081C3A; }
+    .portal-card span { font-size: 11px; color: #64748B; font-weight: 500; }
+    .portal-card .tag-login {
+      align-self: flex-start; margin-top: 4px; font-size: 10px; font-weight: 800;
+      padding: 2px 7px; border-radius: 999px; background: #EFF6FF; color: #1D4ED8;
+    }
+    .portal-card .tag-login.gov { background: #ECFDF5; color: #047857; }
+    .launcher-note {
+      background: #FFF7ED; border: 1px solid #FED7AA; color: #9A3412;
+      border-radius: 10px; padding: 10px 12px; font-size: 11.5px; line-height: 1.45;
+    }
 
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72);
@@ -95,6 +127,7 @@
       background: rgba(255,255,255,0.06); margin-bottom: 8px; font-size: 12px;
     }
     .badge-ok { background: #10B981; color: #052e16; font-weight: 900; padding: 2px 7px; border-radius: 999px; font-size: 10px; white-space: nowrap; }
+    .badge-warn { background: #F59E0B; color: #451A03; font-weight: 900; padding: 2px 7px; border-radius: 999px; font-size: 10px; white-space: nowrap; }
     .badge-info { background: #38BDF8; color: #082F49; font-weight: 900; padding: 2px 7px; border-radius: 999px; font-size: 10px; white-space: nowrap; }
     .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
   </style>
@@ -108,6 +141,7 @@
 
     <div class="controls">
       <select id="portalSelect" title="Escolher portal oficial da disputa">
+        <option value="">Selecione o portal do edital...</option>
         <option value="https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/public/compras">Compras.gov.br (Federal)</option>
         <option value="https://www.portaldecompraspublicas.com.br/">Portal de Compras Públicas</option>
         <option value="https://bllcompras.com/">BLL Compras</option>
@@ -118,7 +152,7 @@
         <option value="https://www.licitacoes-e.com.br/">Licitações-e (Banco do Brasil)</option>
         <option value="https://www.bec.sp.gov.br/">BEC/SP</option>
       </select>
-      <input id="portalUrlInput" type="text" placeholder="Cole o link direto da disputa..." />
+      <input id="portalUrlInput" type="text" placeholder="Ou cole o link direto da disputa..." />
       <button class="btn-go" id="btnAbrirUrl">Ir</button>
       <select id="layoutSelect" title="Proporção da tela dividida">
         <option value="default">Tela 50% / 50%</option>
@@ -130,7 +164,7 @@
     </div>
 
     <div class="controls">
-      <span id="authStatus" class="status-pill">Modo Assistido · Aguardando Acesso</span>
+      <span id="authStatus" class="status-pill">Escolha o portal do edital</span>
       <button id="btnAutorizar" class="btn-auth">Ativar Acompanhamento</button>
       <button id="btnPausar" class="btn-stop" style="display:none;">PAUSAR</button>
     </div>
@@ -139,27 +173,43 @@
   <section class="guide-bar" aria-label="Passo a passo da Sala de Disputa">
     <div id="step1" class="step-card active">
       <span class="step-num">1</span>
-      <span id="step1Text"><strong>Compras.gov.br:</strong> entre com sua conta Gov.br (sessão salva no seu computador).</span>
+      <span id="step1Text"><strong>Escolha o portal:</strong> clique no portal do seu edital à esquerda (nem todo portal usa Gov.br).</span>
     </div>
     <div id="step2" class="step-card">
       <span class="step-num">2</span>
-      <span><strong>Expertise à direita:</strong> entre na conta, escolha o edital e confira o <strong>Piso Mínimo</strong>.</span>
+      <span id="step2Text"><strong>Expertise à direita:</strong> entre na conta e abra a <strong>Sala de Disputa</strong>.</span>
     </div>
     <div id="step3" class="step-card">
       <span class="step-num">3</span>
-      <span id="step3Text"><strong>Modo Assistido:</strong> use <em>Testar Trava</em> antes do pregão e clique em <em>Ativar Acompanhamento</em> na sala.</span>
+      <span id="step3Text"><strong>Acompanhamento:</strong> habilita quando o portal e a Sala de Disputa estiverem abertos.</span>
     </div>
   </section>
 
   <main class="workspace">
     <section class="pane">
       <div class="pane-header">
-        <span id="portalHeaderLabel">1. PORTAL OFICIAL (Sessão isolada e salva localmente)</span>
-        <span id="portalHostLabel" class="host-tag">Compras.gov.br</span>
+        <span id="portalHeaderLabel">1. PORTAL DA DISPUTA (Sessão isolada e salva neste computador)</span>
+        <div class="pane-right-actions">
+          <span id="portalHostLabel" class="host-tag">Nenhum portal selecionado</span>
+          <button type="button" id="btnTrocarPortal" class="btn-subtle" style="display:none;">Trocar Portal</button>
+        </div>
       </div>
+
+      <div id="portalLauncher" class="launcher">
+        <div>
+          <h2>Qual é o portal do seu edital?</h2>
+          <p>Escolha o portal abaixo ou cole o link direto da disputa na barra superior. Cada portal abre com o próprio login — <strong>somente o Compras.gov.br exige conta Gov.br</strong>.</p>
+        </div>
+        <div id="portalGrid" class="portal-grid"></div>
+        <div class="launcher-note">
+          <strong>Privacidade garantida:</strong> seus logins ficam salvos apenas neste computador em uma sessão separada. A Expertise nunca solicita, lê ou armazena sua senha.
+        </div>
+      </div>
+
       <webview
         id="portalView"
-        src="https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/public/compras"
+        class="hidden"
+        src="about:blank"
         partition="persist:portal"
         preload="./preload-portal.js"
         allowpopups
@@ -184,7 +234,7 @@
 
   <div id="diagModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="diagTitle">
     <div class="modal-card">
-      <h2 id="diagTitle" class="modal-title">Diagnóstico de Segurança e Conexão</h2>
+      <h2 id="diagTitle" class="modal-title">Diagnóstico de Segurança e Prontidão</h2>
       <p class="modal-sub">Verificação real executada agora no motor local antes da sua disputa.</p>
       <div id="diagBody"></div>
       <div class="modal-footer">
@@ -195,7 +245,85 @@
 
   <script>
     const EXPERTISE_SALA_URL = 'https://www.expertiselicitatoria.com.br/fornecedor/robo-lances';
+    const PORTAIS = [
+      {
+        nome: 'Compras.gov.br',
+        sub: 'Compras federais e municípios integrados',
+        url: 'https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/public/compras',
+        loginBadge: 'Conta Gov.br ou Certificado',
+        gov: true,
+        instrucao: 'entre com sua conta Gov.br ou Certificado Digital.',
+      },
+      {
+        nome: 'BLL Compras',
+        sub: 'Bolsa de Licitações e Leilões',
+        url: 'https://bllcompras.com/',
+        loginBadge: 'E-mail e teclado virtual',
+        gov: false,
+        instrucao: 'entre com seu e-mail e teclado virtual da BLL (não exige Gov.br).',
+      },
+      {
+        nome: 'Portal de Compras Públicas',
+        sub: 'Municípios e órgãos em todo o Brasil',
+        url: 'https://www.portaldecompraspublicas.com.br/',
+        loginBadge: 'Login próprio ou Certificado',
+        gov: false,
+        instrucao: 'entre com seu e-mail/senha ou Certificado do portal (não exige Gov.br).',
+      },
+      {
+        nome: 'BNC',
+        sub: 'Bolsa Nacional de Compras',
+        url: 'https://bnccompras.com/',
+        loginBadge: 'Login próprio BNC',
+        gov: false,
+        instrucao: 'entre com seu login da BNC (não exige Gov.br).',
+      },
+      {
+        nome: 'Licitar Digital',
+        sub: 'Pregões e dispensas eletrônicas',
+        url: 'https://licitardigital.com.br/',
+        loginBadge: 'Login próprio ou Certificado',
+        gov: false,
+        instrucao: 'entre com seu e-mail/senha ou Certificado do portal (não exige Gov.br).',
+      },
+      {
+        nome: 'Licitanet',
+        sub: 'Plataforma nacional de licitações',
+        url: 'https://licitanet.com.br/',
+        loginBadge: 'Login próprio ou Certificado',
+        gov: false,
+        instrucao: 'entre com seu e-mail/senha ou Certificado do portal (não exige Gov.br).',
+      },
+      {
+        nome: 'BBMNET',
+        sub: 'Bolsa Brasileira de Mercadorias',
+        url: 'https://novobbmnet.com.br/',
+        loginBadge: 'Credencial BBMNET',
+        gov: false,
+        instrucao: 'entre com sua credencial BBMNET (não exige Gov.br).',
+      },
+      {
+        nome: 'Licitações-e (Banco do Brasil)',
+        sub: 'Portal do Banco do Brasil',
+        url: 'https://www.licitacoes-e.com.br/',
+        loginBadge: 'Banco do Brasil / Chave J',
+        gov: false,
+        instrucao: 'entre com seu acesso do Banco do Brasil / Chave J.',
+      },
+      {
+        nome: 'BEC/SP',
+        sub: 'Bolsa Eletrônica de Compras',
+        url: 'https://www.bec.sp.gov.br/',
+        loginBadge: 'Login próprio BEC',
+        gov: false,
+        instrucao: 'entre com seu login da Bolsa Eletrônica de Compras.',
+      },
+    ];
+
     const portalView = document.getElementById('portalView');
+    const portalLauncher = document.getElementById('portalLauncher');
+    const portalGrid = document.getElementById('portalGrid');
+    const btnTrocarPortal = document.getElementById('btnTrocarPortal');
     const expertiseView = document.getElementById('expertiseView');
     const portalSelect = document.getElementById('portalSelect');
     const portalUrlInput = document.getElementById('portalUrlInput');
@@ -213,23 +341,15 @@
     const step2 = document.getElementById('step2');
     const step3 = document.getElementById('step3');
     const step1Text = document.getElementById('step1Text');
+    const step2Text = document.getElementById('step2Text');
     const step3Text = document.getElementById('step3Text');
     const diagModal = document.getElementById('diagModal');
     const diagBody = document.getElementById('diagBody');
     const btnFecharDiag = document.getElementById('btnFecharDiag');
 
-    const PORTAL_INFO = {
-      'Compras.gov.br': 'entre com sua conta Gov.br ou Certificado Digital.',
-      'Portal de Compras Públicas': 'entre com seu e-mail/senha ou Certificado do portal (não exige Gov.br).',
-      'BLL Compras': 'entre com seu e-mail e teclado virtual da BLL (não exige Gov.br).',
-      'BNC': 'entre com seu login da BNC (não exige Gov.br).',
-      'Licitar Digital': 'entre com seu e-mail/senha ou Certificado do portal (não exige Gov.br).',
-      'Licitanet': 'entre com seu e-mail/senha ou Certificado do portal (não exige Gov.br).',
-      'BBMNET': 'entre com sua credencial BBMNET (não exige Gov.br).',
-      'Licitações-e (Banco do Brasil)': 'entre com seu acesso do Banco do Brasil / Chave J.',
-      'BEC/SP': 'entre com seu login da Bolsa Eletrônica de Compras.',
-    };
-
+    let portalEscolhido = false;
+    let portalNomeAtual = '';
+    let expertiseNaSala = false;
     let autorizadoAtivo = false;
     let dominioAutorizado = '';
     let heartbeatTimer = null;
@@ -268,16 +388,62 @@
     }
 
     function atualizarTextoLoginPortal(nomePortal) {
-      const instrucao = PORTAL_INFO[nomePortal] || 'entre com seu login próprio do portal (sessão salva localmente).';
+      const meta = PORTAIS.find((p) => p.nome === nomePortal);
+      const instrucao = meta ? meta.instrucao : 'entre com seu login próprio do portal (sessão salva localmente).';
+      portalNomeAtual = nomePortal;
       portalHostLabel.textContent = nomePortal;
       portalHeaderLabel.textContent = '1. ' + nomePortal.toUpperCase() + ' (Sessão isolada e salva neste computador)';
       step1Text.innerHTML = '<strong>' + nomePortal + ':</strong> ' + instrucao;
     }
 
-    function atualizarPassos({ portalOk, salaExpertiseOk, ativoOk }) {
-      step1.className = 'step-card ' + (portalOk ? 'done' : 'active');
-      step2.className = 'step-card ' + (salaExpertiseOk ? 'done' : (portalOk ? 'active' : ''));
-      step3.className = 'step-card ' + (ativoOk ? 'done' : (portalOk && salaExpertiseOk ? 'active' : ''));
+    function atualizarPassos() {
+      step1.className = 'step-card ' + (portalEscolhido ? 'done' : 'active');
+      step2.className = 'step-card ' + (expertiseNaSala ? 'done' : (portalEscolhido ? 'active' : ''));
+      const prontoParaAtivar = portalEscolhido && expertiseNaSala;
+      step3.className = 'step-card ' + (autorizadoAtivo && prontoParaAtivar ? 'done' : (prontoParaAtivar ? 'active' : ''));
+      btnAutorizar.disabled = !prontoParaAtivar;
+
+      if (!autorizadoAtivo) {
+        if (!portalEscolhido) {
+          authStatus.textContent = 'Escolha o portal do edital';
+        } else if (!expertiseNaSala) {
+          authStatus.textContent = 'Entre na Sala de Disputa à direita';
+        } else {
+          authStatus.textContent = 'Pronto · Modo Assistido';
+        }
+        authStatus.className = 'status-pill';
+      }
+    }
+
+    function abrirPortal(urlStr) {
+      const parsed = normalizarUrlSegura(urlStr);
+      if (!parsed) return;
+      const nome = detectarNomePortal(parsed.href);
+      portalEscolhido = true;
+      portalLauncher.classList.add('hidden');
+      portalView.classList.remove('hidden');
+      btnTrocarPortal.style.display = 'inline-block';
+      atualizarTextoLoginPortal(nome);
+      portalView.loadURL(parsed.href);
+      const opt = Array.from(portalSelect.options).find((o) => o.value && parsed.hostname && o.value.includes(parsed.hostname.replace(/^www\./, '')));
+      if (opt) portalSelect.value = opt.value;
+      atualizarPassos();
+    }
+
+    function voltarAoSeletorPortal() {
+      if (autorizadoAtivo) {
+        pausarAutorizacao('Pausado para trocar de portal');
+      }
+      portalEscolhido = false;
+      portalNomeAtual = '';
+      portalSelect.value = '';
+      portalLauncher.classList.remove('hidden');
+      portalView.classList.add('hidden');
+      btnTrocarPortal.style.display = 'none';
+      portalHostLabel.textContent = 'Nenhum portal selecionado';
+      portalHeaderLabel.textContent = '1. PORTAL DA DISPUTA (Sessão isolada e salva neste computador)';
+      step1Text.innerHTML = '<strong>Escolha o portal:</strong> clique no portal do seu edital à esquerda (nem todo portal usa Gov.br).';
+      atualizarPassos();
     }
 
     function enviarHeartbeat(connected, portalName) {
@@ -309,11 +475,13 @@
       authStatus.className = 'status-pill';
       btnPausar.style.display = 'none';
       btnAutorizar.style.display = 'inline-block';
-      step3Text.innerHTML = '<strong>Modo Assistido:</strong> use <em>Testar Trava</em> antes do pregão e clique em <em>Ativar Acompanhamento</em> na sala.';
+      step3Text.innerHTML = '<strong>Acompanhamento:</strong> habilita quando o portal e a Sala de Disputa estiverem abertos.';
       enviarHeartbeat(false, '');
+      atualizarPassos();
     }
 
     function atualizarEstadoPortal(urlStr) {
+      if (!urlStr || urlStr === 'about:blank') return;
       const parsed = normalizarUrlSegura(urlStr);
       if (!parsed) return;
       const nome = detectarNomePortal(parsed.href);
@@ -325,15 +493,40 @@
 
     function checarRotaExpertise(urlStr) {
       const u = String(urlStr || '').toLowerCase();
-      if (u.includes('/fornecedor/robo-lances')) {
-        atualizarPassos({ portalOk: autorizadoAtivo, salaExpertiseOk: true, ativoOk: autorizadoAtivo });
-        return;
-      }
-      if (!jaRedirecionouDashboard && /\/fornecedor\/?(\?.*)?$/.test(u)) {
+      const emLogin = /\/login|\/register|\/entrar/.test(u);
+      const naSala = u.includes('/fornecedor/robo-lances') && !emLogin;
+      expertiseNaSala = naSala;
+
+      if (naSala) {
+        step2Text.innerHTML = '<strong>Expertise pronta:</strong> Sala de Disputa aberta à direita.';
+      } else if (emLogin) {
+        step2Text.innerHTML = '<strong>Expertise à direita:</strong> entre na sua conta para abrir a Sala de Disputa.';
+      } else if (!jaRedirecionouDashboard && /\/fornecedor\/?(\?.*)?$/.test(u)) {
         jaRedirecionouDashboard = true;
         expertiseView.loadURL(EXPERTISE_SALA_URL);
+        return;
+      } else {
+        step2Text.innerHTML = '<strong>Expertise à direita:</strong> clique em <em>Ir para Sala de Disputa</em>.';
       }
+
+      if (!naSala && autorizadoAtivo) {
+        pausarAutorizacao('Pausado (saiu da Sala de Disputa)');
+      }
+      atualizarPassos();
     }
+
+    // Montar cartões dos portais nacionais
+    PORTAIS.forEach((p) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'portal-card';
+      btn.innerHTML =
+        `<strong>${p.nome}</strong>` +
+        `<span>${p.sub}</span>` +
+        `<span class="tag-login ${p.gov ? 'gov' : ''}">${p.loginBadge}</span>`;
+      btn.addEventListener('click', () => abrirPortal(p.url));
+      portalGrid.appendChild(btn);
+    });
 
     layoutSelect.addEventListener('change', () => {
       workspaceEl.className = 'workspace' + (layoutSelect.value === 'default' ? '' : ' ' + layoutSelect.value);
@@ -343,13 +536,17 @@
       expertiseView.loadURL(EXPERTISE_SALA_URL);
     });
 
+    btnTrocarPortal.addEventListener('click', voltarAoSeletorPortal);
+
     portalSelect.addEventListener('change', async () => {
+      if (!portalSelect.value) {
+        voltarAoSeletorPortal();
+        return;
+      }
       if (autorizadoAtivo) {
         await pausarAutorizacao('Pausado ao trocar de portal');
       }
-      const nome = detectarNomePortal(portalSelect.value);
-      atualizarTextoLoginPortal(nome);
-      portalView.loadURL(portalSelect.value);
+      abrirPortal(portalSelect.value);
     });
 
     function abrirUrlDigitada() {
@@ -361,8 +558,7 @@
       if (autorizadoAtivo && dominioAutorizado && parsed.hostname !== dominioAutorizado) {
         pausarAutorizacao('Pausado ao abrir novo endereço');
       }
-      atualizarTextoLoginPortal(detectarNomePortal(parsed.href));
-      portalView.loadURL(parsed.href);
+      abrirPortal(parsed.href);
     }
 
     btnAbrirUrl.addEventListener('click', abrirUrlDigitada);
@@ -372,12 +568,11 @@
 
     btnTestarTrava.addEventListener('click', async () => {
       const r = await window.expertiseDesktop.testarSeguranca();
-      const nomeAtual = portalHostLabel.textContent || 'Portal Oficial';
       diagBody.innerHTML = [
         `<div class="check-row"><span class="badge-ok">${r.travaBloqueouAbaixo ? 'OK' : 'FALHA'}</span><div><strong>Trava Anti-Prejuízo verificada</strong><br/><span style="color:#CBD5E1">Simulação de lance R$ 95,00 com piso de R$ 100,00 foi bloqueada automaticamente pelo motor local.</span></div></div>`,
         `<div class="check-row"><span class="badge-ok">${r.sessaoIsolada ? 'OK' : 'FALHA'}</span><div><strong>Sessão privada e isolada</strong><br/><span style="color:#CBD5E1">Seu login no portal e sua conta Expertise ficam separados e salvos apenas neste computador.</span></div></div>`,
-        `<div class="check-row"><span class="badge-ok">OK</span><div><strong>Zero coleta de senhas</strong><br/><span style="color:#CBD5E1">A Expertise nunca lê, grava ou envia sua senha do portal ou do Gov.br.</span></div></div>`,
-        `<div class="check-row"><span class="badge-info">ASSISTIDO</span><div><strong>Portal atual: ${nomeAtual}</strong><br/><span style="color:#CBD5E1">Você opera lado a lado com cálculo protegido e confirmação humana. Lances automáticos dependem de integração específica do portal.</span></div></div>`,
+        `<div class="check-row"><span class="${portalEscolhido && expertiseNaSala ? 'badge-ok' : 'badge-warn'}">${portalEscolhido && expertiseNaSala ? 'PRONTO' : 'PENDENTE'}</span><div><strong>Prontidão da disputa</strong><br/><span style="color:#CBD5E1">Portal: <strong>${portalEscolhido ? portalNomeAtual : 'não selecionado'}</strong> · Sala Expertise: <strong>${expertiseNaSala ? 'aberta' : 'aguardando login / acesso'}</strong>.</span></div></div>`,
+        `<div class="check-row"><span class="badge-info">ASSISTIDO</span><div><strong>Transparência de operação</strong><br/><span style="color:#CBD5E1">Lances automáticos serão liberados portal por portal após homologação real em sessão aberta.</span></div></div>`,
       ].join('');
       diagModal.classList.add('open');
     });
@@ -393,7 +588,7 @@
     expertiseView.addEventListener('did-navigate-in-page', (e) => checarRotaExpertise(e.url));
 
     window.expertiseDesktop.onRelayToExpertise((data) => {
-      if (!data || data.type !== 'PORTAL_CONTEXT_UPDATE') return;
+      if (!data || data.type !== 'PORTAL_CONTEXT_UPDATE' || !portalEscolhido) return;
       if (data.portalName) atualizarTextoLoginPortal(data.portalName);
 
       if (data.alertaSuspensao) {
@@ -401,22 +596,24 @@
         authStatus.className = 'status-pill warn';
       }
 
-      if (data.emTelaLogin) {
-        atualizarPassos({ portalOk: false, salaExpertiseOk: true, ativoOk: autorizadoAtivo });
-      } else if (data.possivelSalaDisputa) {
+      if (data.possivelSalaDisputa) {
         step1Text.innerHTML = '<strong>Portal pronto:</strong> sala/pregão detectado em <em>' + data.portalName + '</em>.';
-        atualizarPassos({ portalOk: true, salaExpertiseOk: true, ativoOk: autorizadoAtivo });
       }
+      atualizarPassos();
     });
 
     btnAutorizar.addEventListener('click', async () => {
-      let currentUrl = portalSelect.value;
+      if (!portalEscolhido || !expertiseNaSala) {
+        atualizarPassos();
+        return;
+      }
+      let currentUrl = '';
       try {
-        currentUrl = portalView.getURL() || portalSelect.value;
+        currentUrl = portalView.getURL() || '';
       } catch {}
       const parsed = normalizarUrlSegura(currentUrl);
       dominioAutorizado = parsed ? parsed.hostname : '';
-      const nomeAtual = detectarNomePortal(currentUrl);
+      const nomeAtual = portalNomeAtual || (parsed ? detectarNomePortal(parsed.href) : 'Portal Oficial');
       atualizarTextoLoginPortal(nomeAtual);
 
       autorizadoAtivo = true;
@@ -426,7 +623,7 @@
       btnAutorizar.style.display = 'none';
       btnPausar.style.display = 'inline-block';
       step3Text.innerHTML = '<strong>Acompanhamento ativo:</strong> sua margem e trava de piso estão protegidas na Sala de Disputa à direita.';
-      atualizarPassos({ portalOk: true, salaExpertiseOk: true, ativoOk: true });
+      atualizarPassos();
 
       enviarHeartbeat(true, nomeAtual);
       pararHeartbeat();
@@ -442,6 +639,8 @@
     btnPausar.addEventListener('click', () => {
       pausarAutorizacao('Modo Assistido · Pausado');
     });
+
+    atualizarPassos();
   </script>
 </body>
 </html>
