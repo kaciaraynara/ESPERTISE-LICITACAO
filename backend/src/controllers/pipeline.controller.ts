@@ -520,6 +520,8 @@ export class PipelineController {
         ADJUDICADO: 6,
       };
       const LOCKED_STAGES = new Set(['GANHO', 'PERDIDO', 'DESCLASSIFICADO', 'ARQUIVADO']);
+      // Trava de veracidade: editais apenas salvos em Análise nunca avançam só pelo relógio
+      const INTEREST_ONLY_STAGES = new Set(['OPORTUNIDADE', 'MAPEADAS', 'ANALISE']);
 
       const pipelines = await prisma.biddingPipeline.findMany({
         where: {
@@ -595,6 +597,12 @@ export class PipelineController {
         }
 
         if (!targetStage) continue;
+
+        // Trava de veracidade: se o usuário apenas salvou em Análise e não confirmou proposta/participação,
+        // não movemos automaticamente para Sessão Pública/Habilitação (exceto se o órgão já publicou resultado oficial).
+        if (INTEREST_ONLY_STAGES.has(currentStage) && targetStage !== 'ADJUDICADO') {
+          continue;
+        }
 
         const currentRank = STAGE_ORDER[currentStage] ?? 1;
         const targetRank = STAGE_ORDER[targetStage] ?? 1;
