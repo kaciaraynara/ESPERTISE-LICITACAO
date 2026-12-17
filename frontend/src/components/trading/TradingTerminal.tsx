@@ -787,6 +787,52 @@ export const TradingTerminal: React.FC = () => {
     return parseFloat(cleaned);
   };
 
+  // Auto-preenche o menor valor conhecido do item para evitar digitação manual desnecessária
+  useEffect(() => {
+    if (!itemEmFoco) return;
+    const base = itemEmFoco.melhorLanceConcorrente > 0
+      ? itemEmFoco.melhorLanceConcorrente
+      : itemEmFoco.valorReferencia;
+    if (base > 0) {
+      setMenorPrecoInformado(base.toFixed(2).replace('.', ','));
+    }
+  }, [itemEmFoco?.id, itemEmFoco?.melhorLanceConcorrente, itemEmFoco?.valorReferencia]);
+
+  // Estratégias inteligentes em 1 clique baseadas no estimado do edital e limite legal de inexequibilidade
+  const aplicarEstrategiaInteligente = (perfil: 'CONSERVADOR' | 'EQUILIBRADO' | 'AGRESSIVO') => {
+    if (!itemEmFoco || itemEmFoco.valorReferencia <= 0) {
+      toast('Selecione um edital com valor estimado para aplicar a estratégia automática.', { duration: 4000 });
+      return;
+    }
+    const ref = itemEmFoco.valorReferencia;
+    const minimoLegalSeguro = limiteInexequibilidadePct + 0.02;
+    const cfg = perfil === 'CONSERVADOR'
+      ? { label: 'Conservadora', pisoPct: Math.max(0.90, minimoLegalSeguro), metaPct: 0.95 }
+      : perfil === 'EQUILIBRADO'
+        ? { label: 'Equilibrada', pisoPct: Math.max(0.82, minimoLegalSeguro), metaPct: 0.90 }
+        : { label: 'Agressiva', pisoPct: Math.max(0.70, minimoLegalSeguro), metaPct: Math.max(0.80, minimoLegalSeguro + 0.05) };
+
+    const novoPiso = roundDec(ref * cfg.pisoPct);
+    const novaMeta = roundDec(ref * Math.min(0.99, cfg.metaPct));
+    const baseAtual = itemEmFoco.melhorLanceConcorrente > 0 ? itemEmFoco.melhorLanceConcorrente : ref;
+    const decremento = decrementoModo === 'PERCENTUAL'
+      ? roundDec(baseAtual * (Math.max(0.01, parseMoneyInputBr(decrementoInput) || 0.01) / 100))
+      : roundDec(Math.max(0.01, parseMoneyInputBr(decrementoInput) || 0.01));
+    const proximo = roundDec(Math.max(novoPiso, baseAtual - decremento));
+
+    setItens((prev) =>
+      prev.map((it) =>
+        it.id === itemEmFoco.id
+          ? { ...it, pisoMinimo: novoPiso, lanceAlvo: novaMeta }
+          : it
+      )
+    );
+    setMenorPrecoInformado(baseAtual.toFixed(2).replace('.', ','));
+    setLanceCalculado(proximo);
+    setFolgaCalculada(roundDec(Math.max(0, proximo - novoPiso)));
+    toast.success(`Estratégia ${cfg.label} aplicada (Piso ${formatBRL(novoPiso)} · Meta ${formatBRL(novaMeta)}). Ajuste se o seu custo real for diferente.`);
+  };
+
   // Cálculo de Próximo Lance Ótimo + Trava de Piso + ME/EPP + Inexequibilidade
   const calcularProximoLance = () => {
     if (!itemEmFoco) {
@@ -1358,9 +1404,37 @@ export const TradingTerminal: React.FC = () => {
 
               {itemEmFoco ? (
                 <div className="space-y-3">
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5 space-y-1.5">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wide text-slate-600 block">
+                      Estratégia inteligente em 1 clique (baseado no estimado)
+                    </span>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => aplicarEstrategiaInteligente('CONSERVADOR')}
+                        className="rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 py-1.5 text-[11px] font-bold transition cursor-pointer"
+                      >
+                        Conservador
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => aplicarEstrategiaInteligente('EQUILIBRADO')}
+                        className="rounded-lg border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-900 py-1.5 text-[11px] font-bold transition cursor-pointer"
+                      >
+                        Equilibrado
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => aplicarEstrategiaInteligente('AGRESSIVO')}
+                        className="rounded-lg border border-orange-300 bg-orange-50 hover:bg-orange-100 text-orange-900 py-1.5 text-[11px] font-bold transition cursor-pointer"
+                      >
+                        Agressivo
+                      </button>
+                    </div>
+                  </div>
                   <div>
                     <label className="text-xs font-bold text-slate-800 block mb-1">
-                      Menor valor atual no portal de compras
+                      Menor valor atual (automático · editável)
                     </label>
                     <div className="flex gap-2">
                       <div className="relative flex-1">
