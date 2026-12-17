@@ -102,6 +102,27 @@ export const TradingTerminal: React.FC = () => {
   const [edital, setEdital] = useState<EditalOption | null>(null);
   const [portalUrl, setPortalUrl] = useState<string>('https://pncp.gov.br/app/editais');
 
+  const isPortalEspecificoSelecionado = Boolean(portalUrl && portalUrl !== 'https://pncp.gov.br/app/editais');
+  const nomePortalDetectado = (() => {
+    const u = (portalUrl || '').toLowerCase();
+    if (!isPortalEspecificoSelecionado) return 'PNCP (nenhum edital selecionado)';
+    if (u.includes('comprasnet') || u.includes('compras.gov.br') || u.includes('serpro.gov.br')) return 'Compras.gov.br';
+    if (u.includes('portaldecompraspublicas')) return 'Portal de Compras Públicas';
+    if (u.includes('bllcompras') || u.includes('bll.org.br')) return 'BLL Compras';
+    if (u.includes('bnc.org.br') || u.includes('bnccompras')) return 'BNC';
+    if (u.includes('licitardigital')) return 'Licitar Digital';
+    if (u.includes('licitanet')) return 'Licitanet';
+    if (u.includes('bbmnet')) return 'BBMNET';
+    if (u.includes('licitacoes-e')) return 'Licitações-e (Banco do Brasil)';
+    if (u.includes('bec.sp.gov.br')) return 'BEC/SP';
+    if (u.includes('pncp.gov.br')) return 'PNCP (Página Oficial do Edital)';
+    try {
+      return new URL(portalUrl).hostname.replace(/^www./, '');
+    } catch {
+      return 'Portal Oficial do Edital';
+    }
+  })();
+
   // Conexão com o Portal de Compras
   const [conectorExtensaoAtivo, setConectorExtensaoAtivo] = useState<boolean>(false);
   const [nomePortalConectado, setNomePortalConectado] = useState<string>('');
@@ -888,7 +909,7 @@ export const TradingTerminal: React.FC = () => {
     {
       id: 'msg-diligencia',
       titulo: '1. Pedido de diligência de exequibilidade (Art. 59, § 4º)',
-      quandoUsar: 'Use quando o concorrente ofertar valor abaixo de 50% (bens/serviços) ou 75% (obras) do estimado.',
+      quandoUsar: isObraOuEngenharia ? 'Use quando o concorrente ofertar valor abaixo de 75% do estimado (obras e engenharia).' : 'Use quando o concorrente ofertar valor abaixo de 50% do estimado (bens e serviços comuns).',
       texto: `Prezado(a) Pregoeiro(a), com fundamento no Art. 59, incisos III e IV e § 4º da Lei nº 14.133/2021, requeremos a realização de diligência junto à licitante provisoriamente classificada em 1º lugar para que comprove, mediante planilha analítica de custos e documentos fiscais, a plena exequibilidade de sua proposta.`,
     },
     {
@@ -974,8 +995,15 @@ export const TradingTerminal: React.FC = () => {
 
               <button
                 type="button"
-                onClick={abrirSalaOficial}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#081C3A] px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800 transition"
+                onClick={() => {
+                  if (!isPortalEspecificoSelecionado) {
+                    toast('Selecione um edital acima para abrir o portal exato da disputa.', { duration: 4500 });
+                    return;
+                  }
+                  abrirSalaOficial();
+                }}
+                title={isPortalEspecificoSelecionado ? `Abrir ${nomePortalDetectado}` : 'Selecione um edital acima primeiro'}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${isPortalEspecificoSelecionado ? 'bg-[#081C3A] text-white hover:bg-slate-800 cursor-pointer' : 'bg-slate-200 text-slate-500 cursor-not-allowed'}`}
               >
                 Abrir Portal Oficial
                 <ExternalLink className="h-3.5 w-3.5 text-[#F97316]" />
@@ -995,7 +1023,7 @@ export const TradingTerminal: React.FC = () => {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200 transition"
                 >
                   <PlugZap className="h-3.5 w-3.5 text-slate-600" />
-                  Conectar ao Portal
+                  Tela Espelhada
                 </button>
               )}
 
@@ -1708,22 +1736,40 @@ export const TradingTerminal: React.FC = () => {
               <p className="leading-relaxed">
                 Faça login no portal oficial — Compras.gov.br, BLL, BNC ou Portal de Compras Públicas — com sua conta Gov.br ou certificado digital e acompanhe seus limites de margem em tempo real.
               </p>
+              <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2">
+                <span className="text-slate-600">
+                  Portal detectado: <strong className="text-[#081C3A]">{nomePortalDetectado}</strong>
+                </span>
+                {isPortalEspecificoSelecionado ? (
+                  <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                    Pronto para abrir
+                  </span>
+                ) : (
+                  <span className="text-amber-700 font-bold">Selecione um edital antes</span>
+                )}
+              </div>
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <button
                   type="button"
+                  disabled={!isPortalEspecificoSelecionado}
                   onClick={() => {
+                    if (!isPortalEspecificoSelecionado) {
+                      toast('Selecione um edital da disputa antes de abrir o portal em Tela Espelhada.', { duration: 4500 });
+                      return;
+                    }
                     const metade = Math.max(600, Math.floor(window.screen.availWidth / 2));
                     const altura = window.screen.availHeight || 900;
                     window.open(
-                      'https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/public/compras',
+                      portalUrl,
                       'PortalDisputaEspelhado',
                       `width=${metade},height=${altura},left=${metade},top=0,resizable=yes,scrollbars=yes`
                     );
-                    toast.success('Portal oficial aberto em Tela Espelhada ao lado da Sala de Disputa Assistida.');
+                    toast.success(`${nomePortalDetectado} aberto em Tela Espelhada ao lado da Sala de Disputa Assistida.`);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#081C3A] hover:bg-slate-800 px-3.5 py-2 text-xs font-bold text-white transition cursor-pointer"
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${isPortalEspecificoSelecionado ? 'bg-[#081C3A] hover:bg-slate-800 text-white cursor-pointer' : 'bg-slate-200 text-slate-500 cursor-not-allowed'}`}
                 >
-                  Abrir Portal em Tela Espelhada
+                  {isPortalEspecificoSelecionado ? `Abrir ${nomePortalDetectado} em Tela Espelhada` : 'Selecione um edital para abrir'}
                 </button>
               </div>
             </div>
