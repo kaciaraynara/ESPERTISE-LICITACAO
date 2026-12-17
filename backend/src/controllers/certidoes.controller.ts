@@ -15,10 +15,20 @@ export class CertidoesController {
     }
 
     if (!infosimplesService.isConfigured()) {
-      return res.status(503).json({
-        success: false,
-        code: 'INFOSIMPLES_TOKEN_NOT_CONFIGURED',
-        message: 'A emissão automática de certidões está em fase de ativação para sua conta. Enquanto isso, anexe seus PDFs diretamente no Cofre de Documentos.',
+      return res.status(200).json({
+        success: true,
+        mode: 'MODO_ASSISTIDO',
+        code: 'ASSISTED_CERTIFICATES_MODE',
+        message: 'Atualização em modo assistido: baixe suas certidões nos portais oficiais abaixo e anexe os PDFs no Cofre para leitura automática da validade.',
+        data: {
+          sincronizadas: 0,
+          emissoresOficiais: [
+            { nome: 'Receita Federal / PGFN (CND PJ)', url: 'https://solucoes.receita.fazenda.gov.br/Servicos/certidaointernet/PJ/Emitir' },
+            { nome: 'Caixa Econômica (FGTS / CRF)', url: 'https://consulta-crf.caixa.gov.br/consultacrf/pages/consultaEmpregador.jsf' },
+            { nome: 'TST (CNDT Trabalhista)', url: 'https://cndt-certidao.tst.jus.br/inicio.faces' },
+            { nome: 'Portal da Transparência (Sanções)', url: 'https://portaldatransparencia.gov.br/sancoes/consulta' },
+          ],
+        },
       });
     }
 

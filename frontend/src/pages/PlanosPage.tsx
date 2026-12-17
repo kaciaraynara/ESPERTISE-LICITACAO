@@ -658,6 +658,17 @@ export default function PlanosPage() {
               );
             })}
           </div>
+          <div className="mt-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-5 py-3.5 text-sm text-emerald-950">
+            <div className="flex items-center gap-2.5">
+              <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" weight="fill" />
+              <span>
+                <strong>Garantia incondicional de 7 dias:</strong> teste qualquer plano sem risco. Se não fizer sentido para a sua empresa, devolvemos 100% do valor (Art. 49 do CDC).
+              </span>
+            </div>
+            <span className="text-xs font-semibold text-emerald-800 whitespace-nowrap">
+              Cancelamento simples e sem fidelidade
+            </span>
+          </div>
         </>
       )}
 

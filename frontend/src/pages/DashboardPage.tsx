@@ -212,9 +212,9 @@ export const DashboardPage: React.FC = () => {
             },
             {
               passo: '4',
-              titulo: 'Preço e Proposta',
+              titulo: 'Precificação Estratégica',
               detalhe: 'Calcular margem segura',
-              to: FORNECEDOR_ROUTES.propostas,
+              to: '/fornecedor/precificacao',
               concluido: kpis.propostasAtivasCount > 0,
             },
             {

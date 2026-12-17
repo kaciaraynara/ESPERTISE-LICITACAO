@@ -74,8 +74,13 @@ export const CertidoesPage: React.FC = () => {
 
     setSincronizando(true);
     try {
-      await certidoesApi.forceSync();
-      toast.success('Certidões atualizadas com sucesso!');
+      const syncResp: any = await certidoesApi.forceSync();
+      const payload = syncResp?.data ?? syncResp;
+      if (payload?.mode === 'MODO_ASSISTIDO') {
+        toast(payload.message || 'Use os links oficiais para emitir e anexe os PDFs no Cofre de Documentos.', { duration: 6000 });
+      } else {
+        toast.success('Certidões atualizadas com sucesso!');
+      }
       await carregarCertidoes(selectedCompany);
     } catch (error) {
       const message = axios.isAxiosError<{ message?: string }>(error)
