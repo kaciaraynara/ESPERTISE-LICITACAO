@@ -346,7 +346,7 @@ export const HabilitacaoPage: React.FC = () => {
               <span>
                 {carregando && !dados ? 'Carregando status dos 13 documentos obrigatórios...' : <>Você já tem <strong className="text-[#14532D]">{dados?.documentosProntos || 0} de 13</strong> documentos prontos</>}
               </span>
-              <span className="font-mono text-[#14532D]">{dados?.percentualConcluido || 0}% pronto</span>
+              <span className="font-mono text-[#14532D]">{carregando && !dados ? '—' : `${dados?.percentualConcluido || 0}% pronto`}</span>
             </div>
             <div className="h-3.5 w-full rounded-full bg-slate-200 overflow-hidden">
               <div
@@ -373,7 +373,7 @@ export const HabilitacaoPage: React.FC = () => {
               )}
               <span className="inline-flex items-center gap-1.5 text-slate-500">
                 <span className="h-2.5 w-2.5 rounded-full bg-slate-400" />
-                {dados?.documentosPendentes || 0} Pendentes
+                {carregando && !dados ? '—' : `${dados?.documentosPendentes || 0} Pendentes`}
               </span>
             </div>
           </div>

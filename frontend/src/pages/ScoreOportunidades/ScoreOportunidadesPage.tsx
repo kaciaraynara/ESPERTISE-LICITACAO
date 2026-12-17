@@ -762,7 +762,7 @@ export const ScoreOportunidadesPage: React.FC = () => {
             {carregando && avaliacoes.length === 0 ? 'Calculando...' : formatarMoedaCompacta(totalVolumeEstimado)}
           </p>
           <p className="text-xs text-slate-500 mt-1">
-            {carregando && avaliacoes.length === 0 ? 'Sincronizando oportunidades...' : String(avaliacoes.length) + ' oportunidades monitoradas'}
+            {carregando && avaliacoes.length === 0 ? 'Sincronizando oportunidades...' : (() => { const comp = avaliacoes.filter((it) => !/inexigibilidade/i.test(String(it.edital?.modalidade || it.edital?.modalidadeNome || ''))).length; const inex = avaliacoes.length - comp; return inex > 0 ? `${comp} oportunidades em disputa (${inex} inexigibilidades à parte)` : `${comp} oportunidades monitoradas`; })()}
           </p>
         </div>
 
