@@ -94,6 +94,53 @@ function resolvePncpDownloadUrl(
   return null;
 }
 
+
+function normCidade(s?: string | null): string {
+  return String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function titleCasePt(s: string): string {
+  const lowerWords = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
+  return s
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w, i) => (i > 0 && lowerWords.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(' ');
+}
+
+function corrigirLocalidadeOrgao(
+  municipioRaw: string | null | undefined,
+  ufRaw: string | null | undefined,
+  orgaoNome: string | null | undefined,
+): { municipio: string | null; uf: string | null } {
+  const mun = String(municipioRaw || '').trim() || null;
+  const uf = String(ufRaw || '').trim().toUpperCase() || null;
+  const orgao = String(orgaoNome || '').trim();
+  if (!orgao) return { municipio: mun, uf };
+
+  const m = orgao.match(/^(?:munic[íi]pio|prefeitura\s+municipal|c[âa]mara\s+municipal)\s+de\s+([A-ZÀ-Úa-zà-ú][A-ZÀ-Úa-zà-ú\s'-]{2,40}?)(?:\s*[-\/]\s*([A-Z]{2}))?(?:\s*$|,|\s*\()/i);
+  if (!m) return { municipio: mun, uf };
+
+  const cidadeOrgao = m[1].trim();
+  const ufOrgao = m[2] ? m[2].trim().toUpperCase() : null;
+  const ignorar = /^(?:estado|saude|educacao|assistencia|obras|cultura|fazenda|governo)$/i.test(normCidade(cidadeOrgao));
+  if (ignorar) return { municipio: mun, uf };
+
+  if (!mun || normCidade(mun) !== normCidade(cidadeOrgao)) {
+    return {
+      municipio: titleCasePt(cidadeOrgao),
+      uf: ufOrgao || uf,
+    };
+  }
+  return { municipio: mun, uf: ufOrgao || uf };
+}
+
 function expandCnaeFilterTerms(cnaeRaw?: string | null): string[] {
   const cnae = (cnaeRaw || '').trim();
   if (!cnae) return [];
@@ -435,8 +482,10 @@ export function normalizarLicitacaoPNCP(
     urlOficial: urlOficialPncp,
     urlOficialPncp,
     unidade: nullableString(item.unidadeOrgao?.nomeUnidade),
-    uf: nullableString(item.unidadeOrgao?.ufSigla),
-    municipio: nullableString(item.unidadeOrgao?.municipioNome),
+    ...(() => {
+      const loc = corrigirLocalidadeOrgao(nullableString(item.unidadeOrgao?.municipioNome), nullableString(item.unidadeOrgao?.ufSigla), nomeOrgao);
+      return { uf: loc.uf, municipio: loc.municipio };
+    })(),
     objetoCompra,
     objeto: objetoCompra,
     informacaoComplementar: nullableString(item.informacaoComplementar),
@@ -1109,7 +1158,7 @@ export async function listarLicitacoes(
       urlOficialPncp,
       unidade: '',
       uf: r.uf || '',
-      municipio: r.municipality || '',
+      municipio: corrigirLocalidadeOrgao(r.municipality, r.uf, r.buyer_name).municipio || '',
       objeto: obj,
       processo: noticeNum,
       numeroCompra: noticeNum,
@@ -1680,7 +1729,7 @@ export async function buscarLicitacaoPorIdOuControle(
       urlOficialPncp,
       unidade: '',
       uf: localNotice.uf || '',
-      municipio: localNotice.municipality || '',
+      municipio: corrigirLocalidadeOrgao(localNotice.municipality, localNotice.uf, localNotice.buyerName).municipio || '',
       objeto: localNotice.object || '',
       processo: localNotice.noticeNumber || '',
       numeroCompra: localNotice.noticeNumber || '',

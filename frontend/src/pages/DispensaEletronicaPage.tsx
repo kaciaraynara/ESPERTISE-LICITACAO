@@ -79,6 +79,18 @@ function extrairTagsEmpresaAtiva(company: any): { cnaeCodigo: string; tags: stri
     .filter(Boolean);
 
   const tagsSet = new Set<string>();
+  const tagsNormMap = new Map<string, string>();
+  const addTagUnica = (raw: string) => {
+    const clean = String(raw || '').trim();
+    if (!clean) return;
+    const key = clean.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const existente = tagsNormMap.get(key);
+    if (!existente || (/[\u00c0-\u017f]/i.test(clean) && !/[\u00c0-\u017f]/i.test(existente))) {
+      if (existente) tagsSet.delete(existente);
+      tagsNormMap.set(key, clean);
+      addTagUnica(clean);
+    }
+  };
   for (const item of palavrasSalvas.concat(nicho)) {
     const clean = String(item || '').trim();
     const norm = clean
@@ -92,7 +104,7 @@ function extrairTagsEmpresaAtiva(company: any): { cnaeCodigo: string; tags: stri
     if (palavrasItem.length >= 1 && palavrasItem.length <= 2) {
       const temStopwordUnica = palavrasItem.length === 1 && STOPWORDS_ATIVIDADE.has(palavrasItem[0]);
       if (!temStopwordUnica && clean.length >= 3 && tagsSet.size < 6) {
-        tagsSet.add(clean);
+        addTagUnica(clean);
       }
     }
   }
@@ -107,7 +119,7 @@ function extrairTagsEmpresaAtiva(company: any): { cnaeCodigo: string; tags: stri
       .filter((w) => w.length >= 4 && !/^\d+$/.test(w) && !STOPWORDS_ATIVIDADE.has(w));
     for (const tk of tokens) {
       if (tagsSet.size >= 6) break;
-      tagsSet.add(tk);
+      addTagUnica(tk);
     }
   }
 
