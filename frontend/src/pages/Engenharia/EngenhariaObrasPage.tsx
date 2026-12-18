@@ -555,12 +555,12 @@ export const EngenhariaObrasPage: React.FC = () => {
       {/* NAVEGAÇÃO POR 6 ABAS LIMPAS */}
       <div className="flex flex-wrap items-center gap-2 bg-white border border-slate-200 rounded-2xl p-2">
         {[
-          { id: 'dados', label: '1. Dados & UF' },
-          { id: 'bdi', label: '2. BDI (TCU)' },
-          { id: 'planilha', label: '3. Planilha & Cronograma' },
-          { id: 'acervo', label: '4. CAT / CAO' },
-          { id: 'execucao', label: '5. Pós-Obra' },
-          { id: 'lances', label: '6. Equipe & Lances' },
+          { id: 'dados', label: '1. Qual é a obra' },
+          { id: 'bdi', label: '2. Impostos e lucro' },
+          { id: 'planilha', label: '3. Custos da obra' },
+          { id: 'acervo', label: '4. Obras já feitas' },
+          { id: 'execucao', label: '5. Depois de ganhar' },
+          { id: 'lances', label: '6. Equipe e lances' },
           { id: 'todas', label: 'Ver Tudo' },
         ].map((tab) => (
           <button
@@ -872,56 +872,94 @@ export const EngenhariaObrasPage: React.FC = () => {
         </div>
       )}
 
-      {/* SEÇÃO 5: COFRE DE CAT / CAO & PARCELAS DE MAIOR RELEVÂNCIA (ART. 67) */}
-      <section className={`bg-white rounded-2xl border border-slate-200 p-5 space-y-4 ${abaAtiva === 'acervo' || abaAtiva === 'todas' ? '' : 'hidden'}`}>
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">4. Cofre de CAT / CAO & Parcelas de Maior Relevância (Art. 67, Lei 14.133/2021)</h2>
-            <p className="text-xs text-slate-500">Cruza o acervo da empresa (CAO) e do engenheiro (CAT) e detecta exigências ilegais (&lt; 4% do valor ou &gt; 50% do quantitativo).</p>
+      {/* SEÇÃO 4: OBRAS JÁ FEITAS (CAT / CAO) */}
+      <section className={`bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4 ${abaAtiva === 'acervo' || abaAtiva === 'todas' ? '' : 'hidden'}`}>
+        <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="text-base font-bold text-slate-900">4. Obras que você já fez (e o que o edital pede)</h2>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Cadastre aqui os serviços que sua empresa ou seu engenheiro já entregaram. A gente compara com o edital e te avisa na hora se estiverem pedindo experiência demais.
+            </p>
+            <details className="text-[11px] text-slate-500 pt-0.5">
+              <summary className="cursor-pointer font-semibold text-slate-600 hover:text-slate-900 select-none">Ver base legal</summary>
+              <p className="mt-1 rounded-lg bg-slate-50 border border-slate-200 p-2">
+                Lei 14.133/2021, Art. 67: <strong>CAO</strong> é o acervo da empresa e <strong>CAT</strong> é o do engenheiro/responsável técnico. O edital não pode exigir parcelas abaixo de 4% do valor total nem quantitativo acima de 50%.
+              </p>
+            </details>
           </div>
-          <div className="flex items-center gap-3">
-            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 shrink-0">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
               <input type="checkbox" checked={permitirSomatorioAcervo} onChange={(e) => setPermitirSomatorioAcervo(e.target.checked)} />
-              Permitir somatório de atestados
+              Pode somar vários atestados
             </label>
-            <button onClick={validarAcervo} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">
-              Validar CAT/CAO × Edital
+            <button onClick={validarAcervo} className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">
+              Conferir se eu atendo o edital
             </button>
           </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="border border-slate-200 rounded-xl p-3 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-800">Seu Acervo (CAT / CAO)</span>
-              <button onClick={() => setAcervos((p) => [...p, { tipo: 'CAT_PROFISSIONAL', numeroRegistro: '', responsavelOuEmpresa: '', servico: '', unidade: 'm2', quantidadeAtestada: 0 }])} className="text-xs font-semibold text-orange-600">+ Adicionar CAT/CAO</button>
+          <div className="border border-slate-200 rounded-xl p-3 space-y-3 bg-slate-50/50">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-800">Seu acervo (CAT / CAO)</span>
+              <button onClick={() => setAcervos((p) => [...p, { tipo: 'CAT_PROFISSIONAL', numeroRegistro: '', responsavelOuEmpresa: '', servico: '', unidade: 'm2', quantidadeAtestada: 0 }])} className="text-xs font-semibold text-orange-600 hover:text-orange-700">+ Adicionar obra feita</button>
             </div>
             {acervos.map((ac, i) => (
-              <div key={i} className="grid grid-cols-12 gap-1.5 text-xs">
-                <select value={ac.tipo} onChange={(e) => setAcervos((p) => p.map((x, idx) => idx === i ? { ...x, tipo: e.target.value } : x))} className="col-span-3 rounded-lg border border-slate-300 px-1.5 py-1">
-                  <option value="CAO_EMPRESA">CAO (Empresa)</option>
-                  <option value="CAT_PROFISSIONAL">CAT (Prof.)</option>
-                </select>
-                <input placeholder="Registro" value={ac.numeroRegistro} onChange={(e) => setAcervos((p) => p.map((x, idx) => idx === i ? { ...x, numeroRegistro: e.target.value } : x))} className="col-span-2 rounded-lg border border-slate-300 px-2 py-1" />
-                <input placeholder="Serviço executado" value={ac.servico} onChange={(e) => setAcervos((p) => p.map((x, idx) => idx === i ? { ...x, servico: e.target.value } : x))} className="col-span-4 rounded-lg border border-slate-300 px-2 py-1" />
-                <input placeholder="Un." value={ac.unidade} onChange={(e) => setAcervos((p) => p.map((x, idx) => idx === i ? { ...x, unidade: e.target.value } : x))} className="col-span-1 rounded-lg border border-slate-300 px-1.5 py-1" />
-                <input type="number" placeholder="Qtd." value={ac.quantidadeAtestada} onChange={(e) => setAcervos((p) => p.map((x, idx) => idx === i ? { ...x, quantidadeAtestada: Number(e.target.value) } : x))} className="col-span-2 rounded-lg border border-slate-300 px-1.5 py-1" />
+              <div key={i} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-white border border-slate-200 rounded-xl p-3 text-xs">
+                <div className="sm:col-span-4">
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Tipo</label>
+                  <select value={ac.tipo} onChange={(e) => setAcervos((p) => p.map((x, idx) => idx === i ? { ...x, tipo: e.target.value } : x))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white">
+                    <option value="CAO_EMPRESA">CAO (Empresa)</option>
+                    <option value="CAT_PROFISSIONAL">CAT (Engenheiro)</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-4">
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Número do registro</label>
+                  <input placeholder="Ex.: 12345/2025" value={ac.numeroRegistro} onChange={(e) => setAcervos((p) => p.map((x, idx) => idx === i ? { ...x, numeroRegistro: e.target.value } : x))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs" />
+                </div>
+                <div className="sm:col-span-4">
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Unidade</label>
+                  <input placeholder="Ex.: m2, m3, un" value={ac.unidade} onChange={(e) => setAcervos((p) => p.map((x, idx) => idx === i ? { ...x, unidade: e.target.value } : x))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs" />
+                </div>
+                <div className="sm:col-span-8">
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">O que você já executou</label>
+                  <input placeholder="Ex.: Estrutura metálica ou pavimentação" value={ac.servico} onChange={(e) => setAcervos((p) => p.map((x, idx) => idx === i ? { ...x, servico: e.target.value } : x))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs" />
+                </div>
+                <div className="sm:col-span-4">
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Quantidade feita</label>
+                  <input type="number" placeholder="0" value={ac.quantidadeAtestada} onChange={(e) => setAcervos((p) => p.map((x, idx) => idx === i ? { ...x, quantidadeAtestada: Number(e.target.value) } : x))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs" />
+                </div>
               </div>
             ))}
           </div>
 
-          <div className="border border-slate-200 rounded-xl p-3 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-800">Parcelas Exigidas no Edital</span>
-              <button onClick={() => setExigenciasAcervo((p) => [...p, { servico: '', unidade: 'm2', quantidadeTotalObra: 0, quantidadeExigida: 0, valorParcelaObra: 0 }])} className="text-xs font-semibold text-orange-600">+ Adicionar Exigência</button>
+          <div className="border border-slate-200 rounded-xl p-3 space-y-3 bg-slate-50/50">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-800">O que o edital está exigindo</span>
+              <button onClick={() => setExigenciasAcervo((p) => [...p, { servico: '', unidade: 'm2', quantidadeTotalObra: 0, quantidadeExigida: 0, valorParcelaObra: 0 }])} className="text-xs font-semibold text-orange-600 hover:text-orange-700">+ Adicionar exigência</button>
             </div>
             {exigenciasAcervo.map((ex, i) => (
-              <div key={i} className="grid grid-cols-12 gap-1.5 text-xs">
-                <input placeholder="Serviço exigido" value={ex.servico} onChange={(e) => setExigenciasAcervo((p) => p.map((x, idx) => idx === i ? { ...x, servico: e.target.value } : x))} className="col-span-4 rounded-lg border border-slate-300 px-2 py-1" />
-                <input placeholder="Un." value={ex.unidade} onChange={(e) => setExigenciasAcervo((p) => p.map((x, idx) => idx === i ? { ...x, unidade: e.target.value } : x))} className="col-span-1 rounded-lg border border-slate-300 px-1.5 py-1" />
-                <input type="number" title="Qtd. Total da Obra" placeholder="Total" value={ex.quantidadeTotalObra} onChange={(e) => setExigenciasAcervo((p) => p.map((x, idx) => idx === i ? { ...x, quantidadeTotalObra: Number(e.target.value) } : x))} className="col-span-2 rounded-lg border border-slate-300 px-1.5 py-1" />
-                <input type="number" title="Qtd. Exigida no Edital" placeholder="Exig." value={ex.quantidadeExigida} onChange={(e) => setExigenciasAcervo((p) => p.map((x, idx) => idx === i ? { ...x, quantidadeExigida: Number(e.target.value) } : x))} className="col-span-2 rounded-lg border border-slate-300 px-1.5 py-1" />
-                <input type="number" title="Valor da Parcela (R$)" placeholder="R$ Parc." value={ex.valorParcelaObra} onChange={(e) => setExigenciasAcervo((p) => p.map((x, idx) => idx === i ? { ...x, valorParcelaObra: Number(e.target.value) } : x))} className="col-span-3 rounded-lg border border-slate-300 px-1.5 py-1" />
+              <div key={i} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-white border border-slate-200 rounded-xl p-3 text-xs">
+                <div className="sm:col-span-8">
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Serviço pedido no edital</label>
+                  <input placeholder="Ex.: Estrutura metálica" value={ex.servico} onChange={(e) => setExigenciasAcervo((p) => p.map((x, idx) => idx === i ? { ...x, servico: e.target.value } : x))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs" />
+                </div>
+                <div className="sm:col-span-4">
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Unidade</label>
+                  <input placeholder="Ex.: m2, m3, un" value={ex.unidade} onChange={(e) => setExigenciasAcervo((p) => p.map((x, idx) => idx === i ? { ...x, unidade: e.target.value } : x))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs" />
+                </div>
+                <div className="sm:col-span-4">
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Total da obra</label>
+                  <input type="number" placeholder="0" value={ex.quantidadeTotalObra} onChange={(e) => setExigenciasAcervo((p) => p.map((x, idx) => idx === i ? { ...x, quantidadeTotalObra: Number(e.target.value) } : x))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs" />
+                </div>
+                <div className="sm:col-span-4">
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">O edital exige</label>
+                  <input type="number" placeholder="0" value={ex.quantidadeExigida} onChange={(e) => setExigenciasAcervo((p) => p.map((x, idx) => idx === i ? { ...x, quantidadeExigida: Number(e.target.value) } : x))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs" />
+                </div>
+                <div className="sm:col-span-4">
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Valor dessa parte (R$)</label>
+                  <input type="number" placeholder="0,00" value={ex.valorParcelaObra} onChange={(e) => setExigenciasAcervo((p) => p.map((x, idx) => idx === i ? { ...x, valorParcelaObra: Number(e.target.value) } : x))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs" />
+                </div>
               </div>
             ))}
           </div>
@@ -948,8 +986,14 @@ export const EngenhariaObrasPage: React.FC = () => {
       <section className={`bg-white rounded-2xl border border-slate-200 p-5 space-y-4 ${abaAtiva === 'execucao' || abaAtiva === 'todas' ? '' : 'hidden'}`}>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-slate-900">5. Execução Pós-Obra: Medições, Aditivos (25% / 50%) & Reajuste</h2>
-            <p className="text-xs text-slate-500">Controla boletins acumulados, trava legal de aditivos sem compensação (Art. 125) e anualidade de reajuste (INCC/SINAPI).</p>
+            <h2 className="text-base font-bold text-slate-900">5. Depois de ganhar: medições, extras e reajuste</h2>
+            <p className="text-xs text-slate-600 leading-relaxed">Acompanhe quanto você já entregou e recebeu, veja se os acréscimos do contrato estão no limite e calcule o reajuste anual.</p>
+            <details className="text-[11px] text-slate-500 pt-0.5">
+              <summary className="cursor-pointer font-semibold text-slate-600 hover:text-slate-900 select-none">Ver base legal</summary>
+              <p className="mt-1 rounded-lg bg-slate-50 border border-slate-200 p-2">
+                Lei 14.133/2021, Art. 125: limite de acréscimos/supressões de até 25% em obra nova/serviço e 50% em reforma, sem compensação entre eles. Reajuste anual por INCC/SINAPI.
+              </p>
+            </details>
           </div>
           <button onClick={calcularPosObra} className="px-4 py-2 rounded-xl bg-orange-600 text-white text-xs font-bold hover:bg-orange-700">
             Calcular Medições & Aditivos
@@ -981,10 +1025,16 @@ export const EngenhariaObrasPage: React.FC = () => {
               <button onClick={() => setMedicoes((p) => [...p, { numero: p.length + 1, dataMedicao: new Date().toISOString().slice(0, 10), valorMedidoBruto: 0 }])} className="text-xs font-semibold text-orange-600">+ Nova Medição</button>
             </div>
             {medicoes.map((m, i) => (
-              <div key={i} className="grid grid-cols-12 gap-1.5 text-xs">
-                <span className="col-span-2 py-1.5 font-semibold text-slate-700">BM #{m.numero}</span>
-                <input type="date" value={m.dataMedicao} onChange={(e) => setMedicoes((p) => p.map((x, idx) => idx === i ? { ...x, dataMedicao: e.target.value } : x))} className="col-span-5 rounded-lg border border-slate-300 px-2 py-1" />
-                <input type="number" placeholder="Valor medido (R$)" value={m.valorMedidoBruto} onChange={(e) => setMedicoes((p) => p.map((x, idx) => idx === i ? { ...x, valorMedidoBruto: Number(e.target.value) } : x))} className="col-span-5 rounded-lg border border-slate-300 px-2 py-1" />
+              <div key={i} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-white border border-slate-200 rounded-xl p-2.5 text-xs">
+                <span className="sm:col-span-2 sm:py-2 font-semibold text-slate-700">Medição #{m.numero}</span>
+                <div className="sm:col-span-5">
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1 sm:hidden">Data</label>
+                  <input type="date" value={m.dataMedicao} onChange={(e) => setMedicoes((p) => p.map((x, idx) => idx === i ? { ...x, dataMedicao: e.target.value } : x))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2" />
+                </div>
+                <div className="sm:col-span-5">
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1 sm:hidden">Valor medido (R$)</label>
+                  <input type="number" placeholder="Valor medido (R$)" value={m.valorMedidoBruto} onChange={(e) => setMedicoes((p) => p.map((x, idx) => idx === i ? { ...x, valorMedidoBruto: Number(e.target.value) } : x))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2" />
+                </div>
               </div>
             ))}
           </div>
