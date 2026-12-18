@@ -513,7 +513,7 @@ export const EngenhariaObrasPage: React.FC = () => {
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700 disabled:opacity-60"
           >
             <Calculator size={18} />
-            {calculando ? 'Calculando...' : 'Calcular Orçamento & BDI'}
+            {calculando ? 'Calculando...' : 'Calcular orçamento'}
           </button>
           <button
             onClick={exportarExcel}
@@ -1102,19 +1102,25 @@ export const EngenhariaObrasPage: React.FC = () => {
       <section className={`bg-white rounded-2xl border border-slate-200 p-5 space-y-4 ${abaAtiva === 'lances' || abaAtiva === 'todas' ? '' : 'hidden'}`}>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-slate-900">6. Planilha Completa por Nº de Funcionários (Módulos 1 a 6) & Estratégia de Lances</h2>
-            <p className="text-xs text-slate-500">Calcula Remuneração, Férias/13º, Encargos (INSS/RAT/Sistema S/FGTS), VT/VA, Rescisão, Ausentes, Insumos e sugere Lance Abertura, Alvo e Limite.</p>
+            <h2 className="text-base font-bold text-slate-900">6. Custo da equipe e valores para disputar</h2>
+            <p className="text-xs text-slate-600 leading-relaxed">Informe os cargos da sua equipe. O sistema soma salários, benefícios, impostos e materiais e já mostra o lance inicial, o lance alvo e o limite seguro.</p>
+            <details className="text-[11px] text-slate-500 pt-0.5">
+              <summary className="cursor-pointer font-semibold text-slate-600 hover:text-slate-900 select-none">Ver detalhes técnicos</summary>
+              <p className="mt-1 rounded-lg bg-slate-50 border border-slate-200 p-2">
+                Contempla remuneração, férias e 13º, encargos INSS/RAT/Sistema S/FGTS, VT/VA, rescisão, substituições e insumos equivalentes aos Módulos 1 a 6.
+              </p>
+            </details>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <select value={modoArredondamento} onChange={(e) => setModoArredondamento(e.target.value as any)} className="rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold">
-              <option value="ROUND">Arredondamento Padrão TCU — 2 Casas</option>
-              <option value="TRUNC">Truncamento do Edital — 2 Casas</option>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <select value={modoArredondamento} onChange={(e) => setModoArredondamento(e.target.value as any)} className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold bg-white">
+              <option value="ROUND">Arredondar centavos</option>
+              <option value="TRUNC">Cortar centavos extras</option>
             </select>
             <button onClick={simularPlanilhaMo} className="px-4 py-2 rounded-xl bg-orange-600 text-white text-xs font-bold hover:bg-orange-700">
-              Calcular Módulos 1–6
+              Calcular equipe e lances
             </button>
             <button onClick={baixarPlanilhaMoXlsx} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">
-              Baixar Excel Módulos 1–6
+              Baixar Excel da equipe
             </button>
           </div>
         </div>
@@ -1125,12 +1131,27 @@ export const EngenhariaObrasPage: React.FC = () => {
             <button onClick={() => setPostosMo((p) => [...p, { cargo: '', cbo: '', quantidadeFuncionarios: 1, escala: '44h semanais', salarioBase: 1650, adicionalPericulosidadePct: 0, adicionalInsalubridadePct: 0, valeTransporteDia: 10, valeAlimentacaoDia: 26, uniformesEpisMes: 60, materiaisEquipamentosMes: 0 }])} className="text-xs font-semibold text-orange-600">+ Adicionar Cargo</button>
           </div>
           {postosMo.map((p, i) => (
-            <div key={i} className="grid grid-cols-2 md:grid-cols-6 gap-2 text-xs">
-              <input placeholder="Cargo / Posto" value={p.cargo} onChange={(e) => setPostosMo((prev) => prev.map((x, idx) => idx === i ? { ...x, cargo: e.target.value } : x))} className="md:col-span-2 rounded-lg border border-slate-300 px-2 py-1.5" />
-              <input type="number" title="Qtd. Funcionários" placeholder="Qtd. Func." value={p.quantidadeFuncionarios} onChange={(e) => setPostosMo((prev) => prev.map((x, idx) => idx === i ? { ...x, quantidadeFuncionarios: Number(e.target.value) } : x))} className="rounded-lg border border-slate-300 px-2 py-1.5" />
-              <input type="number" title="Salário-Base (R$)" placeholder="Salário (R$)" value={p.salarioBase} onChange={(e) => setPostosMo((prev) => prev.map((x, idx) => idx === i ? { ...x, salarioBase: Number(e.target.value) } : x))} className="rounded-lg border border-slate-300 px-2 py-1.5" />
-              <input type="number" title="Vale-Alimentação/dia (R$)" placeholder="VA/dia" value={p.valeAlimentacaoDia} onChange={(e) => setPostosMo((prev) => prev.map((x, idx) => idx === i ? { ...x, valeAlimentacaoDia: Number(e.target.value) } : x))} className="rounded-lg border border-slate-300 px-2 py-1.5" />
-              <input type="number" title="Uniformes/EPIs/mês (R$)" placeholder="EPI/mês" value={p.uniformesEpisMes} onChange={(e) => setPostosMo((prev) => prev.map((x, idx) => idx === i ? { ...x, uniformesEpisMes: Number(e.target.value) } : x))} className="rounded-lg border border-slate-300 px-2 py-1.5" />
+            <div key={i} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 bg-slate-50/70 border border-slate-200 rounded-xl p-3 text-xs">
+              <div className="sm:col-span-2 lg:col-span-2">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Cargo ou função</label>
+                <input placeholder="Ex.: Servente / Ajudante" value={p.cargo} onChange={(e) => setPostosMo((prev) => prev.map((x, idx) => idx === i ? { ...x, cargo: e.target.value } : x))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Pessoas</label>
+                <input type="number" placeholder="1" value={p.quantidadeFuncionarios} onChange={(e) => setPostosMo((prev) => prev.map((x, idx) => idx === i ? { ...x, quantidadeFuncionarios: Number(e.target.value) } : x))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Salário mensal</label>
+                <input type="number" placeholder="R$ 0,00" value={p.salarioBase} onChange={(e) => setPostosMo((prev) => prev.map((x, idx) => idx === i ? { ...x, salarioBase: Number(e.target.value) } : x))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Alimentação por dia</label>
+                <input type="number" placeholder="R$ 0,00" value={p.valeAlimentacaoDia} onChange={(e) => setPostosMo((prev) => prev.map((x, idx) => idx === i ? { ...x, valeAlimentacaoDia: Number(e.target.value) } : x))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Uniforme e EPI por mês</label>
+                <input type="number" placeholder="R$ 0,00" value={p.uniformesEpisMes} onChange={(e) => setPostosMo((prev) => prev.map((x, idx) => idx === i ? { ...x, uniformesEpisMes: Number(e.target.value) } : x))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white" />
+              </div>
             </div>
           ))}
         </div>
@@ -1139,19 +1160,19 @@ export const EngenhariaObrasPage: React.FC = () => {
           <>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs pt-1">
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <div className="text-slate-500">Equipe ({resultadoMo.totalFuncionarios} func.) / Mês</div>
+              <div className="text-slate-500">Custo mensal · {resultadoMo.totalFuncionarios} pessoas</div>
               <div className="text-base font-bold text-slate-900 mt-0.5">{fmt(resultadoMo.precoMensalTotal)}</div>
             </div>
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <div className="text-slate-500">Lance Abertura ({resultadoMo.estrategiaLances.descontoAberturaPct}%)</div>
+              <div className="text-slate-500">Lance inicial · {resultadoMo.estrategiaLances.descontoAberturaPct}% desc.</div>
               <div className="text-base font-bold text-slate-900 mt-0.5">{fmt(resultadoMo.estrategiaLances.valorAbertura)}</div>
             </div>
             <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
-              <div className="text-emerald-700">Lance Alvo ({resultadoMo.estrategiaLances.descontoAlvoPct}%)</div>
+              <div className="text-emerald-700">Lance alvo · {resultadoMo.estrategiaLances.descontoAlvoPct}% desc.</div>
               <div className="text-base font-bold text-emerald-900 mt-0.5">{fmt(resultadoMo.estrategiaLances.valorAlvo)}</div>
             </div>
             <div className="p-3 rounded-xl bg-orange-50 border border-orange-200">
-              <div className="text-orange-700">Piso Limite ({String(resultadoMo.estrategiaLances.descontoLimitePct).replace('.', ',')}%)</div>
+              <div className="text-orange-700">Piso seguro · {String(resultadoMo.estrategiaLances.descontoLimitePct).replace('.', ',')}% desc.</div>
               <div className="text-base font-bold text-orange-900 mt-0.5">{fmt(resultadoMo.estrategiaLances.valorLimiteWalkAway)}</div>
             </div>
           </div>
@@ -1161,12 +1182,12 @@ export const EngenhariaObrasPage: React.FC = () => {
                 <thead>
                   <tr className="border-b border-slate-200 text-left text-slate-500">
                     <th className="py-2">Desconto</th>
-                    <th className="py-2">Valor Proposta</th>
-                    <th className="py-2">% Orçado</th>
-                    <th className="py-2">Garantia Adic. (85%)</th>
-                    <th className="py-2">Lucro Líquido Est.</th>
-                    <th className="py-2">Margem Líq.</th>
-                    <th className="py-2">Situação</th>
+                    <th className="py-2">Valor da proposta</th>
+                    <th className="py-2">Sobre a base</th>
+                    <th className="py-2">Garantia extra</th>
+                    <th className="py-2">Lucro estimado</th>
+                    <th className="py-2">Margem líquida</th>
+                    <th className="py-2">Avaliação</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1180,7 +1201,7 @@ export const EngenhariaObrasPage: React.FC = () => {
                       <td className="py-1.5">{Number(c.margemLiquidaPct).toFixed(2).replace('.', ',')}%</td>
                       <td className="py-1.5">
                         <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${c.situacao === 'SEGURA' ? 'bg-emerald-100 text-emerald-800' : c.situacao === 'PREJUIZO' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>
-                          {c.situacao === 'SEGURA' ? 'Segura' : c.situacao === 'PREJUIZO' ? 'Prejuízo' : c.situacao === 'GARANTIA_ADICIONAL' ? 'Garantia Adicional (85%)' : 'Risco Inexequibilidade'}
+                          {c.situacao === 'SEGURA' ? 'Segura' : c.situacao === 'PREJUIZO' ? 'Prejuízo' : c.situacao === 'GARANTIA_ADICIONAL' ? 'Pede garantia extra' : 'Valor baixo demais'}
                         </span>
                       </td>
                     </tr>
