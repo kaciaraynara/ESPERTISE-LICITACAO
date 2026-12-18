@@ -314,103 +314,444 @@ function traduzirSituacaoUniversal(sit: string): string {
   }
 }
 
-function addCabecalhoUniversal(ws: ExcelJS.Worksheet, input: PlanilhaUniversalInput, titulo: string, colEnd: string) {
-  const linhas = [
-    `${input.empresaNome || 'Empresa Proponente'} — CNPJ: ${formatarCnpjUniversal(input.empresaCnpj)}`,
-    `Órgão: ${input.orgao || 'Órgão Licitante'} | Edital: ${input.numeroEdital || 'Edital Oficial'}`,
-    `Objeto: ${input.objeto || 'Contratação conforme Termo de Referência'}`,
-    `${titulo} • Gerado em ${new Date().toLocaleDateString('pt-BR')}`,
-  ];
-  linhas.forEach((txt, i) => {
-    const r = ws.addRow([txt]);
-    ws.mergeCells(`A${i + 1}:${colEnd}${i + 1}`);
-    r.getCell(1).font = i === 0 || i === 3 ? { bold: true, size: 11, color: { argb: 'FF0B192C' } } : { size: 9, color: { argb: 'FF334155' } };
-    if (i === 3) r.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
-  });
+function addCabecalhoUniversal(
+  ws: ExcelJS.Worksheet,
+  input: PlanilhaUniversalInput,
+  titulo: string,
+  subtitulo: string,
+  colEnd: string,
+  totalCols: number,
+) {
+  const navy = 'FF0F172A';
+  const orange = 'FFEA580C';
+  const slateBg = 'FFF8FAFC';
+  const borderLight = 'FFE2E8F0';
+  const textDark = 'FF0F172A';
+  const textMuted = 'FF475569';
+
+  // Linha 1: Banner principal
+  const r1 = ws.addRow([`EXPERTISE LICITATÓRIA  •  ${titulo}`]);
+  ws.mergeCells(`A1:${colEnd}1`);
+  r1.height = 30;
+  const c1 = r1.getCell(1);
+  c1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: navy } };
+  c1.font = { name: 'Calibri', bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
+  c1.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+
+  // Linha 2: Filete laranja de destaque + data
+  const r2 = ws.addRow([`${subtitulo}  |  Gerado em ${new Date().toLocaleDateString('pt-BR')}`]);
+  ws.mergeCells(`A2:${colEnd}2`);
+  r2.height = 19;
+  const c2 = r2.getCell(1);
+  c2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: orange } };
+  c2.font = { name: 'Calibri', bold: true, size: 9, color: { argb: 'FFFFFFFF' } };
+  c2.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+
+  // Linha 3: Empresa + CNPJ
+  const r3 = ws.addRow([`Empresa: ${input.empresaNome || 'Empresa Proponente'}   |   CNPJ: ${formatarCnpjUniversal(input.empresaCnpj)}`]);
+  ws.mergeCells(`A3:${colEnd}3`);
+  r3.height = 21;
+  const c3 = r3.getCell(1);
+  c3.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: slateBg } };
+  c3.font = { name: 'Calibri', bold: true, size: 10, color: { argb: textDark } };
+  c3.alignment = { vertical: 'middle', horizontal: 'left', indent: 1, wrapText: true };
+
+  // Linha 4: Orgao + Edital
+  const r4 = ws.addRow([`Órgão: ${input.orgao || 'Órgão Licitante'}   |   Edital: ${input.numeroEdital || 'Edital Oficial'}`]);
+  ws.mergeCells(`A4:${colEnd}4`);
+  r4.height = 20;
+  const c4 = r4.getCell(1);
+  c4.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: slateBg } };
+  c4.font = { name: 'Calibri', size: 9.5, color: { argb: textMuted } };
+  c4.alignment = { vertical: 'middle', horizontal: 'left', indent: 1, wrapText: true };
+
+  // Linha 5: Objeto com quebra de linha e altura dinamica
+  const objetoTxt = `Objeto: ${input.objeto || 'Contratação conforme edital'}`;
+  const r5 = ws.addRow([objetoTxt]);
+  ws.mergeCells(`A5:${colEnd}5`);
+  const approxCharsPerLine = Math.max(85, totalCols * 24);
+  const estLines = Math.max(1, Math.ceil(objetoTxt.length / approxCharsPerLine));
+  r5.height = Math.max(22, estLines * 15 + 8);
+  const c5 = r5.getCell(1);
+  c5.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: slateBg } };
+  c5.font = { name: 'Calibri', size: 9, italic: true, color: { argb: textMuted } };
+  c5.alignment = { vertical: 'middle', horizontal: 'left', indent: 1, wrapText: true };
+  c5.border = { bottom: { style: 'thin', color: { argb: borderLight } } };
+
+  // Linha 6: Espacador fino
+  const r6 = ws.addRow([]);
+  r6.height = 10;
+}
+
+function applyThinBorder(cell: ExcelJS.Cell, color = 'FFE2E8F0') {
+  cell.border = {
+    top: { style: 'thin', color: { argb: color } },
+    bottom: { style: 'thin', color: { argb: color } },
+    left: { style: 'thin', color: { argb: color } },
+    right: { style: 'thin', color: { argb: color } },
+  };
+}
+
+function configurePrintAndView(ws: ExcelJS.Worksheet, freezeRow: number, landscape = true) {
+  ws.views = [{ showGridLines: false, state: 'frozen', ySplit: freezeRow }];
+  ws.pageSetup = {
+    orientation: landscape ? 'landscape' : 'portrait',
+    paperSize: 9, // A4
+    fitToPage: true,
+    fitToWidth: 1,
+    fitToHeight: 0,
+    margins: { left: 0.35, right: 0.35, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 },
+  };
 }
 
 export async function gerarPlanilhaUniversalXlsx(input: PlanilhaUniversalInput): Promise<Buffer> {
   const res = simularPlanilhaUniversal(input);
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Expertise Licitatória - Planilha Completa';
-  const hdrFill: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B192C' } };
-  const hdrFont: Partial<ExcelJS.Font> = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+  wb.creator = 'Expertise Licitatória';
+  wb.created = new Date();
+  wb.modified = new Date();
 
-  const lastMoRow = res.postosCalculados.length + 5;
-  const totMoRow = lastMoRow + 1;
+  const navy = 'FF0F172A';
+  const zebra = 'FFF8FAFC';
+  const white = 'FFFFFFFF';
+  const borderLight = 'FFE2E8F0';
+  const hdrFill: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: navy } };
+  const hdrFont: Partial<ExcelJS.Font> = { name: 'Calibri', bold: true, color: { argb: white }, size: 10 };
 
-  const wsRes = wb.addWorksheet('Resumo & Lances');
-  wsRes.columns = [{ width: 38 }, { width: 26 }, { width: 56 }];
-  addCabecalhoUniversal(wsRes, input, 'RESUMO EXECUTIVO & ESTRATÉGIA DE LANCES', 'C');
-  wsRes.addRow(['Indicador / Estratégia', 'Valor / Percentual', 'Nota Técnica e Fundamentação']).eachCell((c) => { c.fill = hdrFill; c.font = hdrFont; });
-  wsRes.addRow(['Empresa Proponente', `${input.empresaNome} — CNPJ ${formatarCnpjUniversal(input.empresaCnpj)}`, 'Dados oficiais da licitante ativa']);
-  wsRes.addRow(['Órgão / Edital', `${input.orgao} — ${input.numeroEdital}`, 'Identificação do certame licitatório']);
-  wsRes.addRow(['Total de Funcionários Alocados', { formula: `'Composição Mão de Obra'!C${totMoRow}` }, 'Soma dos postos cadastrados na aba Composição Mão de Obra']);
-  wsRes.addRow(['Prazo Contratual em Meses', input.prazoMeses, 'Período de execução adotado para cálculo global']);
-  wsRes.addRow(['Valor Máximo Informado no Edital', input.valorMaximoEdital || res.precoGlobalTotal, 'Teto oficial do certame (Lei nº 14.133/2021)']).getCell(2).numFmt = 'R$ #,##0.00';
-  wsRes.addRow(['Custo Direto Mensal', { formula: `SUMPRODUCT('Composição Mão de Obra'!C6:C${lastMoRow},'Composição Mão de Obra'!K6:K${lastMoRow})` }, 'Soma mensal de Remuneração + Encargos + Benefícios + Insumos (Mód. 1 a 5)']).getCell(2).numFmt = 'R$ #,##0.00';
-  wsRes.addRow(['BDI / CITL Aplicado %', res.citlAplicadoPct / 100, 'Custos Indiretos + Tributos do Regime + Lucro (Módulo 6)']).getCell(2).numFmt = '0.00%';
-  wsRes.addRow(['Valor Global Calculado da Equipe', { formula: `ROUND('Composição Mão de Obra'!N${totMoRow}*B9,2)` }, 'Total mensal da equipe com BDI multiplicado pelo prazo em meses']).getCell(2).numFmt = 'R$ #,##0.00';
-  wsRes.addRow(['Lance Abertura Sugerido', res.estrategiaLances.valorAbertura, 'Valor inicial competitivo próximo ao teto calculado da proposta']).getCell(2).numFmt = 'R$ #,##0.00';
-  wsRes.addRow(['Lance Alvo Sugerido', res.estrategiaLances.valorAlvo, 'Meta equilibrada preservando margem líquida saudável']).getCell(2).numFmt = 'R$ #,##0.00';
-  wsRes.addRow(['Lance Limite — Piso Mínimo', res.estrategiaLances.valorLimiteWalkAway, 'Limite mínimo intransponível para não operar com prejuízo']).getCell(2).numFmt = 'R$ #,##0.00';
+  // Valores em cache para garantir que nada fique em branco no Modo de Exibicao Protegido do Excel
+  const custoDiretoMensalCalc = res.postosCalculados.reduce((acc, p) => {
+    const custoUnit =
+      (Number(p.modulo1Remuneracao) || 0) +
+      (Number(p.modulo2_1Ferias13) || 0) +
+      (Number(p.modulo2_2EncargosSociais) || 0) +
+      (Number(p.modulo2_3Beneficios) || 0) +
+      (Number(p.modulo3Rescisao) || 0) +
+      (Number(p.modulo4ReposicaoAusente) || 0) +
+      (Number(p.modulo5Insumos) || 0);
+    return acc + custoUnit * (Number(p.quantidadeFuncionarios) || 0);
+  }, 0);
+  const totalMensalComMargemCalc = res.postosCalculados.reduce((acc, p) => {
+    const unit =
+      (Number(p.modulo1Remuneracao) || 0) +
+      (Number(p.modulo2_1Ferias13) || 0) +
+      (Number(p.modulo2_2EncargosSociais) || 0) +
+      (Number(p.modulo2_3Beneficios) || 0) +
+      (Number(p.modulo3Rescisao) || 0) +
+      (Number(p.modulo4ReposicaoAusente) || 0) +
+      (Number(p.modulo5Insumos) || 0) +
+      (Number(p.citlValorUnitario) || 0);
+    return acc + unit * (Number(p.quantidadeFuncionarios) || 0);
+  }, 0);
+  const valorGlobalCalc = Number((totalMensalComMargemCalc * (Number(input.prazoMeses) || 1)).toFixed(2));
+  const totalFuncsCalc = res.postosCalculados.reduce((acc, p) => acc + (Number(p.quantidadeFuncionarios) || 0), 0);
+
+  // Linhas da aba Composição de Custos (cabecalho nas linhas 1..7, dados a partir da linha 8)
+  const firstMoRow = 8;
+  const lastMoRow = firstMoRow + Math.max(res.postosCalculados.length - 1, 0);
+  const totMoRow = firstMoRow + res.postosCalculados.length;
+
+  // =========================================================================
+  // ABA 1: RESUMO & LANCES
+  // =========================================================================
+  const wsRes = wb.addWorksheet('Resumo & Lances', {
+    properties: { tabColor: { argb: navy } },
+  });
+  wsRes.columns = [{ width: 34 }, { width: 26 }, { width: 58 }];
+  addCabecalhoUniversal(
+    wsRes,
+    input,
+    'RESUMO EXECUTIVO E ESTRATÉGIA DE LANCES',
+    'Visão clara dos custos, margem e valores seguros para disputar',
+    'C',
+    3,
+  );
+
+  // Faixa de cartoes KPI (linhas 7 e 8)
+  const kpiLbl = wsRes.addRow(['PESSOAS NA EQUIPE', 'PRAZO DO CONTRATO', 'VALOR GLOBAL CALCULADO']);
+  kpiLbl.height = 17;
+  const kpiVal = wsRes.addRow([
+    totalFuncsCalc,
+    `${input.prazoMeses} ${input.prazoMeses === 1 ? 'mês' : 'meses'}`,
+    valorGlobalCalc,
+  ]);
+  kpiVal.height = 28;
+  [1, 2, 3].forEach((col) => {
+    const cl = kpiLbl.getCell(col);
+    const cv = kpiVal.getCell(col);
+    const bg = col === 3 ? 'FFFFF7ED' : 'FFF1F5F9';
+    const accent = col === 3 ? 'FFEA580C' : 'FF334155';
+    cl.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+    cl.font = { name: 'Calibri', bold: true, size: 8.5, color: { argb: 'FF64748B' } };
+    cl.alignment = { vertical: 'bottom', horizontal: 'center' };
+    cl.border = { top: { style: 'medium', color: { argb: accent } }, left: { style: 'thin', color: { argb: borderLight } }, right: { style: 'thin', color: { argb: borderLight } } };
+
+    cv.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+    cv.font = { name: 'Calibri', bold: true, size: 13, color: { argb: col === 3 ? 'FF9A3412' : navy } };
+    cv.alignment = { vertical: 'middle', horizontal: 'center' };
+    cv.border = { bottom: { style: 'thin', color: { argb: borderLight } }, left: { style: 'thin', color: { argb: borderLight } }, right: { style: 'thin', color: { argb: borderLight } } };
+  });
+  kpiVal.getCell(1).numFmt = '#,##0';
+  kpiVal.getCell(3).numFmt = 'R$ #,##0.00';
+
+  wsRes.addRow([]).height = 10;
+
+  // Cabecalho da tabela executiva (linha 10)
+  const rHdr = wsRes.addRow(['Indicador', 'Valor', 'O que significa na prática']);
+  rHdr.height = 24;
+  rHdr.eachCell((c, col) => {
+    c.fill = hdrFill;
+    c.font = hdrFont;
+    c.alignment = { vertical: 'middle', horizontal: col === 2 ? 'right' : 'left', indent: col === 2 ? 0 : 1 };
+    applyThinBorder(c, navy);
+  });
+
+  const resumoLinhas: Array<{
+    label: string;
+    valor: ExcelJS.CellValue;
+    nota: string;
+    numFmt?: string;
+    destaque?: 'aberto' | 'alvo' | 'piso' | 'normal';
+  }> = [
+    { label: 'Empresa', valor: input.empresaNome || 'Empresa Proponente', nota: `CNPJ: ${formatarCnpjUniversal(input.empresaCnpj)}` },
+    { label: 'Órgão e edital', valor: `${input.orgao || 'Órgão'} — ${input.numeroEdital || 'S/N'}`, nota: 'Identificação do processo licitatório' },
+    {
+      label: 'Total de pessoas na equipe',
+      valor: res.postosCalculados.length > 0 ? { formula: `'Composição de Custos'!C${totMoRow}`, result: totalFuncsCalc } : totalFuncsCalc,
+      nota: 'Soma dos postos cadastrados na aba Composição de Custos',
+      numFmt: '#,##0',
+    },
+    { label: 'Prazo do contrato em meses', valor: input.prazoMeses, nota: 'Período usado para multiplicar o custo mensal', numFmt: '#,##0' },
+    { label: 'Teto informado no edital', valor: input.valorMaximoEdital || res.precoGlobalTotal, nota: 'Valor máximo oficial aceito pelo órgão', numFmt: 'R$ #,##0.00' },
+    {
+      label: 'Custo mensal direto',
+      valor: res.postosCalculados.length > 0
+        ? { formula: `SUMPRODUCT('Composição de Custos'!C${firstMoRow}:C${lastMoRow},'Composição de Custos'!K${firstMoRow}:K${lastMoRow})`, result: Number(custoDiretoMensalCalc.toFixed(2)) }
+        : Number(custoDiretoMensalCalc.toFixed(2)),
+      nota: 'Soma de salários, encargos, benefícios e materiais por mês',
+      numFmt: 'R$ #,##0.00',
+    },
+    { label: 'Impostos, despesas e lucro', valor: res.citlAplicadoPct / 100, nota: 'Percentual aplicado sobre os custos diretos', numFmt: '0.00%' },
+    {
+      label: 'Valor global calculado',
+      valor: res.postosCalculados.length > 0
+        ? { formula: `ROUND('Composição de Custos'!N${totMoRow}*B14,2)`, result: valorGlobalCalc }
+        : valorGlobalCalc,
+      nota: 'Total mensal da equipe com margem multiplicado pelo prazo',
+      numFmt: 'R$ #,##0.00',
+    },
+    { label: 'Lance inicial sugerido', valor: res.estrategiaLances.valorAbertura, nota: 'Valor competitivo para começar a disputa perto do teto', numFmt: 'R$ #,##0.00', destaque: 'aberto' },
+    { label: 'Lance alvo recomendado', valor: res.estrategiaLances.valorAlvo, nota: 'Meta equilibrada mantendo boa margem de lucro', numFmt: 'R$ #,##0.00', destaque: 'alvo' },
+    { label: 'Piso mínimo de segurança', valor: res.estrategiaLances.valorLimiteWalkAway, nota: 'Abaixo deste valor há risco de prejuízo', numFmt: 'R$ #,##0.00', destaque: 'piso' },
+  ];
+
+  resumoLinhas.forEach((item, i) => {
+    const row = wsRes.addRow([item.label, item.valor, item.nota]);
+    row.height = 23;
+    let bg = i % 2 === 1 ? zebra : white;
+    let valColor = navy;
+    let isBold = item.destaque !== undefined;
+
+    if (item.destaque === 'alvo') {
+      bg = 'FFECFDF5';
+      valColor = 'FF065F46';
+    } else if (item.destaque === 'piso') {
+      bg = 'FFFFFBEB';
+      valColor = 'FF92400E';
+    } else if (item.destaque === 'aberto') {
+      bg = 'FFEFF6FF';
+      valColor = 'FF1E3A8A';
+    }
+
+    row.eachCell((c, col) => {
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+      c.font = {
+        name: 'Calibri',
+        size: 10,
+        bold: isBold || col === 1,
+        color: { argb: col === 2 ? valColor : col === 3 ? 'FF475569' : navy },
+      };
+      c.alignment = {
+        vertical: 'middle',
+        horizontal: col === 2 ? 'right' : 'left',
+        indent: col === 2 ? 0 : 1,
+        wrapText: true,
+      };
+      applyThinBorder(c, borderLight);
+    });
+    if (item.numFmt) row.getCell(2).numFmt = item.numFmt;
+  });
+
   if (input.valorMaximoEdital && input.valorMaximoEdital > 0 && res.precoGlobalTotal < input.valorMaximoEdital * 0.5) {
-    const notaEscopo = wsRes.addRow([
-      'Escopo da Simulação',
-      'Composição Parcial de Equipe',
-      `Esta planilha modela ${res.totalFuncionarios} posto(s) por ${input.prazoMeses} meses. Para igualar ao objeto global do edital, inclua todos os postos, materiais e BDI previstos no Termo de Referência.`,
+    wsRes.addRow([]).height = 8;
+    const aviso = wsRes.addRow([
+      'Atenção sobre o escopo',
+      'Composição parcial',
+      `Esta simulação cobre ${res.totalFuncionarios} posto(s) por ${input.prazoMeses} meses. Se o edital tiver mais itens, produtos ou equipes, adicione todos antes de fechar o preço final.`,
     ]);
-    notaEscopo.font = { italic: true, size: 9 };
+    aviso.height = 34;
+    aviso.eachCell((c, col) => {
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFBEB' } };
+      c.font = { name: 'Calibri', size: 9.5, bold: col < 3, color: { argb: 'FF92400E' } };
+      c.alignment = { vertical: 'middle', horizontal: col === 2 ? 'center' : 'left', wrapText: true, indent: 1 };
+      applyThinBorder(c, 'FFFDE68A');
+    });
   }
 
-  const wsMo = wb.addWorksheet('Composição Mão de Obra');
-  wsMo.columns = [
-    { width: 28 }, { width: 10 }, { width: 10 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 },
-    { width: 16 }, { width: 16 }, { width: 16 }, { width: 18 }, { width: 16 }, { width: 18 }, { width: 20 },
-  ];
-  addCabecalhoUniversal(wsMo, input, 'COMPOSIÇÃO ANALÍTICA DE CUSTOS E FORMAÇÃO DE PREÇOS', 'N');
-  wsMo.addRow([
-    'Cargo / Posto', 'CBO', 'Qtd. Func.', 'Mód. 1 Remuneração', 'Mód. 2.1 Férias/13º',
-    'Mód. 2.2 Encargos', 'Mód. 2.3 Benefícios', 'Mód. 3 Rescisão', 'Mód. 4 Ausentes',
-    'Mód. 5 Insumos', 'Custo Direto Unit.', 'Mód. 6 CITL/BDI', 'Preço Unit./Mês', 'Total Mensal Postos',
-  ]).eachCell((c) => { c.fill = hdrFill; c.font = hdrFont; });
+  configurePrintAndView(wsRes, 10, true);
 
-  res.postosCalculados.forEach((p, idx) => {
-    const r = idx + 6;
-    const row = wsMo.addRow([
-      p.cargo, p.cbo, p.quantidadeFuncionarios,
-      p.modulo1Remuneracao, p.modulo2_1Ferias13, p.modulo2_2EncargosSociais,
-      p.modulo2_3Beneficios, p.modulo3Rescisao, p.modulo4ReposicaoAusente,
-      p.modulo5Insumos, { formula: `SUM(D${r}:J${r})` }, p.citlValorUnitario,
-      { formula: `K${r}+L${r}` }, { formula: `C${r}*M${r}` },
-    ]);
-    for (let c = 4; c <= 14; c++) row.getCell(c).numFmt = 'R$ #,##0.00';
+  // =========================================================================
+  // ABA 2: COMPOSIÇÃO DE CUSTOS
+  // =========================================================================
+  const wsMo = wb.addWorksheet('Composição de Custos', {
+    properties: { tabColor: { argb: 'FFEA580C' } },
   });
+  wsMo.columns = [
+    { width: 28 }, { width: 11 }, { width: 11 }, { width: 16 }, { width: 15 }, { width: 15 }, { width: 15 },
+    { width: 14 }, { width: 14 }, { width: 14 }, { width: 17 }, { width: 15 }, { width: 17 }, { width: 19 },
+  ];
+  addCabecalhoUniversal(
+    wsMo,
+    input,
+    'COMPOSIÇÃO DETALHADA DE CUSTOS',
+    'Todos os custos por posto de trabalho, mês a mês',
+    'N',
+    14,
+  );
+
+  const moHdr = wsMo.addRow([
+    'Cargo / Posto', 'Código CBO', 'Quantidade', 'Salário base', 'Férias e 13º',
+    'Encargos', 'Benefícios', 'Rescisão', 'Substituições',
+    'Insumos', 'Custo direto unit.', 'Impostos e lucro', 'Preço por pessoa', 'Total mensal',
+  ]);
+  moHdr.height = 28;
+  moHdr.eachCell((c, col) => {
+    c.fill = hdrFill;
+    c.font = hdrFont;
+    c.alignment = { vertical: 'middle', horizontal: col >= 3 ? 'center' : 'left', wrapText: true };
+    applyThinBorder(c, navy);
+  });
+
+  if (res.postosCalculados.length === 0) {
+    const emptyRow = wsMo.addRow(['Nenhum posto cadastrado nesta simulação. Preencha na aba "Equipe e lances" para detalhar.']);
+    wsMo.mergeCells(`A${firstMoRow}:N${firstMoRow}`);
+    emptyRow.height = 26;
+    emptyRow.getCell(1).font = { name: 'Calibri', italic: true, size: 10, color: { argb: 'FF64748B' } };
+    emptyRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'center' };
+    emptyRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebra } };
+    applyThinBorder(emptyRow.getCell(1), borderLight);
+  } else {
+    res.postosCalculados.forEach((p, idx) => {
+      const r = firstMoRow + idx;
+      const custoDirect =
+        (Number(p.modulo1Remuneracao) || 0) +
+        (Number(p.modulo2_1Ferias13) || 0) +
+        (Number(p.modulo2_2EncargosSociais) || 0) +
+        (Number(p.modulo2_3Beneficios) || 0) +
+        (Number(p.modulo3Rescisao) || 0) +
+        (Number(p.modulo4ReposicaoAusente) || 0) +
+        (Number(p.modulo5Insumos) || 0);
+      const precoUnit = custoDirect + (Number(p.citlValorUnitario) || 0);
+      const totalPosto = precoUnit * (Number(p.quantidadeFuncionarios) || 0);
+
+      const row = wsMo.addRow([
+        p.cargo, p.cbo, p.quantidadeFuncionarios,
+        p.modulo1Remuneracao, p.modulo2_1Ferias13, p.modulo2_2EncargosSociais,
+        p.modulo2_3Beneficios, p.modulo3Rescisao, p.modulo4ReposicaoAusente,
+        p.modulo5Insumos,
+        { formula: `SUM(D${r}:J${r})`, result: Number(custoDirect.toFixed(2)) },
+        p.citlValorUnitario,
+        { formula: `K${r}+L${r}`, result: Number(precoUnit.toFixed(2)) },
+        { formula: `C${r}*M${r}`, result: Number(totalPosto.toFixed(2)) },
+      ]);
+      row.height = 22;
+      const bg = idx % 2 === 1 ? zebra : white;
+      row.eachCell((c, col) => {
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+        c.font = { name: 'Calibri', size: 9.5, bold: col === 14 || col === 11, color: { argb: navy } };
+        c.alignment = { vertical: 'middle', horizontal: col >= 4 ? 'right' : col >= 2 ? 'center' : 'left', wrapText: true };
+        applyThinBorder(c, borderLight);
+      });
+      for (let col = 4; col <= 14; col++) row.getCell(col).numFmt = 'R$ #,##0.00';
+      row.getCell(3).numFmt = '#,##0';
+    });
+  }
 
   const totMo = wsMo.addRow([
     'TOTAL MENSAL DA EQUIPE', '',
-    { formula: `SUM(C6:C${lastMoRow})` },
+    res.postosCalculados.length > 0 ? { formula: `SUM(C${firstMoRow}:C${lastMoRow})`, result: totalFuncsCalc } : totalFuncsCalc,
     '', '', '', '', '', '', '', '', '', '',
-    { formula: `SUM(N6:N${lastMoRow})` },
+    res.postosCalculados.length > 0 ? { formula: `SUM(N${firstMoRow}:N${lastMoRow})`, result: Number(totalMensalComMargemCalc.toFixed(2)) } : 0,
   ]);
-  totMo.font = { bold: true };
+  totMo.height = 26;
+  totMo.eachCell((c, col) => {
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+    c.font = { name: 'Calibri', bold: true, size: 10, color: { argb: navy } };
+    c.alignment = { vertical: 'middle', horizontal: col === 14 ? 'right' : col === 3 ? 'center' : 'left' };
+    applyThinBorder(c, 'FFCBD5E1');
+  });
+  totMo.getCell(3).numFmt = '#,##0';
   totMo.getCell(14).numFmt = 'R$ #,##0.00';
 
-  const wsCen = wb.addWorksheet('Cenários de Lance');
-  wsCen.columns = [{ width: 14 }, { width: 20 }, { width: 16 }, { width: 20 }, { width: 16 }, { width: 38 }];
-  addCabecalhoUniversal(wsCen, input, 'SIMULAÇÃO DE CENÁRIOS DE DESCONTO & MARGEM LÍQUIDA', 'F');
-  wsCen.addRow(['Desconto %', 'Valor da Proposta', '% sobre Base', 'Lucro Líquido Estimado', 'Margem Líquida %', 'Diagnóstico']).eachCell((c) => { c.fill = hdrFill; c.font = hdrFont; });
-  res.cenariosDesconto.forEach((c) => {
+  wsMo.autoFilter = { from: 'A7', to: 'N7' };
+  configurePrintAndView(wsMo, 7, true);
+
+  // =========================================================================
+  // ABA 3: CENÁRIOS DE LANCE
+  // =========================================================================
+  const wsCen = wb.addWorksheet('Cenários de Lance', {
+    properties: { tabColor: { argb: 'FF059669' } },
+  });
+  wsCen.columns = [{ width: 14 }, { width: 20 }, { width: 16 }, { width: 22 }, { width: 16 }, { width: 42 }];
+  addCabecalhoUniversal(
+    wsCen,
+    input,
+    'SIMULAÇÃO DE DESCONTOS E MARGEM DE LUCRO',
+    'Compare quanto sobra no seu bolso em cada nível de desconto',
+    'F',
+    6,
+  );
+
+  const cenHdr = wsCen.addRow(['Desconto', 'Valor da proposta', 'Sobre a base', 'Lucro estimado', 'Margem líquida', 'Avaliação']);
+  cenHdr.height = 25;
+  cenHdr.eachCell((c, col) => {
+    c.fill = hdrFill;
+    c.font = hdrFont;
+    c.alignment = { vertical: 'middle', horizontal: col === 6 ? 'left' : 'center', indent: col === 6 ? 1 : 0 };
+    applyThinBorder(c, navy);
+  });
+
+  res.cenariosDesconto.forEach((c, idx) => {
     const row = wsCen.addRow([
-      c.descontoPct / 100, c.valorProposta, c.percentualSobreOrcado / 100,
-      c.lucroLiquidoEstimado, c.margemLiquidaPct / 100, traduzirSituacaoUniversal(c.situacao),
+      c.descontoPct / 100,
+      c.valorProposta,
+      c.percentualSobreOrcado / 100,
+      c.lucroLiquidoEstimado,
+      c.margemLiquidaPct / 100,
+      traduzirSituacaoUniversal(c.situacao),
     ]);
+    row.height = 22;
+    const isNeg = c.lucroLiquidoEstimado < 0;
+    const bg = isNeg ? 'FFFEF2F2' : idx % 2 === 1 ? zebra : white;
+    row.eachCell((cell, col) => {
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+      cell.font = {
+        name: 'Calibri',
+        size: 9.5,
+        bold: col === 2 || isNeg,
+        color: { argb: isNeg && col >= 4 ? 'FF991B1B' : navy },
+      };
+      cell.alignment = { vertical: 'middle', horizontal: col === 6 ? 'left' : 'right', indent: col === 6 ? 1 : 0, wrapText: true };
+      applyThinBorder(cell, borderLight);
+    });
     row.getCell(1).numFmt = '0.00%';
     row.getCell(2).numFmt = 'R$ #,##0.00';
     row.getCell(3).numFmt = '0.00%';
     row.getCell(4).numFmt = 'R$ #,##0.00';
     row.getCell(5).numFmt = '0.00%';
   });
+
+  wsCen.autoFilter = { from: 'A7', to: 'F7' };
+  configurePrintAndView(wsCen, 7, true);
 
   const buf = await wb.xlsx.writeBuffer();
   return Buffer.from(buf);
