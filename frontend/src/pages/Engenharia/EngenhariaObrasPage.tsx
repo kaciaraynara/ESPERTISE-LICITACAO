@@ -477,9 +477,9 @@ export const EngenhariaObrasPage: React.FC = () => {
             <Building2 size={24} />
           </span>
           <div>
-            <h1 className="text-xl md:text-2xl font-bold text-slate-900">Engenharia & Obras Públicas/Privadas</h1>
+            <h1 className="text-xl md:text-2xl font-bold text-slate-900">Orçamento e Precificação de Obras</h1>
             <p className="text-sm text-slate-600">
-              {selectedCompany?.razaoSocial || 'Empresa de Engenharia'} • BDI TCU (Acórdão 2622/2013), Curva ABC e Termômetro 75% / 85%
+              {selectedCompany?.razaoSocial || 'Sua empresa'} • Monte seus custos, veja sua margem real e descubra o valor seguro para disputar
             </p>
           </div>
         </div>
@@ -521,7 +521,7 @@ export const EngenhariaObrasPage: React.FC = () => {
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white font-semibold hover:bg-slate-800 disabled:opacity-60"
           >
             <Download size={18} />
-            {exportando ? 'Exportando...' : 'Baixar Excel (.xlsx)'}
+            {exportando ? 'Exportando...' : 'Baixar Excel'}
           </button>
         </div>
       </div>
@@ -648,18 +648,27 @@ export const EngenhariaObrasPage: React.FC = () => {
           </div>
         </section>
 
-        <section className={`bg-white rounded-2xl border border-slate-200 p-5 space-y-4 ${abaAtiva === 'bdi' || abaAtiva === 'todas' ? '' : 'hidden'}`}>
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900">2. Composição Analítica de BDI (TCU)</h2>
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
+        <section className={`bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4 ${abaAtiva === 'bdi' || abaAtiva === 'todas' ? '' : 'hidden'}`}>
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+            <div className="space-y-1">
+              <h2 className="text-base font-bold text-slate-900">2. Impostos e margem de lucro</h2>
+              <p className="text-xs text-slate-600">Escolha o que entra em cima do custo da obra para cobrir despesas, impostos e o seu lucro.</p>
+              <details className="text-[11px] text-slate-500">
+                <summary className="cursor-pointer font-semibold text-slate-600 hover:text-slate-900 select-none">Ver detalhes técnicos</summary>
+                <p className="mt-1 rounded-lg bg-slate-50 border border-slate-200 p-2">
+                  Este cálculo segue o BDI de referência do Acórdão 2622/2013 do TCU. Quando a folha é desonerada, entra a CPRB de {bdiObra.cprb}%.
+                </p>
+              </details>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer shrink-0 pt-1">
               <input type="checkbox" checked={bdiObra.desonerado} onChange={(e) => setBdiObra((p) => ({ ...p, desonerado: e.target.checked }))} />
-              Folha Desonerada (CPRB {bdiObra.cprb}%)
+              Folha de pagamento desonerada
             </label>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div className="col-span-2">
-              <label className="font-semibold text-slate-600">Tipo de Obra (TCU)</label>
-              <select value={bdiObra.tipoObra} onChange={(e) => setBdiObra((p) => ({ ...p, tipoObra: e.target.value as TipoObraBdi }))} className="mt-1 w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div className="sm:col-span-2">
+              <label className="block font-semibold text-slate-700 mb-1">Tipo de obra</label>
+              <select value={bdiObra.tipoObra} onChange={(e) => setBdiObra((p) => ({ ...p, tipoObra: e.target.value as TipoObraBdi }))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
                 <option value="EDIFICIOS">Construção de Edifícios</option>
                 <option value="RODOVIAS_FERROVIAS">Rodovias e Obras Viárias</option>
                 <option value="SANEAMENTO_REDES">Saneamento e Redes</option>
@@ -667,41 +676,41 @@ export const EngenhariaObrasPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="font-semibold text-slate-600">Adm. Central (%)</label>
-              <input type="number" step="0.01" value={bdiObra.administracaoCentral} onChange={(e) => setBdiObra((p) => ({ ...p, administracaoCentral: Number(e.target.value) }))} className="mt-1 w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm" />
+              <label className="block font-semibold text-slate-700 mb-1">Gastos do escritório %</label>
+              <input type="number" step="0.01" value={bdiObra.administracaoCentral} onChange={(e) => setBdiObra((p) => ({ ...p, administracaoCentral: Number(e.target.value) }))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="font-semibold text-slate-600">Lucro (%)</label>
-              <input type="number" step="0.01" value={bdiObra.lucro} onChange={(e) => setBdiObra((p) => ({ ...p, lucro: Number(e.target.value) }))} className="mt-1 w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm" />
+              <label className="block font-semibold text-slate-700 mb-1">Seu lucro %</label>
+              <input type="number" step="0.01" value={bdiObra.lucro} onChange={(e) => setBdiObra((p) => ({ ...p, lucro: Number(e.target.value) }))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="font-semibold text-slate-600">Seguro/Gar. (%)</label>
-              <input type="number" step="0.01" value={bdiObra.seguroGarantia} onChange={(e) => setBdiObra((p) => ({ ...p, seguroGarantia: Number(e.target.value) }))} className="mt-1 w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm" />
+              <label className="block font-semibold text-slate-700 mb-1">Seguro e garantia %</label>
+              <input type="number" step="0.01" value={bdiObra.seguroGarantia} onChange={(e) => setBdiObra((p) => ({ ...p, seguroGarantia: Number(e.target.value) }))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="font-semibold text-slate-600">Risco (%)</label>
-              <input type="number" step="0.01" value={bdiObra.risco} onChange={(e) => setBdiObra((p) => ({ ...p, risco: Number(e.target.value) }))} className="mt-1 w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm" />
+              <label className="block font-semibold text-slate-700 mb-1">Reserva para imprevistos %</label>
+              <input type="number" step="0.01" value={bdiObra.risco} onChange={(e) => setBdiObra((p) => ({ ...p, risco: Number(e.target.value) }))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="font-semibold text-slate-600">Desp. Fin. (%)</label>
-              <input type="number" step="0.01" value={bdiObra.despesasFinanceiras} onChange={(e) => setBdiObra((p) => ({ ...p, despesasFinanceiras: Number(e.target.value) }))} className="mt-1 w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm" />
+              <label className="block font-semibold text-slate-700 mb-1">Custos financeiros %</label>
+              <input type="number" step="0.01" value={bdiObra.despesasFinanceiras} onChange={(e) => setBdiObra((p) => ({ ...p, despesasFinanceiras: Number(e.target.value) }))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="font-semibold text-slate-600">ISS (%)</label>
-              <input type="number" step="0.01" value={bdiObra.iss} onChange={(e) => setBdiObra((p) => ({ ...p, iss: Number(e.target.value) }))} className="mt-1 w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm" />
+              <label className="block font-semibold text-slate-700 mb-1">Imposto municipal ISS %</label>
+              <input type="number" step="0.01" value={bdiObra.iss} onChange={(e) => setBdiObra((p) => ({ ...p, iss: Number(e.target.value) }))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
             </div>
           </div>
           <div className="pt-2 border-t border-slate-100">
             <button type="button" onClick={() => setMostrarBdiDif((v) => !v)} className="text-xs font-semibold text-orange-600 hover:text-orange-700">
-              {mostrarBdiDif ? 'Ocultar BDI Diferenciado (Equipamentos)' : 'Personalizar BDI Diferenciado (Equipamentos - Acórdão 2622/2013)'}
+              {mostrarBdiDif ? 'Fechar ajuste de equipamentos' : 'Ajustar margem separada para equipamentos'}
             </button>
             {mostrarBdiDif && (
-              <div className="mt-3 grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <div><label className="font-semibold text-slate-600">AC (%)</label><input type="number" step="0.01" value={bdiDiferenciado.administracaoCentral} onChange={(e) => setBdiDiferenciado((p) => ({ ...p, administracaoCentral: Number(e.target.value) }))} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1" /></div>
-                <div><label className="font-semibold text-slate-600">S+G (%)</label><input type="number" step="0.01" value={bdiDiferenciado.seguroGarantia} onChange={(e) => setBdiDiferenciado((p) => ({ ...p, seguroGarantia: Number(e.target.value) }))} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1" /></div>
-                <div><label className="font-semibold text-slate-600">Risco (%)</label><input type="number" step="0.01" value={bdiDiferenciado.risco} onChange={(e) => setBdiDiferenciado((p) => ({ ...p, risco: Number(e.target.value) }))} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1" /></div>
-                <div><label className="font-semibold text-slate-600">DF (%)</label><input type="number" step="0.01" value={bdiDiferenciado.despesasFinanceiras} onChange={(e) => setBdiDiferenciado((p) => ({ ...p, despesasFinanceiras: Number(e.target.value) }))} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1" /></div>
-                <div><label className="font-semibold text-slate-600">Lucro (%)</label><input type="number" step="0.01" value={bdiDiferenciado.lucro} onChange={(e) => setBdiDiferenciado((p) => ({ ...p, lucro: Number(e.target.value) }))} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1" /></div>
+              <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <div><label className="block font-semibold text-slate-700 mb-1">Escritório %</label><input type="number" step="0.01" value={bdiDiferenciado.administracaoCentral} onChange={(e) => setBdiDiferenciado((p) => ({ ...p, administracaoCentral: Number(e.target.value) }))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2" /></div>
+                <div><label className="block font-semibold text-slate-700 mb-1">Seguro %</label><input type="number" step="0.01" value={bdiDiferenciado.seguroGarantia} onChange={(e) => setBdiDiferenciado((p) => ({ ...p, seguroGarantia: Number(e.target.value) }))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2" /></div>
+                <div><label className="block font-semibold text-slate-700 mb-1">Imprevistos %</label><input type="number" step="0.01" value={bdiDiferenciado.risco} onChange={(e) => setBdiDiferenciado((p) => ({ ...p, risco: Number(e.target.value) }))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2" /></div>
+                <div><label className="block font-semibold text-slate-700 mb-1">Financeiro %</label><input type="number" step="0.01" value={bdiDiferenciado.despesasFinanceiras} onChange={(e) => setBdiDiferenciado((p) => ({ ...p, despesasFinanceiras: Number(e.target.value) }))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2" /></div>
+                <div><label className="block font-semibold text-slate-700 mb-1">Lucro %</label><input type="number" step="0.01" value={bdiDiferenciado.lucro} onChange={(e) => setBdiDiferenciado((p) => ({ ...p, lucro: Number(e.target.value) }))} className="w-full rounded-lg border border-slate-300 px-2.5 py-2" /></div>
               </div>
             )}
           </div>
@@ -710,17 +719,22 @@ export const EngenhariaObrasPage: React.FC = () => {
 
       {/* PLANILHA DE ITENS */}
       <section className={`bg-white rounded-2xl border border-slate-200 p-5 space-y-4 ${abaAtiva === 'planilha' || abaAtiva === 'todas' ? '' : 'hidden'}`}>
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-900">3. Planilha Orçamentária (Arredondamento TCU 2 casas)</h2>
-          <div className="flex items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 border border-orange-200 text-xs font-bold text-orange-700 cursor-pointer">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="text-base font-bold text-slate-900">3. Lista de custos e serviços</h2>
+            <p className="text-xs text-slate-600">
+              Preencha os itens direto aqui embaixo ou, se preferir, traga sua planilha em Excel — é opcional e o sistema tenta preencher tudo sozinho.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 border border-orange-200 text-xs font-bold text-orange-700 cursor-pointer">
               <Upload size={14} />
-              {importando ? 'Importando...' : 'Importar Planilha (.xlsx)'}
+              {importando ? 'Lendo planilha...' : 'Importar Excel opcional'}
               <input type="file" accept=".xlsx" className="hidden" onChange={importarExcel} disabled={importando} />
             </label>
-            <button onClick={adicionarItem} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">
-            <Plus size={14} /> Adicionar Item
-          </button>
+            <button onClick={adicionarItem} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">
+              <Plus size={14} /> Adicionar item
+            </button>
           </div>
         </div>
         <div className="overflow-x-auto">
@@ -730,10 +744,10 @@ export const EngenhariaObrasPage: React.FC = () => {
                 <th className="py-2 pr-2">Item</th>
                 <th className="py-2 pr-2">Código</th>
                 <th className="py-2 pr-2">Descrição</th>
-                <th className="py-2 pr-2">Tipo BDI</th>
-                <th className="py-2 pr-2">Unid.</th>
-                <th className="py-2 pr-2">Qtd.</th>
-                <th className="py-2 pr-2">Custo Unit. (s/ BDI)</th>
+                <th className="py-2 pr-2">Tipo</th>
+                <th className="py-2 pr-2">Unidade</th>
+                <th className="py-2 pr-2">Quantidade</th>
+                <th className="py-2 pr-2 min-w-[140px]">Custo por unidade</th>
                 <th className="py-2"></th>
               </tr>
             </thead>

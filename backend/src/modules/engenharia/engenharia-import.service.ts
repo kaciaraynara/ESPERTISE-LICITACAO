@@ -66,40 +66,52 @@ export async function importarPlanilhaEngenhariaXlsx(buffer: Buffer): Promise<Re
     throw new Error('O arquivo Excel não possui nenhuma aba válida.');
   }
 
-  // Escolhe preferencialmente aba de orçamento/planilha (evitando aba exclusiva de BDI)
-  const ws =
-    wb.worksheets.find((s) => /planilha|orcamento|orçamento|sintet/i.test(s.name)) ||
-    wb.worksheets.find((s) => !/bdi/i.test(s.name)) ||
-    wb.worksheets[0];
+  // Ordena as abas priorizando planilhas de itens/orcamento/custos e evitando apenas resumo/BDI/cenarios
+  const orderedSheets = [...wb.worksheets].sort((a, b) => {
+    const score = (name: string) => {
+      if (/planilha|orcamento|orçamento|sintet|itens|servico|serviço|custo/i.test(name)) return 0;
+      if (/bdi|cenario|cenário|capa/i.test(name)) return 2;
+      if (/resumo/i.test(name)) return 3;
+      return 1;
+    };
+    return score(a.name) - score(b.name);
+  });
 
+  let ws = orderedSheets[0];
   let headerRowNum = -1;
   const colMap: Record<string, number> = {};
 
-  const maxScan = Math.min(30, ws.rowCount);
-  for (let r = 1; r <= maxScan; r++) {
-    const row = ws.getRow(r);
-    const temp: Record<string, number> = {};
-    row.eachCell({ includeEmpty: false }, (cell, colNumber) => {
-      const t = norm(cellToRaw(cell));
-      if (!t) return;
-      if (!temp.item && /^(item|nº|no|seq)$/.test(t)) temp.item = colNumber;
-      else if (!temp.codigo && /(codigo|cod|sinapi|sicro|orse|composicao)/.test(t)) temp.codigo = colNumber;
-      else if (!temp.fonte && /(fonte|banco|base)/.test(t)) temp.fonte = colNumber;
-      else if (!temp.descricao && /(descricao|servico|discriminacao|especificacao|objeto)/.test(t)) temp.descricao = colNumber;
-      else if (!temp.unidade && /^(un|und|unid|unidade|um)\.?$/.test(t)) temp.unidade = colNumber;
-      else if (!temp.quantidade && /(qtd|qtde|quant|quantidade)/.test(t)) temp.quantidade = colNumber;
-      else if (!temp.custoUnitario && /(custo unit|preco unit|valor unit|unit\.?)/.test(t)) temp.custoUnitario = colNumber;
-    });
+  for (const sheet of orderedSheets) {
+    const maxScan = Math.min(40, sheet.rowCount);
+    let found = false;
+    for (let r = 1; r <= maxScan; r++) {
+      const row = sheet.getRow(r);
+      const temp: Record<string, number> = {};
+      row.eachCell({ includeEmpty: false }, (cell, colNumber) => {
+        const t = norm(cellToRaw(cell));
+        if (!t) return;
+        if (!temp.item && /^(item|nº|no|seq|#)$/.test(t)) temp.item = colNumber;
+        else if (!temp.codigo && /(codigo|cod|sinapi|sicro|orse|composicao|ref)/.test(t)) temp.codigo = colNumber;
+        else if (!temp.fonte && /(fonte|banco|base)/.test(t)) temp.fonte = colNumber;
+        else if (!temp.descricao && /(descricao|servico|discriminacao|especificacao|objeto|produto|material|posto|cargo|funcao|nome|titulo|indicador)/.test(t)) temp.descricao = colNumber;
+        else if (!temp.unidade && /^(un|und|unid|unidade|um)\.?$/.test(t)) temp.unidade = colNumber;
+        else if (!temp.quantidade && /(qtd|qtde|quant|quantidade|volume|postos|pessoas|efetivo|funcionarios)/.test(t)) temp.quantidade = colNumber;
+        else if (!temp.custoUnitario && /(custo unit|preco unit|valor unit|vl\.?\s*unit|unit\.?|custo mensal|valor mensal|preco|valor|custo|total)/.test(t)) temp.custoUnitario = colNumber;
+      });
 
-    if (temp.descricao && (temp.quantidade || temp.custoUnitario)) {
-      headerRowNum = r;
-      Object.assign(colMap, temp);
-      break;
+      if (temp.descricao && (temp.quantidade || temp.custoUnitario)) {
+        ws = sheet;
+        headerRowNum = r;
+        Object.assign(colMap, temp);
+        found = true;
+        break;
+      }
     }
+    if (found) break;
   }
 
   if (headerRowNum === -1) {
-    throw new Error('Não foi possível localizar o cabeçalho da planilha (colunas Descrição, Quantidade e Custo Unitário).');
+    throw new Error('Não encontramos uma tabela de itens nesta planilha. Verifique se ela tem pelo menos uma coluna de descrição/serviço e outra de valor ou quantidade — ou preencha os itens direto na tela (importar Excel é opcional).');
   }
 
   const itens: ItemPlanilhaEngenharia[] = [];
@@ -113,10 +125,11 @@ export async function importarPlanilhaEngenhariaXlsx(buffer: Buffer): Promise<Re
       continue;
     }
 
-    const qtd = colMap.quantidade ? parseNumeroBr(cellToRaw(row.getCell(colMap.quantidade))) : NaN;
+    const qtdRaw = colMap.quantidade ? parseNumeroBr(cellToRaw(row.getCell(colMap.quantidade))) : 1;
+    const qtd = Number.isFinite(qtdRaw) && qtdRaw > 0 ? qtdRaw : 1;
     const custo = colMap.custoUnitario ? parseNumeroBr(cellToRaw(row.getCell(colMap.custoUnitario))) : NaN;
 
-    if (!Number.isFinite(qtd) || qtd <= 0 || !Number.isFinite(custo) || custo <= 0) {
+    if (!Number.isFinite(custo) || custo <= 0) {
       totalLinhasIgnoradas += 1;
       continue;
     }
