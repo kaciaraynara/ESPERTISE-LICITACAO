@@ -1,84 +1,137 @@
 (() => {
-  if (window.__expertiseMonitorAtivo) return;
-  window.__expertiseMonitorAtivo = true;
+  if (window.__expertiseCopilotoAtivo) {
+    return;
+  }
+  window.__expertiseCopilotoAtivo = true;
 
   const REGRAS_ALERTA = [
-    { categoria: 'CONVOCAÇÃO / ANEXO', nivel: 'critico', re: /convocad[oa]|anexar proposta|proposta readequada|prazo de 2\s*\(duas\)\s*horas|prazo de 2\s*h/i },
-    { categoria: 'DILIGÊNCIA / EXEQUIBILIDADE', nivel: 'critico', re: /dilig[êe]ncia|inexequ[íi]vel|exequibilidade|planilha de composi[çc][ãa]o|comprovar custo/i },
-    { categoria: 'SUSPENSÃO', nivel: 'alto', re: /sess[ãa]o suspensa|preg[ãa]o suspenso|disputa suspensa|em suspens[ãa]o/i },
-    { categoria: 'RECURSO', nivel: 'alto', re: /inten[çc][ãa]o de recurso|prazo recursal|contrarraz[õo]es|manifestar recurso/i },
-    { categoria: 'ADJUDICAÇÃO / HOMOLOGAÇÃO', nivel: 'info', re: /adjudicad[oa]|homologad[oa]|declarad[oa] venced/i },
+    {
+      tipo: 'CONVOCACAO_ANEXO',
+      titulo: 'Convocação de anexo',
+      severidade: 'critico',
+      regex: /(convocad[ao]|envio de anexo|encaminhar.*proposta|prazo de\s*2\s*h|anexo.*habilita)/i,
+    },
+    {
+      tipo: 'DILIGENCIA',
+      titulo: 'Diligência ou exequibilidade',
+      severidade: 'critico',
+      regex: /(dilig[eê]ncia|exequibilidade|planilha de custos|comprovar.*pre[cç]o)/i,
+    },
+    {
+      tipo: 'SUSPENSAO',
+      titulo: 'Sessão suspensa ou retomada',
+      severidade: 'alto',
+      regex: /(sess[aã]o.*suspens|retomada.*sess[aã]o|reagendad[ao]|aguardem.*retorno)/i,
+    },
+    {
+      tipo: 'RECURSO',
+      titulo: 'Prazo de recurso',
+      severidade: 'alto',
+      regex: /(inten[cç][aã]o de recurso|prazo.*recurso|contrarraz[oõ]es|fase recursal)/i,
+    },
+    {
+      tipo: 'RESULTADO',
+      titulo: 'Resultado ou homologação',
+      severidade: 'info',
+      regex: /(adjudicad[ao]|homologad[ao]|declarad[ao]\s*vencedor|aceit[ao].*proposta)/i,
+    },
   ];
 
-  function detectarPortal(hostname) {
-    const h = String(hostname || '').toLowerCase();
-    if (h.includes('comprasnet') || h.includes('compras.gov.br') || h.includes('serpro.gov.br')) {
-      return { nome: 'Compras.gov.br', login: 'Conta Gov.br ou Certificado' };
+  const vistos = new Set();
+
+  function hashCurto(texto) {
+    let h = 0;
+    for (let i = 0; i < texto.length; i++) {
+      h = ((h << 5) - h) + texto.charCodeAt(i);
+      h |= 0;
     }
-    if (h.includes('portaldecompraspublicas')) {
-      return { nome: 'Portal de Compras Públicas', login: 'Login próprio ou Certificado' };
-    }
-    if (h.includes('bllcompras') || h.includes('bll.org.br')) {
-      return { nome: 'BLL Compras', login: 'E-mail e teclado virtual' };
-    }
-    if (h.includes('bnc.org.br') || h.includes('bnccompras')) {
-      return { nome: 'BNC', login: 'Login próprio BNC' };
-    }
-    if (h.includes('licitardigital')) {
-      return { nome: 'Licitar Digital', login: 'Login próprio ou Certificado' };
-    }
-    if (h.includes('licitanet')) {
-      return { nome: 'Licitanet', login: 'Login próprio ou Certificado' };
-    }
-    if (h.includes('bbmnet')) {
-      return { nome: 'BBMNET', login: 'Credencial BBMNET' };
-    }
-    if (h.includes('licitacoes-e')) {
-      return { nome: 'Licitações-e (Banco do Brasil)', login: 'Banco do Brasil / Chave J' };
-    }
-    if (h.includes('bec.sp.gov.br')) {
-      return { nome: 'BEC/SP', login: 'Login próprio BEC' };
-    }
-    return { nome: h.replace(/^www\./, '') || 'Portal Oficial', login: 'Login próprio do portal' };
+    return String(h);
   }
 
-  function lerTextoVisivelSeguro() {
-    // Nunca lê valores de campos de formulário ou senhas.
-    const texto = String(document.body?.innerText || '');
-    return texto.slice(0, 20000);
+  function textoEhVisivelSeguro(el) {
+    if (!el || el.nodeType !== 1) return false;
+    const tag = (el.tagName || '').toUpperCase();
+    if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return false;
+    if (el.closest('input[type="password"]')) return false;
+    return true;
   }
 
-  const chavesVistas = new Set();
+  function escanearPagina() {
+    if (!window.__expertiseMonitorando) return;
+    const candidatos = document.querySelectorAll('p, li, td, div[class*="chat"], div[class*="mensag"], div[class*="msg"], span[class*="status"], span[class*="alerta"]');
+    let enviados = 0;
+    for (const el of candidatos) {
+      if (enviados >= 5) break;
+      if (!textoEhVisivelSeguro(el)) continue;
+      if (el.children && el.children.length > 4) continue;
+      const texto = (el.innerText || '').replace(/\s+/g, ' ').trim();
+      if (texto.length < 16 || texto.length > 260) continue;
 
-  function verificarPagina() {
-    if (!window.__expertiseMonitorPermitido) return;
-    const portal = detectarPortal(window.location.hostname);
-    const texto = lerTextoVisivelSeguro();
-    const linhas = texto.split(/\n+/).map((l) => l.trim()).filter((l) => l.length >= 12 && l.length <= 260);
-
-    for (const linha of linhas) {
       for (const regra of REGRAS_ALERTA) {
-        if (!regra.re.test(linha)) continue;
-        const chave = `${portal.nome}|${regra.categoria}|${linha.slice(0, 90)}`;
-        if (chavesVistas.has(chave)) continue;
-        chavesVistas.add(chave);
-        chrome.runtime.sendMessage({
-          type: 'EXPERTISE_PORTAL_EVENT',
-          chave,
-          portal: portal.nome,
-          categoria: regra.categoria,
-          nivel: regra.nivel,
-          trecho: linha.slice(0, 200),
-          url: window.location.href,
-          horario: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-        }).catch(() => {});
+        if (regra.regex.test(texto)) {
+          const h = hashCurto(window.location.hostname + '|' + regra.tipo + '|' + texto.slice(0, 120));
+          if (vistos.has(h)) continue;
+          vistos.add(h);
+          enviados += 1;
+          chrome.runtime.sendMessage({
+            type: 'EXPERTISE_ALERTA',
+            alerta: {
+              hash: h,
+              tipo: regra.tipo,
+              titulo: regra.titulo,
+              severidade: regra.severidade,
+              texto,
+              portal: window.location.hostname,
+              url: window.location.href,
+              horario: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+            },
+          });
+          break;
+        }
       }
     }
   }
 
-  window.__expertiseMonitorPermitido = true;
-  verificarPagina();
-  if (!window.__expertiseMonitorInterval) {
-    window.__expertiseMonitorInterval = setInterval(verificarPagina, 5000);
-  }
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (!msg || typeof msg !== 'object') return false;
+
+    if (msg.type === 'EXPERTISE_MONITORAR') {
+      window.__expertiseMonitorando = Boolean(msg.ativo);
+      if (window.__expertiseMonitorando) {
+        escanearPagina();
+      }
+      sendResponse({ ok: true, ativo: window.__expertiseMonitorando });
+      return true;
+    }
+
+    if (msg.type === 'EXPERTISE_FILL_ACTIVE_INPUT') {
+      const el = document.activeElement;
+      if (!el || !['INPUT', 'TEXTAREA'].includes(el.tagName)) {
+        sendResponse({ ok: false, motivo: 'Clique primeiro em um campo de texto ou valor na página do portal.' });
+        return true;
+      }
+      const inputType = (el.getAttribute('type') || 'text').toLowerCase();
+      if (inputType === 'password' || inputType === 'file' || inputType === 'hidden') {
+        sendResponse({ ok: false, motivo: 'Por segurança, a extensão nunca preenche senhas ou anexos ocultos.' });
+        return true;
+      }
+      const valor = String(msg.valor ?? '');
+      const setter = Object.getOwnPropertyDescriptor(
+        el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype,
+        'value',
+      )?.set;
+      if (setter) setter.call(el, valor);
+      else el.value = valor;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      sendResponse({ ok: true });
+      return true;
+    }
+
+    return false;
+  });
+
+  window.__expertiseMonitorando = true;
+  escanearPagina();
+  setInterval(escanearPagina, 6000);
 })();

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Expertise Licitatória — Copiloto de Disputa",
-  "version": "1.0.0",
-  "description": "Painel lateral assistido para acompanhar disputas, etapas e alertas críticos do pregoeiro nos portais de licitação do Brasil.",
+  "name": "Expertise Licitatória — Copiloto Completo",
+  "version": "2.0.0",
+  "description": "Painel lateral assistido para enviar propostas, proteger seu piso na disputa e acompanhar chat e etapas nos portais de licitação do Brasil.",
   "permissions": ["sidePanel", "activeTab", "storage", "scripting"],
   "background": {
     "service_worker": "service-worker.js"

@@ -6,27 +6,42 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; }
     body { background: #F8FAFC; color: #0F172A; font-size: 13px; }
-    header { background: #081C3A; color: #fff; padding: 12px 14px; border-bottom: 2px solid #EA580C; }
-    .brand { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 13px; }
-    .badge { background: #EA580C; color: #fff; padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 900; }
+    header { background: #081C3A; color: #fff; padding: 12px 14px; border-bottom: 3px solid #EA580C; }
+    .brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 900; font-size: 13px; }
+    .badge { background: #EA580C; color: #fff; padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 800; }
+    .sub { font-size: 11px; color: #CBD5E1; margin-top: 3px; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); background: #fff; border-bottom: 1px solid #E2E8F0; }
+    .tab-btn { border: none; background: transparent; padding: 10px 6px; font-size: 12px; font-weight: 700; color: #64748B; cursor: pointer; border-bottom: 2px solid transparent; }
+    .tab-btn.active { color: #081C3A; border-bottom-color: #EA580C; background: #FFF7ED; }
     main { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-    .card { background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; padding: 12px; }
-    .label { font-size: 10px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: .04em; }
-    .portal-name { font-size: 15px; font-weight: 900; color: #081C3A; margin-top: 2px; }
-    .portal-login { font-size: 11px; color: #475569; margin-top: 2px; }
-    .status { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 999px; background: #FEF3C7; color: #92400E; }
+    .panel { display: none; flex-direction: column; gap: 10px; }
+    .panel.active { display: flex; }
+    .card { background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .label { font-size: 10.5px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: .04em; }
+    .portal-name { font-size: 15px; font-weight: 900; color: #081C3A; }
+    .portal-login { font-size: 11px; color: #475569; line-height: 1.35; }
+    .status { display: inline-flex; align-items: center; gap: 6px; width: fit-content; font-size: 11px; font-weight: 800; padding: 4px 9px; border-radius: 999px; background: #FEF3C7; color: #92400E; }
     .status.on { background: #D1FAE5; color: #065F46; }
-    .actions { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    label.field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 700; color: #334155; }
+    input, textarea { width: 100%; border: 1px solid #CBD5E1; border-radius: 8px; padding: 7px 9px; font-size: 12px; color: #0F172A; background: #fff; }
+    textarea { resize: vertical; min-height: 54px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     button, a.btn-link {
       display: block; width: 100%; text-align: center; text-decoration: none;
-      border: none; border-radius: 9px; padding: 9px 12px; font-size: 12px; font-weight: 800; cursor: pointer;
+      border: none; border-radius: 9px; padding: 9px 11px; font-size: 12px; font-weight: 800; cursor: pointer;
     }
     .btn-primary { background: #10B981; color: #052E16; }
-    .btn-stop { background: #EF4444; color: #fff; }
+    .btn-orange { background: #EA580C; color: #fff; }
     .btn-dark { background: #081C3A; color: #fff; }
-    .btn-clear { background: #E2E8F0; color: #334155; padding: 5px 8px; font-size: 11px; width: auto; }
-    .alerts-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .alert-list { display: flex; flex-direction: column; gap: 7px; max-height: 360px; overflow-y: auto; }
+    .btn-stop { background: #EF4444; color: #fff; }
+    .btn-light { background: #E2E8F0; color: #1E293B; }
+    .btn-sm { padding: 6px 8px; font-size: 11px; }
+    .msg-box { font-size: 11px; padding: 8px 10px; border-radius: 8px; background: #F1F5F9; color: #334155; display: none; line-height: 1.35; }
+    .msg-box.show { display: block; }
+    .msg-box.ok { background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; }
+    .msg-box.err { background: #FEF2F2; color: #991B1B; border: 1px solid #FECACA; }
+    .alerts-header { display: flex; justify-content: space-between; align-items: center; }
+    .alert-list { display: flex; flex-direction: column; gap: 7px; max-height: 320px; overflow-y: auto; }
     .alert-item { border: 1px solid #E2E8F0; border-left: 4px solid #3B82F6; border-radius: 8px; padding: 8px; background: #F8FAFC; }
     .alert-item.critico { border-left-color: #DC2626; background: #FEF2F2; }
     .alert-item.alto { border-left-color: #EA580C; background: #FFF7ED; }
@@ -39,40 +54,102 @@
 <body>
   <header>
     <div class="brand">
-      <span class="badge">EXPERTISE</span>
-      <span>Copiloto de Disputa</span>
+      <span>EXPERTISE LICITATÓRIA</span>
+      <span class="badge">COPILOTO</span>
     </div>
+    <div class="sub">Seu braço direito para proposta, disputa e acompanhamento</div>
   </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="proposta">1. Proposta</button>
+    <button class="tab-btn" data-tab="disputa">2. Disputa</button>
+    <button class="tab-btn" data-tab="acompanhar">3. Acompanhar</button>
+  </nav>
 
   <main>
     <section class="card">
-      <div class="label">Aba atual</div>
-      <div id="portalNome" class="portal-name">Carregando aba...</div>
-      <div id="portalLogin" class="portal-login"></div>
-      <div id="statusBadge" class="status">Aguardando sua permissão nesta aba</div>
+      <div class="label">Portal detectado nesta aba</div>
+      <div class="portal-name" id="portalName">Verificando...</div>
+      <div class="portal-login" id="portalLogin">Abra o portal oficial do seu edital nesta janela.</div>
+      <div class="status" id="statusBadge">Pausado nesta aba</div>
+    </section>
 
-      <div class="actions">
-        <button id="btnPermitir" class="btn-primary" type="button">Permitir nesta aba</button>
-        <button id="btnPausar" class="btn-stop" type="button" style="display:none;">Pausar nesta aba</button>
-        <a class="btn-link btn-dark" href="https://www.expertiselicitatoria.com.br/fornecedor/robo-lances" target="_blank" rel="noopener noreferrer">
-          Abrir Sala de Disputa Expertise
-        </a>
+    <!-- ABA 1: PROPOSTA -->
+    <section class="panel active" id="tab-proposta">
+      <div class="card">
+        <div class="label">Dados da proposta para enviar</div>
+        <label class="field">Número do edital
+          <input id="propEdital" placeholder="Ex.: PE 15/2026" />
+        </label>
+        <label class="field">Link oficial do portal
+          <input id="propUrl" placeholder="https://..." />
+        </label>
+        <label class="field">Descrição ou itens resumidos
+          <textarea id="propObjeto" placeholder="Cole aqui o resumo da proposta vinda da Expertise"></textarea>
+        </label>
+        <div class="row-2">
+          <label class="field">Valor total (R$)
+            <input id="propValor" type="number" step="0.01" placeholder="0,00" />
+          </label>
+          <label class="field">Validade (dias)
+            <input id="propValidade" type="number" placeholder="60" />
+          </label>
+        </div>
+        <div class="row-2">
+          <button class="btn-dark btn-sm" id="btnSalvarProposta">Salvar dados</button>
+          <button class="btn-light btn-sm" id="btnAbrirPortal">Abrir portal</button>
+        </div>
+        <button class="btn-orange" id="btnCopiarProposta">Copiar resumo da proposta</button>
+        <button class="btn-primary" id="btnPreencherValorProposta">Colar valor no campo selecionado</button>
+        <div class="msg-box" id="msgProposta"></div>
+        <p class="note">Por segurança, o login no portal (Gov.br, senha ou certificado) e o envio final são sempre confirmados por você.</p>
       </div>
     </section>
 
-    <section class="card">
-      <div class="alerts-header">
-        <div class="label">Alertas detectados no portal</div>
-        <button id="btnLimpar" class="btn-clear" type="button">Limpar</button>
-      </div>
-      <div id="alertList" class="alert-list">
-        <div class="empty">Nenhum alerta capturado ainda. Clique em <strong>Permitir nesta aba</strong> dentro do portal em disputa.</div>
+    <!-- ABA 2: DISPUTA -->
+    <section class="panel" id="tab-disputa">
+      <div class="card">
+        <div class="label">Proteção de margem na disputa</div>
+        <div class="row-2">
+          <label class="field">Piso mínimo (R$)
+            <input id="dispPiso" type="number" step="0.01" placeholder="0,00" />
+          </label>
+          <label class="field">Lance alvo (R$)
+            <input id="dispAlvo" type="number" step="0.01" placeholder="0,00" />
+          </label>
+        </div>
+        <label class="field">Valor do lance para checar (R$)
+          <input id="dispLance" type="number" step="0.01" placeholder="Digite o valor que pretende dar" />
+        </label>
+        <button class="btn-dark btn-sm" id="btnSalvarDisputa">Salvar piso e alvo</button>
+        <button class="btn-primary" id="btnValidarLance">Conferir trava e colar no campo</button>
+        <div class="msg-box" id="msgDisputa"></div>
+        <a class="btn-link btn-light" href="https://www.expertiselicitatoria.com.br/fornecedor/robo-lances" target="_blank">Abrir Sala de Disputa na Expertise</a>
+        <p class="note">Trava real: se o valor for menor que o seu piso mínimo, o preenchimento é bloqueado na hora para evitar prejuízo.</p>
       </div>
     </section>
 
-    <p class="note">
-      <strong>Privacidade:</strong> a extensão atua apenas na aba autorizada e nunca lê, grava ou envia senhas, tokens ou certificados digitais.
-    </p>
+    <!-- ABA 3: ACOMPANHAR -->
+    <section class="panel" id="tab-acompanhar">
+      <div class="card">
+        <div class="label">Monitoramento de chat e etapas</div>
+        <button class="btn-primary" id="btnPermitir">Ativar acompanhamento nesta aba</button>
+        <button class="btn-stop" id="btnPausar" style="display:none;">Pausar nesta aba</button>
+        <p class="note">Avisa sobre convocação de anexo, diligência, suspensão, prazo de recurso e resultado — sem capturar senhas.</p>
+      </div>
+
+      <div class="card">
+        <div class="alerts-header">
+          <span class="label">Alertas detectados</span>
+          <button class="btn-light btn-sm" id="btnLimpar" style="width:auto;">Limpar</button>
+        </div>
+        <div class="alert-list" id="alertList">
+          <div class="empty">Nenhum alerta ainda. Ative o acompanhamento na aba do portal.</div>
+        </div>
+      </div>
+
+      <a class="btn-link btn-dark" href="https://www.expertiselicitatoria.com.br/fornecedor/dashboard" target="_blank">Abrir painel na Expertise</a>
+    </section>
   </main>
 
   <script src="sidepanel.js"></script>
